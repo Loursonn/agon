@@ -11097,7 +11097,15 @@ CREATE INDEX "exercises_name_idx" ON "public"."exercises" USING "btree" ("name")
 
 
 
+CREATE INDEX "female_alert_acks_acked_by_idx" ON "public"."female_alert_acks" USING "btree" ("acked_by");
+
+
+
 CREATE INDEX "female_intakes_athlete_idx" ON "public"."female_intakes" USING "btree" ("athlete_id", "created_at" DESC);
+
+
+
+CREATE INDEX "female_tracking_changed_by_idx" ON "public"."female_tracking" USING "btree" ("changed_by");
 
 
 
