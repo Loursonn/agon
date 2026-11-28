@@ -117,6 +117,7 @@ export default function PrivacyPolicy() {
             "Blessures sportives et zones douloureuses que vous, votre coach ou votre staff déclarez : zone, dates, type, mécanisme, contexte, douleur, impact sur l'entraînement, jours d'arrêt, date de retour, statut et notes. Agon ne recueille ni diagnostic, ni traitement, ni antécédents médicaux, ni documents médicaux.",
             "Fichiers joints à vos tests (photos, vidéos, PDF) et captures d'écran de votre montre.",
             "Habitudes que vous suivez, et événements de votre calendrier (examens, voyages…) que vous ajoutez.",
+            "Suivi du cycle, seulement si votre coach l'active (athlètes femmes) : chaque matin, règles (aucune, traces, léger, moyen, abondant), gêne liée au cycle de 1 à 5 et symptômes cochés (crampes, ballonnements, dos, seins, maux de tête, digestion, humeur, fuite urinaire) ; un bilan d'entrée à revoir tous les 3 mois : contraception hormonale oui ou non (jamais son type), régularité des règles, date des dernières règles, durée habituelle du cycle, trois signes à montrer à un médecin (oui ou non), fuites urinaires et sensation de pesanteur. Ni grossesse, ni type de contraception, ni diagnostic. Agon ne calcule ni n'affiche aucune phase du cycle.",
             "Données de nutrition que vous saisissez.",
             "Commentaires et retours échangés avec votre coach.",
             "Contenus déposés par les professionnels de votre staff : blessures saisies, fiches, commentaires.",
@@ -273,7 +274,7 @@ export default function PrivacyPolicy() {
           co-coach si vous en avez un, accèdent à vos séances, vos charges, votre bien-être, vos
           bilans hebdomadaires une fois envoyés, votre poids, vos mensurations et photos du corps,
           vos blessures (y compris celles que saisissent les professionnels de
-          votre staff) et, si vous avez connecté une montre, aux données qu'elle transmet. Un
+          votre staff), votre suivi du cycle s'il l'a activé et, si vous avez connecté une montre, aux données qu'elle transmet. Un
           coach ne voit{" "}
           <strong>que</strong> les athlètes qui lui sont rattachés : cette restriction est
           appliquée au niveau de la base de données elle-même, et non seulement dans l'interface.
@@ -327,7 +328,7 @@ export default function PrivacyPolicy() {
           réalisées, bien-être, blessures, nutrition, tests, fiches, commentaires.
           Comme pour votre coach, ces restrictions sont appliquées par la base de données
           elle-même. <strong>Sans votre accord, aucun professionnel ne voit vos données</strong>,
-          même s'il a été ajouté à votre staff.
+          même s'il a été ajouté à votre staff. Le suivi du cycle n'est jamais ouvert au staff.
         </P>
         <P>
           Dans « Mon staff », vous voyez à tout moment vos professionnels, leur métier et leurs
@@ -381,7 +382,7 @@ export default function PrivacyPolicy() {
         <P>
           <strong>Ne sont jamais transmis à une intelligence artificielle</strong>, ni à l'API Claude
           d'Agon ni à l'assistant de votre coach : les données de vos montres Garmin et COROS et leur copie
-          intégrale, vos photos du corps, la charge calculée et les phrases de votre bilan
+          intégrale, vos photos du corps, votre suivi du cycle, la charge calculée et les phrases de votre bilan
           hebdomadaire. La douleur et la maladie déclarées le matin, votre bilan hebdomadaire et le
           feu du matin ne sont jamais transmis à l'API Claude d'Agon ; seul l'assistant de votre
           coach les reçoit, dans les limites décrites plus haut et si vous avez accepté le texte du

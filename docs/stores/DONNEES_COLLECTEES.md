@@ -67,6 +67,7 @@ Légende : **Obl.** = obligatoire pour utiliser l'app ; **Fac.** = facultatif.
 | Douleur et maladie du matin, envie, carte douleurs / courbatures | `wellness_entries` (`pain`, `pain_levels`, `doms_levels`, `sick`, `envie`) | Fac. | Suivi coach, feu du matin | Non | Oui, accord IA ≥ 15/11/2026 (sans `injury_note`) |
 | Douleur de suivi d'une blessure (fin de séance) | `injury_followups` | Fac. | Suivi blessure | Non | Oui, accord IA ≥ 15/11/2026 (sans `note`) |
 | Bilan hebdomadaire | `weekly_reviews` (envoyés), `weekly_retours.athlete_reaction` | Fac. | Suivi coach | Non | Notes, statuts, cause, douleur, feu ; accord IA ≥ 15/11/2026 (jamais les phrases) |
+| Suivi de la femme (si le coach l'active) : règles, gêne du cycle 1-5, symptômes, fuite urinaire ; bilan d'entrée (contraception hormonale oui / non, régularité, dernières règles, cycle habituel, signes à montrer à un médecin, fuites, pesanteur) | `female_tracking`, `cycle_days`, `female_intakes`, `female_alert_acks` | Fac. | Suivi coach, point d'attention sous le feu, alertes « à orienter » | Non | Non |
 | Nutrition | `app_data` `asp:*` (tables `nutrition_*` non utilisées par le front) | Fac. | Suivi | Non (`athlete-insights` n'en reçoit pas) | Non |
 | Tests, résultats HYROX, compétitions | `test_*`, `athlete_test_*`, `hyrox_*`, `competitions` | Fac. | Suivi, programmation | Oui | Oui |
 | Habitudes | `habits`, `habit_logs` | Fac. | Suivi | Non | Oui (fiches/habitudes écrites) |

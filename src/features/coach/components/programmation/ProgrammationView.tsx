@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { cn } from "@/lib/utils"
-import { Plus, Pencil, X, ChevronDown, ChevronUp, CalendarPlus, Copy, Library, Trash2 } from "lucide-react"
+import { Plus, Pencil, X, ChevronDown, ChevronUp, CalendarPlus, Copy, Library, Trash2, Eye, EyeOff } from "lucide-react"
 import { toast } from "sonner"
 import { useProgrammation } from "./hooks/useProgrammation"
 import { useUpdateProgrammation } from "./hooks/useUpdateProgrammation"
@@ -20,7 +20,8 @@ import { scrollToStep } from "../import/importIssues";
 import type { ImportIssue } from "@/lib/import/yoxx/common"
 import { useDuplicateProgSession } from "./hooks/useDuplicateProgSession"
 import { useSessionBank, useUpdateSessionBank } from "./hooks/useSessionBank"
-import { prepareSession } from "./bankUtils"
+import { isBankSessionHidden, prepareSession, setBankSessionHidden } from "./bankUtils"
+import { HiddenToggle } from "../energy/HideEnergySessionButton"
 import { usePlaceSession, useSyncRecurringSession } from "@/features/shared/hooks/usePlaceSession"
 import { useAuth } from "@/hooks/useAuth"
 import type { ProgSession } from "./types"
@@ -346,6 +347,9 @@ export function ProgrammationView({ athleteId, cycleId, rangeStart, rangeEnd }: 
   const { data: bankSessions = [] } = useSessionBank(user?.id)
   const updateBank = useUpdateSessionBank(user?.id)
   const [confirmBankDeleteId, setConfirmBankDeleteId] = useState<string | null>(null)
+  const [showHiddenBank, setShowHiddenBank] = useState(false)
+  const hiddenBankCount = bankSessions.filter(isBankSessionHidden).length
+  const listedBank = bankSessions.filter(t => isBankSessionHidden(t) === showHiddenBank)
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null)
   const [openSessionId, setOpenSessionId] = useState<string | null>(null)
   // Import d'une séance au format texte YOXX
@@ -529,13 +533,20 @@ export function ProgrammationView({ athleteId, cycleId, rangeStart, rangeEnd }: 
           <div className={PANEL_KICK}>
             Séances de la banque
           </div>
-          {bankSessions.length === 0 ? (
+          {(hiddenBankCount > 0 || showHiddenBank) && (
+            <div className="mb-2 flex">
+              <HiddenToggle active={showHiddenBank} count={hiddenBankCount} onChange={setShowHiddenBank} />
+            </div>
+          )}
+          {showHiddenBank && listedBank.length === 0 ? (
+            <div className="pb-2 pt-1 text-[12px] text-agon-tx3">Aucune séance masquée</div>
+          ) : listedBank.length === 0 ? (
             <div className="pb-2 pt-1 text-[12px] text-agon-tx3">
               Aucune séance enregistrée — utilise « Enregistrer la séance dans la banque » dans une séance, ou Bibliothèque → Musculaire → Séances.
             </div>
           ) : (
             <div className="flex flex-col gap-[5px]">
-              {bankSessions.map(t => {
+              {listedBank.map(t => {
                 const nbEx = totalExercices(t)
                 const confirming = confirmBankDeleteId === t.id
                 return (
@@ -551,6 +562,17 @@ export function ProgrammationView({ athleteId, cycleId, rangeStart, rangeEnd }: 
                         {t.blocs.length} bloc{t.blocs.length !== 1 ? "s" : ""} · {nbEx} ex.
                       </span>
                     </button>
+                    <button
+                      onClick={() => {
+                        updateBank.mutate(setBankSessionHidden(bankSessions, t.id, !showHiddenBank))
+                        toast.success(showHiddenBank
+                          ? "Séance réaffichée"
+                          : "Séance masquée — les séances déjà programmées restent chez les athlètes")
+                      }}
+                      title={showHiddenBank ? "Réafficher" : "Masquer"}
+                      aria-label={`${showHiddenBank ? "Réafficher" : "Masquer"} ${t.name || "la séance"}`}
+                      className="flex size-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-agon-brd-l bg-transparent text-agon-tx3 hover:text-agon-tx"
+                    >{showHiddenBank ? <Eye size={12} /> : <EyeOff size={12} />}</button>
                     {confirming ? (
                       <>
                         <button

@@ -5,6 +5,7 @@ import { checkMilestone } from "@/lib/date";
 import { SKEYS, isKeyLoadFailed } from "@/lib/storage";
 import { clearDraft, wellnessDraftKey } from "@/lib/localDraft";
 import { invalidateWellness, wellnessKeys } from "@/api/wellness";
+import { invalidateFemaleHealth, type CycleAnswer } from "@/api/femaleHealth";
 import { notifyQueued, queueIsDurable, submitWrite } from "@/lib/offline/writes";
 import {
   completeWorkout, invalidateWorkouts, listWorkoutLogs, planWorkout, reopenWorkout, setWorkoutNote,
@@ -248,7 +249,9 @@ export function useAthleteLogic(d: LogicDeps) {
     };
     // Le jour seul, côté serveur (RPC `wellness_set_day`) : un autre appareil
     // ou le coach ne voit plus sa saisie effacée par une réécriture du blob.
-    const wellnessWrite: Promise<boolean> = submitWrite("wellness.day", { athleteId, day: iso, form: data })
+    // Questions du cycle (suivi de la femme) : leur propre table, leur propre envoi.
+    const { cycle, ...form } = data as WellnessData & { cycle?: CycleAnswer };
+    const wellnessWrite: Promise<boolean> = submitWrite("wellness.day", { athleteId, day: iso, form })
       .then((r) => {
         if (r.status === "sent") {
           showEntry(r.result as WellnessEntry);
@@ -269,6 +272,19 @@ export function useAthleteLogic(d: LogicDeps) {
         return false;
       });
     const writes: Array<void | Promise<boolean>> = [wellnessWrite];
+    if (cycle) {
+      writes.push(submitWrite("cycle.day", { athleteId, day: iso, answer: cycle })
+        .then((r) => {
+          if (r.status === "sent") void invalidateFemaleHealth(qc, athleteId);
+          else queued = true;
+          return true;
+        })
+        .catch((e) => {
+          console.error("[saveWellness:cycle]", e);
+          toast.error("Réponses du cycle non enregistrées : réessaie dans un instant.");
+          return false;
+        }));
+    }
     if (data.poids) {
       writes.push(pushWeight(iso, data.poids).then((r) => { if (r.queued) queued = true; return r.ok; }));
     }

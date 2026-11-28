@@ -29,9 +29,9 @@ export const CONSENT_COPY: Record<
 > = {
   health_data: {
     label:
-      "J'accepte que mes données d'entraînement, de bien-être et de santé soient traitées par Agon et partagées avec le coach auquel je suis rattaché : séances et charges, bien-être du matin (sommeil, fatigue, douleur, maladie), bilans hebdomadaires, poids, composition corporelle, mensurations et photos du corps, blessures déclarées, et les données de ma montre si je la connecte.",
+      "J'accepte que mes données d'entraînement, de bien-être et de santé soient traitées par Agon et partagées avec le coach auquel je suis rattaché : séances et charges, bien-être du matin (sommeil, fatigue, douleur, maladie), bilans hebdomadaires, poids, composition corporelle, mensurations et photos du corps, blessures déclarées, suivi du cycle si mon coach l'active (règles, symptômes, contraception hormonale oui ou non, fuites urinaires), et les données de ma montre si je la connecte.",
     detail:
-      "C'est la raison d'être du service : sans cet accord, l'application ne peut pas fonctionner. Ton coach et ton co-coach voient ces données, tes photos du corps comprises ; ton staff ne voit que ce que tu acceptes à part. Tu peux retirer cet accord ou supprimer ton compte à tout moment.",
+      "C'est la raison d'être du service : sans cet accord, l'application ne peut pas fonctionner. Ton coach et ton co-coach voient ces données, tes photos du corps comprises ; ton staff ne voit que ce que tu acceptes à part, et jamais ton suivi du cycle. Tu peux retirer cet accord ou supprimer ton compte à tout moment.",
     required: true,
   },
   ai_programming: {

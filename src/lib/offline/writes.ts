@@ -39,6 +39,7 @@ import { saveDay } from "@/api/nutrition";
 import { computeRecordsFromSession, invalidateRecords } from "@/api/records";
 import { saveWeight } from "@/api/profile";
 import { saveWellnessForm } from "@/api/wellness";
+import { saveCycleDay, type CycleAnswer } from "@/api/femaleHealth";
 import {
   completeWorkout, currentAccessToken, patchWorkoutEntries, planWorkout, setWorkoutRpe, type WorkoutLog,
 } from "@/api/workouts";
@@ -78,6 +79,8 @@ export interface WriteArgs {
   /** « Oui, douleur » en fin de séance → blessure déclarée ou suivi (libellé de zone → note 1-10). */
   "session.pain": { athleteId: string; source: SessionPainSource; levels: Record<string, number>; note: string | null };
   "wellness.day": { athleteId: string; day: IsoDay; form: unknown };
+  /** Questions du cycle du wellness (suivi de la femme), RPC `cycle_set_day`. */
+  "cycle.day": { athleteId: string; day: IsoDay; answer: CycleAnswer };
   "nutrition.day": { athleteId: string; day: IsoDay; log: NutritionDailyLog };
   "weight.day": { athleteId: string; day: IsoDay; kg: number };
   /**
@@ -102,6 +105,7 @@ export const EXECUTORS: { [K in WriteKind]: (a: WriteArgs[K]) => Promise<unknown
   "energy.rpe": (a) => setEnergyRpe(a.id, a.rpe),
   "session.pain": (a) => reportSessionPain(a.source, a.levels, a.note),
   "wellness.day": (a) => saveWellnessForm(a.athleteId, a.form, a.day),
+  "cycle.day": (a) => saveCycleDay(a.athleteId, a.day, a.answer),
   "nutrition.day": (a) => saveDay(a.athleteId, a.day, a.log),
   "weight.day": (a) => saveWeight(a.athleteId, a.day, a.kg),
   "freeSessions.set": (a) => writeAppData(a.athleteId, "asp:freesess", a.sessions),
@@ -144,6 +148,7 @@ const LABELS: Record<WriteKind, [string, boolean]> = {
   "energy.rpe": ["RPE de séance énergie", false],
   "session.pain": ["Douleur de séance", true],
   "wellness.day": ["Wellness", false],
+  "cycle.day": ["Saisie du cycle", true],
   "nutrition.day": ["Nutrition", true],
   "weight.day": ["Pesée", true],
   "freeSessions.set": ["Activité libre", true],

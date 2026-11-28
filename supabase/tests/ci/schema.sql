@@ -1727,6 +1727,62 @@ COMMENT ON FUNCTION "public"."cycle_is_mixed"("p_cycle_id" "uuid") IS 'Pour les 
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."cycle_days" (
+    "athlete_id" "uuid" NOT NULL,
+    "day" "date" NOT NULL,
+    "bleeding" smallint,
+    "symptoms" smallint,
+    "tags" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "cycle_days_bleeding_check" CHECK ((("bleeding" >= 0) AND ("bleeding" <= 4))),
+    CONSTRAINT "cycle_days_check" CHECK ((("bleeding" IS NOT NULL) OR ("symptoms" IS NOT NULL) OR ("cardinality"("tags") > 0))),
+    CONSTRAINT "cycle_days_symptoms_check" CHECK ((("symptoms" >= 1) AND ("symptoms" <= 5))),
+    CONSTRAINT "cycle_days_tags_check" CHECK (("tags" <@ ARRAY['cramps'::"text", 'bloating'::"text", 'back'::"text", 'breasts'::"text", 'headache'::"text", 'digestion'::"text", 'mood'::"text", 'leak'::"text"]))
+);
+
+
+ALTER TABLE "public"."cycle_days" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."cycle_days" IS 'Questions du cycle du wellness du matin, une ligne par athlète et par jour. Écriture : cycle_set_day.';
+
+
+
+CREATE OR REPLACE FUNCTION "public"."cycle_set_day"("p_athlete" "uuid", "p_day" "date", "p_bleeding" smallint, "p_symptoms" smallint, "p_tags" "text"[]) RETURNS "public"."cycle_days"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_tags text[] := COALESCE((SELECT array_agg(DISTINCT t ORDER BY t) FROM unnest(COALESCE(p_tags, '{}')) t), '{}');
+  v_row  public.cycle_days;
+BEGIN
+  IF auth.uid() IS NULL OR auth.uid() <> p_athlete THEN
+    RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+  END IF;
+  IF p_day IS NULL OR p_day > CURRENT_DATE + 1 OR p_day < CURRENT_DATE - 30 THEN
+    RAISE EXCEPTION 'Jour invalide' USING ERRCODE = '22023';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.female_tracking WHERE athlete_id = p_athlete AND enabled) THEN
+    RAISE EXCEPTION 'Suivi non activé' USING ERRCODE = '42501';
+  END IF;
+  IF p_bleeding IS NULL AND p_symptoms IS NULL AND cardinality(v_tags) = 0 THEN
+    DELETE FROM public.cycle_days WHERE athlete_id = p_athlete AND day = p_day;
+    RETURN NULL;
+  END IF;
+  INSERT INTO public.cycle_days AS c (athlete_id, day, bleeding, symptoms, tags)
+  VALUES (p_athlete, p_day, p_bleeding, p_symptoms, v_tags)
+  ON CONFLICT (athlete_id, day) DO UPDATE
+    SET bleeding = EXCLUDED.bleeding, symptoms = EXCLUDED.symptoms, tags = EXCLUDED.tags, updated_at = now()
+  RETURNING * INTO v_row;
+  RETURN v_row;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."cycle_set_day"("p_athlete" "uuid", "p_day" "date", "p_bleeding" smallint, "p_symptoms" smallint, "p_tags" "text"[]) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."decide_hr_zone_model"("p_id" "uuid", "p_accept" boolean) RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1890,6 +1946,94 @@ $$;
 
 
 ALTER FUNCTION "public"."enforce_min_age_on_signup"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."female_alert_ack"("p_athlete" "uuid", "p_key" "text", "p_ref" "text") RETURNS boolean
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_coach_of(p_athlete) THEN
+    RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+  END IF;
+  INSERT INTO public.female_alert_acks (athlete_id, alert_key, ref, acked_by)
+  VALUES (p_athlete, p_key, p_ref, auth.uid())
+  ON CONFLICT (athlete_id, alert_key, ref) DO NOTHING;
+  RETURN true;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."female_alert_ack"("p_athlete" "uuid", "p_key" "text", "p_ref" "text") OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."female_intakes" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "athlete_id" "uuid" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "hormonal" boolean NOT NULL,
+    "regularity" "text" NOT NULL,
+    "last_period_start" "date",
+    "usual_cycle_days" smallint,
+    "painful_periods" boolean DEFAULT false NOT NULL,
+    "heavy_bleeding" boolean DEFAULT false NOT NULL,
+    "intermenstrual" boolean DEFAULT false NOT NULL,
+    "urinary_leaks" "text" DEFAULT 'never'::"text" NOT NULL,
+    "pelvic_heaviness" boolean DEFAULT false NOT NULL,
+    CONSTRAINT "female_intakes_regularity_check" CHECK (("regularity" = ANY (ARRAY['regular'::"text", 'irregular'::"text", 'none'::"text"]))),
+    CONSTRAINT "female_intakes_urinary_leaks_check" CHECK (("urinary_leaks" = ANY (ARRAY['never'::"text", 'sometimes'::"text", 'often'::"text"]))),
+    CONSTRAINT "female_intakes_usual_cycle_days_check" CHECK ((("usual_cycle_days" >= 15) AND ("usual_cycle_days" <= 90)))
+);
+
+
+ALTER TABLE "public"."female_intakes" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."female_intakes" IS 'Bilan d''entrée du suivi de la femme ; une ligne par mise à jour, la plus récente fait foi. Minimum utile, hors HDS (décision 2026-11-13).';
+
+
+
+CREATE OR REPLACE FUNCTION "public"."female_intake_save"("p_athlete" "uuid", "p_intake" "jsonb") RETURNS "public"."female_intakes"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_row public.female_intakes;
+BEGIN
+  IF auth.uid() IS NULL OR auth.uid() <> p_athlete THEN
+    RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.female_tracking WHERE athlete_id = p_athlete AND enabled) THEN
+    RAISE EXCEPTION 'Suivi non activé' USING ERRCODE = '42501';
+  END IF;
+  IF jsonb_typeof(p_intake) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'Bilan illisible' USING ERRCODE = '22023';
+  END IF;
+  INSERT INTO public.female_intakes (
+    athlete_id, hormonal, regularity, last_period_start, usual_cycle_days,
+    painful_periods, heavy_bleeding, intermenstrual, urinary_leaks, pelvic_heaviness
+  ) VALUES (
+    p_athlete,
+    (p_intake->>'hormonal')::boolean,
+    p_intake->>'regularity',
+    NULLIF(p_intake->>'last_period_start', '')::date,
+    NULLIF(p_intake->>'usual_cycle_days', '')::smallint,
+    COALESCE((p_intake->>'painful_periods')::boolean, false),
+    COALESCE((p_intake->>'heavy_bleeding')::boolean, false),
+    COALESCE((p_intake->>'intermenstrual')::boolean, false),
+    COALESCE(p_intake->>'urinary_leaks', 'never'),
+    COALESCE((p_intake->>'pelvic_heaviness')::boolean, false)
+  )
+  RETURNING * INTO v_row;
+  IF v_row.last_period_start IS NOT NULL AND (v_row.last_period_start > CURRENT_DATE OR v_row.last_period_start < CURRENT_DATE - 730) THEN
+    RAISE EXCEPTION 'Date des dernières règles invalide' USING ERRCODE = '22023';
+  END IF;
+  RETURN v_row;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."female_intake_save"("p_athlete" "uuid", "p_intake" "jsonb") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."get_app_update_reads"() RETURNS TABLE("update_id" "text", "user_id" "uuid", "full_name" "text", "seen_at" timestamp with time zone, "total_coaches" bigint)
@@ -5694,6 +5838,26 @@ $$;
 ALTER FUNCTION "public"."set_energy_rpe"("p_assignment" "uuid", "p_rpe" smallint) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."set_female_tracking"("p_athlete" "uuid", "p_enabled" boolean) RETURNS boolean
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_coach_of(p_athlete) THEN
+    RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+  END IF;
+  INSERT INTO public.female_tracking AS t (athlete_id, enabled, changed_by, changed_at)
+  VALUES (p_athlete, COALESCE(p_enabled, false), auth.uid(), now())
+  ON CONFLICT (athlete_id) DO UPDATE
+    SET enabled = EXCLUDED.enabled, changed_by = EXCLUDED.changed_by, changed_at = EXCLUDED.changed_at;
+  RETURN COALESCE(p_enabled, false);
+END;
+$$;
+
+
+ALTER FUNCTION "public"."set_female_tracking"("p_athlete" "uuid", "p_enabled" boolean) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."set_my_birth_date"("p_birth" "date") RETURNS "date"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public', 'pg_temp'
@@ -8562,6 +8726,7 @@ CREATE TABLE IF NOT EXISTS "public"."energy_sessions" (
     "images" "jsonb",
     "fiches" "jsonb",
     "archived_at" timestamp with time zone,
+    "hidden_at" timestamp with time zone,
     CONSTRAINT "energy_sessions_custom_kind_check" CHECK ((("session_kind" <> 'custom'::"text") OR ("custom_kind" IS NOT NULL))),
     CONSTRAINT "energy_sessions_format_check" CHECK ((("format" = ANY (ARRAY['wod'::"text", 'classique'::"text"])) AND (("format" = 'wod'::"text") OR ("session_kind" = 'specifique'::"text")))),
     CONSTRAINT "energy_sessions_kind_check" CHECK (("session_kind" = ANY (ARRAY['vo2'::"text", 'tempo'::"text", 'seuil'::"text", 'footing'::"text", 'fartlek'::"text", 'autre'::"text", 'custom'::"text", 'specifique'::"text"]))),
@@ -8645,6 +8810,39 @@ COMMENT ON COLUMN "public"."exercises"."garmin_category" IS 'Catégorie Garmin (
 
 
 COMMENT ON COLUMN "public"."exercises"."garmin_exercise" IS 'Exercice Garmin (Training API, exerciseName) ; null = envoyé sous le nom Agon seulement.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."female_alert_acks" (
+    "athlete_id" "uuid" NOT NULL,
+    "alert_key" "text" NOT NULL,
+    "ref" "text" NOT NULL,
+    "acked_by" "uuid",
+    "acked_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "female_alert_acks_alert_key_check" CHECK (("alert_key" ~ '^[a-z_]{1,40}$'::"text")),
+    CONSTRAINT "female_alert_acks_ref_check" CHECK ((("char_length"("ref") >= 1) AND ("char_length"("ref") <= 60)))
+);
+
+
+ALTER TABLE "public"."female_alert_acks" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."female_alert_acks" IS 'Alertes « à orienter » marquées « C''est fait » par le coach. Écriture : female_alert_ack.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."female_tracking" (
+    "athlete_id" "uuid" NOT NULL,
+    "enabled" boolean DEFAULT false NOT NULL,
+    "changed_by" "uuid",
+    "changed_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."female_tracking" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."female_tracking" IS 'Suivi de la femme activé par le coach (une ligne par athlète). Écriture : set_female_tracking.';
 
 
 
@@ -10201,6 +10399,11 @@ ALTER TABLE ONLY "public"."competitions"
 
 
 
+ALTER TABLE ONLY "public"."cycle_days"
+    ADD CONSTRAINT "cycle_days_pkey" PRIMARY KEY ("athlete_id", "day");
+
+
+
 ALTER TABLE ONLY "public"."cycles"
     ADD CONSTRAINT "cycles_pkey" PRIMARY KEY ("id");
 
@@ -10273,6 +10476,21 @@ ALTER TABLE ONLY "public"."exercises"
 
 ALTER TABLE ONLY "public"."exercises"
     ADD CONSTRAINT "exercises_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."female_alert_acks"
+    ADD CONSTRAINT "female_alert_acks_pkey" PRIMARY KEY ("athlete_id", "alert_key", "ref");
+
+
+
+ALTER TABLE ONLY "public"."female_intakes"
+    ADD CONSTRAINT "female_intakes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."female_tracking"
+    ADD CONSTRAINT "female_tracking_pkey" PRIMARY KEY ("athlete_id");
 
 
 
@@ -10876,6 +11094,18 @@ CREATE INDEX "exercises_created_by_fk_idx" ON "public"."exercises" USING "btree"
 
 
 CREATE INDEX "exercises_name_idx" ON "public"."exercises" USING "btree" ("name");
+
+
+
+CREATE INDEX "female_alert_acks_acked_by_idx" ON "public"."female_alert_acks" USING "btree" ("acked_by");
+
+
+
+CREATE INDEX "female_intakes_athlete_idx" ON "public"."female_intakes" USING "btree" ("athlete_id", "created_at" DESC);
+
+
+
+CREATE INDEX "female_tracking_changed_by_idx" ON "public"."female_tracking" USING "btree" ("changed_by");
 
 
 
@@ -12084,6 +12314,11 @@ ALTER TABLE ONLY "public"."competitions"
 
 
 
+ALTER TABLE ONLY "public"."cycle_days"
+    ADD CONSTRAINT "cycle_days_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."cycles"
     ADD CONSTRAINT "cycles_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
@@ -12231,6 +12466,31 @@ ALTER TABLE ONLY "public"."exercise_pr_logs"
 
 ALTER TABLE ONLY "public"."exercises"
     ADD CONSTRAINT "exercises_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."female_alert_acks"
+    ADD CONSTRAINT "female_alert_acks_acked_by_fkey" FOREIGN KEY ("acked_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."female_alert_acks"
+    ADD CONSTRAINT "female_alert_acks_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."female_intakes"
+    ADD CONSTRAINT "female_intakes_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."female_tracking"
+    ADD CONSTRAINT "female_tracking_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."female_tracking"
+    ADD CONSTRAINT "female_tracking_changed_by_fkey" FOREIGN KEY ("changed_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
 
 
 
@@ -13195,6 +13455,13 @@ CREATE POLICY "ctf_update" ON "public"."coach_test_fiches" FOR UPDATE TO "authen
 
 
 
+ALTER TABLE "public"."cycle_days" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "cycle_days_select" ON "public"."cycle_days" FOR SELECT TO "authenticated" USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))));
+
+
+
 ALTER TABLE "public"."cycles" ENABLE ROW LEVEL SECURITY;
 
 
@@ -13409,6 +13676,27 @@ CREATE POLICY "exercises_update_certified" ON "public"."exercises" FOR UPDATE US
 
 
 CREATE POLICY "exercises_update_own" ON "public"."exercises" FOR UPDATE USING ((("created_by" = ( SELECT "auth"."uid"() AS "uid")) AND ("is_verified" = false)));
+
+
+
+ALTER TABLE "public"."female_alert_acks" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "female_alert_acks_select" ON "public"."female_alert_acks" FOR SELECT TO "authenticated" USING ((( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")));
+
+
+
+ALTER TABLE "public"."female_intakes" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "female_intakes_select" ON "public"."female_intakes" FOR SELECT TO "authenticated" USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))));
+
+
+
+ALTER TABLE "public"."female_tracking" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "female_tracking_select" ON "public"."female_tracking" FOR SELECT TO "authenticated" USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))));
 
 
 
@@ -17352,6 +17640,17 @@ GRANT ALL ON FUNCTION "public"."cycle_is_mixed"("p_cycle_id" "uuid") TO "service
 
 
 
+GRANT SELECT,REFERENCES,TRIGGER,MAINTAIN ON TABLE "public"."cycle_days" TO "authenticated";
+GRANT ALL ON TABLE "public"."cycle_days" TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."cycle_set_day"("p_athlete" "uuid", "p_day" "date", "p_bleeding" smallint, "p_symptoms" smallint, "p_tags" "text"[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."cycle_set_day"("p_athlete" "uuid", "p_day" "date", "p_bleeding" smallint, "p_symptoms" smallint, "p_tags" "text"[]) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."cycle_set_day"("p_athlete" "uuid", "p_day" "date", "p_bleeding" smallint, "p_symptoms" smallint, "p_tags" "text"[]) TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."database_privs_are"("name", "name", "name"[]) TO "postgres";
 GRANT ALL ON FUNCTION "public"."database_privs_are"("name", "name", "name"[]) TO "anon";
 GRANT ALL ON FUNCTION "public"."database_privs_are"("name", "name", "name"[]) TO "authenticated";
@@ -17735,6 +18034,23 @@ GRANT ALL ON FUNCTION "public"."fdw_privs_are"("name", "name", "name"[], "text")
 GRANT ALL ON FUNCTION "public"."fdw_privs_are"("name", "name", "name"[], "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."fdw_privs_are"("name", "name", "name"[], "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."fdw_privs_are"("name", "name", "name"[], "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."female_alert_ack"("p_athlete" "uuid", "p_key" "text", "p_ref" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."female_alert_ack"("p_athlete" "uuid", "p_key" "text", "p_ref" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."female_alert_ack"("p_athlete" "uuid", "p_key" "text", "p_ref" "text") TO "service_role";
+
+
+
+GRANT SELECT,REFERENCES,TRIGGER,MAINTAIN ON TABLE "public"."female_intakes" TO "authenticated";
+GRANT ALL ON TABLE "public"."female_intakes" TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."female_intake_save"("p_athlete" "uuid", "p_intake" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."female_intake_save"("p_athlete" "uuid", "p_intake" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."female_intake_save"("p_athlete" "uuid", "p_intake" "jsonb") TO "service_role";
 
 
 
@@ -22796,6 +23112,12 @@ GRANT ALL ON FUNCTION "public"."set_eq"("text", "text", "text") TO "service_role
 
 
 
+REVOKE ALL ON FUNCTION "public"."set_female_tracking"("p_athlete" "uuid", "p_enabled" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."set_female_tracking"("p_athlete" "uuid", "p_enabled" boolean) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."set_female_tracking"("p_athlete" "uuid", "p_enabled" boolean) TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."set_has"("text", "text") TO "postgres";
 GRANT ALL ON FUNCTION "public"."set_has"("text", "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."set_has"("text", "text") TO "authenticated";
@@ -24060,6 +24382,16 @@ GRANT ALL ON TABLE "public"."exercise_pr_logs" TO "service_role";
 GRANT ALL ON TABLE "public"."exercises" TO "anon";
 GRANT ALL ON TABLE "public"."exercises" TO "authenticated";
 GRANT ALL ON TABLE "public"."exercises" TO "service_role";
+
+
+
+GRANT SELECT,REFERENCES,TRIGGER,MAINTAIN ON TABLE "public"."female_alert_acks" TO "authenticated";
+GRANT ALL ON TABLE "public"."female_alert_acks" TO "service_role";
+
+
+
+GRANT SELECT,REFERENCES,TRIGGER,MAINTAIN ON TABLE "public"."female_tracking" TO "authenticated";
+GRANT ALL ON TABLE "public"."female_tracking" TO "service_role";
 
 
 

@@ -13,6 +13,9 @@ import { cleanWeightText, parseWeightText, weightToText } from "@/lib/weightInpu
 import { useYesterdayWorkout } from "@/features/athlete/hooks/useYesterdayWorkout";
 import { useWatchSleep } from "@/features/athlete/hooks/useWatchSleep";
 import { WellnessTrendCard } from "@/features/athlete/components/wellness/WellnessTrendCard";
+import { CycleWellnessCard, EMPTY_CYCLE } from "@/features/athlete/components/wellness/CycleWellnessCard";
+import { useCycleDays, useFemaleTracking } from "@/features/shared/hooks/useFemaleHealth";
+import { localIsoDay } from "@shared/domain/dates";
 
 // ── Wellness du matin (planche « Wellness athlète » retenue, 12/11) ─────────
 // Écran 1 « Comment tu te sens » : readiness, nuit, 6 lignes (la 6ᵉ, envie de
@@ -200,7 +203,14 @@ function WellnessFlow({ existing, onSave, sleepTarget, weightLog, onClose, wide 
   // Texte du champ, avec virgule (« 72,4 ») ; converti en nombre à l'enregistrement.
   const [poids, setPoids] = useState(() => weightToText(draft?.poids ?? existing?.poids ?? ""));
   const prevPoids = (() => { if (!weightLog) return null; const d = new Date(); d.setDate(d.getDate() - 1); const k = String(d.getFullYear()) + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0"); return weightLog[k] || null; })();
-  const snapshot = { step, vals, domsLevels: levels, painOn, painLevels: painDraft, sick, coucher, reveil, poids };
+  // Suivi de la femme (activé par le coach) : questions du cycle, facultatives.
+  // null = pas touché (la saisie du jour déjà enregistrée s'affiche, rien n'est renvoyé).
+  const { data: cycleOn } = useFemaleTracking(athleteId);
+  const { data: cycleDays } = useCycleDays(athleteId, { enabled: cycleOn === true });
+  const [cycle, setCycle] = useState(draft?.cycle ?? null);
+  const savedCycle = (() => { const d = cycleDays?.find((x) => x.day === localIsoDay()); return d ? { bleeding: d.bleeding, symptoms: d.symptoms, tags: d.tags } : EMPTY_CYCLE; })();
+  const cycleVal = cycle ?? savedCycle;
+  const snapshot = { step, vals, domsLevels: levels, painOn, painLevels: painDraft, sick, coucher, reveil, poids, cycle };
   const snapJson = JSON.stringify(snapshot);
   const initialSnapRef = useRef(snapJson);
   useEffect(() => {
@@ -247,6 +257,7 @@ function WellnessFlow({ existing, onSave, sleepTarget, weightLog, onClose, wide 
             sleepDur,
             poids: poidsKg, score,
             injComment,
+            ...(cycleOn === true && cycle !== null ? { cycle } : {}),
             sleepInterrupt: existing?.sleepInterrupt ?? null,
             sleepInterruptNote: existing?.sleepInterruptNote ?? null,
   });
@@ -318,6 +329,8 @@ function WellnessFlow({ existing, onSave, sleepTarget, weightLog, onClose, wide 
       <div style={{ flex: 1, fontSize: 14, fontWeight: 500, color: "#FFFFFF" }}>Malade ou fiévreux·se ?</div>
       <YesNo value={sick} onYes={() => setSick(true)} onNo={() => setSick(false)} />
     </div>
+
+    {cycleOn === true && <CycleWellnessCard athleteId={athleteId} value={cycleVal} onChange={setCycle} />}
 
     <div style={{ ...CARD_S, display: "flex", alignItems: "center", gap: 12 }}>
       <div style={{ flex: 1, minWidth: 0 }}>

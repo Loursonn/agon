@@ -194,6 +194,8 @@ export interface EnergySessionRow {
   parent_session_id?: string | null;
   /** Retirée de la banque mais encore programmée chez un athlète */
   archived_at?: string | null;
+  /** Masquée par le coach : hors listes et sélecteurs, visible via « Masquées » */
+  hidden_at?: string | null;
   is_public: boolean;
   is_verified: boolean;
   verified_by?: string | null;

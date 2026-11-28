@@ -8,14 +8,20 @@ import { useEnergySessions } from "@/features/shared/hooks/useEnergySessions";
 import type { EnergySessionRow } from "@/types/energy";
 import { SessionPreviewModal } from "@/features/coach/components/energy/SessionPreviewModal";
 import { DeleteEnergySessionButton } from "@/features/coach/components/energy/DeleteEnergySessionButton";
+import { HiddenToggle, HideEnergySessionButton } from "@/features/coach/components/energy/HideEnergySessionButton";
 import type { SessionsPanelProps } from "./EnergySessionsPanel";
 
 /** Séances spécifiques (type CrossFit / MetCon) de l'athlète, ou de la banque perso du coach. */
 export function SpecificSessionsPanel({ coachId, athleteId, onNew, onImportText, onEdit }: SessionsPanelProps) {
-  const { data: allSessions = [], isLoading } = useEnergySessions();
-  const sessions = athleteId
-    ? allSessions.filter((s) => s.athlete_id === athleteId && s.session_kind === "specifique")
-    : allSessions.filter((s) => s.created_by === coachId && !s.athlete_id && s.session_kind === "specifique");
+  const [showHidden, setShowHidden] = useState(false);
+  const { data: visibleSessions = [], isLoading: loadingVisible } = useEnergySessions();
+  const { data: hiddenSessions = [], isLoading: loadingHidden } = useEnergySessions({ hidden: true });
+  const isLoading = showHidden ? loadingHidden : loadingVisible;
+  const mine = (list: EnergySessionRow[]) => athleteId
+    ? list.filter((s) => s.athlete_id === athleteId && s.session_kind === "specifique")
+    : list.filter((s) => s.created_by === coachId && !s.athlete_id && s.session_kind === "specifique");
+  const hiddenCount = mine(hiddenSessions).length;
+  const sessions = mine(showHidden ? hiddenSessions : visibleSessions);
   const [search, setSearch] = useState("");
   const [previewSession, setPreviewSession] = useState<EnergySessionRow | null>(null);
 
@@ -64,6 +70,12 @@ export function SpecificSessionsPanel({ coachId, athleteId, onNew, onImportText,
         <span>Séances spécifiques type CrossFit / MetCon : combine intervalles énergétiques et exercices dans un même builder.</span>
       </div>
 
+      {(hiddenCount > 0 || showHidden) && (
+        <div className="mb-agon-md flex">
+          <HiddenToggle active={showHidden} count={hiddenCount} onChange={(v) => { setShowHidden(v); setSearch(""); }} />
+        </div>
+      )}
+
       {sessions.length > 4 && (
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher…" className="mb-agon-md" />
       )}
@@ -100,6 +112,7 @@ export function SpecificSessionsPanel({ coachId, athleteId, onNew, onImportText,
                     {s.total_duration_s != null && <span className="text-agon-xs text-agon-tx3">{Math.round(s.total_duration_s / 60)} min</span>}
                   </div>
                 </div>
+                <HideEnergySessionButton sessionId={s.id} sessionName={s.name} hidden={showHidden} />
                 <DeleteEnergySessionButton sessionId={s.id} sessionName={s.name} />
                 <ChevronRight size={14} className="shrink-0 text-agon-tx3" />
               </div>

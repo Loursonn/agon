@@ -38,6 +38,63 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-28-suivi-femme",
+    date: "2026-11-28",
+    kind: "feature",
+    title: "Suivi de la femme : cycle et bilan d'entrée",
+    summary:
+      "Activez-le pour une athlète : son wellness du matin ajoute deux questions sur le cycle, et vous voyez quand une séance allégée peut l'aider et quand l'orienter.",
+    sections: [
+      {
+        title: "Où l'activer",
+        points: [
+          "Profil de l'athlète → Général → « Suivi de la femme ». Désactivé par défaut, à activer athlète par athlète.",
+          "Elle reçoit sur son accueil un bilan d'entrée de 2 minutes (contraception hormonale oui ou non, régularité, quelques signes à surveiller), à revoir tous les 3 mois.",
+        ],
+      },
+      {
+        title: "Ce que vous voyez",
+        points: [
+          "Sous le feu du matin, un « Point d'attention » quand ses symptômes du cycle sont inhabituels pour elle. La couleur du feu et le score ne changent pas.",
+          "Retours → Wellness : les règles et les symptômes des 90 derniers jours, la longueur de ses cycles.",
+          "Des alertes « à orienter » (pas de règles depuis 3 mois, cycles très courts ou très longs, fuites urinaires…) avec « C'est fait » une fois la discussion eue.",
+        ],
+      },
+      {
+        title: "Bon à savoir",
+        points: [
+          "Aucune phase du cycle ni programme par phase : on adapte la séance du jour à ce qu'elle ressent.",
+          "Visible par elle, vous et son co-coach. Ni le staff ni l'IA n'y ont accès.",
+          "Tous vos athlètes valideront une fois le texte d'accord mis à jour.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-28-masquer-seances",
+    date: "2026-11-28",
+    kind: "feature",
+    title: "Masquer des séances de vos bibliothèques",
+    summary:
+      "Une séance dont vous ne vous servez plus peut être masquée : elle sort de vos listes et des choix de séances, sans être supprimée.",
+    sections: [
+      {
+        title: "Où le trouver",
+        points: [
+          "Bibliothèque → Musculaire, Énergétique ou Spécifique : « Masquer » à côté de « Supprimer » sur chaque séance.",
+          "Aussi dans « Depuis la banque » de la programmation muscu et dans les séances énergie / spécifiques d'un athlète.",
+          "Le filtre « Masquées » les retrouve ; « Réafficher » les remet dans la liste.",
+        ],
+      },
+      {
+        title: "Ce qui ne change pas",
+        points: [
+          "Les séances déjà programmées ou faites par vos athlètes restent dans leur calendrier, avec leurs retours.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-25-partage-photos-iphone",
     date: "2026-11-25",
     kind: "fix",

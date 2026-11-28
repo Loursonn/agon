@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect } from "react"
 import { C } from "@/lib/theme";
-import { Plus, Pencil, X } from "lucide-react"
+import { Plus, Pencil, X, EyeOff, Eye } from "lucide-react"
 import { useAuth } from "@/hooks/useAuth"
 import type { ProgSession } from "./types"
 import { SessionForm } from "./SessionForm"
 import { SessionBlocEditor } from "./SessionBlocEditor"
+import { isBankSessionHidden, setBankSessionHidden } from "./bankUtils"
+import { HiddenToggle } from "../energy/HideEnergySessionButton"
 import { useSessionBank, useUpdateSessionBank } from "./hooks/useSessionBank"
 import { CardSkeleton } from "@/features/shared/components/skeletons"
 import { toast } from "sonner"
@@ -35,6 +37,7 @@ export function SessionBankView() {
   const [editingMetaId, setEditingMetaId] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [showHidden, setShowHidden] = useState(false)
   const [showTextImport, setShowTextImport] = useState(false)
   const [importReport, setImportReport] = useState<{ sessionId: string; issues: ImportIssue[] } | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout>>()
@@ -98,6 +101,22 @@ export function SessionBankView() {
     if (openId === id) setOpenId(null)
     setConfirmDeleteId(null)
   }
+
+  /** Masque / réaffiche ; les séances déjà programmées chez les athlètes sont des copies, intactes. */
+  function toggleHidden(id: string, hidden: boolean) {
+    clearTimeout(saveTimer.current)
+    hasPendingSave.current = false
+    const next = setBankSessionHidden(sessions, id, hidden)
+    setSessions(next)
+    updateMutation.mutate(next)
+    if (openId === id) setOpenId(null)
+    toast.success(hidden
+      ? "Séance masquée — les séances déjà programmées restent chez les athlètes"
+      : "Séance réaffichée")
+  }
+
+  const hiddenCount = sessions.filter(isBankSessionHidden).length
+  const listed = sessions.filter(s => isBankSessionHidden(s) === showHidden)
 
   if (isLoading) {
     return (
@@ -168,7 +187,17 @@ export function SessionBankView() {
 
       {isAdding && <SessionForm onSubmit={addSession} onCancel={() => setIsAdding(false)} />}
 
-      {!isAdding && sessions.length === 0 && (
+      {(hiddenCount > 0 || showHidden) && (
+        <div style={{ display: "flex", marginBottom: 10 }}>
+          <HiddenToggle active={showHidden} count={hiddenCount} onChange={v => { setShowHidden(v); setOpenId(null) }} />
+        </div>
+      )}
+
+      {showHidden && listed.length === 0 && (
+        <div style={{ textAlign: "center", padding: "30px 20px", fontSize: 12, color: C.tx3 }}>Aucune séance masquée</div>
+      )}
+
+      {!isAdding && !showHidden && listed.length === 0 && (
         <div style={{ textAlign: "center", padding: "50px 20px" }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: C.tx, marginBottom: 4 }}>Aucune séance enregistrée</div>
           <div style={{ fontSize: 12, color: C.tx3 }}>
@@ -178,7 +207,7 @@ export function SessionBankView() {
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {sessions.map(session => {
+        {listed.map(session => {
           if (editingMetaId === session.id) {
             return (
               <SessionForm
@@ -208,6 +237,14 @@ export function SessionBankView() {
                 </button>
                 <button onClick={() => { setEditingMetaId(session.id); setIsAdding(false) }} title="Modifier" style={iconBtn}>
                   <Pencil size={11} />
+                </button>
+                <button
+                  onClick={() => toggleHidden(session.id, !showHidden)}
+                  title={showHidden ? "Réafficher" : "Masquer"}
+                  aria-label={`${showHidden ? "Réafficher" : "Masquer"} ${session.name || "la séance"}`}
+                  style={iconBtn}
+                >
+                  {showHidden ? <Eye size={11} /> : <EyeOff size={11} />}
                 </button>
                 {confirmDeleteId === session.id ? (
                   <>

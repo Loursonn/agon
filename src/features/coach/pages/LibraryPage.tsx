@@ -67,12 +67,13 @@ function pill(on: boolean) {
 
 // ── Energy sub-tab constants ──────────────────────────────────────────────────
 
-type FilterTab = "all" | "mine" | "verified";
+type FilterTab = "all" | "mine" | "verified" | "hidden";
 
 const FILTER_TABS: { value: FilterTab; label: string }[] = [
   { value: "all",      label: "Toutes" },
   { value: "mine",     label: "Mes séances" },
   { value: "verified", label: "Vérifiées" },
+  { value: "hidden",   label: "Masquées" },
 ];
 
 const KIND_OPTIONS: { value: string; label: string }[] = [
@@ -113,7 +114,12 @@ function EnergyTab() {
   const [kindFilter, setKind]     = useState("all");
   const [search, setSearch]       = useState("");
 
-  const { data: sessions = [], isLoading } = useEnergySessions();
+  const { data: visibleSessions = [], isLoading: loadingVisible } = useEnergySessions();
+  // Masquées : seulement les siennes (seul l'auteur masque / réaffiche)
+  const { data: hiddenSessions = [], isLoading: loadingHidden } = useEnergySessions({ hidden: true });
+  const showHidden = filterTab === "hidden";
+  const sessions = showHidden ? hiddenSessions.filter((s) => s.created_by === profile?.id) : visibleSessions;
+  const isLoading = showHidden ? loadingHidden : loadingVisible;
   const canVerify = !!(profile?.is_certified_coach || profile?.is_admin);
 
   const filtered = useMemo(() => {
@@ -216,6 +222,7 @@ function EnergyTab() {
                 canEdit={isAuthor || isAdmin}
                 canVerify={canVerify}
                 canDelete={isAuthor || isAdmin}
+                canHide={isAuthor}
               />
             );
           })

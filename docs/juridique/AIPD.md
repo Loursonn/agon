@@ -106,6 +106,14 @@ Storage, Edge Functions Deno, Vault) ; Vercel ne sert que le code du site. Donn�
 | Mesures prévues | C2 (IA réservée aux 18 ans), CGU : engagements du coach et du staff (fait le 13/11). |
 | Gravité | Importante. Vraisemblance : limitée. |
 
+### R5. Suivi de la femme (cycle, périnée), depuis le 2026-11-28
+
+| | |
+|---|---|
+| Impacts | Divulgation des règles, de la contraception hormonale (oui / non), de fuites urinaires : intimité, gêne, discrimination (sélection) ; mauvaise lecture du cycle par le coach. |
+| Mesures existantes | Désactivé par défaut, activé par le coach athlète par athlète ; saisie facultative ; minimum utile (ni type de contraception, ni grossesse, ni diagnostic) ; lecture par l'athlète et ses coachs seulement, **jamais le staff ni l'IA** (aucune vue `ai_*`, aucun module `coachApi`) ; écritures par RPC réservées à l'athlète ; aucune phase du cycle calculée ni programme par phase ; alertes « à orienter » formulées vers un médecin, une gynécologue, une sage-femme ou une kiné du périnée ; export et suppression en cascade. |
+| Gravité | Importante. Vraisemblance : limitée. |
+
 ## 5. Risque résiduel et validation
 
 Après les actions **C1** (sortir du champ HDS ou héberger chez un HDS) et **C2** (IA 18 ans),

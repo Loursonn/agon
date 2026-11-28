@@ -55,8 +55,28 @@ export function prepareBloc(bloc: Bloc, mode: BankWeekMode = 'all'): Bloc {
   }
 }
 
+/** Séance de la banque masquée par le coach. */
+export function isBankSessionHidden(session: Pick<ProgSession, 'hidden_at'>): boolean {
+  return !!session.hidden_at
+}
+
+/**
+ * Masque (ou réaffiche) une séance de la banque. Les copies déjà ajoutées
+ * à la programmation des athlètes sont indépendantes : rien d'autre ne change.
+ */
+export function setBankSessionHidden(sessions: ProgSession[], id: string, hidden: boolean, now = new Date()): ProgSession[] {
+  return sessions.map(s => {
+    if (s.id !== id) return s
+    if (hidden) return { ...s, hidden_at: now.toISOString() }
+    const { hidden_at: _h, ...rest } = s
+    return rest
+  })
+}
+
 /** Deep copy with fresh ids, ready to be stored in (or inserted from) a bank. */
-export function prepareSession(session: ProgSession, mode: BankWeekMode = 'all'): ProgSession {
+export function prepareSession(input: ProgSession, mode: BankWeekMode = 'all'): ProgSession {
+  // Le masquage est propre à la banque : jamais recopié
+  const { hidden_at: _hidden, ...session } = input
   const blocs = session.blocs.map((b, i) => ({ ...prepareBloc(b, mode), sort_order: i }))
   if (mode !== 'all') {
     return {

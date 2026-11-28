@@ -62,6 +62,8 @@ const job = (table: string, column: string, select?: string): ExportJob => ({ ta
 const OPTIONAL_TABLES = new Set([
   "wellness_entries", "body_weight_logs", "body_weight_milestones", "body_weight_goals", "weekly_reviews",
   "workout_rpe", "planning_blocks", "seasons", "test_results",
+  // Suivi de la femme (20261128170000), absent tant que la migration n'est pas en prod.
+  "female_tracking", "cycle_days", "female_intakes",
 ]);
 
 export const EXPORT_JOBS: readonly ExportJob[] = [
@@ -73,6 +75,11 @@ export const EXPORT_JOBS: readonly ExportJob[] = [
   job("body_weight_logs", "athlete_id"),
   job("body_weight_milestones", "athlete_id"),
   job("body_weight_goals", "athlete_id"),
+  // Suivi de la femme : réglage, questions du cycle, bilan d'entrée. Les « C'est
+  // fait » du coach (female_alert_acks) sont une note de travail qu'elle ne lit pas.
+  job("female_tracking", "athlete_id"),
+  job("cycle_days", "athlete_id"),
+  job("female_intakes", "athlete_id"),
   job("athlete_co_coaches", "athlete_id"),
   job("athlete_life_events", "athlete_id"),
   job("athlete_profile_items", "athlete_id"),
