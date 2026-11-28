@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import SessionPreview from "./SessionPreview";
 import type { EnergySessionRow, EnergyGroup, SessionKind } from "@/types/energy";
-import { useVerifyEnergySession, useCreateEnergySession } from "@/features/shared/hooks/useEnergySessions";
+import { useVerifyEnergySession, useCreateEnergySession, useHideEnergySession } from "@/features/shared/hooks/useEnergySessions";
 import { useAssignEnergySession } from "@/features/shared/hooks/useEnergyAssignments";
 import { useAuth } from "@/hooks/useAuth";
 import { formatSLong } from "@/lib/energy/formatTarget";
@@ -59,7 +59,14 @@ const KIND_LABEL: Record<SessionKind | string, string> = {
 
 // ── Dot menu ──────────────────────────────────────────────────────────────────
 
-function DotMenu({ onDuplicate, onDelete, onAssign }: { onDuplicate: () => void; onDelete: () => void; onAssign?: () => void }) {
+function DotMenu({ onDuplicate, onDelete, onAssign, onHide, hidden }: {
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onAssign?: () => void;
+  /** Masquer (ou réafficher si `hidden`) ; absent = pas l'auteur. */
+  onHide?: () => void;
+  hidden?: boolean;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -76,6 +83,7 @@ function DotMenu({ onDuplicate, onDelete, onAssign }: { onDuplicate: () => void;
           {[
             ...(onAssign ? [{ label: "Programmer", action: onAssign, tone: "text-agon-succes" }] : []),
             { label: "Dupliquer", action: onDuplicate, tone: "text-agon-tx" },
+            ...(onHide ? [{ label: hidden ? "Réafficher" : "Masquer", action: onHide, tone: "text-agon-tx" }] : []),
             { label: "Supprimer", action: onDelete, tone: "text-agon-erreur" },
           ].map(({ label, action, tone }) => (
             <button
@@ -99,14 +107,18 @@ interface Props {
   canEdit: boolean;
   canVerify: boolean;
   canDelete: boolean;
+  /** Auteur de la séance : peut la masquer de la bibliothèque. */
+  canHide?: boolean;
 }
 
-export default function EnergySessionCard({ session, canEdit, canVerify, canDelete }: Props) {
+export default function EnergySessionCard({ session, canEdit, canVerify, canDelete, canHide }: Props) {
   const navigate = useNavigate();
   const { athletes } = useAuth();
   const verifyMutation  = useVerifyEnergySession();
   const createMutation  = useCreateEnergySession();
   const assignMutation  = useAssignEnergySession();
+  const hideMutation    = useHideEnergySession();
+  const hidden = !!session.hidden_at;
   const [showAssign, setShowAssign] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [assignAthleteId, setAssignAthleteId] = useState("");
@@ -198,6 +210,8 @@ export default function EnergySessionCard({ session, canEdit, canVerify, canDele
                 onAssign={() => setShowAssign(true)}
                 onDuplicate={handleDuplicate}
                 onDelete={() => setShowConfirmDelete(true)}
+                onHide={canHide ? () => hideMutation.mutate({ id: session.id, hidden: !hidden }) : undefined}
+                hidden={hidden}
               />
             )}
           </div>

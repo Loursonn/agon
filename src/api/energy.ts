@@ -96,6 +96,8 @@ export interface EnergySessionFilters {
   search?: string;
   /** Exclut les copies propres à un athlète (banques). */
   bank_only?: boolean;
+  /** `true` : seulement les séances masquées (filtre « Masquées ») ; sinon elles sont exclues. */
+  hidden?: boolean;
 }
 
 const sorted = (ids: readonly string[]) => [...ids].sort();
@@ -281,6 +283,7 @@ export function energyStepsTotals(steps: EnergyStep[]) {
 
 export async function listEnergySessions(filters?: EnergySessionFilters): Promise<EnergySessionRow[]> {
   let q = db().from("energy_sessions").select("*").is("archived_at", null);
+  q = filters?.hidden ? q.not("hidden_at", "is", null) : q.is("hidden_at", null);
   if (filters?.session_kind) q = q.eq("session_kind", filters.session_kind);
   if (filters?.is_verified !== undefined) q = q.eq("is_verified", filters.is_verified);
   if (filters?.created_by) q = q.eq("created_by", filters.created_by);
@@ -343,6 +346,18 @@ export function setEnergySessionVerified(id: string, verify: boolean): Promise<E
     is_verified: verify,
     verified_at: verify ? new Date().toISOString() : null,
   }, "Vérification de la séance impossible");
+}
+
+/**
+ * Masque une séance de la bibliothèque (listes et sélecteurs) ou la réaffiche.
+ * Les séances déjà programmées chez les athlètes ne changent pas.
+ */
+export function setEnergySessionHidden(id: string, hidden: boolean): Promise<EnergySessionRow> {
+  return patchEnergySession(
+    id,
+    { hidden_at: hidden ? new Date().toISOString() : null },
+    hidden ? "Masquage de la séance impossible" : "Réaffichage de la séance impossible",
+  );
 }
 
 export type DeleteEnergySessionResult = "deleted" | "archived" | "not_found";

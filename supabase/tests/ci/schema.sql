@@ -8562,6 +8562,7 @@ CREATE TABLE IF NOT EXISTS "public"."energy_sessions" (
     "images" "jsonb",
     "fiches" "jsonb",
     "archived_at" timestamp with time zone,
+    "hidden_at" timestamp with time zone,
     CONSTRAINT "energy_sessions_custom_kind_check" CHECK ((("session_kind" <> 'custom'::"text") OR ("custom_kind" IS NOT NULL))),
     CONSTRAINT "energy_sessions_format_check" CHECK ((("format" = ANY (ARRAY['wod'::"text", 'classique'::"text"])) AND (("format" = 'wod'::"text") OR ("session_kind" = 'specifique'::"text")))),
     CONSTRAINT "energy_sessions_kind_check" CHECK (("session_kind" = ANY (ARRAY['vo2'::"text", 'tempo'::"text", 'seuil'::"text", 'footing'::"text", 'fartlek'::"text", 'autre'::"text", 'custom'::"text", 'specifique'::"text"]))),

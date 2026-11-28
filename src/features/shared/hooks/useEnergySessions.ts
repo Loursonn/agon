@@ -14,6 +14,7 @@ import {
   getEnergySession,
   invalidateEnergy,
   listEnergySessions,
+  setEnergySessionHidden,
   setEnergySessionPublished,
   setEnergySessionVerified,
   updateEnergySession,
@@ -175,6 +176,37 @@ export function useDeleteEnergySession() {
       toast.success(result === "archived"
         ? "Séance retirée de la banque — les séances déjà programmées restent dans le calendrier"
         : "Séance supprimée");
+    },
+  });
+}
+
+/**
+ * Masque une séance de la bibliothèque (listes et sélecteurs) ou la réaffiche.
+ * Elle quitte la liste affichée tout de suite ; les séances déjà programmées
+ * chez les athlètes ne changent pas.
+ */
+export function useHideEnergySession() {
+  const qc = useQueryClient();
+  const owner = useOwnerId();
+
+  return useMutation({
+    mutationFn: ({ id, hidden }: { id: string; hidden: boolean }) => setEnergySessionHidden(id, hidden),
+    onMutate: async ({ id }) => {
+      const lists = { queryKey: energyKeys.libraryAll(owner) };
+      await qc.cancelQueries(lists);
+      const snapshot: Snapshot = qc.getQueriesData<EnergySessionRow[]>(lists);
+      qc.setQueriesData<EnergySessionRow[]>(lists, (old) => old?.filter((s) => s.id !== id));
+      return { snapshot };
+    },
+    onError: (_err, { hidden }, ctx) => {
+      rollback(qc, ctx?.snapshot);
+      toast.error(hidden ? "Erreur : la séance n'a pas été masquée" : "Erreur : la séance n'a pas été réaffichée");
+    },
+    onSuccess: (_data, { hidden }) => {
+      void invalidateLibrary(qc);
+      toast.success(hidden
+        ? "Séance masquée — les séances déjà programmées restent chez les athlètes"
+        : "Séance réaffichée");
     },
   });
 }

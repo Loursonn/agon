@@ -94,6 +94,8 @@ export interface ProgSession {
   /** Fiches rattachées à la séance (variante possible par semaine) */
   fiches?: FicheAttachment[]
   blocs: Bloc[]
+  /** Banque seulement : masquée par le coach (hors listes, visible via « Masquées ») */
+  hidden_at?: string
 }
 
 export function defaultExerciceParams(nb_series = 4): ExerciceParams {

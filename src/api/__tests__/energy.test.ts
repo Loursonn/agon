@@ -6,7 +6,7 @@ import {
   assignEnergySession, completeEnergyAssignment, createEnergySession, deleteEnergyAssignment,
   deleteEnergySession, energyKeys, getEnergyAssignment, getEnergySession, invalidateEnergy,
   isEnergyNotFound, listEnergyAssignments, listEnergySessions, moveEnergyAssignment,
-  reopenEnergyAssignment, setEnergyRpe, setEnergySessionVerified, updateEnergyAssignment,
+  reopenEnergyAssignment, setEnergyRpe, setEnergySessionHidden, setEnergySessionVerified, updateEnergyAssignment,
   updateEnergySession,
 } from "@/api/energy";
 import type { CreateEnergySessionInput, EnergyStep } from "@/types/energy";
@@ -185,6 +185,26 @@ describe("bibliothèque", () => {
     expect((await listEnergySessions({ search: "vma", bank_only: true })).map((s) => s.id)).toEqual(["1"]);
     expect((await listEnergySessions({ session_kind: "seuil" })).map((s) => s.id)).toEqual(["2"]);
     expect(await getEnergySession("absent")).toBeNull();
+  });
+
+  it("masquer : hors liste par défaut, seule dans le filtre « Masquées », réaffichable", async () => {
+    const { db, tables } = fakeDb({
+      energy_sessions: [
+        { id: "1", name: "VMA", session_kind: "vo2", created_by: "c", athlete_id: null, created_at: "2026-11-01" },
+        { id: "2", name: "Seuil", session_kind: "seuil", created_by: "c", athlete_id: null, created_at: "2026-11-02" },
+        { id: "3", name: "Supprimée", session_kind: "vo2", created_by: "c", athlete_id: null, archived_at: "2026-11-03", hidden_at: "2026-11-03", created_at: "2026-11-03" },
+      ],
+    });
+    setDbForTests(db);
+    await setEnergySessionHidden("1", true);
+    expect(tables.energy_sessions[0].hidden_at).toEqual(expect.any(String));
+    expect((await listEnergySessions()).map((s) => s.id)).toEqual(["2"]);
+    // Une séance supprimée (archivée) n'apparaît pas non plus dans « Masquées »
+    expect((await listEnergySessions({ hidden: true })).map((s) => s.id)).toEqual(["1"]);
+    await setEnergySessionHidden("1", false);
+    expect(tables.energy_sessions[0].hidden_at).toBeNull();
+    expect((await listEnergySessions()).map((s) => s.id)).toEqual(["2", "1"]);
+    await expect(setEnergySessionHidden("absent", true)).rejects.toThrow(/Masquage de la séance impossible/);
   });
 
   it("vérifier une séance disparue lève ; supprimer renvoie le verdict de la RPC", async () => {

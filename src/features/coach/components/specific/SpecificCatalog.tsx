@@ -16,12 +16,13 @@ import type { EnergySessionRow } from "@/types/energy";
 /** Couleur par défaut d'un sport sans couleur (donnée : reste en style). */
 const SPORT_FALLBACK = C.o;
 
-type FilterTab = "all" | "mine" | "verified";
+type FilterTab = "all" | "mine" | "verified" | "hidden";
 
 const FILTER_TABS: { value: FilterTab; label: string }[] = [
   { value: "all",      label: "Toutes" },
   { value: "mine",     label: "Mes séances" },
   { value: "verified", label: "Vérifiées" },
+  { value: "hidden",   label: "Masquées" },
 ];
 
 /** Puce de qualité active, par teinte (classes écrites en entier pour Tailwind). */
@@ -64,7 +65,15 @@ export default function SpecificCatalog() {
   const [selectedSport, setSelectedSport]     = useState<string | "all">("all");
   const [selectedQuality, setSelectedQuality] = useState<string | "all">("all");
 
-  const { data: sessions = [], isLoading }  = useEnergySessions();
+  const { data: visibleSessions = [], isLoading: loadingVisible } = useEnergySessions();
+  // Masquées : seulement les siennes (seul l'auteur masque / réaffiche)
+  const { data: hiddenSessions = [], isLoading: loadingHidden } = useEnergySessions({ hidden: true });
+  const showHidden = filterTab === "hidden";
+  const sessions = useMemo(
+    () => (showHidden ? hiddenSessions.filter((s) => s.created_by === profile?.id) : visibleSessions),
+    [showHidden, hiddenSessions, visibleSessions, profile?.id],
+  );
+  const isLoading = showHidden ? loadingHidden : loadingVisible;
   const { data: sports = [] }    = useSpecificSports();
   const { data: qualities = [] } = usePhysicalQualities();
 
@@ -303,6 +312,7 @@ export default function SpecificCatalog() {
                         canEdit={isAuthor || isAdmin}
                         canVerify={canVerify}
                         canDelete={isAuthor || isAdmin}
+                        canHide={isAuthor}
                       />
                     );
                   })}

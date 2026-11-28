@@ -38,6 +38,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-28-masquer-seances",
+    date: "2026-11-28",
+    kind: "feature",
+    title: "Masquer des séances de vos bibliothèques",
+    summary:
+      "Une séance dont vous ne vous servez plus peut être masquée : elle sort de vos listes et des choix de séances, sans être supprimée.",
+    sections: [
+      {
+        title: "Où le trouver",
+        points: [
+          "Bibliothèque → Musculaire, Énergétique ou Spécifique : « Masquer » à côté de « Supprimer » sur chaque séance.",
+          "Aussi dans « Depuis la banque » de la programmation muscu et dans les séances énergie / spécifiques d'un athlète.",
+          "Le filtre « Masquées » les retrouve ; « Réafficher » les remet dans la liste.",
+        ],
+      },
+      {
+        title: "Ce qui ne change pas",
+        points: [
+          "Les séances déjà programmées ou faites par vos athlètes restent dans leur calendrier, avec leurs retours.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-25-partage-photos-iphone",
     date: "2026-11-25",
     kind: "fix",

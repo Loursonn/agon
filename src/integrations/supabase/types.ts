@@ -1958,6 +1958,7 @@ export type Database = {
           custom_kind: string | null
           fiches: Json | null
           format: string
+          hidden_at: string | null
           id: string
           images: Json | null
           intervals: Json
@@ -1987,6 +1988,7 @@ export type Database = {
           custom_kind?: string | null
           fiches?: Json | null
           format?: string
+          hidden_at?: string | null
           id?: string
           images?: Json | null
           intervals?: Json
@@ -2016,6 +2018,7 @@ export type Database = {
           custom_kind?: string | null
           fiches?: Json | null
           format?: string
+          hidden_at?: string | null
           id?: string
           images?: Json | null
           intervals?: Json

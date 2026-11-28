@@ -10,7 +10,7 @@ import SessionPreview from "../energy/SessionPreview";
 import type { EnergySessionRow, EnergyGroup } from "@/types/energy";
 import type { SpecificSport, PhysicalQuality } from "@/types/specific";
 import { isWodBlock } from "@/types/specific";
-import { useCreateEnergySession, useVerifyEnergySession } from "@/features/shared/hooks/useEnergySessions";
+import { useCreateEnergySession, useHideEnergySession, useVerifyEnergySession } from "@/features/shared/hooks/useEnergySessions";
 import { DeleteEnergySessionDialog } from "../energy/DeleteEnergySessionButton";
 import { useAssignEnergySession } from "@/features/shared/hooks/useEnergyAssignments";
 import { useAuth } from "@/hooks/useAuth";
@@ -45,14 +45,18 @@ interface Props {
   canEdit: boolean;
   canVerify: boolean;
   canDelete: boolean;
+  /** Auteur de la séance : peut la masquer de la bibliothèque. */
+  canHide?: boolean;
 }
 
-export default function SpecificSessionCard({ session, sport, quality, canEdit, canVerify, canDelete }: Props) {
+export default function SpecificSessionCard({ session, sport, quality, canEdit, canVerify, canDelete, canHide }: Props) {
   const navigate = useNavigate();
   const { athletes, profile } = useAuth();
   const createMutation = useCreateEnergySession();
   const verifyMutation = useVerifyEnergySession();
   const assignMutation = useAssignEnergySession();
+  const hideMutation = useHideEnergySession();
+  const hidden = !!session.hidden_at;
 
   const [showAssign, setShowAssign] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
@@ -227,6 +231,7 @@ export default function SpecificSessionCard({ session, sport, quality, canEdit, 
             {actionBtn("Attribuer", "succes", () => setShowAssign(true))}
             {canEdit && actionBtn("Modifier", "accent", handleEdit)}
             {actionBtn("Dupliquer", "tx2", handleDuplicate)}
+            {canHide && actionBtn(hidden ? "Réafficher" : "Masquer", "tx2", () => hideMutation.mutate({ id: session.id, hidden: !hidden }))}
             {canDelete && actionBtn("Supprimer", "erreur", () => setShowConfirmDelete(true))}
           </div>
         </div>
