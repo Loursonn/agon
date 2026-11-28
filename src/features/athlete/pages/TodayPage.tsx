@@ -28,6 +28,8 @@ import { TodayThemeCard } from "@/features/athlete/components/today/TodayThemeCa
 import { TodayTips } from "@/features/athlete/components/today/TodayTips";
 import { TodayWeekStrip, type WeekStripDay } from "@/features/athlete/components/today/TodayWeekStrip";
 import { TodayWellnessCard } from "@/features/athlete/components/today/TodayWellnessCard";
+import { CycleIntakePrompt } from "@/features/athlete/components/today/CycleIntakePrompt";
+import { useCycleAttention } from "@/features/shared/hooks/useFemaleHealth";
 import { TodayWorkoutFiches } from "@/features/athlete/components/fiches/TodayWorkoutFiches";
 import { TypePill } from "@/features/athlete/components/today/TypePill";
 import { type UnifiedCalendarEvent, useUnifiedCalendar } from "@/features/shared/hooks/useUnifiedCalendar";
@@ -100,6 +102,7 @@ export default function TodayPage() {
   const wellness        = useTodayWellness();
   const readiness       = useReadinessScore(wellness);
   const { data: light } = useWellnessLight(athleteId);
+  const cycleAttention = useCycleAttention(athleteId);
   const { data: nextComp } = useUpcomingCompetition(athleteId);
   const { data: allCompetitions = [] } = useCompetitions(athleteId);
   const weekDays = useWeekProgram(null);
@@ -332,8 +335,10 @@ export default function TodayPage() {
               advice={readiness ? getReco(readiness.score).desc : null}
               wellness={wellness}
               light={light}
+              cycleAttention={cycleAttention}
               onLog={() => { setShowWellness(true); haptic(); }}
             />
+            <CycleIntakePrompt athleteId={athleteId} />
           </TodaySection>
         )}
 

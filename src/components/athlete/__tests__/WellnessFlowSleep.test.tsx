@@ -7,6 +7,7 @@ window.scrollTo = () => {};
 vi.mock("@/features/athlete/hooks/useWatchSleep", () => ({ useWatchSleep: () => ({ data: sleep }) }));
 vi.mock("@/features/athlete/hooks/useYesterdayWorkout", () => ({ useYesterdayWorkout: () => ({ data: null }) }));
 vi.mock("@/features/athlete/components/wellness/WellnessTrendCard", () => ({ WellnessTrendCard: () => null }));
+vi.mock("@/features/shared/hooks/useFemaleHealth", () => ({ useFemaleTracking: () => ({ data: false }), useCycleDays: () => ({ data: [] }) }));
 vi.mock("@/features/shared/context/AthleteContext", () => ({ useOptionalAthleteContext: () => ({ athleteId: "lea" }) }));
 
 const { WellnessFlow } = await import("../WellnessFlow");

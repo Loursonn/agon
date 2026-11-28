@@ -1267,42 +1267,6 @@ export type Database = {
           },
         ]
       }
-      coach_test_fiches: {
-        Row: {
-          coach_id: string
-          doc_id: string
-          test_key: string
-          updated_at: string
-        }
-        Insert: {
-          coach_id: string
-          doc_id: string
-          test_key: string
-          updated_at?: string
-        }
-        Update: {
-          coach_id?: string
-          doc_id?: string
-          test_key?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "coach_test_fiches_coach_id_fkey"
-            columns: ["coach_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "coach_test_fiches_doc_id_fkey"
-            columns: ["doc_id"]
-            isOneToOne: false
-            referencedRelation: "docs"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       coach_invitations: {
         Row: {
           created_at: string
@@ -1350,6 +1314,42 @@ export type Database = {
             columns: ["used_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coach_test_fiches: {
+        Row: {
+          coach_id: string
+          doc_id: string
+          test_key: string
+          updated_at: string
+        }
+        Insert: {
+          coach_id: string
+          doc_id: string
+          test_key: string
+          updated_at?: string
+        }
+        Update: {
+          coach_id?: string
+          doc_id?: string
+          test_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coach_test_fiches_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "coach_test_fiches_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "docs"
             referencedColumns: ["id"]
           },
         ]
@@ -1455,6 +1455,44 @@ export type Database = {
             columns: ["season_id"]
             isOneToOne: false
             referencedRelation: "seasons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cycle_days: {
+        Row: {
+          athlete_id: string
+          bleeding: number | null
+          created_at: string
+          day: string
+          symptoms: number | null
+          tags: string[]
+          updated_at: string
+        }
+        Insert: {
+          athlete_id: string
+          bleeding?: number | null
+          created_at?: string
+          day: string
+          symptoms?: number | null
+          tags?: string[]
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          bleeding?: number | null
+          created_at?: string
+          day?: string
+          symptoms?: number | null
+          tags?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cycle_days_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -2220,6 +2258,134 @@ export type Database = {
           {
             foreignKeyName: "exercises_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      female_alert_acks: {
+        Row: {
+          acked_at: string
+          acked_by: string | null
+          alert_key: string
+          athlete_id: string
+          ref: string
+        }
+        Insert: {
+          acked_at?: string
+          acked_by?: string | null
+          alert_key: string
+          athlete_id: string
+          ref: string
+        }
+        Update: {
+          acked_at?: string
+          acked_by?: string | null
+          alert_key?: string
+          athlete_id?: string
+          ref?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "female_alert_acks_acked_by_fkey"
+            columns: ["acked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "female_alert_acks_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      female_intakes: {
+        Row: {
+          athlete_id: string
+          created_at: string
+          heavy_bleeding: boolean
+          hormonal: boolean
+          id: string
+          intermenstrual: boolean
+          last_period_start: string | null
+          painful_periods: boolean
+          pelvic_heaviness: boolean
+          regularity: string
+          urinary_leaks: string
+          usual_cycle_days: number | null
+        }
+        Insert: {
+          athlete_id: string
+          created_at?: string
+          heavy_bleeding?: boolean
+          hormonal: boolean
+          id?: string
+          intermenstrual?: boolean
+          last_period_start?: string | null
+          painful_periods?: boolean
+          pelvic_heaviness?: boolean
+          regularity: string
+          urinary_leaks?: string
+          usual_cycle_days?: number | null
+        }
+        Update: {
+          athlete_id?: string
+          created_at?: string
+          heavy_bleeding?: boolean
+          hormonal?: boolean
+          id?: string
+          intermenstrual?: boolean
+          last_period_start?: string | null
+          painful_periods?: boolean
+          pelvic_heaviness?: boolean
+          regularity?: string
+          urinary_leaks?: string
+          usual_cycle_days?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "female_intakes_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      female_tracking: {
+        Row: {
+          athlete_id: string
+          changed_at: string
+          changed_by: string | null
+          enabled: boolean
+        }
+        Insert: {
+          athlete_id: string
+          changed_at?: string
+          changed_by?: string | null
+          enabled?: boolean
+        }
+        Update: {
+          athlete_id?: string
+          changed_at?: string
+          changed_by?: string | null
+          enabled?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "female_tracking_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "female_tracking_changed_by_fkey"
+            columns: ["changed_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -3452,8 +3618,8 @@ export type Database = {
           height_cm: number | null
           id: string
           jump_start_height_cm: number | null
-          leg_standing_cm: number | null
           leg_length_cm: number | null
+          leg_standing_cm: number | null
           mollet: number | null
           mollet_d: number | null
           mollet_g: number | null
@@ -3482,8 +3648,8 @@ export type Database = {
           height_cm?: number | null
           id?: string
           jump_start_height_cm?: number | null
-          leg_standing_cm?: number | null
           leg_length_cm?: number | null
+          leg_standing_cm?: number | null
           mollet?: number | null
           mollet_d?: number | null
           mollet_g?: number | null
@@ -3512,8 +3678,8 @@ export type Database = {
           height_cm?: number | null
           id?: string
           jump_start_height_cm?: number | null
-          leg_standing_cm?: number | null
           leg_length_cm?: number | null
+          leg_standing_cm?: number | null
           mollet?: number | null
           mollet_d?: number | null
           mollet_g?: number | null
@@ -3746,6 +3912,13 @@ export type Database = {
             foreignKeyName: "morpho_observations_athlete_id_fkey"
             columns: ["athlete_id"]
             isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "morpho_observations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
@@ -5389,6 +5562,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "test_sessions_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "docs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "test_sessions_planning_block_id_fkey"
             columns: ["planning_block_id"]
             isOneToOne: false
@@ -6446,6 +6626,30 @@ export type Database = {
       cycle_athlete_id_fast: { Args: { p_cycle_id: string }; Returns: string }
       cycle_coach_id: { Args: { p_cycle_id: string }; Returns: string }
       cycle_is_mixed: { Args: { p_cycle_id: string }; Returns: boolean }
+      cycle_set_day: {
+        Args: {
+          p_athlete: string
+          p_bleeding: number
+          p_day: string
+          p_symptoms: number
+          p_tags: string[]
+        }
+        Returns: {
+          athlete_id: string
+          bleeding: number | null
+          created_at: string
+          day: string
+          symptoms: number | null
+          tags: string[]
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "cycle_days"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       decide_hr_zone_model: {
         Args: { p_accept: boolean; p_id: string }
         Returns: undefined
@@ -6476,6 +6680,33 @@ export type Database = {
       fail:
         | { Args: never; Returns: string }
         | { Args: { "": string }; Returns: string }
+      female_alert_ack: {
+        Args: { p_athlete: string; p_key: string; p_ref: string }
+        Returns: boolean
+      }
+      female_intake_save: {
+        Args: { p_athlete: string; p_intake: Json }
+        Returns: {
+          athlete_id: string
+          created_at: string
+          heavy_bleeding: boolean
+          hormonal: boolean
+          id: string
+          intermenstrual: boolean
+          last_period_start: string | null
+          painful_periods: boolean
+          pelvic_heaviness: boolean
+          regularity: string
+          urinary_leaks: string
+          usual_cycle_days: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "female_intakes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       findfuncs: { Args: { "": string }; Returns: string[] }
       finish: { Args: { exception_on_failure?: boolean }; Returns: string[] }
       format_type_string: { Args: { "": string }; Returns: string }
@@ -7168,6 +7399,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_female_tracking: {
+        Args: { p_athlete: string; p_enabled: boolean }
+        Returns: boolean
+      }
       set_my_birth_date: { Args: { p_birth: string }; Returns: string }
       set_own_coach: { Args: { p_coach: string }; Returns: string }
       set_performance_reference: {
@@ -7295,6 +7530,19 @@ export type Database = {
       sync_doc_assignments: {
         Args: { p_athlete: string; p_doc_ids: string[]; p_source: string }
         Returns: undefined
+      }
+      sync_test_doc_assignments: {
+        Args: { p_athlete: string }
+        Returns: undefined
+      }
+      test_fiche_for: {
+        Args: {
+          p_athlete: string
+          p_coach: string
+          p_title: string
+          p_type: string
+        }
+        Returns: string
       }
       throws_ok: { Args: { "": string }; Returns: string }
       todo:

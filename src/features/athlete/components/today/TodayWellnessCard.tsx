@@ -8,6 +8,8 @@ import { DOMS_LEVEL_COLOR, PAIN_COLORS, levelsList } from "@/lib/bodyZones";
 import { painList } from "@/lib/painZones";
 import type { LightResult } from "@shared/domain/wellnessLight";
 import { WellnessLightBadge } from "@/features/shared/components/WellnessLightBadge";
+import { CycleAttentionNote } from "@/features/shared/components/CycleAttentionNote";
+import type { CycleAttention } from "@shared/domain/cycle";
 
 /** Les 5 notes du matin (1 = mauvais, 5 = très bien pour toutes), libellés courts. */
 const ITEMS: Array<{ key: string; label: string }> = [
@@ -46,6 +48,7 @@ export function TodayWellnessCard({
   advice,
   wellness,
   light,
+  cycleAttention = [],
   onLog,
 }: {
   readiness: ReadinessScore | null;
@@ -53,6 +56,8 @@ export function TodayWellnessCard({
   wellness: WellnessData | null;
   /** Feu du matin calculé (VFC, FC de repos, ressentis, charge) ; absent = non affiché. */
   light?: LightResult | null;
+  /** Suivi de la femme : point d'attention sous le feu (le feu garde sa couleur). */
+  cycleAttention?: readonly CycleAttention[];
   onLog?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -108,6 +113,11 @@ export function TodayWellnessCard({
       {light !== undefined && (
         <div className="px-3.5 pb-3">
           <WellnessLightBadge result={light} />
+        </div>
+      )}
+      {cycleAttention.length > 0 && (
+        <div className="px-3.5 pb-3">
+          <CycleAttentionNote items={cycleAttention} />
         </div>
       )}
       <button

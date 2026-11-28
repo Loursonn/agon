@@ -9,7 +9,7 @@
  */
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { User, Flame, Moon, ListChecks, Award, Zap, Footprints, LayoutDashboard, Lock } from "lucide-react";
+import { User, Flame, Moon, ListChecks, Award, Zap, Footprints, LayoutDashboard, Lock, CalendarHeart } from "lucide-react";
 import {
   HOME_LOCKED_SECTIONS, HOME_OPT_IN_SECTIONS, HOME_SECTIONS, isOptedIn, useHomeHiddenSections, useSetHomeHiddenSections, withOptIn,
 } from "@/features/shared/hooks/useHomeSections";
@@ -27,6 +27,7 @@ import { MedicalEntriesSection } from "@/features/shared/components/medical/Medi
 import { RunningVolumeCard } from "@/features/shared/components/RunningVolumeCard";
 import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
 import { localISO } from "@/lib/date";
+import { FemaleTrackingBody } from "./FemaleTrackingBody";
 
 // ── Palette des blocs (classes écrites en entier pour que Tailwind les génère) ──
 
@@ -429,6 +430,13 @@ export function ProfilGeneralTab() {
           </div>
         )}
       </Section>
+
+      {/* ── 3c. Suivi de la femme (pas proposé pour un athlète homme) ── */}
+      {ap?.gender !== "male" && (
+        <Section icon={CalendarHeart} title="Suivi de la femme" subtitle="Cycle dans le wellness, bilan d'entrée, alertes à orienter" tone={COL.nutrition}>
+          <FemaleTrackingBody athleteId={athleteId} />
+        </Section>
+      )}
 
       {/* ── 4. Tracker d'habitudes ── */}
       <Section icon={ListChecks} title="Tracker d'habitudes" subtitle="Habitudes de l'athlète et adhérence" tone={COL.habits}>

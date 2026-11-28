@@ -2801,3 +2801,24 @@ Demande d'Hugo (15/11) : « lorsqu'un athlète a une compétition, il faut la me
 - Reste en place : date de naissance demandée une fois à chaque compte (BirthDateGate), accord IA refusé avant 18 ans
   (`ai_consent_adults_only`), mention côté coach. Risque connu : un compte sans date garde l'IA (conditions Gemini et
   Claude réservées aux 18 ans et plus).
+
+## 2026-11-28 — Suivi de la femme (cycle, bilan d'entrée, alertes)
+
+- **Activation** : par le coach, athlète par athlète (Profil → Général → « Suivi de la femme »), désactivé par défaut.
+  L'accord socle couvre ces données (« elle accepte d'office et je l'active si je veux ») : texte élargi,
+  `CORE_CONSENT_SINCE` et `LEGAL_VERSION` passent au 2026-11-28, tout le monde revalide une fois.
+- **Wellness du matin** : règles (non / traces / léger / moyen / abondant) + « Symptômes du cycle » 1-5 (5 = aucun) +
+  symptômes cochés facultatifs (dont fuite urinaire). Stockés à part (`cycle_days`, RPC `cycle_set_day`), jamais dans
+  `wellness_entries` ni `app_data`.
+- **Feu** : couleur et score /100 inchangés. Un « point d'attention » s'affiche dessous quand la gêne du cycle est
+  inhabituelle pour elle (z ≤ −1,5 sur ses 28 derniers jours, au moins 7 saisies ; sinon ≤ 2/5), ou des règles plus
+  abondantes que d'habitude. Jamais de phase du cycle ni de programme par phase (McNulty 2020, Elliott-Sale 2021).
+- **Bilan d'entrée** (minimum utile, hors champ HDS) : contraception hormonale oui / non (pas le type), régularité,
+  dernières règles, cycle habituel, 3 signes à montrer à un médecin, fuites urinaires, pesanteur. À revoir tous les 3 mois.
+  Retirés à la demande d'Hugo : grossesse, post-partum, type de contraception, grossesses passées, mode d'accouchement.
+- **Alertes coach « à orienter »** avec « C'est fait » : pas de règles depuis ≥ 90 j (cycle naturel), cycles < 24 ou
+  > 38 j deux fois de suite, règles > 8 j (FIGO 2018), énergie et envie sous l'habitude 3 semaines, fuite notée, signes
+  du bilan.
+- **Abandonnés** : questionnaire RED-S / LEAF-Q (licence et clé de cotation introuvables : « Tant pis, on fait pas de
+  redess »), grossesse et post-partum (« Plus tard »), accès staff (« Non pour l'instant »). Jamais d'IA.
+- Détail : `docs/SUIVI_FEMME.md`.

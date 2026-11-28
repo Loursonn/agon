@@ -100,6 +100,7 @@ const AthleteTestPage = lazy(() => import("./features/athlete/pages/AthleteTestP
 const AthleteZonesPage = lazy(() => import("./features/athlete/pages/AthleteZonesPage.tsx"));
 const WeeklyReviewPage = lazy(() => import("./features/athlete/pages/WeeklyReviewPage.tsx"));
 const AthleteSantePage = lazy(() => import("./features/athlete/pages/AthleteSantePage.tsx"));
+const CycleBilanPage = lazy(() => import("./features/athlete/pages/CycleBilanPage.tsx"));
 const AthleteMontresPage = lazy(() => import("./features/athlete/pages/AthleteMontresPage.tsx"));
 const AthleteHyroxPage = lazy(() => import("./features/athlete/pages/HyroxPage.tsx"));
 const SpecificExecutionPage = lazy(() => import("./features/athlete/pages/SpecificExecutionPage.tsx"));
@@ -277,6 +278,7 @@ function AppRoutes() {
             <Route path="review" element={<Page><WeeklyReviewPage /></Page>} />
             <Route path="montres" element={<Page><AthleteMontresPage /></Page>} />
             <Route path="sante" element={<Page><AthleteSantePage /></Page>} />
+            <Route path="cycle-bilan" element={<Page><CycleBilanPage /></Page>} />
             <Route path="hyrox" element={<Page><AthleteHyroxPage /></Page>} />
             <Route path="specific/:assignmentId" element={<Page><SpecificExecutionPage /></Page>} />
           </Route>

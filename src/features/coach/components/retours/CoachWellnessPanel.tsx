@@ -13,6 +13,9 @@ import { addDays, localIsoDay, type IsoDay } from "@shared/domain/dates";
 import { WELLNESS_ITEM_LABEL, WELLNESS_ITEM_SHORT, wellnessScore, wellnessBand, type WellnessItem } from "@shared/domain/wellness";
 import type { LightResult } from "@shared/domain/wellnessLight";
 import { useWellnessLight } from "@/features/shared/hooks/useWellnessLight";
+import { useCycleAttention } from "@/features/shared/hooks/useFemaleHealth";
+import { CycleAttentionNote } from "@/features/shared/components/CycleAttentionNote";
+import { CoachCyclePanel } from "./CoachCyclePanel";
 import { useWellnessHistory } from "@/features/shared/hooks/useWellness";
 import { useHealthWindow } from "@/features/athlete/hooks/useHealthWindow";
 import { baselineAt, dailyValues } from "@/lib/healthView";
@@ -141,6 +144,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
   const [spanKey, setSpan] = useState<Span>("28");
   const span = Number(spanKey);
   const light = useWellnessLight(athleteId, today);
+  const cycleAttention = useCycleAttention(athleteId, today);
   const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(today, -125), includeArchived: false });
   const { data: health = [] } = useHealthWindow(athleteId, today);
 
@@ -210,6 +214,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
           {spanSwitch}
         </div>
         {lightCard}
+        <CycleAttentionNote items={cycleAttention} forCoach />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
           <Tile title="VFC de nuit" state={hrvState.t} stateColor={hrvState.c} value={int(hrvMean)} unit="ms" onMore={() => setDetail(true)}
             line={hrvZone ? <>Zone {int(hrvZone.low)}–{int(hrvZone.high)}{hrv?.belowDays ? ` · ${hrv.belowDays} j dessous` : ""}</> : "Habitude en construction"} />
@@ -239,6 +244,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
             </div>
           )}
         </div>
+        <CoachCyclePanel athleteId={athleteId} firstName={firstName} />
       </div>
     );
   }

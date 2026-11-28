@@ -199,7 +199,7 @@ export default function ConsentGate({ children }: { children: React.ReactNode })
             </>
           ) : (
             <>
-              Agon traite des données de santé : entraînement, fatigue, sommeil, poids, blessures.
+              Agon traite des données de santé : entraînement, fatigue, sommeil, poids, blessures, cycle menstruel si ton coach l'active.
               La loi nous impose de recueillir ton accord explicite avant de les traiter, et de te
               laisser le retirer à tout moment.
             </>
