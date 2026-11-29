@@ -346,6 +346,10 @@ function EnergyRow({ session, day, isRescheduled, athleteId }: { session: DayEne
         )}
         {hasDetail && (open ? <ChevronUp size={9} color={C.tx3} /> : <ChevronDown size={9} color={C.tx3} />)}
         </div>
+        {/* Liée à la montre : le clic ouvre l'activité, le commentaire reste lisible ici. */}
+        {session.watch_run && session.note && (
+          <div className="w-full text-[9px] italic leading-snug text-agon-tx2">« {session.note} »</div>
+        )}
       </div>
 
       {/* Expanded: step log */}

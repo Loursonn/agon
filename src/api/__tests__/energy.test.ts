@@ -6,7 +6,7 @@ import {
   assignEnergySession, completeEnergyAssignment, createEnergySession, deleteEnergyAssignment,
   deleteEnergySession, energyKeys, getEnergyAssignment, getEnergySession, invalidateEnergy,
   isEnergyNotFound, listEnergyAssignments, listEnergySessions, moveEnergyAssignment,
-  reopenEnergyAssignment, setEnergyRpe, setEnergySessionHidden, setEnergySessionVerified, updateEnergyAssignment,
+  reopenEnergyAssignment, setEnergyComment, setEnergyRpe, setEnergySessionHidden, setEnergySessionVerified, updateEnergyAssignment,
   updateEnergySession,
 } from "@/api/energy";
 import type { CreateEnergySessionInput, EnergyStep } from "@/types/energy";
@@ -81,6 +81,25 @@ describe("séances programmées : planification", () => {
     const err = await updateEnergyAssignment("absent", { status: "skipped" }).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(isEnergyNotFound(err)).toBe(true);
+  });
+});
+
+describe("commentaire de l'athlète", () => {
+  it("remplace le texte, garde un journal d'étapes, lève si la séance a disparu", async () => {
+    const journal = JSON.stringify({ __type: "step_log_v1", steps: { s: { done: true } }, session_comment: "avant" });
+    const { db, tables } = fakeDb({
+      energy_session_assignments: [esa("t", { notes: "avant" }), esa("j", { notes: journal })],
+    });
+    setDbForTests(db);
+    await setEnergyComment("t", "Jambes lourdes");
+    expect(tables.energy_session_assignments[0].notes).toBe("Jambes lourdes");
+    await setEnergyComment("j", "Bien passé");
+    const kept = JSON.parse(tables.energy_session_assignments[1].notes as string);
+    expect(kept.steps).toEqual({ s: { done: true } });
+    expect(kept.session_comment).toBe("Bien passé");
+    await setEnergyComment("t", null);
+    expect(tables.energy_session_assignments[0].notes).toBeNull();
+    expect(isEnergyNotFound(await setEnergyComment("absent", "x").catch((e) => e))).toBe(true);
   });
 });
 

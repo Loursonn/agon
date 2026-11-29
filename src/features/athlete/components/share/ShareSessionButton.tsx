@@ -17,6 +17,7 @@ import { addedExercisesOf, withAddedBloc } from "@/lib/addedExercises";
 import { resolveRecordRef } from "@/api/records";
 import { C } from "@/lib/theme";
 import type { IsoDay } from "@shared/domain/dates";
+import { energyComment } from "@/lib/energy/energyComment";
 
 /** Séance à partager : séance de musculation (workout_logs.id) ou d'énergie / spécifique (assignation). */
 export type ShareTarget = { kind: "workout"; id: string } | { kind: "energy"; id: string };
@@ -135,7 +136,7 @@ function EnergyShareLoader({ id, onClose }: { id: string; onClose: () => void })
     distanceKm: assignment.distance_km ?? null,
     blockLogs: assignment.block_logs ?? null,
     // `notes` peut porter le journal d'étapes en JSON (ancien Programme) : pas un commentaire.
-    comment: assignment.notes && !assignment.notes.trimStart().startsWith("{") ? assignment.notes : null,
+    comment: energyComment(assignment.notes),
   } : null;
 
   return (

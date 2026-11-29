@@ -203,6 +203,10 @@ export function EnergyRetourCard({ session }: EnergyRetourCardProps) {
           {expanded ? <ChevronUp size={13} color={C.tx3} /> : <ChevronDown size={13} color={C.tx3} />}
         </div>
       </div>
+      {/* Liée à la montre : le clic ouvre l'activité, le commentaire reste lisible ici. */}
+      {session.watch_run && session.note && (
+        <div className="-mt-1 px-3.5 pb-2.5 text-[12px] italic text-agon-tx2">« {session.note} »</div>
+      )}
 
       {/* Expanded */}
       {expanded && (

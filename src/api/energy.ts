@@ -3,6 +3,7 @@ import type { IsoDay } from "@shared/domain/dates";
 import type { PlannedRunInput } from "@shared/domain/plannedRunKm";
 import type { PlanStepForLoad } from "@shared/domain/trainingLoad";
 import { expandIntervals, computeTotals } from "@/lib/energy";
+import { withEnergyComment } from "@/lib/energy/energyComment";
 import type {
   AssignmentStatus,
   BlockLogs,
@@ -297,6 +298,17 @@ export function completeEnergyAssignment(id: string, input: CompleteEnergyInput 
  */
 export function reopenEnergyAssignment(id: string): Promise<EnergyAssignment> {
   return rpcAssignment(db().rpc("reopen_energy_assignment", { p_assignment: id }), "Annulation de la validation impossible");
+}
+
+/**
+ * Commentaire de l'athlète (« Modifier mon retour ») ; `null` = retirer. Un
+ * ancien journal d'étapes JSON dans `notes` est gardé (seul son commentaire
+ * change). Un seul auteur, l'athlète : pas de conflit d'écriture à craindre.
+ */
+export async function setEnergyComment(id: string, comment: string | null): Promise<EnergyAssignment> {
+  const cur = await getEnergyAssignment(id);
+  if (!cur) throw new ApiError("Enregistrement du commentaire impossible", { message: "séance introuvable", code: ENERGY_NOT_FOUND });
+  return updateEnergyAssignment(id, { notes: withEnergyComment(cur.notes, comment) });
 }
 
 /** RPE Foster 1-10 ; `null` = retirer. */

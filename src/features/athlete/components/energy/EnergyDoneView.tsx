@@ -16,11 +16,12 @@ const COLS = "minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.1fr)";
 
 /**
  * Séance d'énergie faite avec une montre (planche EnergieTel, écran 05) :
- * prévu / fait sans tout relire, accès aux tours, puis « Noter ma séance ».
+ * prévu / fait sans tout relire, accès aux tours, puis « Noter ma séance » ;
+ * une fois validée, le retour (RPE + commentaire) reste lisible et modifiable.
  * Toute donnée de montre porte son attribution (« Garmin Forerunner 265 »).
  */
 export function EnergyDoneView({
-  session, refs, activity, isCompleted, onClose, onNote, onLaps, onDetail, onShare,
+  session, refs, activity, isCompleted, onClose, onNote, feedback, onLaps, onDetail, onShare,
 }: {
   session: EnergySessionRow;
   refs: Refs;
@@ -28,6 +29,8 @@ export function EnergyDoneView({
   isCompleted: boolean;
   onClose: () => void;
   onNote?: () => void;
+  /** Séance validée : le retour (RPE + commentaire), modifiable. */
+  feedback?: React.ReactNode;
   onLaps: () => void;
   onDetail: () => void;
   onShare?: () => void;
@@ -81,6 +84,8 @@ export function EnergyDoneView({
           ))}
         </div>
         <div style={{ fontSize: 12, color: C.tx3 }}>Données : {source}</div>
+
+        {feedback}
 
         <button type="button" onClick={onLaps} style={{
           display: "flex", alignItems: "center", justifyContent: "space-between", padding: "13px 14px", borderRadius: 14,

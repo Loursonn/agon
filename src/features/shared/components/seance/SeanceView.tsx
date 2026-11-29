@@ -12,6 +12,8 @@ import {
   applyCellEdit, canDeleteLap, canSetDuration, deleteLap, hasValueEdit, insertManualLap, lapsEditedByCoach, totalFromLaps, type CellEdit,
 } from "@/lib/lapEdits";
 import { useActivityDetail, useSaveLaps, useSaveSeanceFeedback } from "@/features/shared/hooks/useActivityDetail";
+import { useEnergyAssignment } from "@/features/shared/hooks/useEnergyAssignment";
+import { energyComment } from "@/lib/energy/energyComment";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SeanceHeader } from "./SeanceHeader";
 import { SeanceKeyFigures } from "./SeanceKeyFigures";
@@ -42,6 +44,11 @@ export interface SeanceViewProps {
   thresholdsLink: string;
   /** Coach : « Voir le prévu » / « Modifier la séance » de la séance prévue rattachée. */
   plannedActions?: (link: PlanLinkInfo | null) => ReactNode;
+  /**
+   * Séance énergie prévue venue de la vue d'origine (Retours : course rapprochée
+   * sans lien du planning) : son retour s'affiche quand l'activité n'a pas de lien.
+   */
+  plannedEnergyId?: string | null;
 }
 
 /** Après ce délai sans courbe, on ne parle plus de synchro en cours. */
@@ -62,12 +69,14 @@ const stripMetrics = (l: DetailLap | DetailLapWithMetrics): DetailLap => {
 };
 
 /** Onglet « Séance » d'une activité de montre : même écran pour l'athlète et le coach, 4 formats. */
-export function SeanceView({ athleteId, activityId, role, athleteFirstName, back, thresholdsLink, plannedActions }: SeanceViewProps) {
+export function SeanceView({ athleteId, activityId, role, athleteFirstName, back, thresholdsLink, plannedActions, plannedEnergyId }: SeanceViewProps) {
   const compact = useIsMobile();
   const q = useActivityDetail(athleteId, activityId);
   const save = useSaveLaps(athleteId, activityId);
   const saveFeedback = useSaveSeanceFeedback(athleteId);
   const detail = q.data;
+  // Sans lien du planning : retour lu sur la séance prévue passée par la vue d'origine.
+  const fallbackEnergy = useEnergyAssignment(athleteId, detail && !detail.link ? plannedEnergyId : null).data ?? null;
 
   const [phoneView, setPhoneView] = useState<"main" | "tours">("main");
   useEffect(() => { window.scrollTo(0, 0); }, [phoneView]);
@@ -295,6 +304,16 @@ export function SeanceView({ athleteId, activityId, role, athleteFirstName, back
       comment={link.feedbackComment ?? null}
       onSave={role === "athlete" && feedbackKind
         ? (rpe, comment) => saveFeedback.mutateAsync({ kind: feedbackKind, plannedId: link.plannedId, rpe, comment })
+        : undefined}
+      saving={saveFeedback.isPending}
+    />
+  ) : fallbackEnergy ? (
+    <SeanceFeedbackCard
+      title={feedbackTitle}
+      rpe={fallbackEnergy.rpe_score ?? null}
+      comment={energyComment(fallbackEnergy.notes)}
+      onSave={role === "athlete"
+        ? (rpe, comment) => saveFeedback.mutateAsync({ kind: "energy", plannedId: fallbackEnergy.id, rpe, comment })
         : undefined}
       saving={saveFeedback.isPending}
     />

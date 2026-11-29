@@ -38,6 +38,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-commentaire-seance-montre",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Séance faite avec la montre : le commentaire de l'athlète",
+    summary:
+      "Quand une séance d'énergie est faite avec une montre Garmin ou COROS, votre athlète peut la commenter et modifier son commentaire, et vous le lisez sans chercher.",
+    sections: [
+      {
+        title: "Pour vos athlètes",
+        points: [
+          "Sur la séance reçue de la montre, « Noter ma séance » enregistre la difficulté ressentie et un commentaire.",
+          "Une fois la séance notée, son retour reste affiché sur le même écran, avec « Modifier mon retour ».",
+        ],
+      },
+      {
+        title: "Pour vous",
+        points: [
+          "L'écran de l'activité réalisée affiche « Retour de [prénom] » (difficulté et commentaire), y compris quand vous l'ouvrez depuis les Retours.",
+          "Dans les Retours, le commentaire s'affiche directement sur la carte de la séance faite avec la montre, sans clic.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-km-course-previsionnel",
     date: "2026-11-29",
     kind: "feature",
