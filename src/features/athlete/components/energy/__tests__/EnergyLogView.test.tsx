@@ -79,4 +79,25 @@ describe("EnergyLogView", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.getByText(/Prévu · 45 min/)).toBeTruthy();
   });
+
+  it("« Annuler la séance » seulement quand l'écran le propose", () => {
+    const onCancel = vi.fn();
+    const { rerender } = render(
+      <EnergyLogView
+        session={footing} refs={null} blocks={{}} onBlocks={vi.fn()} duration="45" onDuration={vi.fn()} durationHint=""
+        runDist={{ activity: "course", km: "" }} onRunDist={vi.fn()} note="" onNote={vi.fn()}
+        pending={false} onBack={vi.fn()} onClose={vi.fn()} onValidate={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/Annuler la séance/)).toBeNull();
+    rerender(
+      <EnergyLogView
+        session={footing} refs={null} blocks={{}} onBlocks={vi.fn()} duration="45" onDuration={vi.fn()} durationHint=""
+        runDist={{ activity: "course", km: "" }} onRunDist={vi.fn()} note="" onNote={vi.fn()}
+        pending={false} onBack={vi.fn()} onClose={vi.fn()} onValidate={vi.fn()} onCancelSession={onCancel}
+      />,
+    );
+    fireEvent.click(screen.getByText(/Annuler la séance/));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
 });

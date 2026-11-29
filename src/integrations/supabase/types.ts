@@ -6476,6 +6476,38 @@ export type Database = {
       can_coach_athlete: { Args: { athlete_uuid: string }; Returns: boolean }
       can_read_doc: { Args: { doc_uuid: string }; Returns: boolean }
       can_read_doc_file: { Args: { object_name: string }; Returns: boolean }
+      cancel_workout_entries: {
+        Args: { p_log: string }
+        Returns: {
+          athlete_id: string
+          athlete_modifications: Json | null
+          coach_alert: boolean
+          coach_id: string | null
+          completed_at: string | null
+          created_at: string
+          duration_s: number | null
+          id: string
+          microcycle_id: string | null
+          notes: string | null
+          original_scheduled_date: string | null
+          rescheduled_by_athlete: boolean
+          rpe_score: number | null
+          run_distance_km: number | null
+          scheduled_date: string
+          session_id: string
+          session_name: string
+          started_at: string | null
+          status: string
+          updated_at: string
+          week_number: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "workout_logs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       close_unfinished_workouts: { Args: never; Returns: number }
       coach_api_hit: { Args: { p_key: string }; Returns: number }
       coach_code_exists: { Args: { p_code: string }; Returns: boolean }

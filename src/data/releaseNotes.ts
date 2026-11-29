@@ -38,6 +38,39 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-evenements-soin-rdv",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Vos athlètes notent leurs rendez-vous kiné comme des événements",
+    summary:
+      "Un rendez-vous kiné, ostéo ou médecin s'ajoute maintenant comme un événement de la semaine : il apparaît dans votre planning sans compter comme une séance faite.",
+    sections: [
+      {
+        title: "Côté athlète",
+        points: [
+          "Le « + » d'un jour de la semaine propose « Entraînement libre », « Événement » et « Compétition ». Le même choix existe en touchant un jour sur l'accueil.",
+          "Deux nouveaux types d'événement : « Soin » (kiné, ostéo, médecin) et « Rendez-vous ». Par défaut, ils ne rendent pas l'athlète indisponible ; il peut le cocher.",
+          "« Activité libre » devient « Entraînement libre », pour qu'un rendez-vous ne soit plus saisi comme un entraînement.",
+        ],
+      },
+      {
+        title: "Côté coach",
+        points: [
+          "L'événement s'affiche sur le jour dans le planning de l'athlète.",
+          "Il ne valide aucune séance et n'entre ni dans la charge, ni dans les statistiques, ni dans le suivi des séances faites.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-annuler-seance",
+    date: "2026-11-29",
+    kind: "fix",
+    title: "Une séance lancée par erreur peut être annulée",
+    summary:
+      "Un athlète qui démarre une séance par erreur peut maintenant l'annuler : ce qu'il avait commencé à saisir est effacé et la séance reste à faire dans son programme.",
+    sections: [
+      {
     id: "2026-11-29-wellness-douleur-7-jours",
     date: "2026-11-29",
     kind: "feature",

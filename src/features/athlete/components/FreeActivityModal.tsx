@@ -91,9 +91,14 @@ export function FreeActivityModal({ date, existing, onClose, onSave, onDelete }:
         <DrawerHeader className="flex items-center px-5 pb-3 pt-4">
           <div className="flex-1">
             <DrawerTitle className="text-[16px] font-bold text-agon-tx">
-              {isEdit ? "Modifier l'activité" : "Activité libre"}
+              {isEdit ? "Modifier l'entraînement" : "Entraînement libre"}
               {dateLabel ? <span className="ml-2 text-[13px] font-normal text-agon-tx3">{dateLabel}</span> : null}
             </DrawerTitle>
+            {!isEdit && (
+              <div className="mt-1 text-[12px] text-agon-tx3">
+                Un entraînement fait en plus du programme. Kiné ou rendez-vous : ajoute plutôt un événement.
+              </div>
+            )}
           </div>
           {isEdit && onDelete && existing && (
             <button

@@ -321,6 +321,19 @@ export function reopenWorkout(logId: string): Promise<WorkoutLog> {
   return rpcRow("reopen_workout", { p_log: logId }, "Réouverture de la séance impossible");
 }
 
+/**
+ * Annule une séance lancée par erreur : efface la saisie de l'athlète (séries,
+ * commentaires, forme, exercices ajoutés), garde l'adaptation du coach et
+ * remet la séance « à faire ». Le serveur refuse (55000) une séance réalisée :
+ * validée, notée ou rattachée à une activité de montre.
+ */
+export function cancelWorkoutEntries(logId: string): Promise<WorkoutLog> {
+  return rpcRow("cancel_workout_entries", { p_log: logId }, "Annulation de la séance impossible");
+}
+
+/** Refus « séance déjà réalisée » de `cancelWorkoutEntries`. */
+export const isWorkoutAlreadyDone = (e: unknown) => (e as { code?: string } | null)?.code === "55000";
+
 /** Note libre de l'athlète sur la séance (`workout_logs.notes`). */
 export async function setWorkoutNote(logId: string, note: string | null): Promise<void> {
   check(await db().from("workout_logs").update({ notes: note }).eq("id", logId), "Note de séance non enregistrée");

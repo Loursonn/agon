@@ -58,14 +58,25 @@ export const BLOCK_COLORS = [
 
 // ── Life events ──────────────────────────────────────────────────────────────
 
-export type LifeEventKind = 'stage' | 'voyage' | 'examen' | 'autre';
+/**
+ * Un événement n'est jamais une séance : il n'entre ni dans la charge, ni dans
+ * les stats, ni dans l'adhérence. « soin » : kiné, ostéo, médecin.
+ */
+export type LifeEventKind = 'stage' | 'voyage' | 'examen' | 'soin' | 'rdv' | 'autre';
 
 export const LIFE_EVENT_LABEL: Record<LifeEventKind, string> = {
   stage: 'Stage',
   voyage: 'Voyage',
   examen: 'Examen',
+  soin: 'Soin',
+  rdv: 'Rendez-vous',
   autre: 'Autre',
 };
+
+/** Par défaut, un soin ou un rendez-vous ne rend pas indisponible pour s'entraîner. */
+export function lifeEventUnavailableByDefault(kind: LifeEventKind): boolean {
+  return kind !== 'soin' && kind !== 'rdv';
+}
 
 export interface LifeEvent {
   id: string;

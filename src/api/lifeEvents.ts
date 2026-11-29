@@ -17,11 +17,13 @@ export const lifeEventKeys = {
   list: (athleteId: string) => ["lifeEvents", athleteId, "list"] as const,
 };
 
-/** Listes de l'athlète et calendrier unifié du planning coach. */
+/** Listes de l'athlète, sa semaine et calendrier unifié du planning coach. */
 export function invalidateLifeEvents(qc: QueryClient, athleteId: string): Promise<unknown> {
   return Promise.all([
     qc.invalidateQueries({ queryKey: lifeEventKeys.athlete(athleteId) }),
     qc.invalidateQueries({ queryKey: QK.cal(athleteId) }),
+    // Semaine de l'athlète (accueil, programme) : les événements y sont posés par jour.
+    qc.invalidateQueries({ queryKey: QK.activePlan(athleteId) }),
     // Ancienne clé (écrans pas encore migrés)
     qc.invalidateQueries({ queryKey: ["life_events", athleteId] }),
   ]);

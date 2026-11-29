@@ -8,7 +8,7 @@ import { FreeActivityChip } from "@/features/athlete/components/program/FreeActi
 import type { FreeSession } from "@/features/shared/types/athlete";
 import { MONO } from "@/features/shared/components/seance/seanceUi";
 import type { PlannedVsDoneDay } from "@/lib/plannedVsDone";
-import { Plus, Trophy } from "lucide-react";
+import { CalendarPlus, Plus, Trophy } from "lucide-react";
 import type { ScheduledDoc } from "@/features/shared/hooks/fiches/useDocSchedule";
 import { SessionChip } from "@/features/athlete/components/program/SessionChip";
 import { TYPE_COLOR } from "@/lib/peps";
@@ -17,6 +17,7 @@ import { ShareSessionButton } from "@/features/athlete/components/share/ShareSes
 import { WatchCard } from "@/features/shared/components/planning/WatchCard";
 import type { WeekDay, WeekSession } from "@/features/shared/hooks/useActivePlan";
 import { haptic } from "@/features/athlete/components/program/programUtils";
+import { LIFE_EVENT_LABEL, type LifeEventKind } from "@/types/planning";
 import { useState } from "react";
 import { standsAlone, watchCardsOfDay } from "@/lib/planningCard";
 
@@ -24,7 +25,7 @@ import { standsAlone, watchCardsOfDay } from "@/lib/planningCard";
 
 export function DayRow({
   day, today, onSessionPress, onReschedule, onStart, onTestPress,
-  freeActivities, onAddActivity, onEditActivity, onAddCompetition, viewOnly,
+  freeActivities, onAddActivity, onEditActivity, onAddCompetition, onAddEvent, viewOnly,
   dayTheme, dayFiches = [], watch, vertical = false,
 }: {
   day: WeekDay;
@@ -38,6 +39,8 @@ export function DayRow({
   onEditActivity: (f: FreeSession) => void;
   /** null = l'athlète n'a pas de coach (compétition impossible à rattacher) */
   onAddCompetition: ((date: string) => void) | null;
+  /** Événement (kiné, rendez-vous…) : jamais compté comme séance faite. */
+  onAddEvent?: (date: string) => void;
   viewOnly: boolean;
   dayTheme?: DayThemeLike | null;
   /** Fiches posées sur ce jour par un pro du staff ou le coach */
@@ -89,7 +92,7 @@ export function DayRow({
           <button
             type="button"
             aria-expanded={showAdd}
-            aria-label={`Ajouter le ${DOW_SHORT_FR[day.dow].toLowerCase()}. ${dateNum} : activité libre ou compétition`}
+            aria-label={`Ajouter le ${DOW_SHORT_FR[day.dow].toLowerCase()}. ${dateNum} : entraînement libre, événement ou compétition`}
             onClick={() => { haptic(); setShowAdd((v) => !v); }}
             style={{ width: 28, height: 24, borderRadius: 8, border: "1px solid " + (showAdd ? C.ac : C.brd), background: "transparent", color: showAdd ? C.ac : C.tx3, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
           >
@@ -129,7 +132,9 @@ export function DayRow({
             border: `1px dashed ${e.unavailable ? alpha(C.o, 0.5) : C.brdL}`,
             background: e.unavailable ? `repeating-linear-gradient(135deg, ${alpha(C.o, 0.08)} 0 6px, transparent 6px 12px)` : "transparent",
           }}>
-            {e.unavailable && <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: C.o, flex: "none" }}>Indisponible</span>}
+            {e.unavailable
+              ? <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: C.o, flex: "none" }}>Indisponible</span>
+              : (e.kind === "soin" || e.kind === "rdv") && <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: C.tx3, flex: "none" }}>{LIFE_EVENT_LABEL[e.kind as LifeEventKind]}</span>}
             <span title={e.title} style={{ minWidth: 0, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.title}</span>
           </div>
         ))}
@@ -169,19 +174,28 @@ export function DayRow({
         )}
 
         {!viewOnly && showAdd && (
-          <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", gap: vertical ? 6 : 8 }}>
+          <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", flexWrap: vertical ? undefined : "wrap", gap: vertical ? 6 : 8 }}>
             <button
               type="button"
               onClick={() => { haptic(); setShowAdd(false); onAddActivity(day.date); }}
-              style={{ flex: 1, height: 36, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 10, border: "1px dashed " + C.brdL, background: "none", color: C.tx2, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}
+              style={{ flex: "1 1 auto", height: 36, padding: "0 10px", whiteSpace: "nowrap", display: "flex", alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 10, border: "1px dashed " + C.brdL, background: "none", color: C.tx2, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}
             >
-              <Plus size={12} /> Activité libre
+              <Plus size={12} /> Entraînement libre
             </button>
+            {onAddEvent && (
+              <button
+                type="button"
+                onClick={() => { haptic(); setShowAdd(false); onAddEvent(day.date); }}
+                style={{ flex: "1 1 auto", height: 36, padding: "0 10px", whiteSpace: "nowrap", display: "flex", alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 10, border: "1px dashed " + C.brdL, background: "none", color: C.tx2, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}
+              >
+                <CalendarPlus size={12} /> Événement
+              </button>
+            )}
             {onAddCompetition && !isCompDay && (
               <button
                 type="button"
                 onClick={() => { haptic(); setShowAdd(false); onAddCompetition(day.date); }}
-                style={{ flex: 1, height: 36, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 10, border: "1px dashed " + alpha(TYPE_COLOR.competition, 0.45), background: "none", color: TYPE_COLOR.competition, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}
+                style={{ flex: "1 1 auto", height: 36, padding: "0 10px", whiteSpace: "nowrap", display: "flex", alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 10, border: "1px dashed " + alpha(TYPE_COLOR.competition, 0.45), background: "none", color: TYPE_COLOR.competition, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}
               >
                 <Trophy size={12} /> Compétition
               </button>

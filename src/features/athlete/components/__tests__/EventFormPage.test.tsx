@@ -65,3 +65,49 @@ describe("EventFormPage · modifier une compétition", () => {
     expect(tables.competitions[0].date_end).toBeNull();
   });
 });
+
+describe("EventFormPage · événement posé sur un jour (soin, rendez-vous)", () => {
+  function setupNew(initialType: "soin" | "rdv" | "voyage") {
+    const db = fakeDb({ athlete_life_events: [] });
+    setDbForTests(db.db);
+    const onClose = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { networkMode: "always" } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <EventFormPage athleteId="a" coachId="k" coachName="Agon Démo" initialType={initialType} initialDate="2026-12-03" onClose={onClose} />
+      </QueryClientProvider>,
+    );
+    return { ...db, onClose };
+  }
+
+  it("soin : jour pré-rempli, pas « indisponible » par défaut, enregistré comme événement (pas une séance)", async () => {
+    const { tables, onClose } = setupNew("soin");
+    expect(screen.getByRole("button", { name: "Soin (kiné, ostéo…)" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Du")).toHaveValue("2026-12-03");
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Kiné" } });
+    fireEvent.click(screen.getByText("Enregistrer"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(tables.athlete_life_events).toHaveLength(1);
+    expect(tables.athlete_life_events[0]).toMatchObject({
+      athlete_id: "a", title: "Kiné", kind: "soin", date_start: "2026-12-03", date_end: "2026-12-03", unavailable: false,
+    });
+    expect(tables.workout_logs ?? []).toHaveLength(0);
+  });
+
+  it("rendez-vous : l'interrupteur reste au choix de l'athlète quand il change de type", async () => {
+    const { tables, onClose } = setupNew("rdv");
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Voyage" }));
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Rendez-vous" }));
+    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("button", { name: "Voyage" }));
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Rendez-vous" }));
+    fireEvent.change(screen.getByLabelText("Nom"), { target: { value: "Médecin" } });
+    fireEvent.click(screen.getByText("Enregistrer"));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(tables.athlete_life_events[0]).toMatchObject({ kind: "rdv", unavailable: true });
+  });
+});

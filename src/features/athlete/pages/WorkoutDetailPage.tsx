@@ -7,6 +7,8 @@ import { C, H } from "@/lib/theme";
 import { ExerciceCard } from "@/features/athlete/components/workout-detail/ExerciceCard";
 import { FicheLinks } from "@/features/shared/components/fiches/FicheLinks";
 import { FinishWorkoutSheet } from "@/features/athlete/components/workout/FinishWorkoutSheet";
+import { CancelSessionConfirm } from "@/features/athlete/components/session/CancelSessionConfirm";
+import { useCancelWorkout } from "@/features/athlete/hooks/useCancelWorkout";
 import { AddExerciseSheet } from "@/features/athlete/components/workout/AddExerciseSheet";
 import { addedExercisesOf, canRemoveAddedExercise, newAddedExercise, withAddedBloc, withAddedExercise, withoutAddedExercise } from "@/lib/addedExercises";
 import { type FocusExercise, firstPendingBloc, nextPendingSet, stepValue } from "@/lib/workoutFocus";
@@ -76,6 +78,7 @@ export default function WorkoutDetailPage() {
   const [restNextInfo, setRestNextInfo] = useState<string | null>(null);
   const [restActiveKey, setRestActiveKey] = useState<string | null>(null);
   const [showFinish, setShowFinish] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [showRpe, setShowRpe] = useState(false);
   // Partage en story : « celebrate » = juste après le RPE de fin de séance.
   const [share, setShare] = useState<null | "plain" | "celebrate">(null);
@@ -807,6 +810,26 @@ export default function WorkoutDetailPage() {
 
   const isCompleted = workout.status === "completed";
   const canEdit = !isCompleted && !!id;
+
+  // ── Annuler une séance lancée par erreur ─────────────────────────────────
+  // La saisie en attente est oubliée AVANT l'appel (sinon l'envoi différé la
+  // réécrirait après l'annulation) ; en cas d'échec elle est renvoyée.
+  const cancelWorkout = useCancelWorkout(athleteId);
+  const confirmCancelWorkout = () => {
+    if (!id) return;
+    discardPending();
+    cancelWorkout.mutate(id, {
+      onSuccess: () => {
+        setConfirmCancel(false);
+        setShowFinish(false);
+        navigate("/athlete", { replace: true });
+      },
+      onError: () => {
+        setConfirmCancel(false);
+        saveWorkoutSets(allSetsToMods(setsRef.current, localModsRef.current));
+      },
+    });
+  };
   const renderVideoRequest = (ex: WorkoutExerciceData, withName = false) =>
     ex.video_request ? (
       <VideoRequestRow
@@ -927,7 +950,7 @@ export default function WorkoutDetailPage() {
   const fmtRest = (sec: number) => (sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : `${sec} s`);
 
   return (
-    <div style={{ maxWidth: 480, margin: "0 auto", paddingBottom: focusOn ? 300 : 140, scrollbarWidth: "none" }}>
+    <div style={{ maxWidth: 480, margin: "0 auto", paddingBottom: focusOn ? 420 : 140, scrollbarWidth: "none" }}>
       {/* ── Header ── */}
       <div
         style={{
@@ -1492,6 +1515,17 @@ export default function WorkoutDetailPage() {
           </button>
         )}
 
+        {/* Séance lancée par erreur : tout ce qui a été saisi est effacé */}
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => setConfirmCancel(true)}
+            style={{ alignSelf: "center", minHeight: 44, padding: "0 16px", border: "none", background: "transparent", color: C.tx3, fontSize: 13, cursor: "pointer", fontFamily: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}
+          >
+            Annuler la séance
+          </button>
+        )}
+
         {/* Completed session comment */}
         {isCompleted && localMods.sessionComment && (
           <div
@@ -1722,6 +1756,12 @@ export default function WorkoutDetailPage() {
               >
                 Terminer la séance
               </button>
+              <button
+                onClick={() => { setShowInactiveReminder(false); setConfirmCancel(true); }}
+                style={{ width: "100%", padding: "10px 0", border: "none", background: "transparent", color: C.tx3, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}
+              >
+                Annuler la séance
+              </button>
             </div>
           </div>
         </div>
@@ -1745,7 +1785,18 @@ export default function WorkoutDetailPage() {
           onRunKmChange={setRunKm}
           onConfirm={() => completeWorkout()}
           onClose={() => setShowFinish(false)}
+          onCancelSession={() => setConfirmCancel(true)}
           completing={completing}
+        />
+      )}
+
+      {confirmCancel && canEdit && (
+        <CancelSessionConfirm
+          name={workout.sessionName}
+          detail="Les séries, commentaires et exercices ajoutés sont effacés."
+          pending={cancelWorkout.isPending}
+          onConfirm={confirmCancelWorkout}
+          onClose={() => setConfirmCancel(false)}
         />
       )}
 

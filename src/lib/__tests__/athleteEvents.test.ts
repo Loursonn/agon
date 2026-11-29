@@ -51,6 +51,13 @@ describe("eventTag", () => {
     expect(eventTag(v)).toBe("Examen");
   });
 
+  it("soin et rendez-vous (pas indisponibles par défaut)", () => {
+    const [k] = upcomingEvents([], [life({ kind: "soin", unavailable: false })], "2026-11-08", NOW);
+    expect(eventTag(k)).toBe("Soin");
+    const [r] = upcomingEvents([], [life({ kind: "rdv", unavailable: false })], "2026-11-08", NOW);
+    expect(eventTag(r)).toBe("Rendez-vous");
+  });
+
   it("compétition annulée : reste listée, étiquette « Annulée »", () => {
     const [c] = upcomingEvents([comp({ cancelled_at: "2026-11-07T10:00:00Z" })], [], "2026-11-08", NOW);
     expect(c).toMatchObject({ source: "competition", cancelled: true });

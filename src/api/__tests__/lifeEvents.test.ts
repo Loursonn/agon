@@ -17,6 +17,9 @@ describe("événements de vie", () => {
     setDbForTests(db);
     const e = await createLifeEvent({ athlete_id: "a", date_start: "2026-11-15", date_end: "2026-11-16", title: "Examens" });
     expect((await listLifeEvents("a")).map((x) => x.title)).toEqual(["Examens", "Vacances"]);
+    const kine = await createLifeEvent({ athlete_id: "a", date_start: "2026-11-18", date_end: "2026-11-18", title: "Kiné", kind: "soin", unavailable: false });
+    expect(tables.athlete_life_events.find((x) => x.id === kine.id)).toMatchObject({ kind: "soin", unavailable: false });
+    await deleteLifeEvent(kine.id);
     await deleteLifeEvent(e.id);
     expect(tables.athlete_life_events.map((x) => x.id)).toEqual(["e2", "x"]);
   });
@@ -27,12 +30,13 @@ describe("événements de vie", () => {
     await expect(listLifeEvents("a")).rejects.toThrow("Événements non chargés");
   });
 
-  it("invalide la liste et le calendrier de l'athlète", async () => {
+  it("invalide la liste, la semaine et le calendrier de l'athlète", async () => {
     const qc = new QueryClient();
-    for (const k of [lifeEventKeys.list("a"), ["cal", "a"], lifeEventKeys.list("b")]) qc.setQueryData(k, 1);
+    for (const k of [lifeEventKeys.list("a"), ["cal", "a"], ["activePlan", "a", 0], lifeEventKeys.list("b")]) qc.setQueryData(k, 1);
     await invalidateLifeEvents(qc, "a");
     expect(qc.getQueryState(lifeEventKeys.list("a"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(["cal", "a"])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(["activePlan", "a", 0])?.isInvalidated).toBe(true);
     expect(qc.getQueryState(lifeEventKeys.list("b"))?.isInvalidated).toBe(false);
   });
 });

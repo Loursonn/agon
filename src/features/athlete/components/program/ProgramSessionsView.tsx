@@ -2,6 +2,7 @@ import { ActivePlanCard } from "@/features/athlete/components/program/ActivePlan
 import { C } from "@/lib/theme";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { CompetitionFormModal } from "@/features/coach/components/planning/CompetitionFormModal";
+import { EventFormPage } from "@/features/athlete/components/EventFormPage";
 import { DISPLAY, MONO } from "@/features/shared/components/seance/seanceUi";
 import { DayRow } from "@/features/athlete/components/program/DayRow";
 import { EmptyState } from "@/features/shared/components/EmptyState";
@@ -56,6 +57,7 @@ export function ProgramSessionsView() {
   const [activityDate,     setActivityDate]     = useState<string | null>(null);
   const [editActivity,     setEditActivity]     = useState<FreeSession | null>(null);
   const [compDate,         setCompDate]         = useState<string | null>(null);
+  const [eventDate,        setEventDate]        = useState<string | null>(null);
   const [showPastCycles,   setShowPastCycles]   = useState(false);
 
   const today         = useMemo(() => {
@@ -249,6 +251,7 @@ export function ProgramSessionsView() {
                     onAddActivity={setActivityDate}
                     onEditActivity={setEditActivity}
                     onAddCompetition={myCoachId ? setCompDate : null}
+                    onAddEvent={setEventDate}
                     viewOnly={viewOnly}
                     dayTheme={dayThemesByDate[day.date] ?? null}
                     dayFiches={fichesByDate.get(day.date)}
@@ -380,6 +383,18 @@ export function ProgramSessionsView() {
           coachId={myCoachId}
           initialDate={compDate}
           onClose={() => setCompDate(null)}
+        />
+      )}
+
+      {/* Événement posé sur un jour (soin, rendez-vous…) : jamais une séance */}
+      {eventDate && (
+        <EventFormPage
+          athleteId={athleteId ?? ""}
+          coachId={myCoachId}
+          coachName={athleteCoaches?.referent?.full_name ?? null}
+          initialType="soin"
+          initialDate={eventDate}
+          onClose={() => setEventDate(null)}
         />
       )}
 

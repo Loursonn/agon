@@ -17,7 +17,7 @@ import { tintColor } from "./energyTint";
  */
 export function EnergyLogView({
   session, refs, blocks, onBlocks, duration, onDuration, durationHint, runDist, onRunDist, note, onNote,
-  pending, onBack, onClose, onValidate,
+  pending, onBack, onClose, onValidate, onCancelSession,
 }: {
   session: EnergySessionRow;
   refs: Refs;
@@ -37,6 +37,8 @@ export function EnergyLogView({
   onBack: () => void;
   onClose: () => void;
   onValidate: () => void;
+  /** « Annuler la séance » (lancée par erreur) : ouvre la confirmation. */
+  onCancelSession?: () => void;
 }) {
   const list = useMemo(() => logBlocks(session.intervals ?? [], refs), [session.intervals, refs]);
   // Un seul bloc : rien à cocher (la séance entière est notée).
@@ -224,6 +226,12 @@ export function EnergyLogView({
             width: "100%", height: 52, border: 0, borderRadius: 12, background: C.ac, color: C.ink,
             fontSize: 15, fontWeight: 600, cursor: pending ? "default" : "pointer", fontFamily: "inherit", opacity: pending ? 0.7 : 1,
           }}>{pending ? "Validation…" : "Valider la séance"}</button>
+          {onCancelSession && (
+            <button type="button" onClick={onCancelSession} disabled={pending} style={{
+              display: "block", margin: "6px auto 0", minHeight: 40, padding: "0 12px", border: 0, background: "transparent",
+              color: C.tx3, fontSize: 13, cursor: "pointer", fontFamily: "inherit",
+            }}>Séance lancée par erreur ? Annuler la séance</button>
+          )}
         </div>
       </div>
     </>
