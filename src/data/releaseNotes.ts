@@ -38,6 +38,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-sept-allures",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Les 7 allures de course de chaque athlète",
+    summary: "Le profil sportif donne les 7 allures de l'athlète, de l'endurance fondamentale au sprint, et l'athlète voit en séance à quelle allure correspond sa cible.",
+    sections: [
+      {
+        title: "Profil sportif › Références",
+        points: [
+          "Endurance fondamentale, zone 2, SV1, tempo, SV2, VO2max et VMA / sprint, en min/km et en km/h.",
+          "Calculées depuis le seuil 1 et la vitesse critique (EF 80–90 % du seuil 1, zone 2 90–100 %, SV1 autour du seuil 1, tempo entre seuil 1 et VC, SV2 autour de la VC) et depuis la VMA (VO2max 95–100 %, sprint 100–110 %).",
+          "Sans vitesse critique, elles se calculent en % de VMA.",
+          "Le crayon fixe une allure à la main pour cet athlète (par exemple SV1 à 4:45/km) ; la croix la rend au calcul.",
+        ],
+      },
+      {
+        title: "Côté athlète",
+        points: [
+          "Sur un bloc avec une allure ou un % de VMA, l'athlète lit « ≈ allure SV1 » (ou EF, tempo…) sous la cible, avec ses propres valeurs.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-commentaire-seance-montre",
     date: "2026-11-29",
     kind: "feature",

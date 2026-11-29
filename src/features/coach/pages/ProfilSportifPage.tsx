@@ -28,6 +28,8 @@ import { activeModelAt } from "@shared/domain/hrZones";
 import { localIsoDay } from "@shared/domain/dates";
 import { useZoneModels } from "@/features/shared/hooks/useZoneModels";
 import { KICK, PageHead, SectionHead } from "@/features/shared/components/ordi/OrdiUi";
+import { NamedPacesTable } from "@/features/coach/components/profil/NamedPacesTable";
+import { NAMED_PACE_REF_NAMES } from "@shared/domain/namedPaces";
 import { RefGroup, RefRow, RefTable, ThresholdTile } from "@/features/coach/components/profil/ProfilOrdi";
 import { refSource } from "@/features/coach/components/profil/refSource";
 
@@ -86,23 +88,6 @@ const FC_ZONES_DEF: FcZoneDef[] = [
 ];
 
 const computeDefaultFcZones = defaultFiveZoneMaxes;
-
-function vmaZones(vma: number) {
-  const p = (pct: number) => {
-    const kmh = vma * pct;
-    const s = 3600 / kmh;
-    const m = Math.floor(s / 60);
-    const ss = Math.round(s % 60).toString().padStart(2, "0");
-    return `${m}:${ss}`;
-  };
-  return [
-    { label: "Z1 — Footing",   min: p(0.65), max: p(0.72), bar: ZONE_BAR[0] },
-    { label: "Z2 — Endurance", min: p(0.72), max: p(0.82), bar: ZONE_BAR[1] },
-    { label: "Z3 — Tempo",     min: p(0.82), max: p(0.89), bar: ZONE_BAR[2] },
-    { label: "Z4 — Seuil",     min: p(0.89), max: p(0.95), bar: ZONE_BAR[3] },
-    { label: "Z5 — VMA",       min: p(0.95), max: p(1.05), bar: ZONE_BAR[4] },
-  ];
-}
 
 function ftpZones(ftp: number) {
   const w = (pct: number) => Math.round(ftp * pct);
@@ -523,7 +508,7 @@ export default function ProfilSportifPage() {
   const saveFcZones = useSaveFcZones(athleteId!);
 
   const customEntries = Object.entries(refs).filter(
-    ([k]) => !PREDEFINED_KEYS.has(k) && !k.startsWith("FCzone_") && k !== "FCzone_Z0_min"
+    ([k]) => !PREDEFINED_KEYS.has(k) && !NAMED_PACE_REF_NAMES.has(k) && !k.startsWith("FCzone_") && k !== "FCzone_Z0_min"
   );
 
   const fcmax  = refs["FCmax"]?.value;
@@ -648,20 +633,19 @@ export default function ProfilSportifPage() {
                 saving={upsert.isPending}
                 onUse={(v) => upsert.mutate({ metricName: "VC", value: v, unit: "km/h" })}
               />
-              {(vma || ftp) && (
+              <NamedPacesTable
+                athleteId={athleteId!}
+                refs={refs}
+                saving={upsert.isPending}
+                onSetPace={(name, kmh) => upsert.mutate({ metricName: name, value: kmh, unit: "km/h" })}
+                onClearPace={(id) => deleteRef.mutate(id)}
+              />
+              {ftp && (
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3">
-                  {vma && (
-                    <ZoneTableSimple
-                      title={`Zones allure — VMA ${vma} km/h`}
-                      rows={vmaZones(vma).map((z) => ({ label: z.label, min: z.min + "/km", max: z.max + "/km", bar: z.bar }))}
-                    />
-                  )}
-                  {ftp && (
-                    <ZoneTableSimple
-                      title={`Zones puissance — FTP ${ftp} W`}
-                      rows={ftpZones(ftp).map((z) => ({ label: z.label, range: z.range, bar: z.bar }))}
-                    />
-                  )}
+                  <ZoneTableSimple
+                    title={`Zones puissance — FTP ${ftp} W`}
+                    rows={ftpZones(ftp).map((z) => ({ label: z.label, range: z.range, bar: z.bar }))}
+                  />
                 </div>
               )}
             </div>

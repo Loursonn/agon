@@ -14,6 +14,7 @@
 import type { EnergyGroup, EnergyInterval, EnergyStep, EnergyTarget, ExerciseInterval } from "@/types/energy";
 import { estimateIntervalDuration, targetToIntensityPct } from "@/lib/energy";
 import { paceBounds } from "./paceCompat";
+import { namedPaceInputsFromRefs, namedPaceOfSpeed, namedPaces } from "@shared/domain/namedPaces";
 
 export const DASH = "—";
 
@@ -97,6 +98,30 @@ function refOf(refs: Refs, metric: string | undefined): number | null {
   return ok(v) && v > 0 ? v : null;
 }
 
+/** « ≈ allure SV1 » : l'allure nommée (7 allures de l'athlète) d'une vitesse visée, null si aucune. */
+export function namedPaceHint(kmh: number | null | undefined, refs?: Refs): string | null {
+  if (!refs || !ok(kmh) || kmh <= 0) return null;
+  const p = namedPaceOfSpeed(kmh, namedPaces(namedPaceInputsFromRefs(refs)));
+  return p ? `≈ allure ${p.short}` : null;
+}
+
+/** « ≈ allure SV1 » d'une cible d'allure (allure ou % d'une vitesse de référence), null sinon. */
+export function targetNamedPaceHint(t: EnergyTarget | null | undefined, refs?: Refs): string | null {
+  if (!t || !refs) return null;
+  if (t.kind === "pace") {
+    const { min, max } = paceBounds(t);
+    const avg = mid(min, max);
+    return ok(avg) && avg > 0 ? namedPaceHint(3600 / avg, refs) : null;
+  }
+  if (t.kind === "pace_test_pct") {
+    const ref = refOf(refs, t.test_metric);
+    return ref ? namedPaceHint((ref * mid(t.min, t.max)) / 100, refs) : null;
+  }
+  return null;
+}
+
+const joinHints = (...parts: Array<string | null>) => parts.filter(Boolean).join(" · ") || null;
+
 /** UNE cible principale pour un pas, ou null s'il n'y a pas de cible. */
 export function mainTarget(step: Leaf, refs?: Refs): MainTarget | null {
   const t = step.target as EnergyTarget | undefined;
@@ -117,7 +142,10 @@ export function mainTarget(step: Leaf, refs?: Refs): MainTarget | null {
       if (!(min > 0) && !(max > 0)) return null;
       const vma = refOf(refs, "VMA");
       const avg = mid(min, max);
-      const secondary = vma && avg > 0 ? `${nf((3600 / avg / vma) * 100, 0)} % VMA` : null;
+      const secondary = joinHints(
+        namedPaceHint(avg > 0 ? 3600 / avg : null, refs),
+        vma && avg > 0 ? `${nf((3600 / avg / vma) * 100, 0)} % VMA` : null,
+      );
       if (t.unit === "kmh") return { value: range(3600 / max, 3600 / min, (x) => nf(x, 1)), unit: " km/h", secondary };
       return { value: range(min, max, fmtPace), unit: "/km", secondary };
     }
@@ -129,7 +157,8 @@ export function mainTarget(step: Leaf, refs?: Refs): MainTarget | null {
       if (!ref) return { value: pct, unit: ` % ${t.test_metric ?? ""}`.trimEnd(), secondary: null };
       // allure (s/km) = 3600 / (vitesse de référence × %)
       const pace = (p: number) => 3600 / ((ref * p) / 100);
-      return { value: range(pace(t.max), pace(t.min), fmtPace), unit: "/km", secondary: label };
+      const hint = namedPaceHint((ref * mid(t.min, t.max)) / 100, refs);
+      return { value: range(pace(t.max), pace(t.min), fmtPace), unit: "/km", secondary: joinHints(hint, label) };
     }
     case "power": {
       const v = range(t.min, t.max, (x) => nf(x, 0));

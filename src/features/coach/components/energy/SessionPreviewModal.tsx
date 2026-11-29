@@ -28,7 +28,7 @@ const EQUIPMENT_LABEL: Record<string, string> = {
 
 // ── StepTree ──────────────────────────────────────────────────────────────────
 
-export function StepTree({ steps, depth = 0, vma }: { steps: EnergyStep[]; depth?: number; vma?: number | null }) {
+export function StepTree({ steps, depth = 0, vma, refs }: { steps: EnergyStep[]; depth?: number; vma?: number | null; refs?: Record<string, number> | null }) {
   return (
     <>
       {steps.map((step, i) => {
@@ -68,6 +68,7 @@ export function StepTree({ steps, depth = 0, vma }: { steps: EnergyStep[]; depth
                   target={step.target}
                   repDistanceM={stepDistanceM(step.duration)}
                   vma={vma}
+                  refs={refs}
                   omitPrimary
                   fontSize={9}
                 />
@@ -134,10 +135,10 @@ export function StepTree({ steps, depth = 0, vma }: { steps: EnergyStep[]; depth
                 {step.instructions}
               </div>
             )}
-            <StepTree steps={step.children} depth={depth + 1} vma={vma} />
+            <StepTree steps={step.children} depth={depth + 1} vma={vma} refs={refs} />
             {step.rest_between && (
               <div style={{ marginLeft: (depth + 1) * 14 }}>
-                <StepTree steps={[step.rest_between]} depth={depth + 1} vma={vma} />
+                <StepTree steps={[step.rest_between]} depth={depth + 1} vma={vma} refs={refs} />
               </div>
             )}
           </div>
@@ -190,7 +191,7 @@ function ClassiqueBlockView({ block }: { block: ClassiqueBlock }) {
   );
 }
 
-function WodBlockView({ block, vma }: { block: WodBlock; vma?: number | null }) {
+function WodBlockView({ block, vma, refs }: { block: WodBlock; vma?: number | null; refs?: Record<string, number> | null }) {
   return (
     <div style={{
       border: `1px dashed ${H.miel}`,
@@ -209,18 +210,18 @@ function WodBlockView({ block, vma }: { block: WodBlock; vma?: number | null }) 
         </div>
       )}
       <div style={{ marginLeft: 4 }}>
-        <StepTree steps={block.steps} vma={vma} />
+        <StepTree steps={block.steps} vma={vma} refs={refs} />
       </div>
     </div>
   );
 }
 
-function BlockList({ blocks, vma }: { blocks: SessionBlock[]; vma?: number | null }) {
+function BlockList({ blocks, vma, refs }: { blocks: SessionBlock[]; vma?: number | null; refs?: Record<string, number> | null }) {
   return (
     <>
       {blocks.map((b) =>
         isWodBlock(b)
-          ? <WodBlockView key={b.id} block={b} vma={vma} />
+          ? <WodBlockView key={b.id} block={b} vma={vma} refs={refs} />
           : <ClassiqueBlockView key={b.id} block={b} />,
       )}
     </>
@@ -359,9 +360,9 @@ export function SessionPreviewModal({ session, athleteId, onEdit, onStart, start
               {isClassique ? "Contenu de la séance" : "Déroulé de la séance"}
             </div>
             {isClassique ? (
-              <BlockList blocks={blocks} vma={vma} />
+              <BlockList blocks={blocks} vma={vma} refs={refs} />
             ) : (
-              <StepTree steps={session.intervals ?? []} vma={vma} />
+              <StepTree steps={session.intervals ?? []} vma={vma} refs={refs} />
             )}
           </div>
         </div>

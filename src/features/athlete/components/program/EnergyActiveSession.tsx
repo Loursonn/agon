@@ -95,6 +95,7 @@ export function EnergyActiveSession({
                 step={step}
                 state={stepStates.get(id)}
                 vma={vma}
+                refs={refs}
                 onDone={() => setStatus(id, "done")}
                 onPartial={() => setStatus(id, "partial")}
                 onComment={(v) => setComment(id, v)}

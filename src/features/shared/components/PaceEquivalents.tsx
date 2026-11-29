@@ -8,6 +8,7 @@
  */
 import type { EnergyTarget } from "@/types/energy";
 import { targetPaceEquivalents } from "@/lib/energy/paceEquivalents";
+import { targetNamedPaceHint } from "@/lib/energy/energyRun";
 import { H } from "@/lib/theme";
 
 interface Props {
@@ -18,16 +19,19 @@ interface Props {
   vma?: number | null;
   /** Masque l'unité déjà affichée par la cible elle-même. */
   omitPrimary?: boolean;
+  /** Références de l'athlète : ajoute « ≈ allure SV1 » (ses 7 allures). */
+  refs?: Record<string, number> | null;
   align?: "left" | "center";
   fontSize?: number;
 }
 
 export function PaceEquivalents({
-  target, repDistanceM, vma, omitPrimary, align = "left", fontSize = 11,
+  target, repDistanceM, vma, omitPrimary, refs, align = "left", fontSize = 11,
 }: Props) {
   const all = targetPaceEquivalents(target, { repDistanceM, vma });
   const parts = omitPrimary ? all.filter((p) => !p.primary) : all;
-  if (parts.length === 0) return null;
+  const hint = targetNamedPaceHint(target, refs);
+  if (parts.length === 0 && !hint) return null;
 
   return (
     <div
@@ -36,9 +40,10 @@ export function PaceEquivalents({
         textAlign: align, width: "100%",
       }}
     >
+      {hint && <span style={{ fontWeight: 600 }}>{hint}</span>}
       {parts.map((p, i) => (
         <span key={p.unit}>
-          {i > 0 && <span style={{ opacity: 0.5 }}> · </span>}
+          {(i > 0 || hint) && <span style={{ opacity: 0.5 }}> · </span>}
           <span style={{ fontWeight: p.primary ? 700 : 400 }}>{p.text}</span>
         </span>
       ))}
