@@ -1,3 +1,4 @@
+import { START_NOW } from "@/lib/workoutStart";
 import { ActivePlanCard } from "@/features/athlete/components/program/ActivePlanCard";
 import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { C } from "@/lib/theme";
@@ -251,7 +252,7 @@ export function ProgramSessionsView() {
                     today={today}
                     onSessionPress={handleSessionPress}
                     onReschedule={setRescheduleTarget}
-                    onStart={(s) => navigate("/athlete/program/workout/" + s.id)}
+                    onStart={(s) => navigate("/athlete/program/workout/" + s.id, { state: START_NOW })}
                     onTestPress={(id) => setTestPreviewId(id)}
                     freeActivities={freeSessions.filter(f => f.date === day.date && f.sport)}
                     onAddActivity={setActivityDate}
@@ -303,7 +304,7 @@ export function ProgramSessionsView() {
           today={today}
           onStart={viewOnly ? undefined : (() => {
             setWorkoutPreview(null);
-            navigate("/athlete/program/workout/" + workoutPreview.id);
+            navigate("/athlete/program/workout/" + workoutPreview.id, { state: START_NOW });
           })}
           onReschedule={() => { setRescheduleTarget(workoutPreview); setWorkoutPreview(null); }}
           onShare={() => { setShareTarget({ kind: "workout", id: workoutPreview.id }); setWorkoutPreview(null); }}

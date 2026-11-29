@@ -38,6 +38,25 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-seance-apercu-relecture",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Séance athlète : consulter, faire, relire",
+    summary:
+      "Sur le téléphone de vos athlètes, l'écran de séance distingue maintenant la séance qu'on regarde, celle qu'on fait et celle qu'on relit.",
+    sections: [
+      {
+        title: "Ce qui change pour vos athlètes",
+        points: [
+          "Ouvrir une séance à faire, même depuis un lien partagé, montre l'aperçu : le chrono et la saisie démarrent seulement avec « Démarrer la séance ».",
+          "Une séance faite se relit d'un coup d'œil : bilan en tête (durée si connue, RPE, tonnage, séries), puis charges × répétitions de chaque exercice.",
+          "« Annuler la complétion » passe dans le menu ⋯ en haut de l'écran, avec une confirmation : fini le gros bandeau en bas.",
+          "La saisie pendant la séance ne change pas, hors ligne compris.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-wellness-frise-periode",
     date: "2026-11-29",
     kind: "feature",

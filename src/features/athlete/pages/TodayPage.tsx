@@ -1,3 +1,4 @@
+import { START_NOW } from "@/lib/workoutStart";
 import { ShareSessionButton, ShareSessionLauncher, type ShareTarget } from "@/features/athlete/components/share/ShareSessionButton";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { sessionDisplayStatus } from "@/lib/sessionStatus";
@@ -611,7 +612,7 @@ export default function TodayPage() {
                       badge={<WatchPushBadge athleteId={athleteId} kind="strength" sourceId={w.workoutLogId} />}
                       share={w.workoutLogId ? <ShareSessionButton target={{ kind: "workout", id: w.workoutLogId }} size={36} /> : undefined}
                       onDetail={todayDay ? () => { setSelectedDay(todayDay); haptic(); } : undefined}
-                      onStart={viewOnly || !w.workoutLogId ? undefined : () => { haptic(); navigate("/athlete/program/workout/" + w.workoutLogId); }}
+                      onStart={viewOnly || !w.workoutLogId ? undefined : () => { haptic(); navigate("/athlete/program/workout/" + w.workoutLogId, { state: START_NOW }); }}
                     />
                   ))}
                   {pendingEnergy.map((ev) => {
@@ -663,7 +664,7 @@ export default function TodayPage() {
                         {
                           // Écran de séance actuel (blocs, consignes, clusters) — pas l'ancien LogView
                           onSuccess: (log) => {
-                            navigate("/athlete/program/workout/" + log.id);
+                            navigate("/athlete/program/workout/" + log.id, { state: START_NOW });
                           },
                         }
                       );
@@ -878,7 +879,7 @@ export default function TodayPage() {
         onClose={() => setSelectedDay(null)}
         onStartSession={viewOnly ? () => {} : (sess, workoutLogId) => {
           // Écran de séance actuel ; /athlete/log (LogView legacy) seulement sans log
-          if (workoutLogId) navigate("/athlete/program/workout/" + workoutLogId);
+          if (workoutLogId) navigate("/athlete/program/workout/" + workoutLogId, { state: START_NOW });
           else navigate("/athlete/log", { state: { initialSess: sess } });
         }}
         freeSessions={freeSessions}
