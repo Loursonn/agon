@@ -14,6 +14,7 @@ import {
 } from "date-fns";
 import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Heart, Dumbbell, FlaskConical, Trophy, UtensilsCrossed, MessageSquare, Footprints } from "lucide-react";
+import { sessionCompletion } from "@/lib/retoursCompletion";
 import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -192,16 +193,15 @@ export default function RetoursPage() {
   // ── KPI source ────────────────────────────────────────────────────────────
   const kpiData = viewMode === "month" ? monthData : null;
 
-  const weekDone  = weekCurrent ? weekCurrent.workouts.filter(w => w.status === "completed").length + weekCurrent.energy_sessions.filter(e => e.completed || e.partial).length : 0;
-  const weekTotal = weekCurrent ? weekCurrent.workouts.length + weekCurrent.energy_sessions.length : 0;
+  // Réalisées / prévues : même règle semaine et mois, séances faites à la montre comprises.
+  const completionSource = kpiData ?? weekCurrent ?? null;
+  const completion = completionSource
+    ? sessionCompletion(completionSource.workouts, completionSource.energy_sessions)
+    : null;
 
-  const completionRate = kpiData && kpiData.workouts_total > 0
-    ? Math.round((kpiData.workouts_completed / kpiData.workouts_total) * 100)
-    : weekCurrent
-      ? weekTotal > 0
-        ? Math.round(weekDone / weekTotal * 100)
-        : null
-      : null;
+  const completionRate = completion && completion.total > 0
+    ? Math.round((completion.done / completion.total) * 100)
+    : null;
 
   const avgWellness = kpiData?.avg_wellness ?? weekCurrent?.avg_wellness ?? null;
 
@@ -220,11 +220,7 @@ export default function RetoursPage() {
       ? calcAvgRpe(weekCurrent.workouts, weekCurrent.energy_sessions)
       : undefined;
 
-  const workoutsVal = kpiData
-    ? `${kpiData.workouts_completed}/${kpiData.workouts_total}`
-    : weekCurrent
-      ? `${weekDone}/${weekTotal}`
-      : null;
+  const workoutsVal = completion ? `${completion.done}/${completion.total}` : null;
 
   const testsVal = kpiData?.tests_completed
     ?? (weekCurrent ? weekCurrent.test_sessions.filter(t => t.completed).length : null);

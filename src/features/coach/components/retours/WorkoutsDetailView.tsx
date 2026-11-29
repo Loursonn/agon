@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { sessionCompletion } from "@/lib/retoursCompletion";
 import { Activity, Target, Zap, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SHEET_CLOSE, SHEET_HEAD, SHEET_OVERLAY, SHEET_PANEL, SHEET_SUB, SHEET_TITLE, STAT_CARD, STAT_LABEL, STAT_VALUE } from "./detailSheet";
@@ -48,7 +49,8 @@ export function WorkoutsDetailView({ workouts, energySessions, onClose }: Workou
     ...energySessions.filter((e) => e.completed).map((e) => e.rpe_score),
   ]);
   const avgDurMin  = avgNum(completed.map((w) => w.duration_s != null ? Math.round(w.duration_s / 60) : null));
-  const energyDone = energySessions.filter((e) => e.completed).length;
+  // Faites à la montre comprises : même règle que le compteur de la page.
+  const energy = sessionCompletion([], energySessions);
 
   return (
     <div className={SHEET_OVERLAY}>
@@ -70,7 +72,7 @@ export function WorkoutsDetailView({ workouts, energySessions, onClose }: Workou
             { label: "Taux complétion", value: completionRate != null ? `${completionRate}%` : "—", color: completionRate != null && completionRate >= 70 ? "text-agon-succes" : "text-agon-alerte" },
             { label: "RPE moyen",       value: avgRpe != null ? `${avgRpe}/10` : "—",             color: "text-agon-accent" },
             { label: "Durée moyenne",   value: avgDurMin != null ? `${avgDurMin} min` : "—",       color: "text-agon-info" },
-            { label: "Énergie faites",  value: `${energyDone}/${energySessions.length}`,           color: "text-agon-alerte" },
+            { label: "Énergie faites",  value: `${energy.done}/${energy.total}`,           color: "text-agon-alerte" },
           ].map(({ label, value, color }) => (
             <div key={label} className={STAT_CARD}>
               <div className={STAT_LABEL}>{label}</div>

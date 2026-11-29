@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-retours-seances-montre",
+    date: "2026-11-29",
+    kind: "fix",
+    title: "Retours : les séances faites avec la montre sont comptées",
+    summary:
+      "Le compteur « Séances » de l'onglet Retours oubliait les séances de course faites montre au poignet mais pas validées dans l'app. Elles sont maintenant comptées comme réalisées.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Une séance énergie marquée « réalisée — montre » compte désormais dans « Séances réalisées / prévues », en vue semaine comme en vue mois, et dans « Énergie faites » du détail.",
+          "Une séance que l'athlète a choisi de sauter ne compte plus dans le total prévu.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-28-suivi-femme",
     date: "2026-11-28",
     kind: "feature",
