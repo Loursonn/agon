@@ -71,6 +71,16 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       "Un athlète qui démarre une séance par erreur peut maintenant l'annuler : ce qu'il avait commencé à saisir est effacé et la séance reste à faire dans son programme.",
     sections: [
       {
+        title: "Ce qui change",
+        points: [
+          "« Annuler la séance » se trouve en bas d'une séance de musculation en cours, dans la fenêtre « Terminer la séance », sur le rappel « Séance non terminée » et sur l'écran « Noter ma séance » d'une séance d'énergie.",
+          "Une confirmation est demandée avant d'effacer quoi que ce soit. Votre adaptation du jour est gardée.",
+          "Une séance déjà validée, notée ou reliée à une activité de montre ne peut pas être annulée.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-wellness-douleur-7-jours",
     date: "2026-11-29",
     kind: "feature",
