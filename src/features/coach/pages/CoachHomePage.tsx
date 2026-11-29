@@ -22,7 +22,7 @@ import { useUpcomingCompetitions } from "@/features/shared/hooks/useUpcomingComp
 import { useRecentActivity } from "@/features/shared/hooks/useRecentActivity";
 import { useUnfinishedWorkouts } from "@/features/shared/hooks/useUnfinishedWorkouts";
 import { useWellnessAlerts } from "@/features/shared/hooks/useWellnessAlerts";
-import { formatAssessment } from "@/lib/wellnessBaseline";
+import { LIGHT_LABEL } from "@/features/shared/components/WellnessLightBadge";
 import { useAuth } from "@/hooks/useAuth";
 import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -343,21 +343,21 @@ export default function CoachHomePage() {
               </Section>
             )}
 
-            {/* Alertes wellness — écart à l'habitude de l'athlète */}
+            {/* Alertes wellness — feu du matin (orange / rouge), sinon écart à l'habitude */}
             {wellnessAlerts.length > 0 && (
               <Section n={nx()} title="Alertes wellness">
                 <div className="flex flex-col gap-2">
                   {wellnessAlerts.map((a) => {
-                    const alerte = a.assessment.level === "alerte";
+                    const alerte = a.level === "alerte";
                     const accent = alerte ? C.rouge : C.o;
                     return (
                       <TintCard key={a.athleteId} color={accent} onClick={() => navigate(`/coach/athletes/${a.athleteId}/retours?vue=wellness`)}>
                         <Avatar name={a.athleteName} color={accent} />
                         <TwoLines
                           title={a.athleteName}
-                          sub={`${formatAssessment(a.assessment)}${a.assessment.twoConsecutive ? " · 2 saisies de suite" : ""}`}
+                          sub={a.text}
                         />
-                        <Pill color={accent}>{alerte ? "Alerte" : "À surveiller"}</Pill>
+                        <Pill color={accent}>{a.light ? LIGHT_LABEL[a.light] : alerte ? "Alerte" : "À surveiller"}</Pill>
                         <Chevron />
                       </TintCard>
                     );

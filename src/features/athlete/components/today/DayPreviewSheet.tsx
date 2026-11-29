@@ -132,7 +132,7 @@ export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, en
                       <div className="text-[14px] font-bold text-agon-tx">{session.name}</div>
                       <div className="mt-px text-[10px] text-agon-tx3">
                         {session.short} · {exercises.length} exercice{exercises.length !== 1 ? "s" : ""}
-                        {isCompleted ? " · Complétée ✓" : isPast ? " · Manquée" : ""}
+                        {isCompleted ? " · Faite" : isPast ? " · Manquée" : ""}
                       </div>
                     </div>
                     {workoutLogId && <ShareSessionButton target={{ kind: "workout", id: workoutLogId }} onOpen={(t) => { onClose(); onShare(t); }} />}
@@ -188,7 +188,7 @@ export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, en
                     <div className="flex-1">
                       <div className="text-[14px] font-bold text-agon-tx">{ev.title}</div>
                       <div className={cn("mt-0.5 text-[10px] font-semibold", kt.text)}>
-                        {kl} · {isDone ? "Complétée ✓" : watchRun ? watchRunText(watchRun) : isPast ? "Manquée" : "À faire"}
+                        {kl} · {isDone ? "Faite" : watchRun ? watchRunText(watchRun) : isPast ? "Manquée" : "À faire"}
                         {isDone && watchRun && <span className="text-agon-succes"> · {watchRunMeasure(watchRun)}</span>}
                       </div>
                     </div>

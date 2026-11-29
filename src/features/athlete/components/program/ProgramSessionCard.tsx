@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import type { SessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { cn } from "@/lib/utils";
 
 /**
@@ -14,6 +16,7 @@ export function ProgramSessionCard({
   done = false,
   muted = false,
   status,
+  badge,
   statusColor,
   highlight = false,
   onPress,
@@ -31,6 +34,8 @@ export function ProgramSessionCard({
   muted?: boolean;
   /** Texte d'état à droite de la pastille (« Déplacée du ven. », « Manquée »). */
   status?: ReactNode;
+  /** Statut commun de la séance (src/lib/sessionStatus.ts) : remplace la coche « Fait ». */
+  badge?: SessionDisplayStatus;
   statusColor?: string;
   /** Jour même : teinte et bordure plus marquées. */
   highlight?: boolean;
@@ -55,7 +60,7 @@ export function ProgramSessionCard({
         <span className={cn("max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[14px]", done ? "text-agon-tx2" : "text-agon-tx")}>{title}</span>
         <span className="flex flex-wrap items-center gap-2">
           <span className="agon-mono rounded-full px-[7px] py-0.5 text-[9.5px] uppercase tracking-[0.08em] text-agon-ink" style={{ background: color }}>{typeLabel}</span>
-          {done && (
+          {badge ? <SessionStatusBadge status={badge} size="sm" /> : done && (
             <span className="agon-mono flex items-center gap-1 text-[10.5px] text-agon-type-fait">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="square" aria-hidden><path d="M4 12L10 18L20 6" /></svg>
               Fait

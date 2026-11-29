@@ -1,4 +1,6 @@
 import { countAddedExercises } from "@/lib/athleteChanges";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useState, useEffect, useRef } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
@@ -24,11 +26,6 @@ const RETOURS_TITLE = "agon-display m-0 mb-3 text-[30px] font-medium tracking-[0
 const KICK = "agon-mono whitespace-nowrap text-[11px] uppercase tracking-[0.14em]";
 const NAV_BTN = "flex size-7 cursor-pointer items-center justify-center rounded-[4px] border border-agon-brd bg-agon-s1 text-agon-tx2";
 const PAGE = "px-4 pb-20 pt-4 md:px-5";
-/** Statut d'une séance modifiée par l'athlète. */
-const MOD_STATUS_TONE: Record<string, string> = {
-  completed: "bg-agon-succes-doux text-agon-succes",
-  missed: "bg-agon-erreur/[0.12] text-agon-erreur",
-};
 import { localISO } from "@/lib/date";
 import { PageSkeleton } from "@/features/shared/components/skeletons";
 import { KPICard } from "@/features/coach/components/KPICard";
@@ -622,9 +619,7 @@ export default function RetoursPage() {
                           À vérifier
                         </span>
                       )}
-                      <span className={cn("rounded-[6px] px-[7px] py-0.5 text-[9px] font-bold", MOD_STATUS_TONE[mod.status] ?? "bg-agon-s2 text-agon-tx3")}>
-                        {mod.status === "completed" ? "✓ Complétée" : mod.status === "missed" ? "Manquée" : mod.status === "in_progress" ? "En cours" : "Planifiée"}
-                      </span>
+                      <SessionStatusBadge status={sessionDisplayStatus({ status: mod.status, date: mod.scheduledDate })} size="sm" />
                     </div>
                   </div>
                 </div>

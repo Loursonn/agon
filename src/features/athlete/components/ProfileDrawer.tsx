@@ -200,10 +200,6 @@ export default function ProfileDrawer({ onClose }: Props) {
           </div>
           <div className="grid grid-cols-[1fr_1fr] gap-2">
             <TrendCard
-              label="Score de santé" value={fmt(t.health.value)} unit="/100" delta={t.health.delta} color={C.g}
-              series={t.health.series} sub="moyenne wellness" onClick={() => setDrawerZoom("wellness")}
-            />
-            <TrendCard
               label="Sommeil" value={t.sleep ? String(t.sleep.score) : "—"} unit="/100"
               delta={t.sleep && t.prevSleep ? t.sleep.score - t.prevSleep.score : null} color={C.b}
               sub={t.sleep ? `${fmt(t.sleep.avgHours, 1)} h / ${t.sleep.targetHours} h · coucher ±${t.sleep.bedtimeDeviationMin} min` : "aucune donnée"}

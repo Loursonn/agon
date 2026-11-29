@@ -7,7 +7,7 @@ import { useCoachDashboard, type SessionStatus } from "@/features/shared/hooks/u
 import { useWellnessAlerts } from "@/features/shared/hooks/useWellnessAlerts";
 import { useUnfinishedWorkouts } from "@/features/shared/hooks/useUnfinishedWorkouts";
 import { useUpcomingCompetitions } from "@/features/shared/hooks/useUpcomingCompetitions";
-import { formatAssessment } from "@/lib/wellnessBaseline";
+import { LIGHT_LABEL } from "@/features/shared/components/WellnessLightBadge";
 import { localIsoDay, addDays } from "@shared/domain/dates";
 import { Avatar, CARD, DISPLAY, KICKER, MONO, PhonePage, Section, Tag, dash, rowLine, shortDate } from "./phoneUi";
 import { useCoachDayWorkouts, yesterdayIso } from "./useCoachPhoneDay";
@@ -82,10 +82,11 @@ export default function CoachPhoneHome() {
     }
     for (const a of alerts) {
       if (out.some((o) => o.athleteId === a.athleteId && o.tag === "Blessé")) continue;
-      const red = a.assessment.level === "alerte";
+      const red = a.level === "alerte";
       out.push({
-        key: `al-${a.athleteId}`, athleteId: a.athleteId, name: a.athleteName, tag: red ? "Alerte" : "Vigilance", color: red ? ROUGE : C.o,
-        text: formatAssessment(a.assessment) + (a.assessment.twoConsecutive ? " · 2 saisies de suite" : ""),
+        key: `al-${a.athleteId}`, athleteId: a.athleteId, name: a.athleteName,
+        tag: a.light ? LIGHT_LABEL[a.light] : red ? "Alerte" : "Vigilance", color: red ? ROUGE : C.o,
+        text: a.text,
         action: "Voir le wellness", to: `/coach/athletes/${a.athleteId}/wellness`,
       });
     }

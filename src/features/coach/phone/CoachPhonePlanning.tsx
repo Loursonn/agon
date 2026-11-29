@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useNavigate, useParams } from "react-router-dom";
 import { C, alpha } from "@/lib/theme";
 import { TYPE_COLOR, dayTint } from "@/lib/peps";
@@ -30,7 +32,6 @@ import type { Competition } from "@/types/planning";
 
 const DOW = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const SHOWN: UnifiedCalendarEvent["type"][] = ["workout", "energy", "test", "competition", "free_activity"];
-const STATUS: Record<string, string> = { completed: "Fait", missed: "Manquée", in_progress: "En cours", skipped: "Repos", cancelled: "Annulée" };
 
 function StatTile({ label, value, unit, sub, color = C.tx }: { label: string; value: string; unit?: string; sub: string; color?: string }) {
   return (
@@ -88,7 +89,6 @@ export default function CoachPhonePlanning() {
   // ── Chiffres de la semaine (charge YOXX) ───────────────────────────────────
   const cur = load.data?.weeks[load.data.weeks.length - 1] ?? null;
   const prev = load.data && load.data.weeks.length > 1 ? load.data.weeks[load.data.weeks.length - 2] : null;
-  const nSessions = events.filter((e) => e.type === "workout" || e.type === "energy").length;
   const nPrev = prev ? prev.sessions.filter((s) => s.planned !== null || s.done !== null).length : null;
   const zone = ratioZone(cur?.ratio ?? null);
   const [lo, hi] = LOAD_PARAMS.acwrZone;
@@ -98,6 +98,12 @@ export default function CoachPhonePlanning() {
   // Séance liée à une activité de montre : le clic ouvre l'activité réalisée.
   const { data: watchWeek } = usePlannedVsDone(athleteId, monday, sunday);
   const watchCards = useMemo(() => (watchWeek ?? []).flatMap((d) => watchCardsOfDay(d, Date.now())), [watchWeek]);
+  // Statut commun (src/lib/sessionStatus.ts) : une séance rattachée à la montre est faite.
+  const watchDoneIds = useMemo(() => new Set((watchWeek ?? []).flatMap((d) => d.planned.filter((p) => p.activity).map((p) => p.id))), [watchWeek]);
+  const statusOf = (e: UnifiedCalendarEvent) => sessionDisplayStatus({ status: e.status, date: e.date, partial: !!e.partial, watch_run: watchDoneIds.has(e.id) ? true : null }, today);
+  const weekSessions = events.filter((e) => (e.type === "workout" || e.type === "energy") && statusOf(e) !== "cancelled");
+  const nSessions = weekSessions.length;
+  const nDone = weekSessions.filter((e) => statusOf(e) === "done").length;
   const openLinked = useOpenLinkedActivity(athleteId, "Planning");
   const createTest = useCreateTestSession();
 
@@ -117,7 +123,7 @@ export default function CoachPhonePlanning() {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-        <StatTile label="Séances" value={String(nSessions)} sub={nPrev != null ? `${nSessions - nPrev >= 0 ? "+" : ""}${nSessions - nPrev} vs sem. préc.` : "—"} />
+        <StatTile label="Séances" value={nSessions ? `${nDone}/${nSessions}` : "—"} sub={nPrev != null ? `${nSessions - nPrev >= 0 ? "+" : ""}${nSessions - nPrev} vs sem. préc.` : "—"} />
         <StatTile label="Course" value={cur ? fmtDec(cur.km.total, 0) : "—"} unit="km" sub={cur?.kmVariationPct != null ? `${cur.kmVariationPct >= 0 ? "+" : ""}${Math.round(cur.kmVariationPct)} % vs sem. préc.` : "—"} />
         <StatTile label="Ratio charge" value={cur?.ratio != null ? fmtDec(cur.ratio, 2) : "—"} sub={`zone ${fmtDec(lo, 1)}–${fmtDec(hi, 1)}`} color={zone === "in" ? C.g : zone ? C.o : C.tx} />
       </div>
@@ -148,7 +154,7 @@ export default function CoachPhonePlanning() {
               ) : list.map((e) => {
                 const col = TYPE_COLOR[typeOf(e)];
                 const sel = selected?.id === e.id;
-                const st = e.status ? STATUS[e.status] : undefined;
+                const st = e.type === "workout" || e.type === "energy" ? statusOf(e) : undefined;
                 const clickable = e.type !== "free_activity";
                 const cancelled = e.status === "cancelled";
                 return (
@@ -169,8 +175,9 @@ export default function CoachPhonePlanning() {
                       <div style={{ ...MONO, fontSize: 10, letterSpacing: "0.12em", textTransform: "uppercase", color: col }}>{labelOf(e)}</div>
                       <div style={{ fontSize: 13.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textDecoration: cancelled ? "line-through" : undefined }}>{e.title}</div>
                       {(st || e.rpe != null) && (
-                        <div style={{ ...MONO, fontSize: 11, color: e.status === "missed" ? C.o : e.status === "completed" ? C.g : C.tx3 }}>
-                          {[st, e.rpe != null ? `RPE ${e.rpe}` : null].filter(Boolean).join(" · ")}
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
+                          {st && <SessionStatusBadge status={st} size="sm" />}
+                          {e.rpe != null && <span style={{ ...MONO, fontSize: 11, color: C.tx3 }}>RPE {e.rpe}</span>}
                         </div>
                       )}
                     </div>

@@ -1,14 +1,9 @@
 import { C } from "@/lib/theme";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useStaffWorkoutLogs } from "../../hooks/useStaffAthleteData";
 import { empty, fmtDate, row, tabTitle } from "./staffTabStyles";
 
-const STATUS: Record<string, { l: string; c: string }> = {
-  completed: { l: "Réalisée", c: C.g },
-  missed: { l: "Manquée", c: C.r },
-  skipped: { l: "Sautée", c: C.o },
-  planned: { l: "Prévue", c: C.tx3 },
-  in_progress: { l: "En cours", c: C.b },
-};
 
 /** Séances réalisées (domaine `logs`) — lecture seule. */
 export function StaffLogsTab({ athleteId }: { athleteId: string }) {
@@ -19,7 +14,6 @@ export function StaffLogsTab({ athleteId }: { athleteId: string }) {
       {isLoading ? <div style={empty}>Chargement…</div> : data.length === 0 ? <div style={empty}>Aucune séance enregistrée.</div> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {data.map((l) => {
-            const st = STATUS[l.status] ?? { l: l.status, c: C.tx3 };
             return (
               <div key={l.id} style={{ ...row, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                 <div style={{ width: 92, fontSize: 11, color: C.tx3, flexShrink: 0 }}>{fmtDate(l.scheduled_date)}</div>
@@ -32,7 +26,7 @@ export function StaffLogsTab({ athleteId }: { athleteId: string }) {
                   {l.duration_s != null && <span>{Math.round(l.duration_s / 60)} min</span>}
                   {l.run_distance_km != null && <span>{l.run_distance_km} km</span>}
                 </div>
-                <span style={{ fontSize: 10, fontWeight: 700, color: st.c }}>{st.l}</span>
+                <SessionStatusBadge status={sessionDisplayStatus({ status: l.status, date: l.scheduled_date })} size="sm" />
               </div>
             );
           })}

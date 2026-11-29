@@ -112,7 +112,6 @@ const LibraryPage        = lazy(() => import("./features/coach/pages/LibraryPage
 const CoachTestsBankPage = lazy(() => import("./features/coach/pages/CoachTestsBankPage.tsx"));
 const CoachesListPage    = lazy(() => import("./features/coach/pages/CoachesListPage.tsx"));
 const SettingsPage       = lazy(() => import("./features/coach/pages/SettingsPage.tsx"));
-const RoadmapPage        = lazy(() => import("./features/coach/pages/RoadmapPage.tsx"));
 const AthleteFeedbackPage = lazy(() => import("./features/coach/pages/AthleteFeedbackPage.tsx"));
 
 // Pages coach par athlète (lazy)
@@ -303,7 +302,7 @@ function AppRoutes() {
             <Route path="fiches"   element={<Page><PhoneOr phone={<CoachPhoneFiches />} desktop={<FichesPage />} /></Page>} />
             <Route path="nouveautes" element={<Page><CoachUpdatesPage /></Page>} />
             <Route path="coaches"  element={<Page><CoachesListPage /></Page>} />
-            <Route path="roadmap"  element={<Page><RoadmapPage /></Page>} />
+            <Route path="roadmap"  element={<Navigate to="/coach" replace />} />
             <Route path="avis"     element={<Page><AthleteFeedbackPage /></Page>} />
             <Route path="settings"     element={<Page><SettingsPage /></Page>} />
 {/* Banque séances énergie (sans contexte athlète) */}

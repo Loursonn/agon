@@ -1,6 +1,6 @@
 /**
  * AthleteFeedbackPage — "Avis athlètes" : bugs / idées remontés depuis l'app athlète.
- * Accessible : is_certified_coach OU is_admin (comme la Roadmap).
+ * Accessible : is_certified_coach OU is_admin.
  */
 import { useMemo, useState } from "react";
 import { toast } from "sonner";

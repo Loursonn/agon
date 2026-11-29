@@ -46,17 +46,16 @@ const AgonIcons = {
 // ── Navigation items ──────────────────────────────────────────────────────────
 
 const NAV_ITEMS = [
-  { icon: AgonIcons.stats,       label: "Home",          path: "/coach",            exact: true,  certified: false, roadmap: false },
-  { icon: AgonIcons.groupe,      label: "Athlètes",      path: "/coach/athletes",   exact: false, certified: false, roadmap: false },
-  { icon: AgonIcons.message,     label: "Reviews",       path: "/coach/reviews",    exact: false, certified: false, roadmap: false },
-  { icon: AgonIcons.barre,       label: "Banque",         path: "/coach/library",    exact: false, certified: false, roadmap: false },
-  { icon: AgonIcons.test,        label: "Tests",          path: "/coach/tests",      exact: false, certified: false, roadmap: false },
-  { icon: AgonIcons.fiche,       label: "Fiches",         path: "/coach/fiches",     exact: false, certified: false, roadmap: false },
-  { icon: AgonIcons.coach,       label: "Coachs",         path: "/coach/coaches",    exact: false, certified: true,  roadmap: false },
-  { icon: AgonIcons.progression, label: "Roadmap",        path: "/coach/roadmap",    exact: false, certified: false, roadmap: true  },
-  { icon: AgonIcons.message,     label: "Avis athlètes",  path: "/coach/avis",       exact: false, certified: false, roadmap: true  },
-  { icon: AgonIcons.nouveautes, label: "Nouveautés",     path: "/coach/nouveautes", exact: false, certified: false, roadmap: false },
-  { icon: AgonIcons.reglages,   label: "Paramètres",     path: "/coach/settings",   exact: false, certified: false, roadmap: false },
+  { icon: AgonIcons.stats,       label: "Home",          path: "/coach",            exact: true,  certified: false, avis: false },
+  { icon: AgonIcons.groupe,      label: "Athlètes",      path: "/coach/athletes",   exact: false, certified: false, avis: false },
+  { icon: AgonIcons.message,     label: "Reviews",       path: "/coach/reviews",    exact: false, certified: false, avis: false },
+  { icon: AgonIcons.barre,       label: "Banque",         path: "/coach/library",    exact: false, certified: false, avis: false },
+  { icon: AgonIcons.test,        label: "Tests",          path: "/coach/tests",      exact: false, certified: false, avis: false },
+  { icon: AgonIcons.fiche,       label: "Fiches",         path: "/coach/fiches",     exact: false, certified: false, avis: false },
+  { icon: AgonIcons.coach,       label: "Coachs",         path: "/coach/coaches",    exact: false, certified: true,  avis: false },
+  { icon: AgonIcons.message,     label: "Avis athlètes",  path: "/coach/avis",       exact: false, certified: false, avis: true  },
+  { icon: AgonIcons.nouveautes, label: "Nouveautés",     path: "/coach/nouveautes", exact: false, certified: false, avis: false },
+  { icon: AgonIcons.reglages,   label: "Paramètres",     path: "/coach/settings",   exact: false, certified: false, avis: false },
 ];
 
 // ── Sidebar styles (CSS vars overridden via inline style on provider) ─────────
@@ -139,7 +138,7 @@ function CoachSidebar() {
           <SidebarMenu className="gap-0.5">
             {NAV_ITEMS.filter(item =>
             (!item.certified || profile?.is_certified_coach) &&
-            (!item.roadmap   || profile?.is_certified_coach || profile?.is_admin)
+            (!item.avis      || profile?.is_certified_coach || profile?.is_admin)
           ).map((item) => {
               const active = isActive(item.path, item.exact);
               return (

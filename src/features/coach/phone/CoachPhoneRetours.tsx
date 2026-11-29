@@ -1,4 +1,6 @@
 import { countAddedExercises } from "@/lib/athleteChanges";
+import { sessionDisplayStatus, SESSION_STATUS_LABEL } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -46,7 +48,7 @@ export default function CoachPhoneRetours() {
   const { data: medical = [] } = useMedicalEntries(athleteId);
   const injuries = medical.filter((e) => e.kind === "blessure");
   const active = activeInjuries(injuries);
-  const { summaryBetween } = useRunningVolume(athleteId, freeSessions, monday);
+  const { summaryBetween, matchByPlanned } = useRunningVolume(athleteId, freeSessions, monday);
   const { km } = summaryBetween(monday, sunday);
 
   const [editing, setEditing] = useState(false);
@@ -55,10 +57,10 @@ export default function CoachPhoneRetours() {
 
   // ── Chiffres ───────────────────────────────────────────────────────────────
   const sessions = [
-    ...(week?.workouts ?? []).map((w) => ({ date: w.scheduled_date, done: w.status === "completed", status: w.status, rpe: w.rpe_score, color: TYPE_COLOR.muscu })),
-    ...(week?.energy_sessions ?? []).map((e) => ({ date: e.date, done: e.completed, status: e.status, rpe: e.rpe_score, color: TYPE_COLOR.energie })),
-  ].filter((s) => s.status !== "skipped");
-  const done = sessions.filter((s) => s.done).length;
+    ...(week?.workouts ?? []).map((w) => ({ date: w.scheduled_date, st: sessionDisplayStatus({ status: w.status, date: w.scheduled_date }, today), status: w.status, rpe: w.rpe_score, color: TYPE_COLOR.muscu })),
+    ...(week?.energy_sessions ?? []).map((e) => ({ date: e.date, st: sessionDisplayStatus({ ...e, watch_run: matchByPlanned.get(e.id) ?? null }, today), status: e.status, rpe: e.rpe_score, color: TYPE_COLOR.energie })),
+  ].filter((s) => s.st !== "cancelled");
+  const done = sessions.filter((s) => s.st === "done").length;
   const rpes = sessions.map((s) => s.rpe).filter((r): r is number => r != null);
   const rpeAvg = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
   const weekMods = mods.filter((m) => m.scheduledDate >= monday && m.scheduledDate <= sunday);
@@ -102,16 +104,17 @@ export default function CoachPhoneRetours() {
               {days.map((d, i) => {
                 const w = week?.daily_wellness[d]?.score ?? null;
                 const daySessions = sessions.filter((s) => s.date === d);
-                const mark = daySessions.length === 0 ? "" : daySessions.some((s) => s.done) ? "✓" : d < today ? "✕" : "";
+                const dayDone = daySessions.some((s) => s.st === "done");
+                const mark = daySessions.length === 0 ? "" : dayDone ? "✓" : daySessions.some((s) => s.st === "missed") ? "✕" : "";
                 const col = w != null ? getReco(w).c : C.tx3;
                 return (
                   <div key={d} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "8px 0", borderRadius: 10, background: d === today ? C.s2 : "transparent" }}>
                     <span style={{ fontSize: 11, color: C.tx3 }}>{DOW[i]} <span style={{ ...MONO, color: C.tx2 }}>{Number(d.slice(8))}</span></span>
                     <span style={{ ...MONO, fontSize: 15, color: col }}>{w != null ? Math.round(w) : "—"}</span>
                     <span aria-hidden style={{ width: 26, height: 6, borderRadius: 3, background: daySessions[0]?.color ?? C.s2 }} />
-                    <span aria-label={mark === "✓" ? "Faite" : mark === "✕" ? "Non faite" : undefined} style={{
+                    <span aria-label={mark === "✓" ? SESSION_STATUS_LABEL.done : mark === "✕" ? SESSION_STATUS_LABEL.missed : daySessions.length ? SESSION_STATUS_LABEL.todo : undefined} style={{
                       width: 16, height: 16, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, boxSizing: "border-box",
-                      background: mark === "✓" ? C.g : mark === "✕" ? ROUGE : "transparent", color: C.bg,
+                      background: mark === "✓" ? C.g : mark === "✕" ? C.o : "transparent", color: C.bg,
                       border: mark ? "none" : `1px solid ${C.brdL}`,
                     }}>{mark}</span>
                   </div>
@@ -147,14 +150,14 @@ export default function CoachPhoneRetours() {
                   bonus ? `+${bonus} série${bonus > 1 ? "s" : ""} bonus` : null,
                   added ? `+${added} exercice${added > 1 ? "s" : ""} ajouté${added > 1 ? "s" : ""}` : null,
                 ].filter(Boolean);
-                const st = m.status === "completed" ? { l: "Complétée", c: C.g, filled: true } : m.status === "missed" ? { l: "Manquée", c: C.o, filled: true } : { l: "Planifiée", c: C.tx2, filled: false };
+                const st = sessionDisplayStatus({ status: m.status, date: m.scheduledDate }, today);
                 return (
                   <div key={m.id} style={{ ...CARD, padding: "12px 14px", display: "flex", gap: 10 }}>
                     <span aria-hidden style={{ width: 4, flex: "none", borderRadius: 2, background: TYPE_COLOR.muscu }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                         <span style={{ fontSize: 13.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.sessionName}</span>
-                        <Tag color={st.c} filled={st.filled}>{st.l}</Tag>
+                        <SessionStatusBadge status={st} />
                       </div>
                       {parts.length > 0 && <div style={{ fontSize: 12, color: C.tx2, marginTop: 3 }}>{parts.join(" · ")}</div>}
                     </div>

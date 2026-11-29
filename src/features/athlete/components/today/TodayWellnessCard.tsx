@@ -7,7 +7,7 @@ import type { WellnessData } from "@/features/shared/types/athlete";
 import { DOMS_LEVEL_COLOR, PAIN_COLORS, levelsList } from "@/lib/bodyZones";
 import { painList } from "@/lib/painZones";
 import type { LightResult } from "@shared/domain/wellnessLight";
-import { WellnessLightBadge } from "@/features/shared/components/WellnessLightBadge";
+import { LIGHT_COLOR, LIGHT_LABEL } from "@/features/shared/components/WellnessLightBadge";
 import { CycleAttentionNote } from "@/features/shared/components/CycleAttentionNote";
 import type { CycleAttention } from "@shared/domain/cycle";
 
@@ -24,35 +24,19 @@ const ITEMS: Array<{ key: string; label: string }> = [
 const SCALE5 = [C.rouge, C.blocCore, C.o, token("--agon-zone5-2"), C.g];
 const itemColor = (v: number): string => SCALE5[Math.min(5, Math.max(1, Math.round(v))) - 1];
 
-function Ring({ score, color }: { score: number; color: string }) {
-  const r = 26;
-  const circ = 2 * Math.PI * r;
-  return (
-    <svg width={64} height={64} viewBox="0 0 64 64" aria-hidden className="flex-none">
-      <circle cx={32} cy={32} r={r} fill="none" stroke="rgba(231,211,168,0.12)" strokeWidth={6} />
-      <circle
-        cx={32} cy={32} r={r} fill="none" stroke={color} strokeWidth={6} strokeLinecap="round"
-        strokeDasharray={`${(circ * score) / 100} ${circ}`} transform="rotate(-90 32 32)"
-      />
-      <text x={32} y={37.5} textAnchor="middle" fill={C.tx} className="agon-mono text-[16px]">{score}</text>
-    </svg>
-  );
-}
-
 /**
- * Wellness du jour, replié (maquette « Aujourd'hui » du 12/11) : anneau,
- * palier, conseil ; « Voir le détail » déplie les 5 items du matin.
+ * Wellness du jour, replié : le feu du matin est le verdict unique (couleur,
+ * phrase) ; la note /100 et son palier restent en petit, en détail.
+ * « Voir le détail » déplie les 5 items du matin.
  */
 export function TodayWellnessCard({
   readiness,
-  advice,
   wellness,
   light,
   cycleAttention = [],
   onLog,
 }: {
   readiness: ReadinessScore | null;
-  advice: string | null;
   wellness: WellnessData | null;
   /** Feu du matin calculé (VFC, FC de repos, ressentis, charge) ; absent = non affiché. */
   light?: LightResult | null;
@@ -80,7 +64,9 @@ export function TodayWellnessCard({
     );
   }
 
-  const { score, color, label } = readiness;
+  const { score, label } = readiness;
+  // Une seule couleur de verdict : celle du feu (neutre tant qu'il n'est pas calculé).
+  const color = light ? LIGHT_COLOR[light.light] : C.tx3;
   const values = ITEMS.map((it) => {
     const v = Number((wellness as Record<string, unknown> | null)?.[it.key]);
     return { ...it, v: Number.isFinite(v) && v > 0 ? v : null };
@@ -99,22 +85,20 @@ export function TodayWellnessCard({
 
   return (
     <div className="overflow-hidden rounded-[14px] border" style={{ borderColor: `${color}66`, background: `${color}1A` }}>
-      <div className="flex items-center gap-3.5 px-3.5 py-3">
-        <Ring score={score} color={color} />
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="flex items-center gap-2">
-            <span aria-hidden className="size-2 rounded-full" style={{ background: color }} />
-            <span className="agon-display text-[14px] font-medium" style={{ color }}>{label}</span>
-            <span className="agon-mono text-[11px] text-agon-tx3">{score} / 100</span>
-          </div>
-          {advice && <div className="text-[13px] text-agon-tx2">{advice}</div>}
-        </div>
+      <div role="status" className="flex min-w-0 flex-col gap-0.5 px-3.5 py-3">
+        {light ? (
+          <>
+            <div className="flex items-center gap-2">
+              <span aria-hidden className="size-2.5 flex-none rounded-full" style={{ background: color }} />
+              <span className="agon-display text-[15px] font-medium" style={{ color }}>{LIGHT_LABEL[light.light]}</span>
+            </div>
+            <div className="text-[13px] text-agon-tx2">{light.sentence}</div>
+          </>
+        ) : (
+          <div className="text-[13px] text-agon-tx2">{light === null ? "Feu du matin —" : "Feu du matin…"}</div>
+        )}
+        <div className="agon-mono text-[11px] text-agon-tx3">Ressenti {score} / 100 · {label}</div>
       </div>
-      {light !== undefined && (
-        <div className="px-3.5 pb-3">
-          <WellnessLightBadge result={light} />
-        </div>
-      )}
       {cycleAttention.length > 0 && (
         <div className="px-3.5 pb-3">
           <CycleAttentionNote items={cycleAttention} />

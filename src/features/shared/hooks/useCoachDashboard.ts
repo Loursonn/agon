@@ -2,13 +2,16 @@ import { STALE_MS } from "@/lib/queryCache";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { getReco } from "@/lib/wellness";
+import { C } from "@/lib/theme";
+import { LIGHT_COLOR, LIGHT_LABEL } from "@/features/shared/components/WellnessLightBadge";
+import type { IsoDay } from "@shared/domain/dates";
 import { localISO } from "@/lib/date";
 import { athleteIdsExceptSelf } from "@/lib/coachRoster";
 import { wellnessScore, type WellnessEntry } from "@shared/domain/wellness";
 import { listWorkoutLogs } from "@/api/workouts";
 import { coachKeys, listUpcomingTestSessions } from "@/api/coaches";
 import { useWellnessHistories } from "./useWellness";
+import { useSavedWellnessLights } from "./useWellnessLight";
 
 export type SessionStatus = "planned" | "in_progress" | "completed" | "missed" | "skipped";
 
@@ -65,6 +68,8 @@ export function useCoachDashboard() {
   // Avant : `asp:wellness.date` (compacte "20261107") comparée à "2026-11-07"
   // → le wellness du jour n'apparaissait jamais. Même requête que les alertes.
   const wellQ = useWellnessHistories(athleteIds, { enabled: !!user });
+  // Feu du matin enregistré : seul verdict coloré (même requête que les alertes wellness).
+  const lightsQ = useSavedWellnessLights(athleteIds, today as IsoDay);
 
   // ── 3. Yesterday's missed sessions ─────────────────────────────────────────
   const missedQ = useQuery({
@@ -107,7 +112,7 @@ export function useCoachDashboard() {
       .map((a) => {
         const entry = wellMap[a.id];
         const score = wellnessScore(entry);
-        const reco = getReco(score);
+        const saved = lightsQ.data?.[a.id];
         return {
           athleteId:     a.id,
           athleteName:   a.full_name,
@@ -118,12 +123,13 @@ export function useCoachDashboard() {
             rpeScore:    l.rpe_score,
           })),
           wellnessScore: score,
-          wellnessColor: reco.c,
-          wellnessLabel: score != null ? reco.label : null,
+          // Couleur et mot : ceux du feu ; sans feu ce matin, note neutre et « — ».
+          wellnessColor: saved ? LIGHT_COLOR[saved.light] : C.tx3,
+          wellnessLabel: saved ? LIGHT_LABEL[saved.light] : null,
           injuryNote:    entry?.injuryNote ?? null,
         };
       });
-  }, [logs, wellQ.data, athletes, today]);
+  }, [logs, wellQ.data, lightsQ.data, athletes, today]);
 
   // ── Missed sessions ─────────────────────────────────────────────────────────
   const missedSessions = useMemo<MissedSession[]>(() => {

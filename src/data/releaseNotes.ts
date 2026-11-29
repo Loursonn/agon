@@ -38,6 +38,62 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-wellness-frise-periode",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Wellness : une seule frise pour toute la période",
+    summary:
+      "Dans Retours › Wellness › Détails, le choix 7 j / 28 j / 3 mois s'applique maintenant à tout : ressenti, douleur, courbatures, jours malade et alertes s'alignent sur la même frise de dates.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Une ligne par donnée, alignée jour par jour : on voit d'un coup d'œil si la douleur monte quand le ressenti baisse.",
+          "Sur 3 mois, une colonne par semaine (douleur la plus forte, nombre de jours de courbatures) pour rester lisible.",
+          "Cliquez sur « Ressenti » pour déplier les 6 questions ; survolez une case pour le détail (zones, notes, alerte).",
+          "Les courbatures par zone et après les séances suivent aussi la période choisie.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-statuts-seance-unifies",
+    date: "2026-11-29",
+    kind: "fix",
+    title: "Le statut d'une séance est le même sur tous les écrans",
+    summary:
+      "Une séance affiche désormais un seul des quatre statuts, avec le même mot et la même pastille partout : À faire, Faite, Manquée ou Annulée. Le nombre de séances faites est aussi le même partout.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Une séance passée qui n'a pas été faite s'affiche « Manquée » (pastille orange) dans Retours, le Planning, le Programme de l'athlète et chez le staff, au lieu de « Planifiée » ou « Prévue ».",
+          "Une séance faite avec la montre compte comme « Faite », y compris dans Retours et le Planning sur téléphone.",
+          "Le chiffre « Séances » du planning sur téléphone indique les séances faites sur les séances prévues de la semaine, comme dans Retours.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-feu-verdict-unique",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Un seul verdict de forme : le feu du matin, partout pareil",
+    summary:
+      "Le feu vert, orange ou rouge est désormais le seul verdict de forme, avec sa phrase. Vous et l'athlète voyez le même, et il n'y a plus de couleur ou de conseil qui le contredit à côté.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Accueil (ordinateur et téléphone) : les alertes wellness suivent le feu de l'athlète. Feu orange ou rouge = une alerte avec la phrase du feu ; feu vert = pas d'alerte.",
+          "Si l'athlète n'a pas encore ouvert l'app ce matin, son feu n'est pas encore connu : l'alerte habituelle (écart à son habitude) reste affichée.",
+          "Retours : la note /100 et les tuiles (VFC, FC de repos, ressenti, courbatures) restent en détail, sans couleur de verdict.",
+          "Chez l'athlète, la carte wellness d'Aujourd'hui affiche le feu et sa phrase ; la note /100 passe en petit dessous.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-clic-seance-montre",
     date: "2026-11-29",
     kind: "feature",

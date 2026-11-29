@@ -7,10 +7,10 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { C, alpha, token } from "@/lib/theme";
+import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { addDays, localIsoDay, type IsoDay } from "@shared/domain/dates";
-import { WELLNESS_ITEM_LABEL, WELLNESS_ITEM_SHORT, wellnessScore, wellnessBand, type WellnessItem } from "@shared/domain/wellness";
+import { WELLNESS_ITEM_SHORT, wellnessScore, wellnessBand, type WellnessItem } from "@shared/domain/wellness";
 import type { LightResult } from "@shared/domain/wellnessLight";
 import { useWellnessLight } from "@/features/shared/hooks/useWellnessLight";
 import { useCycleAttention } from "@/features/shared/hooks/useFemaleHealth";
@@ -21,7 +21,9 @@ import { useHealthWindow } from "@/features/athlete/hooks/useHealthWindow";
 import { baselineAt, dailyValues } from "@/lib/healthView";
 import { painList } from "@/lib/painZones";
 import { BODY_ZONES, DOMS_LEVEL_COLOR, DOMS_LEVEL_LABEL } from "@/lib/bodyZones";
-import { domsByWorkout, domsByZone, domsMaxLevels, feltSummary, itemGrid, painByDay, type GridItem, type PainDay } from "@/lib/coachWellness";
+import { domsByWorkout, domsByZone, domsMaxLevels, feltSummary } from "@/lib/coachWellness";
+import { wellnessTimeline, type TimelineSpan } from "@/lib/wellnessTimeline";
+import { WellnessTimelineCard } from "./WellnessTimelineCard";
 import { Pill, SectionHead, Segmented } from "@/features/shared/components/ordi/OrdiUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
 
@@ -41,9 +43,6 @@ const LIGHT: Record<LightResult["light"], { label: string; color: string }> = {
   red: { label: "Rouge", color: C.r },
 };
 
-const ITEM_NAME: Record<GridItem, string> = { ...WELLNESS_ITEM_LABEL, envie: "Envie de s’entraîner" };
-/** Note 1 → 5 : rouge → vert (4 = vert-jaune de la charte, à la place du vert herbe hérité). */
-const NOTE_COLOR = ["", C.r, C.o, C.ac, token("--agon-zone5-2"), C.g];
 
 const CARD = "rounded-[14px] border border-agon-brd bg-agon-s1";
 const KICK = "agon-mono whitespace-nowrap text-[11px] uppercase tracking-[0.14em] text-agon-tx2";
@@ -51,7 +50,6 @@ const LINK_BTN = "cursor-pointer border-0 bg-transparent text-agon-accent";
 const COL = "flex flex-col gap-3";
 const ROW_TOP = "border-t border-agon-brd";
 const EMPTY = "text-[13px] text-agon-tx3";
-const LEGEND = "inline-flex items-center gap-1";
 
 const dec = (x: number | null | undefined, d = 1) => (x == null || !Number.isFinite(x) ? "—" : x.toLocaleString("fr-FR", { maximumFractionDigits: d, minimumFractionDigits: d }));
 const int = (x: number | null | undefined) => (x == null || !Number.isFinite(x) ? "—" : String(Math.round(x)));
@@ -150,15 +148,11 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
 
   const r = light.data ?? null;
   const felt = useMemo(() => feltSummary(wh, today), [wh, today]);
-  const grid = useMemo(() => itemGrid(wh, today, span === 90 ? 28 : span), [wh, today, span]);
   const zones7 = useMemo(() => domsByZone(wh, today, 7), [wh, today]);
-  const byWorkout = useMemo(() => domsByWorkout(wh, today, 28), [wh, today]);
-  // Semaine en cours, lundi → dimanche (jours à venir : « — »).
-  const painWeek = useMemo(() => {
-    const monday = addDays(today, -((new Date(today + "T12:00:00").getDay() + 6) % 7));
-    return painByDay(wh, addDays(monday, 6), 7);
-  }, [wh, today]);
-
+  const zonesSpan = useMemo(() => domsByZone(wh, today, span), [wh, today, span]);
+  const byWorkout = useMemo(() => domsByWorkout(wh, today, span), [wh, today, span]);
+  const timeline = useMemo(() => wellnessTimeline(wh, today, span as TimelineSpan), [wh, today, span]);
+  const spanLabel = SPANS.find((x) => x.value === spanKey)?.label ?? "";
   const lastDay = Object.keys(wh).filter((d) => d <= today).sort().pop() ?? null;
   const last = lastDay ? wh[lastDay] : null;
   const lastScore = wellnessScore(last);
@@ -211,6 +205,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
 
   const spanSwitch = <Segmented<Span> value={spanKey} options={SPANS} onChange={setSpan} ariaLabel="Période" />;
 
+  // Le feu est le seul verdict coloré : les tuiles décrivent (« Bas », « Normale »…) en neutre.
   if (!detail) {
     return (
       <div className="flex flex-col gap-[18px]">
@@ -221,13 +216,13 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
         {lightCard}
         <CycleAttentionNote items={cycleAttention} forCoach />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-          <Tile title="VFC de nuit" state={hrvState.t} stateColor={hrvState.c} value={int(hrvMean)} unit="ms" onMore={() => setDetail(true)}
+          <Tile title="VFC de nuit" state={hrvState.t} stateColor={C.tx3} value={int(hrvMean)} unit="ms" onMore={() => setDetail(true)}
             line={hrvZone ? <>Zone {int(hrvZone.low)}–{int(hrvZone.high)}{hrv?.belowDays ? ` · ${hrv.belowDays} j dessous` : ""}</> : "Habitude en construction"} />
-          <Tile title="FC de repos" state={rhrState.t} stateColor={rhrState.c} value={dec(r?.restingHr.mean7)} unit="bpm" onMore={() => setDetail(true)}
+          <Tile title="FC de repos" state={rhrState.t} stateColor={C.tx3} value={dec(r?.restingHr.mean7)} unit="bpm" onMore={() => setDetail(true)}
             line={r?.restingHr.baselineMean != null ? <>Habitude {dec(r.restingHr.baselineMean)}</> : "Habitude en construction"} />
-          <Tile title="Ressenti" state={feltState.t} stateColor={feltState.c} value={int(felt.score7)} unit="/ 100" onMore={() => setDetail(true)}
+          <Tile title="Ressenti" state={feltState.t} stateColor={C.tx3} value={int(felt.score7)} unit="/ 100" onMore={() => setDetail(true)}
             line={<>Habitude {int(felt.scoreHabit)} · envie {dec(felt.envie7)} / 5</>} />
-          <Tile title="Courbatures" state={topZone ? DOMS_LEVEL_LABEL[topZone.maxLevel] : "Aucune"} stateColor={topZone ? DOMS_LEVEL_COLOR[topZone.maxLevel] : C.g}
+          <Tile title="Courbatures" state={topZone ? DOMS_LEVEL_LABEL[topZone.maxLevel] : "Aucune"} stateColor={C.tx3}
             value={topZone ? topZone.label : "—"} onMore={() => setDetail(true)}
             line={topZone ? <>{topZone.days} jour{topZone.days > 1 ? "s" : ""} sur 7{topZone.workouts[0] ? ` · après ${topZone.workouts[0]}` : ""}</> : "Rien de signalé sur 7 jours"} />
         </div>
@@ -255,11 +250,6 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
   }
 
   // ── Page de détails ─────────────────────────────────────────────────────────
-  const alerts = grid
-    .map((row) => ({ row, cell: [...row.cells].reverse().find((c) => c.value != null) ?? null }))
-    .filter(({ cell }) => cell?.z != null && cell.z < -1.5)
-    .map(({ row, cell }) => ({ row, cell: cell! }));
-  const painDays = Object.values(wh).filter((e) => e.day > addDays(today, -28) && ((e.pain ?? 0) > 0 || e.sick)).length;
 
   return (
     <div className="flex flex-col gap-[22px]">
@@ -302,48 +292,13 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
       </section>
 
       <section className={COL}>
-        <SectionHead n={2} title={`Ressenti · 6 questions sur ${span === 90 ? 28 : span} jours`} />
-        <div className={cn(CARD, "overflow-x-auto px-4 py-3.5")}>
-          <div className="grid min-w-[520px] items-center gap-[3px]" style={{ gridTemplateColumns: `150px repeat(${grid[0]?.cells.length ?? 0}, minmax(18px, 1fr)) 48px` }}>
-            <span />
-            {grid[0]?.cells.map((c) => <span key={c.day} title={frDate(c.day, false)} className="agon-mono text-center text-[9px] text-agon-tx3">{c.day.slice(8)}</span>)}
-            <span className="agon-mono text-right text-[9.5px] text-agon-tx3">Moy.</span>
-            {grid.map((row) => (
-              <FragmentRow key={row.item} label={ITEM_NAME[row.item]} cells={row.cells} mean={row.mean} />
-            ))}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-3.5 text-[11.5px] text-agon-tx3">
-            <span>Note 1 → 5 :</span>
-            {[1, 2, 3, 4, 5].map((n) => <span key={n} className={LEGEND}><span className="size-2.5 rounded-[3px]" style={{ background: NOTE_COLOR[n] }} />{n}</span>)}
-            <span className={LEGEND}><span className="size-2.5 rounded-[3px] border-[1.5px] border-agon-tx" />Sous l’habitude</span>
-            <span className={LEGEND}><span className="size-2.5 rounded-[3px] bg-agon-s2" />Pas de saisie</span>
-          </div>
-        </div>
-      </section>
-
-      <section className={COL}>
-        <SectionHead n={3} title="Alertes · écart à l’habitude" />
-        <div className={cn(CARD, "px-4 py-1")}>
-          {hrv?.below && hrvMean != null && (
-            <AlertRow tag="À surveiller" color={C.o} title={`VFC de nuit ${int(hrvMean)} ms, sous la zone ${hrvZone ? `${int(hrvZone.low)}–${int(hrvZone.high)} ms` : ""}`} sub={`${hrv.belowDays} jour${hrv.belowDays > 1 ? "s" : ""} de suite · à croiser avec sommeil, envie, FC de repos`} />
-          )}
-          {alerts.map(({ row, cell }) => (
-            <AlertRow key={row.item} tag={cell.z! < -2 ? "Alerte" : "À surveiller"} color={cell.z! < -2 ? C.r : C.o}
-              title={`${ITEM_NAME[row.item]} ${cell.value}/5 (habitude ${dec(row.mean)})`} sub={`Saisie du ${frDate(cell.day, false)} · z ${dec(cell.z)}`} />
-          ))}
-          <AlertRow tag={painDays ? "À surveiller" : "Aucun"} color={painDays ? C.o : C.g} title="Douleur · malade"
-            sub={painDays ? `${painDays} jour${painDays > 1 ? "s" : ""} avec douleur ou maladie sur 28 jours` : "Aucun signalement sur 28 jours"} />
-        </div>
-      </section>
-
-      <section className={COL}>
-        <SectionHead n={4} title="Douleur · semaine" />
-        <PainWeekChart days={painWeek} />
+        <SectionHead n={2} title={`Ressenti, douleur, courbatures · ${SPANS.find((x) => x.value === spanKey)?.label}`} />
+        <WellnessTimelineCard timeline={timeline} />
       </section>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] items-start gap-[22px]">
         <section className={COL}>
-          <SectionHead n={5} title="Courbatures après les séances · 28 jours" />
+          <SectionHead n={3} title={`Courbatures après les séances · ${spanLabel}`} />
           <div className={cn(CARD, "px-4 py-1")}>
             {byWorkout.length === 0 ? <div className={cn(EMPTY, "py-3")}>Aucune séance rattachée à des courbatures.</div> : byWorkout.map((w) => (
               <div key={w.name} className={cn(ROW_TOP, "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-[13px]")}>
@@ -357,13 +312,13 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
           </div>
         </section>
         <section className={COL}>
-          <SectionHead n={6} title="Courbatures · 7 jours" />
+          <SectionHead n={4} title={`Courbatures par zone · ${spanLabel}`} />
           <div className={cn(CARD, "flex flex-wrap gap-[18px] px-4 py-3.5")}>
-            <BodyRead levels={domsMaxLevels(zones7)} />
+            <BodyRead levels={domsMaxLevels(zonesSpan)} />
             <div className="flex min-w-[180px] flex-1 flex-col">
-              {zones7.length === 0 ? <span className={EMPTY}>Rien de signalé.</span> : zones7.map((z) => (
+              {zonesSpan.length === 0 ? <span className={EMPTY}>Rien de signalé.</span> : zonesSpan.map((z) => (
                 <div key={z.id} className={cn(ROW_TOP, "py-2")}>
-                  <div className="flex justify-between text-[13px] text-agon-tx"><span>{z.label}</span><span className="agon-mono text-[11px] text-agon-tx2">{z.days} j sur 7</span></div>
+                  <div className="flex justify-between text-[13px] text-agon-tx"><span>{z.label}</span><span className="agon-mono text-[11px] text-agon-tx2">{z.days} j sur {span}</span></div>
                   <div className="text-[11.5px] text-agon-tx3">{DOMS_LEVEL_LABEL[z.maxLevel]}{z.workouts.length ? ` · après ${z.workouts.join(", ")}` : ""} · {z.dates.map(shortDay).join(", ")}</div>
                 </div>
               ))}
@@ -373,7 +328,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
       </div>
 
       <section className={COL}>
-        <SectionHead n={7} title={lastDay ? `Saisie du jour · ${frDate(lastDay, false)}` : "Saisie du jour"} />
+        <SectionHead n={5} title={lastDay ? `Saisie du jour · ${frDate(lastDay, false)}` : "Saisie du jour"} />
         {!last ? <div className={EMPTY}>Aucune saisie.</div> : (
           <div className={cn(CARD, "flex flex-wrap items-center gap-[22px] px-4 py-3.5")}>
             <div>
@@ -392,74 +347,3 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
     </div>
   );
 }
-
-function FragmentRow({ label, cells, mean }: { label: string; cells: { day: IsoDay; value: number | null; z: number | null }[]; mean: number | null }) {
-  return (
-    <>
-      <span className="truncate text-[12.5px] text-agon-tx2">{label}</span>
-      {cells.map((c) => (
-        <span key={c.day} title={`${frDate(c.day, false)} · ${c.value ?? "pas de saisie"}`}
-          className="h-5 rounded-[4px]" style={{ background: c.value != null ? alpha(NOTE_COLOR[Math.round(c.value)] ?? C.tx3, 0.75) : C.s2, boxShadow: c.z != null && c.z < -1 ? `inset 0 0 0 1.5px ${C.tx}` : "none" }} />
-      ))}
-      <span className="agon-mono text-right text-[11px] text-agon-tx2">{dec(mean)}</span>
-    </>
-  );
-}
-
-const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
-
-/** Douleur du matin lundi → dimanche : petite courbe 0-10, note en dessous, couleur du feu. */
-function PainWeekChart({ days }: { days: PainDay[] }) {
-  const W = 700, H = 44, pad = 6;
-  const x = (i: number) => 50 + i * 100;
-  const y = (v: number) => pad + (1 - v / 10) * (H - 2 * pad);
-  // Segments continus entre jours notés consécutifs.
-  const segs: string[] = [];
-  days.forEach((d, i) => {
-    const prev = days[i - 1];
-    if (d.pain != null && prev?.pain != null) segs.push(`M${x(i - 1)},${y(prev.pain)} L${x(i)},${y(d.pain)}`);
-  });
-  const colorOf = (d: PainDay) => (d.light ? LIGHT[d.light].color : C.tx3);
-  return (
-    <div className={cn(CARD, "max-w-[460px] px-3 py-2.5")}>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[44px] w-full" aria-label="Douleur du matin, lundi à dimanche">
-        <line x1={0} x2={W} y1={y(4)} y2={y(4)} stroke={alpha(C.o, 0.35)} strokeDasharray="6 6" vectorEffect="non-scaling-stroke" />
-        {segs.map((d) => <path key={d} d={d} fill="none" stroke={C.tx2} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
-      </svg>
-      <div className="relative -mt-[44px] grid h-[44px] grid-cols-7">
-        {days.map((d) => (
-          <span key={d.day} className="relative">
-            {d.pain != null && (
-              <span className="absolute left-1/2 size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full"
-                style={{ top: y(d.pain), background: colorOf(d) }} />
-            )}
-          </span>
-        ))}
-      </div>
-      <div className="mt-1 grid grid-cols-7 text-center">
-        {days.map((d, i) => (
-          <div key={d.day} className="flex flex-col items-center leading-tight"
-            title={[frDate(d.day, false), d.zones.map((z) => `${z.label} ${z.level}/10`).join(" · "), d.sick ? "malade" : ""].filter(Boolean).join(" · ")}>
-            <span className="text-[10px] text-agon-tx3">{WEEKDAYS[i]}</span>
-            <span className={cn("agon-mono text-[11px]", d.pain == null && "text-agon-tx3")} style={d.pain != null ? { color: colorOf(d) } : undefined}>
-              {d.pain == null ? "—" : d.pain}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function AlertRow({ tag, color, title, sub }: { tag: string; color: string; title: string; sub: string }) {
-  return (
-    <div className={cn(ROW_TOP, "flex items-start gap-3 py-2.5")}>
-      <Pill color={color}>{tag}</Pill>
-      <div className="flex-1">
-        <div className="text-[13.5px] text-agon-tx">{title}</div>
-        <div className="text-[12px] text-agon-tx3">{sub}</div>
-      </div>
-    </div>
-  );
-}
-

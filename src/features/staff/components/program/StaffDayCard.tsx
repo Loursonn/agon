@@ -4,6 +4,8 @@
  * compétitions, et les fiches posées sur ce jour.
  */
 import { C } from "@/lib/theme";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { TYPE_COLOR } from "@/lib/peps";
 import type { UnifiedCalendarEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import type { ScheduledDoc } from "@/features/shared/hooks/fiches/useDocSchedule";
@@ -13,24 +15,18 @@ import { CATEGORY_COLOR } from "@/features/shared/components/fiches/ficheStyles"
 import { KIND_COLOR, KIND_LABEL } from "@/features/coach/components/energy/energyLabels";
 import { formatBlocTiming, formatExercice } from "../../lib/formatPrescription";
 
-const STATUS: Record<string, { label: string; color: string }> = {
-  completed: { label: "Faite", color: C.g },
-  planned: { label: "Prévue", color: C.tx3 },
-  missed: { label: "Manquée", color: C.r },
-  skipped: { label: "Sautée", color: C.tx3 },
-};
-
-function StatusBadge({ status, rpe }: { status?: string; rpe?: number | null }) {
-  const s = STATUS[status ?? "planned"] ?? STATUS.planned;
+function StatusBadge({ event, watchDone }: { event: UnifiedCalendarEvent; watchDone?: boolean }) {
+  const st = sessionDisplayStatus({ status: event.status, date: event.date, partial: !!event.partial, watch_run: watchDone ? true : null });
   return (
-    <span style={{ fontSize: 10, fontWeight: 700, color: s.color, whiteSpace: "nowrap" }}>
-      {s.label}{status === "completed" && rpe != null ? ` · RPE ${rpe}` : ""}
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <SessionStatusBadge status={st} size="sm" />
+      {st === "done" && event.rpe != null && <span style={{ fontSize: 10, color: C.tx3 }}>RPE {event.rpe}</span>}
     </span>
   );
 }
 
-function WorkoutBlock({ event, session, occurrence, athleteId }: {
-  event: UnifiedCalendarEvent; session: ProgSession | undefined; occurrence: number; athleteId: string;
+function WorkoutBlock({ event, session, occurrence, athleteId, watchDone }: {
+  event: UnifiedCalendarEvent; watchDone?: boolean; session: ProgSession | undefined; occurrence: number; athleteId: string;
 }) {
   const blocs = [...(session?.blocs ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   const ficheAtts = [...(session?.fiches ?? []), ...blocs.flatMap((b) => b.fiches ?? [])];
@@ -38,7 +34,7 @@ function WorkoutBlock({ event, session, occurrence, athleteId }: {
     <div style={{ borderLeft: "3px solid " + C.ac, background: C.s2, borderRadius: 8, padding: "8px 10px" }}>
       {/* Titre sur toute la largeur, statut dessous : la semaine tient en 7 colonnes étroites. */}
       <div style={{ fontSize: 13, fontWeight: 700, color: C.tx, lineHeight: 1.3 }}>{event.title}</div>
-      <div style={{ marginTop: 2 }}><StatusBadge status={event.status} rpe={event.rpe} /></div>
+      <div style={{ marginTop: 2 }}><StatusBadge event={event} watchDone={watchDone} /></div>
       {session && occurrence > 1 && (
         <div style={{ fontSize: 10, color: C.tx3, marginTop: 1 }}>Séance n° {occurrence}</div>
       )}
@@ -79,7 +75,7 @@ function WorkoutBlock({ event, session, occurrence, athleteId }: {
   );
 }
 
-function OtherEvent({ event, onOpenEnergy }: { event: UnifiedCalendarEvent; onOpenEnergy: (id: string) => void }) {
+function OtherEvent({ event, onOpenEnergy, watchDone }: { event: UnifiedCalendarEvent; onOpenEnergy: (id: string) => void; watchDone?: boolean }) {
   if (event.type === "energy") {
     const kc = KIND_COLOR[event.sessionKind ?? ""] ?? C.b;
     return (
@@ -88,7 +84,7 @@ function OtherEvent({ event, onOpenEnergy }: { event: UnifiedCalendarEvent; onOp
         style={{ textAlign: "left", width: "100%", background: C.s2, borderRadius: 8, padding: "8px 10px", border: "none", borderLeft: "3px solid " + kc, cursor: event.energySessionId ? "pointer" : "default", fontFamily: "inherit" }}
       >
         <div style={{ fontSize: 13, fontWeight: 700, color: C.tx, lineHeight: 1.3 }}>{event.title}</div>
-        <div style={{ marginTop: 2 }}><StatusBadge status={event.status} rpe={event.rpe} /></div>
+        <div style={{ marginTop: 2 }}><StatusBadge event={event} watchDone={watchDone} /></div>
         <div style={{ fontSize: 11, color: kc, marginTop: 2 }}>
           {KIND_LABEL[event.sessionKind ?? ""] ?? "Énergie"}{event.energySessionId && <span style={{ color: C.tx3 }}> · voir le détail ›</span>}
         </div>
@@ -124,6 +120,8 @@ export interface DayCardProps {
   fiches: ScheduledDoc[];
   sessionsById: Map<string, ProgSession>;
   occurrences: Map<string, number>;
+  /** Séances rattachées à la montre (`kind:id`) : affichées « Faite ». */
+  watchLinked?: Set<string>;
   canAddFiche: boolean;
   canRemoveFiche: (f: ScheduledDoc) => boolean;
   authorLabel: (f: ScheduledDoc) => string;
@@ -170,9 +168,10 @@ export function StaffDayCard(p: DayCardProps) {
           session={e.sessionId ? p.sessionsById.get(e.sessionId) : undefined}
           occurrence={p.occurrences.get(e.id) ?? 1}
           athleteId={p.athleteId}
+          watchDone={p.watchLinked?.has(`workout:${e.id}`)}
         />
       ))}
-      {others.map((e) => <OtherEvent key={e.type + e.id} event={e} onOpenEnergy={p.onOpenEnergy} />)}
+      {others.map((e) => <OtherEvent key={e.type + e.id} event={e} onOpenEnergy={p.onOpenEnergy} watchDone={p.watchLinked?.has(`${e.type}:${e.id}`)} />)}
 
       {p.fiches.map((f) => {
         const color = f.doc ? CATEGORY_COLOR[f.doc.category] ?? C.b : C.tx3;
