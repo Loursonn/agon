@@ -2,6 +2,8 @@ import { useLocation, useParams } from "react-router-dom";
 import { backFrom } from "@/features/shared/components/seance/backFrom";
 import { useSelectedAthlete } from "@/features/coach/context/SelectedAthleteContext";
 import { SeanceView } from "@/features/shared/components/seance/SeanceView";
+import { PlannedSessionActions } from "@/features/coach/components/seance/PlannedSessionActions";
+import { plannedEnergyOf } from "@/lib/linkedActivity";
 
 /** Onglet « Séance » d'une activité de montre, dans la fiche de l'athlète (coach). */
 export default function SeancePage() {
@@ -17,6 +19,10 @@ export default function SeancePage() {
       athleteFirstName={first}
       back={backFrom(location.state) ?? { to: `/coach/athletes/${athleteId}/planning`, label: "Planning" }}
       thresholdsLink={`/coach/athletes/${athleteId}/profil-sportif?view=testing`}
+      plannedActions={(link) => {
+        const assignmentId = plannedEnergyOf(link, location.state);
+        return assignmentId ? <PlannedSessionActions athleteId={athleteId} assignmentId={assignmentId} /> : null;
+      }}
     />
   );
 }

@@ -16,6 +16,7 @@ import { VideoRequestsPill } from "./VideoRequestsList";
 import { ROLE_COLOR, ROLE_LABEL_FR } from "@/features/coach/components/energy/energyLabels";
 import { formatS, formatTarget } from "@/lib/energy/formatTarget";
 import type { WeeklyRetourData, WellnessDay, EnergyStepLog, FreeActivityDetail } from "@/features/shared/types/retours.types";
+import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
 
 type DayWorkout = WeeklyRetourData["workouts"][number];
 type DayEnergy  = WeeklyRetourData["energy_sessions"][number];
@@ -305,8 +306,11 @@ function EnergyStepRow({ step, log, index }: { step: any; log: Record<string, En
 
 // ── Energy row ────────────────────────────────────────────────────────────────
 
-function EnergyRow({ session, isRescheduled }: { session: DayEnergy; isRescheduled?: boolean }) {
+function EnergyRow({ session, isRescheduled, athleteId }: { session: DayEnergy; isRescheduled?: boolean; athleteId?: string }) {
   const [open, setOpen] = useState(false);
+  // Liée à une sortie de montre : le clic ouvre l'activité réalisée.
+  const openLinked = useOpenLinkedActivity(athleteId, "Retours");
+  const toActivity = () => openLinked({ type: "energy", id: session.id }, { watchRun: session.watch_run });
   const done     = session.status === "completed";
   const cols     = statusColors(session.status, isRescheduled);
   const hasSteps = (session as { intervals?: unknown[] }).intervals?.length ?? 0 > 0;
@@ -317,8 +321,9 @@ function EnergyRow({ session, isRescheduled }: { session: DayEnergy; isReschedul
     <div className={cardShell(cols, BAR.energy)}>
       {/* Header */}
       <div
-        onClick={hasDetail ? () => setOpen(v => !v) : undefined}
-        className={cn(ROW_HEAD, hasDetail ? "cursor-pointer" : "cursor-default")}
+        onClick={() => { if (!toActivity() && hasDetail) setOpen(v => !v); }}
+        title={session.watch_run ? "Ouvrir l’activité réalisée (FC, allure, tours)" : undefined}
+        className={cn(ROW_HEAD, hasDetail || session.watch_run ? "cursor-pointer" : "cursor-default")}
       >
         <CardTitle dot="bg-agon-info" done={done}>{session.session_label}</CardTitle>
         <div className="flex w-full min-w-0 flex-wrap items-center gap-[5px]">
@@ -749,7 +754,7 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
           {energy.length > 0 && (
             <div className="flex flex-col gap-1.5">
               {energy.map(e => (
-                <EnergyRow key={e.id} session={e} isRescheduled={rescheduledEnergyIds?.has(e.id)} />
+                <EnergyRow key={e.id} session={e} isRescheduled={rescheduledEnergyIds?.has(e.id)} athleteId={athleteId} />
               ))}
             </div>
           )}

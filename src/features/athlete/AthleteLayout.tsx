@@ -8,6 +8,8 @@ import { AgonIcon } from "@/components/ui/AgonIcon";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useActiveInjuries } from "@/features/shared/hooks/useMedicalEntries";
 import { useUnfinishedWorkouts } from "@/features/shared/hooks/useUnfinishedWorkouts";
+import { CancelSessionConfirm } from "@/features/athlete/components/session/CancelSessionConfirm";
+import { useCancelWorkout } from "@/features/athlete/hooks/useCancelWorkout";
 import { AthleteTodoSheet } from "./components/AthleteTodoSheet";
 import { useAthleteStaff } from "@/features/staff/hooks/useAthleteStaff";
 import { shouldShowOnboarding } from "@/lib/onboarding";
@@ -120,6 +122,9 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
   // Séance passée avec des saisies mais jamais clôturée → bandeau de rappel
   const { data: unfinishedWorkouts = [] } = useUnfinishedWorkouts(viewOnly ? null : athleteId);
   const pendingFinish = unfinishedWorkouts.find((w) => !dismissedUnfinished.includes(w.id)) ?? null;
+  // « Annuler » du rappel : séance lancée par erreur, saisie effacée, remise à faire.
+  const [cancelUnfinished, setCancelUnfinished] = useState<{ id: string; name: string } | null>(null);
+  const cancelWorkout = useCancelWorkout(athleteId);
 
   // Build tab list based on HYROX flag
   const ATH_TABS = [...BASE_TABS, ...(athleteProfile?.is_hyrox_athlete ? [HYROX_TAB] : []), ...TAIL_TABS];
@@ -410,6 +415,13 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
             </button>
             <button
               type="button"
+              onClick={() => setCancelUnfinished({ id: pendingFinish.id, name: pendingFinish.sessionName })}
+              className="min-h-10 shrink-0 rounded-md border border-agon-brd-l px-agon-sm text-agon-xs font-semibold text-agon-tx2"
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
               onClick={() => setDismissedUnfinished((prev) => [...prev, pendingFinish.id])}
               aria-label="Ignorer"
               className="flex min-h-10 shrink-0 items-center px-agon-sm text-agon-base text-agon-tx3"
@@ -418,6 +430,16 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
             </button>
           </div>
         </div>
+      )}
+
+      {cancelUnfinished && (
+        <CancelSessionConfirm
+          name={cancelUnfinished.name}
+          detail="Les séries saisies sont effacées."
+          pending={cancelWorkout.isPending}
+          onConfirm={() => cancelWorkout.mutate(cancelUnfinished.id, { onSettled: () => setCancelUnfinished(null) })}
+          onClose={() => setCancelUnfinished(null)}
+        />
       )}
 
       {/* ── Bouton flottant « Revenir à la séance » (musculation) ── */}

@@ -50,6 +50,8 @@ export interface DayPreviewSheetProps {
   /** Partage en story : le tiroir se ferme, la page ouvre le partage. */
   onShare: (t: ShareTarget) => void;
   onAddActivity: (date: string) => void;
+  /** Événement (kiné, rendez-vous…) posé sur ce jour : jamais compté comme séance. */
+  onAddEvent?: (date: string) => void;
   onEditActivity: (session: FreeSession) => void;
   onTestPress: (id: string) => void;
   competitionsByDate: Map<string, CompetitionDayCardData[]>;
@@ -59,7 +61,7 @@ export interface DayPreviewSheetProps {
   watchByPlanned?: Map<string, RunMatch>;
 }
 
-export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, energyByDate, onEnergyPreview, onShare, onAddActivity, onEditActivity, onTestPress, competitionsByDate, viewOnly, dayTheme, watchByPlanned }: DayPreviewSheetProps) {
+export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, energyByDate, onEnergyPreview, onShare, onAddActivity, onAddEvent, onEditActivity, onTestPress, competitionsByDate, viewOnly, dayTheme, watchByPlanned }: DayPreviewSheetProps) {
   if (!day) return null;
   const date = new Date(day.date + "T12:00:00");
   const dateLabel = `${DAYS_FULL_FR[day.dow]} ${date.getDate()} ${MONTHS_FR[date.getMonth()]}`;
@@ -267,7 +269,15 @@ export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, en
                 empty && dayFreeActivities.length === 0 ? "mt-0" : "mt-1",
               )}
             >
-              + Activité libre
+              + Entraînement libre
+            </button>
+          )}
+          {onAddEvent && !viewOnly && (
+            <button
+              onClick={() => { onAddEvent(day.date); onClose(); haptic(); }}
+              className="mt-1 w-full cursor-pointer rounded-[4px] border border-dashed border-agon-brd-l bg-transparent py-[11px] font-[inherit] text-[13px] font-semibold text-agon-tx3"
+            >
+              + Événement (kiné, rendez-vous…)
             </button>
           )}
         </div>

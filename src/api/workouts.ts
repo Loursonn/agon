@@ -321,6 +321,19 @@ export function reopenWorkout(logId: string): Promise<WorkoutLog> {
   return rpcRow("reopen_workout", { p_log: logId }, "Réouverture de la séance impossible");
 }
 
+/**
+ * Annule une séance lancée par erreur : efface la saisie de l'athlète (séries,
+ * commentaires, forme, exercices ajoutés), garde l'adaptation du coach et
+ * remet la séance « à faire ». Le serveur refuse (55000) une séance réalisée :
+ * validée, notée ou rattachée à une activité de montre.
+ */
+export function cancelWorkoutEntries(logId: string): Promise<WorkoutLog> {
+  return rpcRow("cancel_workout_entries", { p_log: logId }, "Annulation de la séance impossible");
+}
+
+/** Refus « séance déjà réalisée » de `cancelWorkoutEntries`. */
+export const isWorkoutAlreadyDone = (e: unknown) => (e as { code?: string } | null)?.code === "55000";
+
 /** Note libre de l'athlète sur la séance (`workout_logs.notes`). */
 export async function setWorkoutNote(logId: string, note: string | null): Promise<void> {
   check(await db().from("workout_logs").update({ notes: note }).eq("id", logId), "Note de séance non enregistrée");
@@ -716,13 +729,20 @@ export function invalidateWorkouts(
  */
 export type PlannedWorkoutScope =
   | { microcycleIds: string[] }
-  | { athleteId: string; after: string; until: string };
+  | { athleteId: string; after: string; until: string }
+  /** Séances d'une séance du programme après `after` (séance archivée). */
+  | { athleteId: string; sessionId: string; after: string };
 
 export async function deletePlannedWorkouts(scope: PlannedWorkoutScope): Promise<void> {
   if ("microcycleIds" in scope && scope.microcycleIds.length === 0) return;
   let sel = db().from("workout_logs").select("id");
   if ("microcycleIds" in scope) {
     sel = sel.in("microcycle_id", scope.microcycleIds);
+  } else if ("sessionId" in scope) {
+    sel = sel
+      .eq("athlete_id", scope.athleteId)
+      .eq("session_id", scope.sessionId)
+      .gt("scheduled_date", scope.after);
   } else {
     sel = sel
       .eq("athlete_id", scope.athleteId)

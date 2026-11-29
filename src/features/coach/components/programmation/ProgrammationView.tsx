@@ -10,7 +10,7 @@ import {
 } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { cn } from "@/lib/utils"
-import { Plus, Pencil, X, ChevronDown, ChevronUp, CalendarPlus, Copy, Library, Trash2, Eye, EyeOff } from "lucide-react"
+import { Plus, Pencil, X, ChevronDown, ChevronUp, CalendarPlus, Copy, Library, Trash2, Eye, EyeOff, Archive, ArchiveRestore } from "lucide-react"
 import { toast } from "sonner"
 import { useProgrammation } from "./hooks/useProgrammation"
 import { useUpdateProgrammation } from "./hooks/useUpdateProgrammation"
@@ -20,7 +20,8 @@ import { scrollToStep } from "../import/importIssues";
 import type { ImportIssue } from "@/lib/import/yoxx/common"
 import { useDuplicateProgSession } from "./hooks/useDuplicateProgSession"
 import { useSessionBank, useUpdateSessionBank } from "./hooks/useSessionBank"
-import { isBankSessionHidden, prepareSession, setBankSessionHidden } from "./bankUtils"
+import { activeProgSessions, isBankSessionHidden, isProgSessionArchived, prepareSession, setBankSessionHidden, setProgSessionArchived } from "./bankUtils"
+import { useRemoveArchivedSessionPlan } from "./hooks/useRemoveArchivedSessionPlan"
 import { HiddenToggle } from "../energy/HideEnergySessionButton"
 import { usePlaceSession, useSyncRecurringSession } from "@/features/shared/hooks/usePlaceSession"
 import { useAuth } from "@/hooks/useAuth"
@@ -73,11 +74,13 @@ interface SessionCardProps {
   onToggle: () => void
   onEdit: () => void
   onDelete: () => void
+  /** Archive la séance (hors liste, séances à venir retirées du calendrier). */
+  onArchive: () => void
   onChange: (updated: ProgSession) => void
   dragHandleProps?: Record<string, unknown>
 }
 
-function SessionCard({ session, isOpen, cycleId, athleteId, onToggle, onEdit, onDelete, onChange, dragHandleProps }: SessionCardProps) {
+function SessionCard({ session, isOpen, cycleId, athleteId, onToggle, onEdit, onDelete, onArchive, onChange, dragHandleProps }: SessionCardProps) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [showPlace, setShowPlace] = useState(false)
   const [showDuplicate, setShowDuplicate] = useState(false)
@@ -166,6 +169,13 @@ function SessionCard({ session, isOpen, cycleId, athleteId, onToggle, onEdit, on
             title="Dupliquer chez un autre athlète"
             className={cn(ICON_BTN, showDuplicate ? ICON_ON : ICON_IDLE)}
           ><Copy size={12} /></button>
+
+          <button
+            onClick={onArchive}
+            title="Archiver"
+            aria-label={`Archiver ${session.name || "la séance"}`}
+            className={cn(ICON_BTN, ICON_IDLE)}
+          ><Archive size={12} /></button>
 
           {confirmDelete ? (
             <>
@@ -348,6 +358,9 @@ export function ProgrammationView({ athleteId, cycleId, rangeStart, rangeEnd }: 
   const updateBank = useUpdateSessionBank(user?.id)
   const [confirmBankDeleteId, setConfirmBankDeleteId] = useState<string | null>(null)
   const [showHiddenBank, setShowHiddenBank] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
+  const [confirmArchivedDeleteId, setConfirmArchivedDeleteId] = useState<string | null>(null)
+  const removeArchivedPlan = useRemoveArchivedSessionPlan(athleteId ?? "")
   const hiddenBankCount = bankSessions.filter(isBankSessionHidden).length
   const listedBank = bankSessions.filter(t => isBankSessionHidden(t) === showHiddenBank)
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null)
@@ -460,6 +473,27 @@ export function ProgrammationView({ athleteId, cycleId, rangeStart, rangeEnd }: 
     if (openSessionId === id) setOpenSessionId(null)
   }
 
+  /**
+   * Archive : la séance quitte la liste et ses séances à venir (dès demain)
+   * quittent le calendrier ; faites, commencées ou notées restent. Désarchiver
+   * ne les recrée pas.
+   */
+  function archiveSession(id: string, archived: boolean) {
+    clearTimeout(saveTimer.current)
+    hasPendingSave.current = false
+    const next = setProgSessionArchived(sessions, id, archived)
+    setSessions(next)
+    send(next)
+    if (openSessionId === id) setOpenSessionId(null)
+    if (editingSessionId === id) setEditingSessionId(null)
+    if (archived) {
+      if (athleteId) removeArchivedPlan.mutate(id)
+      toast.success("Séance archivée — ses séances à venir sont retirées du calendrier, les séances faites restent")
+    } else {
+      toast.success("Séance désarchivée")
+    }
+  }
+
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event
     if (!over || active.id === over.id) return
@@ -472,6 +506,9 @@ export function ProgrammationView({ athleteId, cycleId, rangeStart, rangeEnd }: 
     setSessions(reordered)
     send(reordered)
   }
+
+  const activeSessions = activeProgSessions(sessions)
+  const archivedSessions = sessions.filter(isProgSessionArchived)
 
   if (isLoading) {
     return (
@@ -621,8 +658,77 @@ export function ProgrammationView({ athleteId, cycleId, rangeStart, rangeEnd }: 
         />
       )}
 
+      {/* Archivées : bascule */}
+      {(archivedSessions.length > 0 || showArchived) && (
+        <div className="mb-3 flex">
+          <button
+            onClick={() => { setShowArchived(v => !v); setConfirmArchivedDeleteId(null) }}
+            aria-pressed={showArchived}
+            className={cn(
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border px-2.5 py-[5px] text-[12px]",
+              showArchived
+                ? "border-agon-accent bg-agon-accent/[0.14] font-semibold text-agon-accent"
+                : "border-agon-brd-l bg-transparent text-agon-tx3 hover:text-agon-tx",
+            )}
+          >
+            <Archive size={12} />
+            {showArchived ? "Retour aux séances" : `Archivées (${archivedSessions.length})`}
+          </button>
+        </div>
+      )}
+
+      {/* Séances archivées */}
+      {showArchived && (
+        archivedSessions.length === 0 ? (
+          <div className="px-5 py-8 text-center text-[12px] text-agon-tx3">Aucune séance archivée</div>
+        ) : (
+          <div className="mb-3 flex flex-col gap-2">
+            {archivedSessions.map(s => (
+              <div key={s.id} className="flex min-h-14 items-center gap-3 rounded-[14px] border border-agon-brd bg-agon-s1 pl-4 pr-3 opacity-80">
+                {s.day_of_week !== undefined && (
+                  <div className="agon-mono flex h-6 min-w-10 shrink-0 items-center justify-center rounded-[6px] border border-agon-brd-l bg-agon-s2 text-[11px] uppercase tracking-[0.08em] text-agon-tx3">
+                    {DOW[s.day_of_week]}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[14px] font-medium text-agon-tx2">{s.name || "Séance sans nom"}</div>
+                  <div className="agon-mono mt-0.5 text-[11px] text-agon-tx3">
+                    {s.blocs.length} bloc{s.blocs.length !== 1 ? "s" : ""} · {totalExercices(s)} exercice{totalExercices(s) !== 1 ? "s" : ""}
+                  </div>
+                </div>
+                <button
+                  onClick={() => archiveSession(s.id, false)}
+                  aria-label={`Désarchiver ${s.name || "la séance"}`}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] border border-agon-brd-l bg-transparent px-2.5 text-[12px] text-agon-tx2 hover:text-agon-tx"
+                ><ArchiveRestore size={12} /> Désarchiver</button>
+                {confirmArchivedDeleteId === s.id ? (
+                  <>
+                    <button
+                      onClick={() => { deleteSession(s.id); setConfirmArchivedDeleteId(null) }}
+                      className={cn(DANGER_BTN, "rounded-[7px] px-2.5 py-1")}
+                    >Supprimer</button>
+                    <button
+                      onClick={() => setConfirmArchivedDeleteId(null)}
+                      title="Annuler"
+                      className={cn(ICON_BTN, ICON_IDLE)}
+                    ><X size={12} /></button>
+                  </>
+                ) : (
+                  <button
+                    onClick={() => setConfirmArchivedDeleteId(s.id)}
+                    title="Supprimer"
+                    aria-label={`Supprimer ${s.name || "la séance"}`}
+                    className="flex size-8 cursor-pointer items-center justify-center rounded-[8px] border border-agon-erreur/55 bg-agon-erreur/[0.12] text-agon-erreur"
+                  ><X size={12} /></button>
+                )}
+              </div>
+            ))}
+          </div>
+        )
+      )}
+
       {/* Empty state */}
-      {!isAddingSession && sessions.length === 0 && (
+      {!isAddingSession && !showArchived && activeSessions.length === 0 && (
         <div className="px-5 py-[50px] text-center">
           <div className="mb-3 text-[36px]"></div>
           <div className="mb-1 text-[15px] font-bold text-agon-tx">Aucune séance</div>
@@ -646,10 +752,10 @@ export function ProgrammationView({ athleteId, cycleId, rangeStart, rangeEnd }: 
         onDragEnd={handleDragEnd}
       >
         <SortableContext
-          items={sessions.map(s => s.id)}
+          items={activeSessions.map(s => s.id)}
           strategy={verticalListSortingStrategy}
         >
-          {sessions.map(session => {
+          {!showArchived && activeSessions.map(session => {
             // If this session is being edited (meta), show inline form instead of card
             if (editingSessionId === session.id) {
               return (
@@ -676,6 +782,7 @@ export function ProgrammationView({ athleteId, cycleId, rangeStart, rangeEnd }: 
                   setIsAddingSession(false)
                 }}
                 onDelete={() => deleteSession(session.id)}
+                onArchive={() => archiveSession(session.id, true)}
                 onChange={updated => updateSessionContent(session.id, updated)}
               />
             )

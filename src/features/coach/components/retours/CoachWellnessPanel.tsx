@@ -21,7 +21,7 @@ import { useHealthWindow } from "@/features/athlete/hooks/useHealthWindow";
 import { baselineAt, dailyValues } from "@/lib/healthView";
 import { painList } from "@/lib/painZones";
 import { BODY_ZONES, DOMS_LEVEL_COLOR, DOMS_LEVEL_LABEL } from "@/lib/bodyZones";
-import { domsByWorkout, domsByZone, domsMaxLevels, feltSummary, itemGrid, type GridItem } from "@/lib/coachWellness";
+import { domsByWorkout, domsByZone, domsMaxLevels, feltSummary, itemGrid, painByDay, type GridItem, type PainDay } from "@/lib/coachWellness";
 import { Pill, SectionHead, Segmented } from "@/features/shared/components/ordi/OrdiUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
 
@@ -153,6 +153,11 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
   const grid = useMemo(() => itemGrid(wh, today, span === 90 ? 28 : span), [wh, today, span]);
   const zones7 = useMemo(() => domsByZone(wh, today, 7), [wh, today]);
   const byWorkout = useMemo(() => domsByWorkout(wh, today, 28), [wh, today]);
+  // Semaine en cours, lundi → dimanche (jours à venir : « — »).
+  const painWeek = useMemo(() => {
+    const monday = addDays(today, -((new Date(today + "T12:00:00").getDay() + 6) % 7));
+    return painByDay(wh, addDays(monday, 6), 7);
+  }, [wh, today]);
 
   const lastDay = Object.keys(wh).filter((d) => d <= today).sort().pop() ?? null;
   const last = lastDay ? wh[lastDay] : null;
@@ -331,9 +336,14 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
         </div>
       </section>
 
+      <section className={COL}>
+        <SectionHead n={4} title="Douleur · semaine" />
+        <PainWeekChart days={painWeek} />
+      </section>
+
       <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] items-start gap-[22px]">
         <section className={COL}>
-          <SectionHead n={4} title="Courbatures après les séances · 28 jours" />
+          <SectionHead n={5} title="Courbatures après les séances · 28 jours" />
           <div className={cn(CARD, "px-4 py-1")}>
             {byWorkout.length === 0 ? <div className={cn(EMPTY, "py-3")}>Aucune séance rattachée à des courbatures.</div> : byWorkout.map((w) => (
               <div key={w.name} className={cn(ROW_TOP, "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-[13px]")}>
@@ -347,7 +357,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
           </div>
         </section>
         <section className={COL}>
-          <SectionHead n={5} title="Courbatures · 7 jours" />
+          <SectionHead n={6} title="Courbatures · 7 jours" />
           <div className={cn(CARD, "flex flex-wrap gap-[18px] px-4 py-3.5")}>
             <BodyRead levels={domsMaxLevels(zones7)} />
             <div className="flex min-w-[180px] flex-1 flex-col">
@@ -363,7 +373,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
       </div>
 
       <section className={COL}>
-        <SectionHead n={6} title={lastDay ? `Saisie du jour · ${frDate(lastDay, false)}` : "Saisie du jour"} />
+        <SectionHead n={7} title={lastDay ? `Saisie du jour · ${frDate(lastDay, false)}` : "Saisie du jour"} />
         {!last ? <div className={EMPTY}>Aucune saisie.</div> : (
           <div className={cn(CARD, "flex flex-wrap items-center gap-[22px] px-4 py-3.5")}>
             <div>
@@ -393,6 +403,51 @@ function FragmentRow({ label, cells, mean }: { label: string; cells: { day: IsoD
       ))}
       <span className="agon-mono text-right text-[11px] text-agon-tx2">{dec(mean)}</span>
     </>
+  );
+}
+
+const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+
+/** Douleur du matin lundi → dimanche : petite courbe 0-10, note en dessous, couleur du feu. */
+function PainWeekChart({ days }: { days: PainDay[] }) {
+  const W = 700, H = 44, pad = 6;
+  const x = (i: number) => 50 + i * 100;
+  const y = (v: number) => pad + (1 - v / 10) * (H - 2 * pad);
+  // Segments continus entre jours notés consécutifs.
+  const segs: string[] = [];
+  days.forEach((d, i) => {
+    const prev = days[i - 1];
+    if (d.pain != null && prev?.pain != null) segs.push(`M${x(i - 1)},${y(prev.pain)} L${x(i)},${y(d.pain)}`);
+  });
+  const colorOf = (d: PainDay) => (d.light ? LIGHT[d.light].color : C.tx3);
+  return (
+    <div className={cn(CARD, "max-w-[460px] px-3 py-2.5")}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[44px] w-full" aria-label="Douleur du matin, lundi à dimanche">
+        <line x1={0} x2={W} y1={y(4)} y2={y(4)} stroke={alpha(C.o, 0.35)} strokeDasharray="6 6" vectorEffect="non-scaling-stroke" />
+        {segs.map((d) => <path key={d} d={d} fill="none" stroke={C.tx2} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
+      </svg>
+      <div className="relative -mt-[44px] grid h-[44px] grid-cols-7">
+        {days.map((d) => (
+          <span key={d.day} className="relative">
+            {d.pain != null && (
+              <span className="absolute left-1/2 size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+                style={{ top: y(d.pain), background: colorOf(d) }} />
+            )}
+          </span>
+        ))}
+      </div>
+      <div className="mt-1 grid grid-cols-7 text-center">
+        {days.map((d, i) => (
+          <div key={d.day} className="flex flex-col items-center leading-tight"
+            title={[frDate(d.day, false), d.zones.map((z) => `${z.label} ${z.level}/10`).join(" · "), d.sick ? "malade" : ""].filter(Boolean).join(" · ")}>
+            <span className="text-[10px] text-agon-tx3">{WEEKDAYS[i]}</span>
+            <span className={cn("agon-mono text-[11px]", d.pain == null && "text-agon-tx3")} style={d.pain != null ? { color: colorOf(d) } : undefined}>
+              {d.pain == null ? "—" : d.pain}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

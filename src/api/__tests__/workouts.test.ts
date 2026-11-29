@@ -7,7 +7,7 @@ import {
   listSessionOccurrenceLogs,
   deletePlannedWorkouts, listWorkoutLogs, listUnfinishedWorkouts, getPreviousLoggedWorkout,
   listAthleteChoices, completeWorkout, patchWorkoutEntries, setWorkoutRpe,
-  setCoachOverride, reopenWorkout, removeWorkout, skipWorkout, rescheduleWorkoutByAthlete,
+  setCoachOverride, reopenWorkout, cancelWorkoutEntries, isWorkoutAlreadyDone, removeWorkout, skipWorkout, rescheduleWorkoutByAthlete,
   invalidateWorkouts, workoutKeys, getWorkoutStats, isWorkoutNotFound, getWorkoutLog, planWorkout,
 } from "@/api/workouts";
 
@@ -57,6 +57,24 @@ describe("deletePlannedWorkouts", () => {
     setDbForTests(db);
     await deletePlannedWorkouts({ athleteId: "a", after: "2026-11-05", until: "2026-11-30" });
     expect(tables.workout_logs.map((r) => r.id).sort()).toEqual(["avant", "borne", "commencee", "faite", "notee"]);
+  });
+
+  it("par séance du programme : seulement les siennes, après la date, même règle", async () => {
+    const { db, tables } = fakeDb({
+      workout_logs: [
+        log("passee", { session_id: "s1", scheduled_date: "2026-11-01" }),
+        log("aujourdhui", { session_id: "s1", scheduled_date: "2026-11-05" }),
+        log("future", { session_id: "s1", scheduled_date: "2026-11-12" }),
+        log("future-commencee", { session_id: "s1", scheduled_date: "2026-11-19", athlete_modifications: { sessionSets: {} } }),
+        log("autre-seance", { session_id: "s2", scheduled_date: "2026-11-12" }),
+        log("autre-athlete", { session_id: "s1", athlete_id: "b", scheduled_date: "2026-11-12" }),
+      ],
+    }, undefined, { linked_planned_ids: () => [] });
+    setDbForTests(db);
+    await deletePlannedWorkouts({ athleteId: "a", sessionId: "s1", after: "2026-11-05" });
+    expect(tables.workout_logs.map((r) => r.id).sort()).toEqual(
+      ["aujourdhui", "autre-athlete", "autre-seance", "future-commencee", "passee"],
+    );
   });
 
   it("ne fait rien sans semaine", async () => {
@@ -187,6 +205,13 @@ function rpcDb(rows: Row[]) {
     }),
     set_workout_rpe: spy("set_workout_rpe", (a, t) => Object.assign(find(a, t), { rpe_score: a.p_rpe })),
     reopen_workout: spy("reopen_workout", (a, t) => Object.assign(find(a, t), { status: "planned", completed_at: null, rpe_score: null })),
+    // Même règle que la RPC : refus d'une séance validée ou notée.
+    cancel_workout_entries: (a, t) => {
+      const r = find(a, t);
+      if (r.status === "completed" || r.rpe_score != null) throw Object.assign(new Error("Séance déjà réalisée"), { code: "55000" });
+      const co = (r.athlete_modifications as { coachOverride?: unknown } | null)?.coachOverride;
+      return Object.assign(r, { athlete_modifications: co ? { coachOverride: co } : null, status: "planned", completed_at: null });
+    },
     set_coach_override: spy("set_coach_override", (a, t) => {
       const r = find(a, t);
       const mods = { ...((r.athlete_modifications as object) ?? {}) } as Record<string, unknown>;
@@ -238,6 +263,24 @@ describe("écritures atomiques", () => {
     expect(tables.workout_logs[0].athlete_modifications).toEqual({ sessionForme: 4, coachOverride: { blocs: [] } });
     await setCoachOverride("w", null);
     expect(tables.workout_logs[0].athlete_modifications).toEqual({ sessionForme: 4 });
+  });
+
+  it("annuler une séance commencée : saisie effacée, adaptation du coach gardée, à faire", async () => {
+    const { db, tables } = rpcDb([
+      log("w", { status: "in_progress", athlete_modifications: { coachOverride: override, sessionSets: { e: [{ kg: 80 }] }, sessionComment: "oups" } }),
+      log("v", { athlete_modifications: { sessionSets: { e: [{ kg: 60 }] } } }),
+    ]);
+    setDbForTests(db);
+    expect(await cancelWorkoutEntries("w")).toMatchObject({ status: "planned", athlete_modifications: { coachOverride: override } });
+    await cancelWorkoutEntries("v");
+    expect(tables.workout_logs[1].athlete_modifications).toBeNull();
+  });
+
+  it("annuler une séance réalisée : refus reconnaissable, rien ne change", async () => {
+    setDbForTests({ rpc: async () => ({ data: null, error: { message: "Séance déjà réalisée", code: "55000" } }) });
+    const err = await cancelWorkoutEntries("w").catch((e) => e);
+    expect(isWorkoutAlreadyDone(err)).toBe(true);
+    expect(isWorkoutAlreadyDone(new Error("x"))).toBe(false);
   });
 
   it("séance disparue : erreur reconnaissable (pas de nouvel essai inutile)", async () => {

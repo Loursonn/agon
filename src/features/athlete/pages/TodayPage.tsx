@@ -87,7 +87,7 @@ export default function TodayPage() {
   // Biométrie planifiée ouverte : niveaux demandés par le coach.
   const [mensuLevels, setMensuLevels] = useState<BiometryLevel[] | undefined>(undefined);
   const ficheViewer = useFicheViewer();
-  const [eventForm, setEventForm] = useState<null | "competition" | "voyage">(null);
+  const [eventForm, setEventForm] = useState<null | { type: "competition" | "voyage" | "soin"; date?: string }>(null);
   const { user: authUser } = useAuth();
   const [showAllComps, setShowAllComps] = useState(false);
 
@@ -412,7 +412,7 @@ export default function TodayPage() {
           <TodaySection
             num={sec()}
             title="Mes événements"
-            right={<SectionAdd label="Ajouter un événement" onClick={() => setEventForm(myCoachId ? "competition" : "voyage")} />}
+            right={<SectionAdd label="Ajouter un événement" onClick={() => setEventForm({ type: myCoachId ? "competition" : "voyage" })} />}
           >
             {(() => {
               const upcoming = upcomingEvents(allCompetitions, lifeEvents, today);
@@ -723,7 +723,7 @@ export default function TodayPage() {
             title="Prochaine compétition"
             right={<>
               {allCompetitions.length > 0 && <SectionLink onClick={() => setShowAllComps(true)}>Toutes ({allCompetitions.length})</SectionLink>}
-              {myCoachId && <SectionAdd label="Ajouter une compétition" onClick={() => setEventForm("competition")} />}
+              {myCoachId && <SectionAdd label="Ajouter une compétition" onClick={() => setEventForm({ type: "competition" })} />}
             </>}
           >
             {nextComp ? (
@@ -767,7 +767,7 @@ export default function TodayPage() {
                 <div className={cn("text-[13px] text-agon-tx3", myCoachId && "mb-2.5")}>Aucune compétition prévue</div>
                 {myCoachId && (
                   <button
-                    onClick={() => setEventForm("competition")}
+                    onClick={() => setEventForm({ type: "competition" })}
                     className="h-11 cursor-pointer rounded-xl border border-agon-brd-l bg-transparent px-[18px] font-[inherit] text-[14px] font-semibold text-agon-tx"
                   >
                     Ajouter une compétition
@@ -885,6 +885,7 @@ export default function TodayPage() {
         viewOnly={viewOnly}
         competitionsByDate={competitionsByDate}
         onAddActivity={(date) => setActivityDate(date)}
+        onAddEvent={viewOnly ? undefined : (date) => setEventForm({ type: "soin", date })}
         onEditActivity={(f) => setEditActivity(f)}
         onTestPress={openTest}
         dayTheme={selectedDay ? dayThemesByDate[selectedDay.date] ?? null : null}
@@ -939,13 +940,14 @@ export default function TodayPage() {
       {/* Bulles d'aide après le premier lancement */}
       {!viewOnly && <TodayTips uid={authUser?.id} />}
 
-      {/* Nouvel événement (compétition, stage, voyage, examen, autre) */}
+      {/* Nouvel événement (compétition, soin, rendez-vous, stage, voyage, examen, autre) */}
       {eventForm && (
         <EventFormPage
           athleteId={athleteId ?? ""}
           coachId={myCoachId}
           coachName={coachName}
-          initialType={eventForm}
+          initialType={eventForm.type}
+          initialDate={eventForm.date}
           onClose={() => setEventForm(null)}
         />
       )}

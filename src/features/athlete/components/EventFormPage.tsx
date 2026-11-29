@@ -5,17 +5,25 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useCreateLifeEvent, useDeleteLifeEvent } from "@/hooks/useLifeEvents";
 import { useCreateCompetition, useDeleteCompetition, useUpdateCompetition } from "@/hooks/useCompetitions";
-import type { Competition, CompetitionPriority, LifeEventKind } from "@/types/planning";
+import { lifeEventUnavailableByDefault, type Competition, type CompetitionPriority, type LifeEventKind } from "@/types/planning";
 
 type EventType = "competition" | LifeEventKind;
 
 const TYPES: { value: EventType; label: string }[] = [
   { value: "competition", label: "Compétition" },
+  { value: "soin", label: "Soin (kiné, ostéo…)" },
+  { value: "rdv", label: "Rendez-vous" },
   { value: "stage", label: "Stage" },
   { value: "voyage", label: "Voyage" },
   { value: "examen", label: "Examen" },
   { value: "autre", label: "Autre" },
 ];
+
+const PLACEHOLDER: Partial<Record<EventType, string>> = {
+  competition: "10 km de Boulogne",
+  soin: "Kiné",
+  rdv: "Rendez-vous médecin",
+};
 
 const PRIORITIES: { value: CompetitionPriority; label: string }[] = [
   { value: "A", label: "Objectif" },
@@ -30,6 +38,8 @@ interface Props {
   coachName: string | null;
   /** Type ouvert par défaut (« + » de « Prochaine compétition » → compétition). */
   initialType?: EventType;
+  /** Jour pré-rempli (« + » d'un jour de la semaine). */
+  initialDate?: string;
   /** Compétition à modifier : formulaire pré-rempli, type figé, « Enregistrer » met à jour. */
   existing?: Competition | null;
   onClose: () => void;
@@ -57,22 +67,26 @@ function Field({ label, right, children }: { label: string; right?: ReactNode; c
 /**
  * « Nouvel événement » (planche Ath1Evenement) : un seul formulaire pour tous
  * les événements. Compétition → `competitions` (priorité A / B / C, date de fin
- * facultative) ; stage, voyage, examen, autre → `athlete_life_events`
- * (du / au, « Indisponible pour m'entraîner »).
+ * facultative) ; soin, rendez-vous, stage, voyage, examen, autre →
+ * `athlete_life_events` (du / au, « Indisponible pour m'entraîner »). Un
+ * événement n'est jamais une séance : il ne compte ni comme séance faite, ni
+ * dans la charge, ni dans les stats.
  *
  * Avec `existing` : « Modifier la compétition » (athlète, ou coach sur téléphone).
  */
-export function EventFormPage({ athleteId, coachId, coachName, initialType, existing, onClose }: Props) {
+export function EventFormPage({ athleteId, coachId, coachName, initialType, initialDate, existing, onClose }: Props) {
   const isEdit = !!existing;
   const canCompete = !!coachId || isEdit;
   const [type, setType] = useState<EventType>(isEdit ? "competition" : initialType && (initialType !== "competition" || canCompete) ? initialType : canCompete ? "competition" : "voyage");
   const [name, setName] = useState(existing?.name ?? "");
-  const [start, setStart] = useState(existing?.date ?? "");
+  const [start, setStart] = useState(existing?.date ?? initialDate ?? "");
   const [end, setEnd] = useState(existing?.date_end ?? "");
   const [showEnd, setShowEnd] = useState(!!existing?.date_end);
   const [priority, setPriority] = useState<CompetitionPriority>(existing?.priority ?? "B");
   const [location, setLocation] = useState(existing?.location ?? "");
-  const [unavailable, setUnavailable] = useState(true);
+  // Suit le type tant que l'athlète n'a pas touché l'interrupteur.
+  const [unavailableSet, setUnavailableSet] = useState<boolean | null>(null);
+  const unavailable = unavailableSet ?? (type === "competition" || lifeEventUnavailableByDefault(type));
 
   const createLife = useCreateLifeEvent();
   const deleteLife = useDeleteLifeEvent();
@@ -159,7 +173,7 @@ export function EventFormPage({ athleteId, coachId, coachName, initialType, exis
               value={name}
               maxLength={120}
               onChange={(e) => setName(e.target.value)}
-              placeholder={isComp ? "10 km de Boulogne" : "Week-end à Lyon"}
+              placeholder={PLACEHOLDER[type] ?? "Week-end à Lyon"}
               className={INPUT}
             />
           </div>
@@ -250,7 +264,7 @@ export function EventFormPage({ athleteId, coachId, coachName, initialType, exis
               type="button"
               role="switch"
               aria-checked={unavailable}
-              onClick={() => setUnavailable((v) => !v)}
+              onClick={() => setUnavailableSet(!unavailable)}
               className="flex cursor-pointer items-center gap-3 rounded-[14px] border border-agon-brd bg-agon-s1 p-3.5 text-left font-[inherit] text-agon-tx"
             >
               <span className="flex-1">

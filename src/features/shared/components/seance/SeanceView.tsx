@@ -29,6 +29,7 @@ import { SeanceLapEditorMobile } from "./SeanceLapEditorMobile";
 import { HyroxProposalBanner } from "./HyroxProposalBanner";
 import type { LapType } from "./LapExercisePicker";
 import { CARD, KICKER, MONO, buttonStyle } from "./seanceUi";
+import type { PlanLinkInfo } from "@/lib/activityDetail";
 
 export interface SeanceViewProps {
   athleteId: string;
@@ -39,6 +40,8 @@ export interface SeanceViewProps {
   back: { to: string; label: string };
   /** Saisie du test « Seuils ventilatoires (FC) ». */
   thresholdsLink: string;
+  /** Coach : « Voir le prévu » / « Modifier la séance » de la séance prévue rattachée. */
+  plannedActions?: (link: PlanLinkInfo | null) => ReactNode;
 }
 
 /** Après ce délai sans courbe, on ne parle plus de synchro en cours. */
@@ -59,7 +62,7 @@ const stripMetrics = (l: DetailLap | DetailLapWithMetrics): DetailLap => {
 };
 
 /** Onglet « Séance » d'une activité de montre : même écran pour l'athlète et le coach, 4 formats. */
-export function SeanceView({ athleteId, activityId, role, athleteFirstName, back, thresholdsLink }: SeanceViewProps) {
+export function SeanceView({ athleteId, activityId, role, athleteFirstName, back, thresholdsLink, plannedActions }: SeanceViewProps) {
   const compact = useIsMobile();
   const q = useActivityDetail(athleteId, activityId);
   const save = useSaveLaps(athleteId, activityId);
@@ -358,6 +361,7 @@ export function SeanceView({ athleteId, activityId, role, athleteFirstName, back
     return (
       <Shell compact>
         <SeanceHeader detail={detail} title={title} subtitle={subtitle} back={{ ...back, current: backCurrent.split(" ").slice(0, 2).join(" ") }} compact />
+        {plannedActions?.(detail.link)}
         {banner}
         {statusBanner}
         <SeanceKeyFigures figures={figures} compact />
@@ -405,6 +409,7 @@ export function SeanceView({ athleteId, activityId, role, athleteFirstName, back
   return (
     <Shell compact={false}>
       <SeanceHeader detail={detail} title={title} subtitle={subtitle} back={{ ...back, current: backCurrent }} compact={false} />
+      {plannedActions?.(detail.link)}
       {banner}
       {statusBanner}
 

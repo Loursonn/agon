@@ -38,6 +38,158 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-clic-seance-montre",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Une séance faite avec la montre s'ouvre directement sur la sortie réalisée",
+    summary:
+      "Quand une séance prévue a été faite avec une montre Garmin ou COROS, un clic dessus ouvre la sortie réalisée (fréquence cardiaque, allure, tours), comme si vous cliquiez sur l'activité elle-même.",
+    sections: [
+      {
+        title: "Où ça marche",
+        points: [
+          "Planning, en vue semaine comme en vue mois, sur ordinateur et sur téléphone.",
+          "Programmation sur téléphone, et les Retours (semaine, jour et détail des séances), pour les séances marquées « Réalisée — montre ».",
+          "Une séance rapprochée automatiquement mais pas encore confirmée s'ouvre de la même façon.",
+        ],
+      },
+      {
+        title: "Le programme prévu reste à un clic",
+        points: [
+          "En haut de la sortie, « Voir le prévu » affiche le programme de la séance et « Modifier la séance » ouvre son éditeur.",
+          "Une séance sans montre, ou de musculation, s'ouvre comme avant.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-video-exercice-seance",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "La vidéo de chaque exercice, directement dans la séance",
+    summary:
+      "Quand vous programmez une séance de musculation, chaque exercice a maintenant un petit bouton lecture : vous vérifiez la vidéo d'un clic et vous la changez sans passer par la banque d'exercices.",
+    sections: [
+      {
+        title: "Voir la vidéo",
+        points: [
+          "Le bouton ▶ à droite de chaque exercice ouvre sa vidéo de démonstration. Il est en couleur quand l'exercice a une vidéo, grisé quand il n'en a pas.",
+          "« Ouvrir sur YouTube » l'affiche en grand dans un nouvel onglet.",
+        ],
+      },
+      {
+        title: "Changer ou ajouter la vidéo",
+        points: [
+          "« Modifier la vidéo » : collez un lien YouTube (vidéo, Short, live), l'aperçu se met à jour avant d'enregistrer.",
+          "Coach certifié : la vidéo change dans la banque, pour toutes les séances qui utilisent cet exercice.",
+          "Sinon, la vidéo est enregistrée pour cette séance seulement : votre athlète la voit à la place de celle de la banque. Vous pouvez revenir à la vidéo de la banque à tout moment.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-evenements-soin-rdv",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Vos athlètes notent leurs rendez-vous kiné comme des événements",
+    summary:
+      "Un rendez-vous kiné, ostéo ou médecin s'ajoute maintenant comme un événement de la semaine : il apparaît dans votre planning sans compter comme une séance faite.",
+    sections: [
+      {
+        title: "Côté athlète",
+        points: [
+          "Le « + » d'un jour de la semaine propose « Entraînement libre », « Événement » et « Compétition ». Le même choix existe en touchant un jour sur l'accueil.",
+          "Deux nouveaux types d'événement : « Soin » (kiné, ostéo, médecin) et « Rendez-vous ». Par défaut, ils ne rendent pas l'athlète indisponible ; il peut le cocher.",
+          "« Activité libre » devient « Entraînement libre », pour qu'un rendez-vous ne soit plus saisi comme un entraînement.",
+        ],
+      },
+      {
+        title: "Côté coach",
+        points: [
+          "L'événement s'affiche sur le jour dans le planning de l'athlète.",
+          "Il ne valide aucune séance et n'entre ni dans la charge, ni dans les statistiques, ni dans le suivi des séances faites.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-annuler-seance",
+    date: "2026-11-29",
+    kind: "fix",
+    title: "Une séance lancée par erreur peut être annulée",
+    summary:
+      "Un athlète qui démarre une séance par erreur peut maintenant l'annuler : ce qu'il avait commencé à saisir est effacé et la séance reste à faire dans son programme.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "« Annuler la séance » se trouve en bas d'une séance de musculation en cours, dans la fenêtre « Terminer la séance », sur le rappel « Séance non terminée » et sur l'écran « Noter ma séance » d'une séance d'énergie.",
+          "Une confirmation est demandée avant d'effacer quoi que ce soit. Votre adaptation du jour est gardée.",
+          "Une séance déjà validée, notée ou reliée à une activité de montre ne peut pas être annulée.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-wellness-douleur-7-jours",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Wellness : la courbe de douleur de la semaine",
+    summary:
+      "Dans Retours › Wellness › Détails, une petite courbe montre la douleur notée chaque matin du lundi au dimanche : pratique pour suivre un athlète blessé ou malade.",
+    sections: [
+      {
+        title: "Ce que vous voyez",
+        points: [
+          "Une courbe de 0 à 10, avec la note de chaque jour en petit dessous (« — » si le wellness n'est pas rempli).",
+          "Chaque point prend la couleur du feu : vert sous 4, orange à 4 et plus, rouge si la douleur était déjà à 4 et plus la veille.",
+          "Survolez un jour pour voir les zones douloureuses et s'il était malade.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-archiver-seances-programme",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Archiver une séance du programme d'un athlète",
+    summary:
+      "Une séance de musculation que l'athlète ne fait plus peut être archivée : elle quitte son programme et son calendrier à venir, sans perdre ce qu'il a déjà fait.",
+    sections: [
+      {
+        title: "Où le trouver",
+        points: [
+          "Athlète → Programmation → Musculation : bouton « Archiver » (icône boîte) sur chaque séance, à côté de « Supprimer ».",
+          "Le filtre « Archivées » les retrouve ; « Désarchiver » la remet dans le programme.",
+        ],
+      },
+      {
+        title: "Ce qui se passe",
+        points: [
+          "Les séances à venir (à partir de demain) quittent le calendrier de l'athlète ; celles faites, commencées ou notées restent avec leurs retours.",
+          "Désarchiver ne replace pas les séances retirées : utilisez « Placer dans le planning » si besoin.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-retours-seances-montre",
+    date: "2026-11-29",
+    kind: "fix",
+    title: "Retours : les séances faites avec la montre sont comptées",
+    summary:
+      "Le compteur « Séances » de l'onglet Retours oubliait les séances de course faites montre au poignet mais pas validées dans l'app. Elles sont maintenant comptées comme réalisées.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Une séance énergie marquée « réalisée — montre » compte désormais dans « Séances réalisées / prévues », en vue semaine comme en vue mois, et dans « Énergie faites » du détail.",
+          "Une séance que l'athlète a choisi de sauter ne compte plus dans le total prévu.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-28-suivi-femme",
     date: "2026-11-28",
     kind: "feature",

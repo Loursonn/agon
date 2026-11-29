@@ -167,7 +167,9 @@ export function addProgramSessions(athleteId: string, sessions: ProgSession[]): 
  * Clone profond avec nouveaux ids (séance, blocs, exercices) : aucune
  * collision avec les workout_logs / le glisser-déposer de l'athlète source.
  */
-export function cloneProgSession(session: ProgSession, newId: () => string = () => crypto.randomUUID()): ProgSession {
+export function cloneProgSession(input: ProgSession, newId: () => string = () => crypto.randomUUID()): ProgSession {
+  // Une copie part active, même depuis une séance archivée
+  const { archived_at: _archived, ...session } = input;
   return {
     ...session,
     id: newId(),

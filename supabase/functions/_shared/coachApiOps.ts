@@ -30,6 +30,7 @@ import {
 } from "./coachApiCheck.ts";
 import { type EnergySessionShape, parseEnergySession } from "./coachApiEnergy.ts";
 import { isPlanOpName, PLAN_OPS, parsePlanOp, type PlanCtx, type PlanOp, type PlanState } from "./coachApiPlan.ts";
+import { parseYoutubeId } from "./domain/youtube.ts";
 import { CARE_OPS, type CareCtx, type CareOp, isCareOpName, parseCareOp } from "./coachApiCare.ts";
 
 export type { CareOp, PlanOp, PlanState };
@@ -457,31 +458,8 @@ export function videoKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
-
-/**
- * ID YouTube (11 caractères) depuis un ID seul ou une URL : `watch?v=`,
- * `youtu.be/`, `shorts/`, `embed/`, `live/`. `null` si rien de reconnu.
- */
-export function parseYoutubeId(input: string): string | null {
-  const v = input.trim();
-  if (YOUTUBE_ID.test(v)) return v;
-  let url: URL;
-  try {
-    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : "https://" + v);
-  } catch {
-    return null;
-  }
-  const host = url.hostname.toLowerCase().replace(/^(www\.|m\.|music\.)/, "");
-  const parts = url.pathname.split("/").filter(Boolean);
-  let id: string | null = null;
-  if (host === "youtu.be") id = parts[0] ?? null;
-  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
-    if (parts[0] === "watch") id = url.searchParams.get("v");
-    else if (["shorts", "embed", "live", "v"].includes(parts[0] ?? "")) id = parts[1] ?? null;
-  }
-  return id && YOUTUBE_ID.test(id) ? id : null;
-}
+/** ID YouTube depuis un ID ou une URL (partagé avec le front : `domain/youtube`). */
+export { parseYoutubeId };
 
 function youtubeField(v: unknown, path: string): string {
   if (typeof v !== "string") fail(path, "texte attendu : ID YouTube (11 caractères) ou URL de la vidéo");

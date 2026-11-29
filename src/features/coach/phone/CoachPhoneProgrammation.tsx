@@ -17,6 +17,9 @@ import { useCurrentCycle } from "./CoachPhoneAthleteHeader";
 import { editSessionPath, isDone, labelOf, sessionIdOf, typeOf, usePhoneEventActions } from "./usePhoneEventActions";
 import { useSessionOccurrence } from "./useSessionOccurrence";
 import CoachPhoneSeanceEdit from "./CoachPhoneSeanceEdit";
+import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
+import { watchCardsOfDay } from "@/lib/planningCard";
+import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
 
 const DOW = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 type Filter = "all" | "muscu" | "energie" | "hyrox";
@@ -66,6 +69,10 @@ function ProgrammationList() {
   const progById = useMemo(() => new Map(prog.map((s) => [s.id, s])), [prog]);
   const close = () => setSelected(null);
   const { actionsFor, pending } = usePhoneEventActions(athleteId, close);
+  // Séance liée à une activité de montre : le clic ouvre l'activité réalisée.
+  const { data: watchWeek } = usePlannedVsDone(athleteId, start, end);
+  const watchCards = useMemo(() => (watchWeek ?? []).flatMap((d) => watchCardsOfDay(d, Date.now())), [watchWeek]);
+  const openLinked = useOpenLinkedActivity(athleteId, "Programmation");
 
   const events = useMemo(
     () => (cal.data ?? [])
@@ -138,7 +145,7 @@ function ProgrammationList() {
         return (
           <div key={key} style={{ position: "relative", borderRadius: 14, overflow: "hidden", background: alpha(col, isOpen ? 0.08 : 0.05), border: `1px solid ${alpha(col, isOpen ? 0.33 : 0.19)}` }}>
             <span aria-hidden style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: col }} />
-            <button type="button" aria-expanded={isOpen} onClick={() => (e.type === "workout" && session ? setOpen(isOpen ? null : key) : setSelected(e))} style={{
+            <button type="button" aria-expanded={isOpen} onClick={() => (e.type === "workout" && session ? setOpen(isOpen ? null : key) : openLinked(e, { cards: watchCards }) || setSelected(e))} style={{
               display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "12px 14px 12px 16px", background: "none", border: "none",
               color: C.tx, fontFamily: "inherit", textAlign: "left", cursor: "pointer",
             }}>

@@ -50,6 +50,11 @@ export interface Exercice {
   params: ExerciceParams | Record<string, ExerciceParams>
   /** Retour vidéo demandé, par n° de séance (une valeur vaut jusqu'à la suivante) */
   video_request?: Record<string, VideoRequest>
+  /**
+   * Vidéo de démo propre à cet exercice de la séance (ID YouTube), posée par un
+   * coach qui ne peut pas modifier la banque. Absent = celle de la banque.
+   */
+  youtube_id?: string
 }
 
 /** Demande de retour vidéo du coach sur un exercice. */
@@ -96,6 +101,11 @@ export interface ProgSession {
   blocs: Bloc[]
   /** Banque seulement : masquée par le coach (hors listes, visible via « Masquées ») */
   hidden_at?: string
+  /**
+   * Programme d'un athlète : séance archivée (hors liste, projection et choix ;
+   * gardée pour que les séances déjà faites retrouvent leur contenu).
+   */
+  archived_at?: string
 }
 
 export function defaultExerciceParams(nb_series = 4): ExerciceParams {

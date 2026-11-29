@@ -1230,6 +1230,49 @@ $$;
 ALTER FUNCTION "public"."can_read_doc_file"("object_name" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."cancel_workout_entries"("p_log" "uuid") RETURNS "public"."workout_logs"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_row  public.workout_logs;
+  v_mods jsonb;
+BEGIN
+  v_row := public._workout_log_for_write(p_log);
+  IF v_row.status = 'completed' OR v_row.rpe_score IS NOT NULL THEN
+    RAISE EXCEPTION 'Séance déjà réalisée' USING ERRCODE = '55000';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.activity_plan_links l
+     WHERE l.planned_kind = 'workout' AND l.planned_id = p_log AND l.status <> 'rejected'
+  ) THEN
+    RAISE EXCEPTION 'Séance rattachée à une activité de montre' USING ERRCODE = '55000';
+  END IF;
+
+  IF v_row.athlete_modifications ? 'coachOverride' THEN
+    v_mods := jsonb_build_object('coachOverride', v_row.athlete_modifications -> 'coachOverride');
+  ELSE
+    v_mods := NULL;
+  END IF;
+
+  UPDATE public.workout_logs
+     SET athlete_modifications = v_mods,
+         status = CASE WHEN status = 'in_progress' THEN 'planned' ELSE status END,
+         completed_at = NULL
+   WHERE id = p_log
+  RETURNING * INTO v_row;
+  RETURN v_row;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."cancel_workout_entries"("p_log" "uuid") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."cancel_workout_entries"("p_log" "uuid") IS 'Annule une séance commencée par erreur : efface la saisie de l''athlète (garde coachOverride), remet planned. Refuse une séance validée, notée ou liée à la montre.';
+
+
+
 CREATE OR REPLACE FUNCTION "public"."check_microcycle_dates"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     AS $$
@@ -8197,7 +8240,7 @@ CREATE TABLE IF NOT EXISTS "public"."athlete_life_events" (
     "kind" "text" DEFAULT 'autre'::"text" NOT NULL,
     "location" "text",
     "unavailable" boolean DEFAULT true NOT NULL,
-    CONSTRAINT "athlete_life_events_kind_check" CHECK (("kind" = ANY (ARRAY['stage'::"text", 'voyage'::"text", 'examen'::"text", 'autre'::"text"]))),
+    CONSTRAINT "athlete_life_events_kind_check" CHECK (("kind" = ANY (ARRAY['stage'::"text", 'voyage'::"text", 'examen'::"text", 'soin'::"text", 'rdv'::"text", 'autre'::"text"]))),
     CONSTRAINT "athlete_life_events_location_len" CHECK ((("location" IS NULL) OR ("length"("location") <= 200)))
 );
 
@@ -8205,7 +8248,7 @@ CREATE TABLE IF NOT EXISTS "public"."athlete_life_events" (
 ALTER TABLE "public"."athlete_life_events" OWNER TO "postgres";
 
 
-COMMENT ON COLUMN "public"."athlete_life_events"."kind" IS 'stage | voyage | examen | autre';
+COMMENT ON COLUMN "public"."athlete_life_events"."kind" IS 'stage | voyage | examen | soin (kiné, ostéo, médecin) | rdv | autre';
 
 
 
@@ -16920,6 +16963,12 @@ REVOKE ALL ON FUNCTION "public"."can_read_doc_file"("object_name" "text") FROM P
 GRANT ALL ON FUNCTION "public"."can_read_doc_file"("object_name" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."can_read_doc_file"("object_name" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."can_read_doc_file"("object_name" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."cancel_workout_entries"("p_log" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."cancel_workout_entries"("p_log" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."cancel_workout_entries"("p_log" "uuid") TO "service_role";
 
 
 

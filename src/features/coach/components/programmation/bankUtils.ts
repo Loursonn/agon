@@ -73,10 +73,30 @@ export function setBankSessionHidden(sessions: ProgSession[], id: string, hidden
   })
 }
 
+/** Séance du programme d'un athlète archivée par le coach. */
+export function isProgSessionArchived(session: Pick<ProgSession, 'archived_at'>): boolean {
+  return !!session.archived_at
+}
+
+/** Séances actives du programme (liste, projection au calendrier, choix d'une séance). */
+export function activeProgSessions<T extends Pick<ProgSession, 'archived_at'>>(sessions: T[]): T[] {
+  return sessions.filter(s => !s.archived_at)
+}
+
+/** Archive (ou désarchive) une séance du programme ; les autres ne changent pas. */
+export function setProgSessionArchived(sessions: ProgSession[], id: string, archived: boolean, now = new Date()): ProgSession[] {
+  return sessions.map(s => {
+    if (s.id !== id) return s
+    if (archived) return { ...s, archived_at: now.toISOString() }
+    const { archived_at: _a, ...rest } = s
+    return rest
+  })
+}
+
 /** Deep copy with fresh ids, ready to be stored in (or inserted from) a bank. */
 export function prepareSession(input: ProgSession, mode: BankWeekMode = 'all'): ProgSession {
-  // Le masquage est propre à la banque : jamais recopié
-  const { hidden_at: _hidden, ...session } = input
+  // Masquage (banque) et archivage (programme) ne se recopient jamais
+  const { hidden_at: _hidden, archived_at: _archived, ...session } = input
   const blocs = session.blocs.map((b, i) => ({ ...prepareBloc(b, mode), sort_order: i }))
   if (mode !== 'all') {
     return {

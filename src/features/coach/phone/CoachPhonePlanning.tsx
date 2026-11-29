@@ -22,6 +22,9 @@ import { cancelledByLabel } from "@shared/domain/competitions";
 import { useAuth } from "@/hooks/useAuth";
 import { useCreateTestSession } from "@/features/shared/hooks/useUnifiedCalendar";
 import { PhoneTestPicker } from "./PhoneTestPicker";
+import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
+import { watchCardsOfDay } from "@/lib/planningCard";
+import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
 import { EventFormPage } from "@/features/athlete/components/EventFormPage";
 import type { Competition } from "@/types/planning";
 
@@ -92,6 +95,10 @@ export default function CoachPhonePlanning() {
 
   const close = () => setSelected(null);
   const { actionsFor, pending, assign, coachId } = usePhoneEventActions(athleteId, close);
+  // Séance liée à une activité de montre : le clic ouvre l'activité réalisée.
+  const { data: watchWeek } = usePlannedVsDone(athleteId, monday, sunday);
+  const watchCards = useMemo(() => (watchWeek ?? []).flatMap((d) => watchCardsOfDay(d, Date.now())), [watchWeek]);
+  const openLinked = useOpenLinkedActivity(athleteId, "Planning");
   const createTest = useCreateTestSession();
 
   const weekTitle = cycle && cycleWeek ? `Semaine ${cycleWeek}` : offset === 0 ? "Cette semaine" : `Semaine du ${Number(monday.slice(8))}`;
@@ -149,7 +156,7 @@ export default function CoachPhonePlanning() {
                     key={`${e.type}-${e.id}`}
                     type="button"
                     disabled={!clickable}
-                    onClick={() => (e.type === "competition" ? setCompSel(e) : setSelected(e))}
+                    onClick={() => (e.type === "competition" ? setCompSel(e) : openLinked(e, { cards: watchCards }) || setSelected(e))}
                     style={{
                       position: "relative", display: "flex", alignItems: "center", gap: 10, padding: "10px 10px 10px 14px", borderRadius: 12,
                       background: alpha(col, sel ? 0.15 : 0.08), border: `1px ${cancelled ? "dashed" : "solid"} ${sel ? col : alpha(col, 0.27)}`, overflow: "hidden",
@@ -248,7 +255,9 @@ function AddSessionSheet({ athleteId, coachId, date, onAdd, onAddTest, onClose, 
   onAdd: (s: { id: string; name: string }) => void;
   onAddTest: (t: { title: string; type: string }) => void;
 }) {
-  const { data: prog = [], isLoading } = useProgrammation(athleteId);
+  const { data: allProg = [], isLoading } = useProgrammation(athleteId);
+  // Séances archivées : plus proposées
+  const prog = useMemo(() => allProg.filter((s) => !s.archived_at), [allProg]);
   const navigate = useNavigate();
   const [mode, setMode] = useState<"seance" | "test">("seance");
   return (

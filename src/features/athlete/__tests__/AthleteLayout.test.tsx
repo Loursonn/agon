@@ -18,6 +18,7 @@ const ctx = {
 vi.mock("@/features/shared/context/AthleteContext", () => ({ useAthleteContext: () => ctx }));
 vi.mock("@/features/shared/hooks/useMedicalEntries", () => ({ useActiveInjuries: () => ({ injuries: [] }) }));
 vi.mock("@/features/shared/hooks/useUnfinishedWorkouts", () => ({ useUnfinishedWorkouts: () => ({ data: [] }) }));
+vi.mock("@/features/athlete/hooks/useCancelWorkout", () => ({ useCancelWorkout: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/features/staff/hooks/useAthleteStaff", () => ({ useAthleteStaff: () => ({ data: [] }) }));
 vi.mock("@/features/shared/components/fiches/FicheViewerHost", () => ({ FicheViewerHost: () => null }));
 vi.mock("@/features/athlete/components/AthleteTodoSheet", () => ({ AthleteTodoSheet: () => null }));

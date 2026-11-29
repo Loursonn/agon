@@ -44,6 +44,7 @@ export function FinishWorkoutSheet({
   onRunKmChange,
   onConfirm,
   onClose,
+  onCancelSession,
   completing,
 }: {
   title?: string;
@@ -58,6 +59,8 @@ export function FinishWorkoutSheet({
   onRunKmChange: (v: string) => void;
   onConfirm: () => void;
   onClose: () => void;
+  /** « Annuler la séance » (lancée par erreur) : ouvre la confirmation. */
+  onCancelSession?: () => void;
   completing: boolean;
 }) {
   const pct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
@@ -202,6 +205,16 @@ export function FinishWorkoutSheet({
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={H.basalte4} strokeWidth="2" strokeLinecap="square" aria-hidden><path d="M4 12.5L9.5 18L20 6" /></svg>
             )}
           </button>
+          {onCancelSession && (
+            <button
+              type="button"
+              onClick={onCancelSession}
+              disabled={completing}
+              style={{ alignSelf: "center", minHeight: 40, padding: "0 12px", marginTop: -10, border: "none", background: "transparent", color: C.tx3, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}
+            >
+              Séance lancée par erreur ? Annuler la séance
+            </button>
+          )}
         </div>
       </div>
     </>

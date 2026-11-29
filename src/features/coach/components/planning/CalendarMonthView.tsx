@@ -27,6 +27,7 @@ import { BiometryLevelsDialog } from "./day-details/BiometryLevelsDialog";
 import { buildProjectionCoverage, isProjectionCovered } from "@/lib/planningProjection";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { watchCardsOfDay } from "@/lib/planningCard";
+import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
 import { DOW_LABELS, TEST_COLOR, BIO_COLOR, BIO_BANK_ID, BIO_TITLE, TYPE_COLOR, BankItemType } from "./calendar/calendarConstants";
 import { findCurrentCycleId, dayCollisionDetection } from "./calendar/calendarUtils";
 import { DroppableDay } from "./calendar/DroppableDay";
@@ -108,6 +109,8 @@ export function CalendarMonthView({
   const { mutate: assignWorkout }       = useAssignWorkout();
   const { mutate: reschedule }          = useRescheduleWorkout();
   const { data: progSessions = [] }     = useProgrammation(athleteId);
+  // Séances archivées : plus proposées au glisser-déposer ni à l'ajout rapide
+  const pickableProg = useMemo(() => progSessions.filter((s) => !s.archived_at), [progSessions]);
   const { data: energySessions = [] }   = useEnergySessions({ created_by: coachId });
   const { mutate: assignEnergy }        = useAssignEnergySession();
   const { mutate: rescheduleEnergy }    = useUpdateEnergyAssignment();
@@ -188,8 +191,9 @@ export function CalendarMonthView({
     const out: CalEvent[] = [];
     const todayStr = format(new Date(), "yyyy-MM-dd");
     // Only project recurring sessions that have a day_of_week
+    // Une séance archivée n'est plus projetée
     const recurring = progSessions.filter(
-      (s) => s.recurrence === "weekly" && s.day_of_week != null
+      (s) => s.recurrence === "weekly" && s.day_of_week != null && !s.archived_at
     );
     for (let w = 0; w < (blockConfig.totalWeeks ?? 8); w++) {
       for (const sess of recurring) {
@@ -223,10 +227,13 @@ export function CalendarMonthView({
     [enrichedRealEvents, projectedEvents],
   );
 
+  // Séance liée à une activité de montre : le clic ouvre l'activité réalisée.
+  const openLinked = useOpenLinkedActivity(athleteId, "Planning");
   const handleEventClick = useCallback((day: Date, event: CalEvent) => {
+    if (openLinked(event, { cards: watchByDate.get(format(day, "yyyy-MM-dd")) })) return;
     setDrawerDay(day);
     setDrawerInitialEvent(event);
-  }, []);
+  }, [openLinked, watchByDate]);
 
   // Sensors : require 8px of movement before drag starts (prevent accidental drags)
   const sensors = useSensors(
@@ -477,7 +484,7 @@ export function CalendarMonthView({
 
           {isWeek && (
             <PlanningBankBand
-              sessions={progSessions}
+              sessions={pickableProg}
               energySessions={energySessions}
               testDefinitions={pickableTests}
               activeDragId={activeDragId}
@@ -561,7 +568,7 @@ export function CalendarMonthView({
           {/* ── Bank sidebar (panneau unifié 4 catégories, aligné au calendrier) ── */}
           {!isWeek && (
             <PlanningBank
-              sessions={progSessions}
+              sessions={pickableProg}
               energySessions={energySessions}
               testDefinitions={pickableTests}
               activeDragId={activeDragId}
@@ -630,7 +637,7 @@ export function CalendarMonthView({
         date={quickAddDay}
         athleteId={athleteId}
         coachId={coachId}
-        sessions={progSessions}
+        sessions={pickableProg}
       />
 
       {/* Empty slot click → quick-add (secondary trigger via drawer "+" button works,

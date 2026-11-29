@@ -9,6 +9,7 @@ import { clearDraft, energyDraftKey, loadDraft, saveDraft } from "@/lib/localDra
 import { queueIsDurable } from "@/lib/offline/writes";
 import { useCompleteEnergyAssignment, useUpdateEnergyAssignment, useUpsertEnergyRpe } from "@/features/shared/hooks/useEnergyAssignments";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useEnergySession } from "@/features/shared/hooks/useEnergySessions";
 import { useAthleteReferences } from "@/features/shared/hooks/useAthleteReferences";
 import { useZoneModels } from "@/features/shared/hooks/useZoneModels";
@@ -24,6 +25,7 @@ import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { useNavigate } from "react-router-dom";
 import type { IsoDay } from "@shared/domain/dates";
 import { SessionPainQuestion } from "@/features/athlete/components/session/SessionPainQuestion";
+import { CancelSessionConfirm } from "@/features/athlete/components/session/CancelSessionConfirm";
 import { useSaveSessionPain } from "@/features/shared/hooks/useSessionPain";
 import { EMPTY_SESSION_PAIN, sessionPainPayload, type SessionPainAnswer } from "@/lib/sessionPain";
 import { EnergyShareSheet, type EnergyShareDone } from "@/features/athlete/components/energy/EnergyShareSheet";
@@ -58,6 +60,7 @@ export function EnergyPreviewOverlay({
   const [timerMin, setTimerMin]         = useState<number | null>(null);
   // Partage en story : « celebrate » = juste après le RPE de fin de séance.
   const [share, setShare]               = useState<null | "plain" | "celebrate">(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   const { data: session, isLoading, isError } = useEnergySession(sessionId);
   const { data: refs } = useAthleteReferences(athleteId);
@@ -132,6 +135,18 @@ export function EnergyPreviewOverlay({
       actual_duration_min: durationMin && !isNaN(durationMin) ? durationMin : undefined,
       ...runDistancePayload(runDist),
     });
+  }
+
+  /**
+   * Séance lancée par erreur : rien n'est encore écrit en base (la saisie ne
+   * part qu'à « Valider ») ; on efface le brouillon local et la séance reste
+   * à faire.
+   */
+  function handleCancelSession() {
+    if (athleteId) clearDraft(energyDraftKey(athleteId, assignmentId));
+    setConfirmCancel(false);
+    toast.success("Séance annulée · elle reste à faire");
+    onClose();
   }
 
   function handleUnvalidate() {
@@ -272,6 +287,7 @@ export function EnergyPreviewOverlay({
   if (phase === "log") {
     const plannedMin = session.total_duration_s != null ? Math.round(session.total_duration_s / 60) : null;
     return (
+      <>
       <EnergyLogView
         session={session}
         refs={refs}
@@ -288,7 +304,17 @@ export function EnergyPreviewOverlay({
         onBack={() => setPhase("preview")}
         onClose={onClose}
         onValidate={handleValidate}
+        onCancelSession={isCompleted ? undefined : () => setConfirmCancel(true)}
       />
+      {confirmCancel && (
+        <CancelSessionConfirm
+          name={session.name}
+          detail="Ce que tu as noté est effacé."
+          onConfirm={handleCancelSession}
+          onClose={() => setConfirmCancel(false)}
+        />
+      )}
+      </>
     );
   }
 
