@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { fakeDb } from "@shared/__tests__/fakeDb";
 import { addDays } from "@shared/domain/dates";
 import { setDbForTests } from "@/api/client";
-import { brandOf, getWellnessLight } from "@/api/wellnessLight";
+import { brandOf, getSavedWellnessLights, getWellnessLight } from "@/api/wellnessLight";
 
 afterEach(() => setDbForTests(null));
 
@@ -65,5 +65,25 @@ describe("getWellnessLight", () => {
     const { db } = fakeDb({ ...empty, wellness_entries: [entry(addDays(TODAY, -2))] });
     setDbForTests(db);
     expect(await getWellnessLight("ath", TODAY)).toBeNull();
+  });
+});
+
+describe("feux enregistrés", () => {
+  it("lit les feux du jour de plusieurs athlètes en une requête, ignore une couleur inconnue", async () => {
+    const { db } = fakeDb({
+      wellness_lights: [
+        { athlete_id: "a1", day: "2026-11-29", light: "orange", sentence: "Douleur 4/10.", version: "t" },
+        { athlete_id: "a2", day: "2026-11-29", light: "bleu", sentence: "x", version: "t" },
+        { athlete_id: "a1", day: "2026-11-28", light: "red", sentence: "hier", version: "t" },
+        { athlete_id: "a3", day: "2026-11-29", light: "green", sentence: "autre coach", version: "t" },
+      ],
+    });
+    setDbForTests(db);
+    const out = await getSavedWellnessLights(["a1", "a2"], "2026-11-29");
+    expect(out).toEqual({ a1: { light: "orange", sentence: "Douleur 4/10." } });
+  });
+
+  it("aucun athlète : aucune requête", async () => {
+    expect(await getSavedWellnessLights([], "2026-11-29")).toEqual({});
   });
 });

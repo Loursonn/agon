@@ -9,14 +9,43 @@
 import { useMemo } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { localISO } from "@/lib/date";
-import { assessWellness, daysBetween, type WellnessAssessment } from "@/lib/wellnessBaseline";
+import type { IsoDay } from "@shared/domain/dates";
+import { assessWellness, daysBetween, formatAssessment, type WellnessAssessment } from "@/lib/wellnessBaseline";
 import type { WellnessHistory } from "@shared/domain/wellness";
+import type { Light } from "@shared/domain/wellnessLight";
+import type { SavedLight } from "@/api/wellnessLight";
 import { useWellnessHistories } from "./useWellness";
+import { useSavedWellnessLights } from "./useWellnessLight";
 
 export interface WellnessAlert {
   athleteId: string;
   athleteName: string;
+  /** `alerte` = feu rouge (ou alerte d'écart sans feu), `vigilance` = feu orange (ou vigilance). */
+  level: "alerte" | "vigilance";
+  /** Feu du matin enregistré ; null = pas de feu ce matin, l'alerte vient de l'écart à l'habitude. */
+  light: Light | null;
+  /** Phrase affichée : celle du feu, sinon l'écart à l'habitude. */
+  text: string;
   assessment: WellnessAssessment;
+}
+
+/**
+ * Le feu du matin est le verdict unique (décision Hugo, 29/11) : un feu vert ne
+ * lève aucune alerte, même si une note s'écarte de l'habitude ; orange / rouge
+ * lèvent l'alerte avec la phrase du feu. Sans feu enregistré ce matin (athlète
+ * pas encore passé par l'app), on garde l'alerte d'écart à l'habitude.
+ */
+export function alertFrom(assessment: WellnessAssessment, saved: SavedLight | undefined): Pick<WellnessAlert, "level" | "light" | "text"> | null {
+  if (saved) {
+    if (saved.light === "green") return null;
+    return { level: saved.light === "red" ? "alerte" : "vigilance", light: saved.light, text: saved.sentence };
+  }
+  if (assessment.level === "none") return null;
+  return {
+    level: assessment.level,
+    light: null,
+    text: formatAssessment(assessment) + (assessment.twoConsecutive ? " · 2 saisies de suite" : ""),
+  };
 }
 
 /** Réponse « blessé/malade » de la dernière saisie (aujourd'hui ou hier). */
@@ -30,8 +59,8 @@ export interface WellnessInjuryAlert {
 
 /** Rouge avant orange, puis l'écart le plus marqué en premier. */
 function severity(a: WellnessAlert): number {
-  const rank = a.assessment.level === "alerte" ? 0 : 1;
-  const worst = a.assessment.deviations[0]?.z ?? 0;
+  const rank = a.level === "alerte" ? 0 : 1;
+  const worst = a.light ? -100 : a.assessment.deviations[0]?.z ?? 0;
   return rank * 1000 + worst;
 }
 
@@ -56,6 +85,7 @@ export function useWellnessAlerts() {
   const today = localISO(new Date());
   const athleteIds = useMemo(() => athletes.map((a) => a.id), [athletes]);
   const query = useWellnessHistories(athleteIds);
+  const lights = useSavedWellnessLights(athleteIds, today as IsoDay);
 
   const { alerts, injuries } = useMemo(() => {
     const alerts: WellnessAlert[] = [];
@@ -65,13 +95,15 @@ export function useWellnessAlerts() {
       if (!h) continue;
       const athleteName = a.full_name ?? "Athlète";
       const assessment = assessWellness(h, today);
-      if (assessment.level !== "none") alerts.push({ athleteId: a.id, athleteName, assessment });
+      // Feux pas encore lus : on attend plutôt que d'afficher une alerte que le feu contredirait.
+      const alert = lights.isLoading ? null : alertFrom(assessment, lights.data?.[a.id]);
+      if (alert) alerts.push({ athleteId: a.id, athleteName, assessment, ...alert });
       const inj = recentInjuryNote(h, today);
       if (inj) injuries.push({ athleteId: a.id, athleteName, ...inj });
     }
     alerts.sort((x, y) => severity(x) - severity(y));
     return { alerts, injuries };
-  }, [query.data, athletes, today]);
+  }, [query.data, lights.data, lights.isLoading, athletes, today]);
 
-  return { alerts, injuries, isLoading: query.isLoading };
+  return { alerts, injuries, isLoading: query.isLoading || lights.isLoading };
 }

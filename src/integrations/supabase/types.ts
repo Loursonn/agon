@@ -5944,6 +5944,41 @@ export type Database = {
           },
         ]
       }
+      wellness_lights: {
+        Row: {
+          athlete_id: string
+          computed_at: string
+          day: string
+          light: string
+          sentence: string
+          version: string
+        }
+        Insert: {
+          athlete_id: string
+          computed_at?: string
+          day: string
+          light: string
+          sentence: string
+          version: string
+        }
+        Update: {
+          athlete_id?: string
+          computed_at?: string
+          day?: string
+          light?: string
+          sentence?: string
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wellness_lights_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       workout_exercise_comments: {
         Row: {
           comment: string
@@ -7613,6 +7648,16 @@ export type Database = {
       }
       wellness_delete_day: {
         Args: { p_athlete: string; p_day: string }
+        Returns: boolean
+      }
+      wellness_light_save: {
+        Args: {
+          p_athlete: string
+          p_day: string
+          p_light: string
+          p_sentence: string
+          p_version: string
+        }
         Returns: boolean
       }
       wellness_set_day: {

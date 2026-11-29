@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { addDays, type IsoDay } from "@shared/domain/dates";
 import {
   LIGHT_PARAMS,
+  type Light,
   wellnessLight,
   type LightResult,
   type LoadSignals,
@@ -12,7 +13,8 @@ import type { WeekLoad } from "@shared/domain/trainingLoad";
 import { assessWellness, Z_ITEM_VIGILANCE } from "@/lib/wellnessBaseline";
 import { getHealthDays, type HealthDay } from "./health";
 import { getLoadWeeks } from "./load";
-import { getWellnessHistory } from "./wellness";
+import { getWellnessHistory, tableMissing } from "./wellness";
+import { check, db, unwrapRows } from "./client";
 
 /**
  * Feu du matin (vert / orange / rouge) : lecture seule, calculé à la volée par
@@ -23,6 +25,8 @@ import { getWellnessHistory } from "./wellness";
 export const wellnessLightKeys = {
   all: (aid: string) => ["wellnessLight", aid] as const,
   day: (aid: string, day: IsoDay) => ["wellnessLight", aid, day] as const,
+  /** Feux enregistrés de plusieurs athlètes (accueil coach). */
+  saved: (day: IsoDay, athleteIds: readonly string[]) => ["wellnessLights", day, [...athleteIds].sort().join(",")] as const,
 };
 
 export function invalidateWellnessLight(qc: QueryClient, athleteId: string): Promise<void> {
@@ -92,4 +96,53 @@ export async function getWellnessLight(athleteId: string, today: IsoDay): Promis
     morning: history,
     load: loadSignalsFrom(load.weeks[0], load.weeks[1]),
   });
+}
+
+// ── Feu enregistré (migration 20261129143000, décision Hugo 29/11) ──────────
+// Le feu est enregistré là où il est calculé (Aujourd'hui, Retours) pour que
+// l'accueil coach lise le même feu pour tous ses athlètes en UNE requête.
+
+export interface SavedLight {
+  light: Light;
+  sentence: string;
+}
+
+const LIGHTS: readonly Light[] = ["green", "orange", "red"];
+
+/** Enregistre le feu du jour (RPC atomique, sans effet s'il n'a pas changé). */
+export async function saveWellnessLight(athleteId: string, day: IsoDay, r: LightResult): Promise<void> {
+  check(
+    await db().rpc("wellness_light_save", {
+      p_athlete: athleteId, p_day: day, p_light: r.light, p_sentence: r.sentence, p_version: r.version,
+    }),
+    "Enregistrement du feu du matin impossible",
+  );
+}
+
+/** Feu calculé, puis enregistré sans bloquer l'affichage (un échec d'écriture ne masque pas le feu). */
+export async function getAndSaveWellnessLight(athleteId: string, today: IsoDay): Promise<LightResult | null> {
+  const r = await getWellnessLight(athleteId, today);
+  if (r) saveWellnessLight(athleteId, today, r).catch(() => undefined);
+  return r;
+}
+
+/** Feux enregistrés du jour, par athlète (absent = pas de feu enregistré ce jour). */
+export async function getSavedWellnessLights(athleteIds: readonly string[], day: IsoDay): Promise<Record<string, SavedLight>> {
+  if (athleteIds.length === 0) return {};
+  let rows: Array<{ athlete_id: string; light: string; sentence: string }>;
+  try {
+    rows = unwrapRows(
+      await db().from("wellness_lights").select("athlete_id, light, sentence").in("athlete_id", [...athleteIds]).eq("day", day),
+      "Lecture des feux du matin impossible",
+    );
+  } catch (e) {
+    // Migration pas encore appliquée : aucun feu enregistré.
+    if (tableMissing(e)) return {};
+    throw e;
+  }
+  const out: Record<string, SavedLight> = {};
+  for (const row of rows) {
+    if ((LIGHTS as readonly string[]).includes(row.light)) out[row.athlete_id] = { light: row.light as Light, sentence: row.sentence };
+  }
+  return out;
 }

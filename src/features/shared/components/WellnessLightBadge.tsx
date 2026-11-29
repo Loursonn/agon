@@ -1,7 +1,11 @@
+import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import type { Light, LightResult } from "@shared/domain/wellnessLight";
 
-const LABEL: Record<Light, string> = { green: "Feu vert", orange: "Feu orange", red: "Feu rouge" };
+export const LIGHT_LABEL: Record<Light, string> = { green: "Feu vert", orange: "Feu orange", red: "Feu rouge" };
+const LABEL = LIGHT_LABEL;
+/** Couleur du feu (styles inline). */
+export const LIGHT_COLOR: Record<Light, string> = { green: C.g, orange: C.o, red: C.r };
 
 /** Couleurs de marque du feu : pastille, texte, cadre (bord 40 %, fond 10 %). */
 const TONE: Record<Light, { dot: string; text: string; box: string }> = {

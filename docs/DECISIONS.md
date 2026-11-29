@@ -2822,3 +2822,17 @@ Demande d'Hugo (15/11) : « lorsqu'un athlète a une compétition, il faut la me
 - **Abandonnés** : questionnaire RED-S / LEAF-Q (licence et clé de cotation introuvables : « Tant pis, on fait pas de
   redess »), grossesse et post-partum (« Plus tard »), accès staff (« Non pour l'instant »). Jamais d'IA.
 - Détail : `docs/SUIVI_FEMME.md`.
+
+## 2026-11-29 — Un seul verdict de forme : le feu du matin, partout
+
+- **Choix (Hugo, 29/11, audit UI T1)** : le feu (vert / orange / rouge + phrase, `_shared/domain/wellnessLight.ts`) est le
+  seul verdict de forme, identique chez l'athlète et chez le coach. La note /100 et son palier (`getReco` : « Modéré »…)
+  passent en détail neutre ; plus de couleur ni de conseil de verdict à côté du feu (carte d'Aujourd'hui, accueil coach
+  ordinateur et téléphone, Retours › Retours et Wellness). « Score de santé » retiré du tiroir profil athlète.
+- **Accueil coach** (remplace la limite du 13/11 « une lecture par athlète ») : feu **enregistré** dans
+  `wellness_lights` (athlète, jour, couleur, phrase, version ; migration `20261129143000_feu_du_jour.sql`, RPC
+  `wellness_light_save`, lecture `is_coach_of`). Le feu reste calculé dans l'app ; il est enregistré là où il est calculé
+  (Aujourd'hui, Retours) et l'accueil lit tous les feux du jour en une requête. Recalculer la charge de 15 athlètes à
+  chaque ouverture de l'accueil (~10 requêtes chacun, séries de course comprises) était exclu (prod gratuite).
+- Feu vert = pas d'alerte wellness, même si une note s'écarte de l'habitude. Sans feu enregistré ce matin (athlète pas
+  passé par l'app) : l'alerte d'écart à l'habitude reste, avec ses mots « Alerte / À surveiller ».

@@ -7,7 +7,6 @@ import { fr } from "date-fns/locale";
 import { Check, X, ChevronDown, ChevronUp, Hourglass } from "lucide-react";
 import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { getReco } from "@/lib/wellness";
 import { wellnessView } from "@/lib/wellness";
 import { WELLNESS_ITEMS, WELLNESS_ITEM_LABEL, WELLNESS_ITEM_SHORT } from "@shared/domain/wellness";
 import { DayDetailPanel } from "./DayDetailPanel";
@@ -124,13 +123,14 @@ function StatusIcon({ status }: { status: string }) {
 function WellnessBlock({ wellness, onClick }: { wellness: WellnessDay; onClick: () => void }) {
   // Score recalculé par le domaine (le `score` reçu n'est pas lu : il valait 0
   // quand il manquait). Libellés : ceux de la saisie athlète, dans l'ordre.
-  const { items, score, reco, injuryNote } = wellnessView(wellness);
-  const col = reco.c;
+  // Le feu du matin est le seul verdict coloré (29/11) : la note /100 reste un détail neutre.
+  const { items, score, injuryNote } = wellnessView(wellness);
+  const col = C.tx3;
   return (
     <div onClick={onClick} className="flex cursor-pointer flex-col gap-[7px] rounded-[9px] border px-[9px] pb-2 pt-[9px]" style={{ background: alpha(col, 0.12), borderColor: alpha(col, 0.4) }}>
       <div className="flex items-center gap-1.5 whitespace-nowrap">
         <span aria-hidden className="size-2 flex-none rounded-full" style={{ background: col }} />
-        <span className="agon-mono text-[22px] leading-none" style={{ color: col }}>{score ?? "—"}</span>
+        <span className="agon-mono text-[22px] leading-none text-agon-tx">{score ?? "—"}</span>
         <span className="agon-mono text-[10px] text-agon-tx2">/100</span>
       </div>
       {injuryNote && (
@@ -708,11 +708,9 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
   return (
     <>
       <div className={cn("flex min-h-[262px] min-w-[120px] flex-col overflow-hidden rounded-[12px] border bg-agon-s1", today ? "border-agon-accent" : "border-agon-sable/[0.12]")}>
-        {/* En-tête : filet de la couleur du wellness du jour */}
+        {/* En-tête : filet accent le jour même */}
         <div className="relative flex items-baseline gap-2 border-b border-agon-brd px-3 pb-2.5 pt-3.5">
-          {(wellness || today) && (
-            <span aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ background: today ? C.ac : getReco(wellnessView(wellness!).score ?? 0).c }} />
-          )}
+          {today && <span aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ background: C.ac }} />}
           <span className={cn("agon-mono text-[11px] uppercase tracking-[0.1em]", today ? "text-agon-accent" : "text-agon-tx3")}>
             {dayLabel}
           </span>

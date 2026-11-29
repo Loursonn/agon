@@ -37,7 +37,7 @@ import { WatchPushBadge } from "@/features/athlete/components/today/WatchPushBad
 import { type WeekSession, useActivePlan } from "@/features/shared/hooks/useActivePlan";
 import { WeeklyReviewBanner } from "@/features/athlete/components/today/WeeklyReviewBanner";
 import { averageScore, wellnessBand } from "@shared/domain/wellness";
-import { calcScore, getReco, wellnessColor } from "@/lib/wellness";
+import { calcScore, wellnessColor } from "@/lib/wellness";
 import { competitionAfter, eventTag, upcomingEvents } from "@/lib/athleteEvents";
 import { daysUntil } from "@/api/competitions";
 import { activeCompetitions } from "@shared/domain/competitions";
@@ -332,7 +332,6 @@ export default function TodayPage() {
           >
             <TodayWellnessCard
               readiness={readiness}
-              advice={readiness ? getReco(readiness.score).desc : null}
               wellness={wellness}
               light={light}
               cycleAttention={cycleAttention}

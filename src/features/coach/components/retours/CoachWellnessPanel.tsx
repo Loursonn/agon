@@ -211,6 +211,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
 
   const spanSwitch = <Segmented<Span> value={spanKey} options={SPANS} onChange={setSpan} ariaLabel="Période" />;
 
+  // Le feu est le seul verdict coloré : les tuiles décrivent (« Bas », « Normale »…) en neutre.
   if (!detail) {
     return (
       <div className="flex flex-col gap-[18px]">
@@ -221,13 +222,13 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
         {lightCard}
         <CycleAttentionNote items={cycleAttention} forCoach />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-          <Tile title="VFC de nuit" state={hrvState.t} stateColor={hrvState.c} value={int(hrvMean)} unit="ms" onMore={() => setDetail(true)}
+          <Tile title="VFC de nuit" state={hrvState.t} stateColor={C.tx3} value={int(hrvMean)} unit="ms" onMore={() => setDetail(true)}
             line={hrvZone ? <>Zone {int(hrvZone.low)}–{int(hrvZone.high)}{hrv?.belowDays ? ` · ${hrv.belowDays} j dessous` : ""}</> : "Habitude en construction"} />
-          <Tile title="FC de repos" state={rhrState.t} stateColor={rhrState.c} value={dec(r?.restingHr.mean7)} unit="bpm" onMore={() => setDetail(true)}
+          <Tile title="FC de repos" state={rhrState.t} stateColor={C.tx3} value={dec(r?.restingHr.mean7)} unit="bpm" onMore={() => setDetail(true)}
             line={r?.restingHr.baselineMean != null ? <>Habitude {dec(r.restingHr.baselineMean)}</> : "Habitude en construction"} />
-          <Tile title="Ressenti" state={feltState.t} stateColor={feltState.c} value={int(felt.score7)} unit="/ 100" onMore={() => setDetail(true)}
+          <Tile title="Ressenti" state={feltState.t} stateColor={C.tx3} value={int(felt.score7)} unit="/ 100" onMore={() => setDetail(true)}
             line={<>Habitude {int(felt.scoreHabit)} · envie {dec(felt.envie7)} / 5</>} />
-          <Tile title="Courbatures" state={topZone ? DOMS_LEVEL_LABEL[topZone.maxLevel] : "Aucune"} stateColor={topZone ? DOMS_LEVEL_COLOR[topZone.maxLevel] : C.g}
+          <Tile title="Courbatures" state={topZone ? DOMS_LEVEL_LABEL[topZone.maxLevel] : "Aucune"} stateColor={C.tx3}
             value={topZone ? topZone.label : "—"} onMore={() => setDetail(true)}
             line={topZone ? <>{topZone.days} jour{topZone.days > 1 ? "s" : ""} sur 7{topZone.workouts[0] ? ` · après ${topZone.workouts[0]}` : ""}</> : "Rien de signalé sur 7 jours"} />
         </div>

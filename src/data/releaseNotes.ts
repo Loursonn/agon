@@ -38,6 +38,25 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-feu-verdict-unique",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Un seul verdict de forme : le feu du matin, partout pareil",
+    summary:
+      "Le feu vert, orange ou rouge est désormais le seul verdict de forme, avec sa phrase. Vous et l'athlète voyez le même, et il n'y a plus de couleur ou de conseil qui le contredit à côté.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Accueil (ordinateur et téléphone) : les alertes wellness suivent le feu de l'athlète. Feu orange ou rouge = une alerte avec la phrase du feu ; feu vert = pas d'alerte.",
+          "Si l'athlète n'a pas encore ouvert l'app ce matin, son feu n'est pas encore connu : l'alerte habituelle (écart à son habitude) reste affichée.",
+          "Retours : la note /100 et les tuiles (VFC, FC de repos, ressenti, courbatures) restent en détail, sans couleur de verdict.",
+          "Chez l'athlète, la carte wellness d'Aujourd'hui affiche le feu et sa phrase ; la note /100 passe en petit dessous.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-clic-seance-montre",
     date: "2026-11-29",
     kind: "feature",

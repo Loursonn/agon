@@ -7608,6 +7608,31 @@ $$;
 ALTER FUNCTION "public"."wellness_delete_day"("p_athlete" "uuid", "p_day" "date") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."wellness_light_save"("p_athlete" "uuid", "p_day" "date", "p_light" "text", "p_sentence" "text", "p_version" "text") RETURNS boolean
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT (auth.uid() = p_athlete OR public.is_coach_of(p_athlete)) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+  END IF;
+  -- Pas de feu daté du futur ni de plus de 2 jours.
+  IF p_day > current_date + 1 OR p_day < current_date - 2 THEN
+    RAISE EXCEPTION 'day out of range' USING ERRCODE = '22023';
+  END IF;
+  INSERT INTO public.wellness_lights AS w (athlete_id, day, light, sentence, version, computed_at)
+  VALUES (p_athlete, p_day, p_light, left(p_sentence, 400), left(p_version, 40), now())
+  ON CONFLICT (athlete_id, day) DO UPDATE
+    SET light = EXCLUDED.light, sentence = EXCLUDED.sentence, version = EXCLUDED.version, computed_at = now()
+    WHERE (w.light, w.sentence, w.version) IS DISTINCT FROM (EXCLUDED.light, EXCLUDED.sentence, EXCLUDED.version);
+  RETURN true;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."wellness_light_save"("p_athlete" "uuid", "p_day" "date", "p_light" "text", "p_sentence" "text", "p_version" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."wellness_set_day"("p_athlete" "uuid", "p_day" "date", "p_entry" "jsonb") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -10221,6 +10246,26 @@ CREATE TABLE IF NOT EXISTS "public"."weekly_retours" (
 ALTER TABLE "public"."weekly_retours" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."wellness_lights" (
+    "athlete_id" "uuid" NOT NULL,
+    "day" "date" NOT NULL,
+    "light" "text" NOT NULL,
+    "sentence" "text" NOT NULL,
+    "version" "text" NOT NULL,
+    "computed_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "wellness_lights_light_check" CHECK (("light" = ANY (ARRAY['green'::"text", 'orange'::"text", 'red'::"text"]))),
+    CONSTRAINT "wellness_lights_sentence_check" CHECK (("char_length"("sentence") <= 400)),
+    CONSTRAINT "wellness_lights_version_check" CHECK (("char_length"("version") <= 40))
+);
+
+
+ALTER TABLE "public"."wellness_lights" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."wellness_lights" IS 'Feu du matin calculé par l''app (vert/orange/rouge + phrase), un par athlète et par jour. Écriture : wellness_light_save.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."workout_exercise_comments" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "workout_log_id" "uuid" NOT NULL,
@@ -10924,6 +10969,11 @@ ALTER TABLE ONLY "public"."weekly_reviews"
 
 ALTER TABLE ONLY "public"."wellness_entries"
     ADD CONSTRAINT "wellness_entries_pkey" PRIMARY KEY ("athlete_id", "day");
+
+
+
+ALTER TABLE ONLY "public"."wellness_lights"
+    ADD CONSTRAINT "wellness_lights_pkey" PRIMARY KEY ("athlete_id", "day");
 
 
 
@@ -13056,6 +13106,11 @@ ALTER TABLE ONLY "public"."wellness_entries"
 
 
 
+ALTER TABLE ONLY "public"."wellness_lights"
+    ADD CONSTRAINT "wellness_lights_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."workout_exercise_comments"
     ADD CONSTRAINT "workout_exercise_comments_exercise_id_fkey" FOREIGN KEY ("exercise_id") REFERENCES "public"."exercises"("id") ON DELETE SET NULL;
 
@@ -14973,6 +15028,13 @@ CREATE POLICY "wellness_entries_self" ON "public"."wellness_entries" FOR SELECT 
 
 
 CREATE POLICY "wellness_entries_staff" ON "public"."wellness_entries" FOR SELECT TO "authenticated" USING (((NOT "archived") AND (( SELECT "public"."i_am_staff"() AS "i_am_staff") AND "public"."staff_can"("athlete_id", 'wellness'::"text", 'read'::"text"))));
+
+
+
+ALTER TABLE "public"."wellness_lights" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "wellness_lights_select" ON "public"."wellness_lights" FOR SELECT TO "authenticated" USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))));
 
 
 
@@ -24115,6 +24177,12 @@ GRANT ALL ON FUNCTION "public"."wellness_delete_day"("p_athlete" "uuid", "p_day"
 
 
 
+REVOKE ALL ON FUNCTION "public"."wellness_light_save"("p_athlete" "uuid", "p_day" "date", "p_light" "text", "p_sentence" "text", "p_version" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."wellness_light_save"("p_athlete" "uuid", "p_day" "date", "p_light" "text", "p_sentence" "text", "p_version" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."wellness_light_save"("p_athlete" "uuid", "p_day" "date", "p_light" "text", "p_sentence" "text", "p_version" "text") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."wellness_set_day"("p_athlete" "uuid", "p_day" "date", "p_entry" "jsonb") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."wellness_set_day"("p_athlete" "uuid", "p_day" "date", "p_entry" "jsonb") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."wellness_set_day"("p_athlete" "uuid", "p_day" "date", "p_entry" "jsonb") TO "service_role";
@@ -24755,6 +24823,11 @@ GRANT ALL ON SEQUENCE "public"."user_consents_seq_seq" TO "service_role";
 GRANT ALL ON TABLE "public"."weekly_retours" TO "anon";
 GRANT ALL ON TABLE "public"."weekly_retours" TO "authenticated";
 GRANT ALL ON TABLE "public"."weekly_retours" TO "service_role";
+
+
+
+GRANT SELECT,REFERENCES,TRIGGER,MAINTAIN ON TABLE "public"."wellness_lights" TO "authenticated";
+GRANT ALL ON TABLE "public"."wellness_lights" TO "service_role";
 
 
 
