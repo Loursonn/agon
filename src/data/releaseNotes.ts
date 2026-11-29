@@ -38,6 +38,25 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-statuts-seance-restes",
+    date: "2026-11-29",
+    kind: "fix",
+    title: "Statut des séances : les derniers écrans alignés",
+    summary:
+      "Le planning sur ordinateur, les accueils, l'historique et le détail d'une journée affichent maintenant le même statut que Retours et le téléphone.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Planning sur ordinateur : une séance rapprochée d'une activité de la montre (même à confirmer) s'affiche « Faite », et non plus « Manquée ».",
+          "Détail d'une journée, récapitulatif de séance, accueil, historique des séances et microcycles : partout « À faire », « Faite », « Manquée » ou « Annulée ».",
+          "Kiné, nutri ou coach adjoint sans accès au programme : une séance passée non validée s'affiche « Passée », sans dire si elle a été faite à la montre.",
+          "La note de forme sur 100 ne prend plus de couleur ; seul le feu du matin en porte une.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-seance-apercu-relecture",
     date: "2026-11-29",
     kind: "feature",

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useParams } from "react-router-dom";
 import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
 import { SessionPainChip, SessionPainDetail } from "@/features/shared/components/SessionPain";
@@ -39,23 +41,6 @@ const KIND_LABELS: Record<string, string> = {
   coupures: "Coupures", sprint: "Sprint", circuit: "Circuit",
 };
 
-// ── Status pill ───────────────────────────────────────────────────────────────
-
-function StatusBadge({ status }: { status: string }) {
-  const cfg: Record<string, { label: string; tone: string }> = {
-    completed: { label: "Complétée",   tone: "bg-agon-succes/15 text-agon-succes" },
-    missed:    { label: "Manquée",     tone: "bg-agon-erreur/15 text-agon-erreur" },
-    skipped:   { label: "Passée",      tone: "bg-agon-pierre/20 text-agon-pierre" },
-    planned:   { label: "Planifiée",   tone: "bg-agon-info/15 text-agon-info" },
-    in_progress: { label: "En cours",  tone: "bg-agon-alerte/15 text-agon-alerte" },
-  };
-  const s = cfg[status] ?? cfg["planned"];
-  return (
-    <span className={cn("rounded-[4px] px-[7px] py-0.5 text-[10px] font-semibold", s.tone)}>
-      {s.label}
-    </span>
-  );
-}
 
 // ── Step row (plan + log) ─────────────────────────────────────────────────────
 
@@ -174,12 +159,8 @@ export function EnergyRetourCard({ session }: EnergyRetourCardProps) {
   const doneCount  = blVals.filter((b) => b.done).length;
   const totalCount = blVals.length;
 
-  const statusTone = session.partial
-    ? "bg-agon-info/[0.145] text-agon-info"
-    : session.completed ? "bg-agon-succes/[0.145] text-agon-succes" : "bg-agon-alerte/[0.145] text-agon-alerte";
-  const statusLabel = session.partial
-    ? `✓ Partielle ${doneCount}/${totalCount}`
-    : session.completed ? "✓ Complétée" : "Non faite";
+  // Statut commun (src/lib/sessionStatus.ts) ; « x/y blocs » en plus si faite en partie.
+  const shown = sessionDisplayStatus({ status: session.status, date: session.date, completed: session.completed, partial: session.partial, watch_run: session.watch_run });
 
   const blockEntries = session.block_logs
     ? Object.entries(session.block_logs).filter(([, b]) => (b as { note?: string }).note)
@@ -200,9 +181,8 @@ export function EnergyRetourCard({ session }: EnergyRetourCardProps) {
           <span className="truncate text-[13px] font-bold text-agon-tx">
             {session.session_label}
           </span>
-          <span className={cn("rounded-[4px] px-[7px] py-0.5 text-[10px] font-semibold", statusTone)}>
-            {statusLabel}
-          </span>
+          <SessionStatusBadge status={shown} size="sm" />
+          {session.partial && totalCount > 0 && <span className="text-[10px] text-agon-tx3">{doneCount}/{totalCount} blocs</span>}
           <WatchRunTag match={session.watch_run} />
           {session.rpe_score != null && (
             <span className={cn("rounded-[4px] px-[7px] py-0.5 text-[10px] font-bold", rpeTone(session.rpe_score))}>

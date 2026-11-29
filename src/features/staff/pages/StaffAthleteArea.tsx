@@ -143,7 +143,7 @@ function DomainContent({ domain, link, userId }: { domain: StaffDomain; link: My
     case "planification":
       return <StaffPlanningTab athleteId={link.athleteId} />;
     case "logs":
-      return <StaffLogsTab athleteId={link.athleteId} />;
+      return <StaffLogsTab athleteId={link.athleteId} watchVisible={canRead(link.permissions, "seances")} />;
     case "wellness":
       return <><StaffWellnessTab /><StaffReviewsSection athleteId={link.athleteId} /></>;
     case "medical": {

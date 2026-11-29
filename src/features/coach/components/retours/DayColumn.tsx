@@ -5,6 +5,7 @@ import { WatchRunTag } from "@/features/shared/components/WatchRunTag";
 import { isToday, format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { sessionDisplayStatus, SESSION_STATUS_LABEL, type SessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { Check, X, ChevronDown, ChevronUp, Hourglass } from "lucide-react";
 import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -530,7 +531,7 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
           <div className="flex-1">
             <div className="text-[15px] font-extrabold text-agon-tx">{workout.session_name}</div>
             <div className="mt-[3px] flex gap-2 text-[10px] text-agon-tx3">
-              {workout.status === "completed" && <span className="font-bold text-agon-succes">Terminée</span>}
+              <SessionStatusBadge status={sessionDisplayStatus({ status: workout.status, date: workout.scheduled_date })} size="sm" />
               {workout.duration_s != null && <span>{Math.round(workout.duration_s / 60)} min</span>}
               {workout.rpe_score != null && <span>RPE {workout.rpe_score}</span>}
             </div>

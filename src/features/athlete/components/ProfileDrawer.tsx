@@ -128,7 +128,7 @@ export default function ProfileDrawer({ onClose }: Props) {
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-[15px] font-bold text-agon-tx">{name}</div>
-              {wellness && <div className="text-[11px] font-semibold" style={{ color: wReco.c }}>Forme du jour : {wReco.label} · {wScore}</div>}
+              {wellness && <div className="text-[11px] font-semibold text-agon-tx2">Forme du jour : {wReco.label} · {wScore}</div>}
             </div>
           </div>
           <div className="mt-3.5 grid grid-cols-[repeat(3,1fr)] gap-2">
@@ -416,16 +416,16 @@ function WellnessZoomContent({ wellness, wScore, wReco, wellnessHistory, wellnes
         {wellness ? (
           <div className="flex items-center gap-3.5">
             <div className="relative h-[72px] w-[72px] shrink-0">
-              <svg viewBox="0 0 64 64" className="h-[72px] w-[72px] -rotate-90"><circle cx="32" cy="32" r="26" fill="none" stroke={C.s2} strokeWidth="5" /><circle cx="32" cy="32" r="26" fill="none" stroke={wReco.c} strokeWidth="5" strokeDasharray={String(2 * Math.PI * 26)} strokeDashoffset={String(2 * Math.PI * 26 * (1 - wScore / 100))} strokeLinecap="round" /></svg>
-              <div className="absolute inset-0 flex items-center justify-center text-[18px] font-extrabold" style={{ color: wReco.c }}>{wScore}</div>
+              <svg viewBox="0 0 64 64" className="h-[72px] w-[72px] -rotate-90"><circle cx="32" cy="32" r="26" fill="none" stroke={C.s2} strokeWidth="5" /><circle cx="32" cy="32" r="26" fill="none" stroke={C.tx2} strokeWidth="5" strokeDasharray={String(2 * Math.PI * 26)} strokeDashoffset={String(2 * Math.PI * 26 * (1 - wScore / 100))} strokeLinecap="round" /></svg>
+              <div className="absolute inset-0 flex items-center justify-center text-[18px] font-extrabold" style={{ color: C.tx }}>{wScore}</div>
             </div>
-            <div><div className="text-[16px] font-bold" style={{ color: wReco.c }}>{wReco.label}</div><div className="mt-1 text-[12px] text-agon-tx2">{wReco.desc}</div></div>
+            <div><div className="text-[16px] font-bold text-agon-tx">{wReco.label}</div><div className="mt-1 text-[12px] text-agon-tx2">{wReco.desc}</div></div>
           </div>
         ) : <div className="py-5 text-center text-[12px] text-agon-tx3">Aucune donnée de forme aujourd'hui</div>}
       </div>
       <div className={ZOOM_CARD}>
         <div className="mb-3 flex items-center justify-between">
-          <div className="text-[12px] font-semibold uppercase text-agon-tx3">Score de santé</div>
+          <div className="text-[12px] font-semibold uppercase text-agon-tx3">Forme du jour · historique</div>
           <div className="flex gap-[3px]">{WELLNESS_PERIODS.map(t => (<button key={t.k} onClick={() => setWellnessPeriod(t.k)} className={cn(PERIOD_BTN, wellnessPeriod === t.k ? "bg-agon-accent-doux text-agon-accent" : "bg-transparent text-agon-tx3")}>{t.l}</button>))}</div>
         </div>
         <WellnessChart wellnessHistory={wellnessHistory} period={wellnessPeriod} setPeriod={setWellnessPeriod} height={130} />

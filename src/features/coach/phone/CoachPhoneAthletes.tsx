@@ -1,17 +1,14 @@
 import { useMemo, useState } from "react";
+import { SESSION_STATUS_LABEL, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { C, alpha } from "@/lib/theme";
 import { useAuth, type Profile } from "@/hooks/useAuth";
-import { useCoachDashboard, type SessionStatus } from "@/features/shared/hooks/useCoachDashboard";
+import { useCoachDashboard } from "@/features/shared/hooks/useCoachDashboard";
 import { useWellnessAlerts } from "@/features/shared/hooks/useWellnessAlerts";
 import { useUpcomingCompetitions, type UpcomingCompetition } from "@/features/shared/hooks/useUpcomingCompetitions";
 import { Avatar, CARD, Chevron, Chip, DISPLAY, Dot, KICKER, MONO, PhoneButton, PhonePage, Tag, dash, rowLine } from "./phoneUi";
 import { shareCoachCode } from "./CoachPhonePlus";
-
-const STATUS_LABEL: Record<SessionStatus, string> = {
-  planned: "Planifié", in_progress: "En cours", completed: "Terminé", missed: "Manqué", skipped: "Sauté",
-};
 
 type Filter = "all" | "alert" | "compet";
 
@@ -164,7 +161,7 @@ export default function CoachPhoneAthletes() {
                     <Dot color={t?.wellnessScore != null ? t.wellnessColor : null} />
                     <span style={{ ...MONO, fontSize: 14, color: t?.wellnessScore != null ? C.tx : C.tx3 }}>{dash(t?.wellnessScore)}</span>
                   </span>
-                  <span style={{ fontSize: 11, color: C.tx3 }}>{s ? STATUS_LABEL[s.status] : ""}</span>
+                  <span style={{ fontSize: 11, color: C.tx3 }}>{s ? SESSION_STATUS_LABEL[sessionDisplayStatus({ status: s.status })] : ""}</span>
                 </span>
                 <Chevron />
               </button>

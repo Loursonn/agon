@@ -17,7 +17,6 @@ import { activeInjuries, fmtInjuryDate, injurySummary } from "@/lib/injuryDetail
 import { stageOf } from "@/lib/injuryStage";
 import { RECOVERY_STAGE_SHORT } from "@/features/shared/types/medical";
 import { InjuryStageTrack } from "@/features/shared/components/medical/InjuryStageTrack";
-import { getReco } from "@/lib/wellness";
 import { mondayOf } from "@/lib/trainingLoadWeek";
 import { addDays, localIsoDay } from "@shared/domain/dates";
 import { CARD, Chevron, KICKER, MONO, PhoneButton, PhonePage, Section, Tag, fmtDec, rowLine } from "./phoneUi";
@@ -106,7 +105,8 @@ export default function CoachPhoneRetours() {
                 const daySessions = sessions.filter((s) => s.date === d);
                 const dayDone = daySessions.some((s) => s.st === "done");
                 const mark = daySessions.length === 0 ? "" : dayDone ? "✓" : daySessions.some((s) => s.st === "missed") ? "✕" : "";
-                const col = w != null ? getReco(w).c : C.tx3;
+                // Note neutre : seul le feu du matin porte une couleur.
+                const col = w != null ? C.tx : C.tx3;
                 return (
                   <div key={d} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "8px 0", borderRadius: 10, background: d === today ? C.s2 : "transparent" }}>
                     <span style={{ fontSize: 11, color: C.tx3 }}>{DOW[i]} <span style={{ ...MONO, color: C.tx2 }}>{Number(d.slice(8))}</span></span>

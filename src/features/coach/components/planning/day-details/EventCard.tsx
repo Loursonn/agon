@@ -6,7 +6,8 @@ import { useDeleteCalendarEvent, useRescheduleWorkout } from "@/features/shared/
 import { useUpdateEnergyAssignment } from "@/features/shared/hooks/useEnergyAssignments";
 import { localIsoDay } from "@shared/domain/dates";
 import { AthleteMoveBadge } from "../AthleteChoicesPanel";
-import { ENERGY_KIND_LABEL, TYPE_COLOR, STATUS_LABEL } from "./dayDetailsConstants";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
+import { ENERGY_KIND_LABEL, TYPE_COLOR, eventDisplayStatus } from "./dayDetailsConstants";
 import { rpeColor, rpeBg } from "./dayDetailsUtils";
 
 export function EventCard({
@@ -46,9 +47,7 @@ export function EventCard({
   const doneCount  = blVals.filter((b) => b.done).length;
   const totalCount = blVals.length;
 
-  const statusInfo = event.partial && isEnergy
-    ? { label: `Partielle ${doneCount}/${totalCount}`, color: C.b }
-    : event.status ? STATUS_LABEL[event.status] : null;
+  const shown = eventDisplayStatus(event);
 
   const isClickable = event.type === "workout" || event.type === "energy" || event.type === "free_activity";
   const isDeletable = event.type === "workout" || event.type === "energy" || event.type === "test";
@@ -90,8 +89,9 @@ export function EventCard({
             <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", color }}>
               {typeLabel}
             </span>
-            {statusInfo && (
-              <span style={{ fontSize: 10, color: statusInfo.color }}>{statusInfo.label}</span>
+            {shown && <SessionStatusBadge status={shown} size="sm" />}
+            {event.partial && isEnergy && totalCount > 0 && (
+              <span style={{ fontSize: 10, color: C.tx3 }}>{doneCount}/{totalCount} blocs</span>
             )}
             {event.rpe != null && (
               <span style={{

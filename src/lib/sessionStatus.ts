@@ -8,13 +8,15 @@
  *                   `sessionCompletion` (src/lib/retoursCompletion.ts) ;
  *  - « Annulée »  : passée / annulée (`skipped`, `cancelled`) ;
  *  - « Manquée »  : date passée et pas faite (ou `missed` en base) ;
- *  - « À faire »  : le reste (aujourd'hui ou à venir, commencée comprise).
+ *  - « À faire »  : le reste (aujourd'hui ou à venir, commencée comprise) ;
+ *  - « Passée »   : neutre, pour qui ne peut pas voir la montre (staff sans
+ *                   le droit « séances ») : on ne sait pas si elle est faite.
  *
  * Ne modifie rien en base : c'est un calcul d'affichage.
  */
 import { localIsoDay, toIsoDay } from "@shared/domain/dates";
 
-export type SessionDisplayStatus = "todo" | "done" | "missed" | "cancelled";
+export type SessionDisplayStatus = "todo" | "done" | "missed" | "cancelled" | "unknown";
 
 export interface SessionStatusInput {
   status?: string | null;
@@ -23,15 +25,21 @@ export interface SessionStatusInput {
   completed?: boolean | null;
   partial?: boolean | null;
   watch_run?: unknown | null;
+  /** Le lecteur ne voit pas les rattachements montre : jamais « Manquée ». */
+  watchHidden?: boolean;
+}
+
+/** État de carte planning (src/lib/planningCard.ts) qui vaut une séance faite. */
+export function isWatchLinkedState(state: string | null | undefined): boolean {
+  return state === "done" || state === "toConfirm";
 }
 
 export function sessionDisplayStatus(s: SessionStatusInput, today: string = localIsoDay()): SessionDisplayStatus {
   if (s.status === "completed" || s.completed || s.partial || s.watch_run != null) return "done";
   if (s.status === "skipped" || s.status === "cancelled") return "cancelled";
-  if (s.status === "missed") return "missed";
   const day = s.date ? toIsoDay(s.date) : null;
   const t = toIsoDay(today) ?? today;
-  if (day && day < t) return "missed";
+  if (s.status === "missed" || (day && day < t)) return s.watchHidden ? "unknown" : "missed";
   return "todo";
 }
 
@@ -40,4 +48,5 @@ export const SESSION_STATUS_LABEL: Record<SessionDisplayStatus, string> = {
   done: "Faite",
   missed: "Manquée",
   cancelled: "Annulée",
+  unknown: "Passée",
 };

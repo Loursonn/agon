@@ -12,6 +12,7 @@ const TONE: Record<SessionDisplayStatus, CSSProperties> = {
   missed:    { background: C.o, color: C.ink, border: `1px solid ${C.o}` },
   todo:      { background: "transparent", color: C.tx2, border: `1px solid ${C.brdL}` },
   cancelled: { background: "transparent", color: C.tx3, border: `1px solid ${C.brd}`, textDecoration: "line-through" },
+  unknown:   { background: "transparent", color: C.tx3, border: `1px solid ${C.brd}` },
 };
 
 export function SessionStatusBadge({ status, size = "md", style }: {

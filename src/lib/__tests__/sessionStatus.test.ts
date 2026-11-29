@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sessionDisplayStatus as st, SESSION_STATUS_LABEL } from "../sessionStatus";
+import { sessionDisplayStatus as st, SESSION_STATUS_LABEL, isWatchLinkedState } from "../sessionStatus";
 
 const T = "2026-11-29";
 
@@ -26,7 +26,19 @@ describe("sessionDisplayStatus", () => {
     expect(st({ status: "skipped", date: "2026-11-01" }, T)).toBe("cancelled");
     expect(st({ status: "cancelled", date: "2026-12-01" }, T)).toBe("cancelled");
   });
+  it("passée (neutre) : lecteur qui ne voit pas la montre, jamais « Manquée »", () => {
+    expect(st({ status: "planned", date: "2026-11-28", watchHidden: true }, T)).toBe("unknown");
+    expect(st({ status: "missed", date: "2026-11-28", watchHidden: true }, T)).toBe("unknown");
+    expect(st({ status: "completed", date: "2026-11-28", watchHidden: true }, T)).toBe("done");
+    expect(st({ status: "planned", date: T, watchHidden: true }, T)).toBe("todo");
+  });
+  it("carte planning rattachée à la montre (faite ou à confirmer) = faite", () => {
+    expect(isWatchLinkedState("done")).toBe(true);
+    expect(isWatchLinkedState("toConfirm")).toBe(true);
+    expect(isWatchLinkedState("planned")).toBe(false);
+    expect(isWatchLinkedState(undefined)).toBe(false);
+  });
   it("libellés", () => {
-    expect(Object.values(SESSION_STATUS_LABEL)).toEqual(["À faire", "Faite", "Manquée", "Annulée"]);
+    expect(Object.values(SESSION_STATUS_LABEL)).toEqual(["À faire", "Faite", "Manquée", "Annulée", "Passée"]);
   });
 });

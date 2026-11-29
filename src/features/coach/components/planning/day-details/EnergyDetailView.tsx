@@ -3,7 +3,8 @@ import { Pencil } from "lucide-react";
 import { C } from "@/lib/theme";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import type { Bloc } from "@/features/coach/components/programmation/types";
-import { ENERGY_KIND_LABEL, STATUS_LABEL } from "./dayDetailsConstants";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
+import { ENERGY_KIND_LABEL, eventDisplayStatus } from "./dayDetailsConstants";
 import { rpeColor, rpeBg } from "./dayDetailsUtils";
 
 export function EnergyDetailView({ event, onOpenPreview, athleteId }: { event: CalEvent; onOpenPreview: () => void; athleteId?: string }) {
@@ -13,23 +14,14 @@ export function EnergyDetailView({ event, onOpenPreview, athleteId }: { event: C
   const doneCount  = blEntries.filter(([, b]) => b.done).length;
   const totalCount = blEntries.length;
 
-  const statusInfo = event.partial
-    ? { label: `Partielle ${doneCount}/${totalCount}`, color: C.b }
-    : event.status ? STATUS_LABEL[event.status] : null;
+  const shown = eventDisplayStatus(event);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {/* Badges */}
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        {statusInfo && (
-          <span style={{
-            fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6,
-            background: statusInfo.color + "20", color: statusInfo.color,
-            textTransform: "uppercase", letterSpacing: "0.4px",
-          }}>
-            {statusInfo.label}
-          </span>
-        )}
+        {shown && <SessionStatusBadge status={shown} />}
+        {event.partial && totalCount > 0 && <span style={{ fontSize: 11, color: C.tx3 }}>{doneCount}/{totalCount} blocs</span>}
         {event.sessionKind && (
           <span style={{
             fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6,
