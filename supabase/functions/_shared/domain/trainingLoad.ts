@@ -224,6 +224,10 @@ export interface PlanStepForLoad {
   rest_between?: PlanStepForLoad;
   duration?: { kind: string; value?: number };
   target?: { kind: string; [k: string]: unknown };
+  /** Note du bloc (texte libre du coach : « RPE 2-3 », « footing »…). */
+  notes?: string;
+  /** Consigne d'un groupe. */
+  instructions?: string;
 }
 
 export interface PlanContext {

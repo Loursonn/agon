@@ -7,19 +7,19 @@ import { RunningVolumeCard } from "../RunningVolumeCard";
 const monday = iso(mondayOf(new Date()));
 
 describe("RunningVolumeCard · prévisionnel", () => {
-  it("affiche « / X km prévus » et les séances sans allure de la semaine choisie", () => {
+  it("affiche « / ≈ X km prévus » (part estimée) et les séances sans allure de la semaine choisie", () => {
     render(
       <MemoryRouter>
         <RunningVolumeCard
           volume={computeRunningVolume([])}
           planned={[
-            { id: "a", day: monday, km: 12.4, complete: true },
-            { id: "b", day: monday, km: 0, complete: false },
+            { id: "a", day: monday, km: 12.4, estimatedKm: 2.5, complete: true },
+            { id: "b", day: monday, km: 0, estimatedKm: 0, complete: false },
           ]}
         />
       </MemoryRouter>,
     );
-    expect(screen.getByTestId("running-week-planned").textContent).toBe("/ 12,4 km prévus");
+    expect(screen.getByTestId("running-week-planned").textContent).toBe("/ ≈ 12,4 km prévus");
     expect(screen.getByText("dont 1 séance sans allure")).toBeTruthy();
   });
 

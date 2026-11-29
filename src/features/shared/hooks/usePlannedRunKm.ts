@@ -3,12 +3,13 @@
  * adaptateur React Query. Calcul : `@shared/domain/plannedRunKm`.
  *
  * Vitesse critique et bornes de zones ne sont lues que si une étape en a
- * besoin (zone FC, échauffement sans cible) : la VC lit des séries de montre.
+ * besoin (bloc en durée sans allure chiffrée) : la VC lit des séries de montre.
  */
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { localIsoDay, type IsoDay } from "@shared/domain/dates";
 import { fiveZoneBounds } from "@shared/domain/hrZones";
+import { namedPaceInputsFromRefs, namedPaces } from "@shared/domain/namedPaces";
 import {
   plannedKmBetween,
   plannedRuns,
@@ -42,12 +43,16 @@ export function usePlannedRunKm(athleteId: string | null | undefined, from: IsoD
     const vals = refs.data ?? {};
     const speedRefs: Record<string, number> = {};
     for (const k of SPEED_REFS) if (vals[k]) speedRefs[k] = vals[k];
+    const s1Kmh = cs.data?.s1Kmh ?? null;
+    const csKmh = cs.data?.current?.csKmh ?? null;
     const ctx: RunPlanContext = {
       bounds: bounds.data?.bounds ?? fiveZoneBounds(vals),
       fcmax: vals.FCmax ?? null,
       speedRefs,
-      s1Kmh: cs.data?.s1Kmh ?? null,
-      csKmh: cs.data?.current?.csKmh ?? null,
+      s1Kmh,
+      csKmh,
+      // Les 7 allures (EF, zone 2, SV1…), fixées par le coach ou calculées : base des km estimés.
+      paces: namedPaces(namedPaceInputsFromRefs(vals, { csKmh, s1Kmh })),
     };
     return plannedRuns(rows.data ?? [], ctx);
   }, [rows.data, refs.data, cs.data, bounds.data]);
