@@ -69,7 +69,9 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         points: [
           "Une ligne par donnée, alignée jour par jour : on voit d'un coup d'œil si la douleur monte quand le ressenti baisse.",
           "Sur 3 mois, une colonne par semaine (douleur la plus forte, nombre de jours de courbatures) pour rester lisible.",
-          "Cliquez sur « Ressenti » pour déplier les 6 questions ; survolez une case pour le détail (zones, notes, alerte).",
+          "La note de douleur est écrite au-dessus de chaque point, aussi sur 28 jours.",
+          "Cliquez sur un jour pour voir sous la frise tout ce qu'il s'est passé : ressenti et ses 6 notes, douleur et zones, courbatures, zones et séance de la veille, malade, alertes.",
+          "Cliquez sur « Ressenti » pour déplier les 6 questions.",
           "Les courbatures par zone et après les séances suivent aussi la période choisie.",
         ],
       },

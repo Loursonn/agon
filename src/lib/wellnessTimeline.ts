@@ -32,6 +32,8 @@ export interface TimelineColumn {
   domsLevel: 1 | 2 | 3 | null;
   domsDays: number;
   domsZones: string[];
+  /** Séances de la veille rattachées aux courbatures (sans doublon). */
+  domsWorkouts: string[];
   sickDays: number;
   /** Écart à l'habitude d'une des 6 questions : orange (z < −1,5), rouge (z < −2). */
   alert: "orange" | "red" | null;
@@ -94,6 +96,7 @@ export function wellnessTimeline(h: WellnessHistory, today: IsoDay, span: Timeli
       domsLevel: levels.length ? (Math.max(...levels.map(([, l]) => l)) as 1 | 2 | 3) : null,
       domsDays: levels.length ? 1 : 0,
       domsZones: levels.sort((a, b) => b[1] - a[1]).map(([id]) => bodyZoneLabel(id)),
+      domsWorkouts: levels.length && e?.domsWorkout?.name ? [e.domsWorkout.name] : [],
       sickDays: e?.sick ? 1 : 0,
       alert: zs.length ? (zs[0].z < RED_Z ? "red" : "orange") : null,
       alertTexts: zs.map((z) => `${ITEM_NAME[z.item]} ${fr1(z.value)}/5 (habitude ${fr1(z.mean)})`),
@@ -123,6 +126,7 @@ export function wellnessTimeline(h: WellnessHistory, today: IsoDay, span: Timeli
       domsLevel: levels.length ? (Math.max(...levels) as 1 | 2 | 3) : null,
       domsDays: w.reduce((n, c) => n + c.domsDays, 0),
       domsZones,
+      domsWorkouts: [...new Set(w.flatMap((c) => c.domsWorkouts))],
       sickDays: w.reduce((n, c) => n + c.sickDays, 0),
       alert: alerts.some((c) => c.alert === "red") ? "red" : alerts.length ? "orange" : null,
       alertTexts: alerts.length ? [`${alerts.length} jour${alerts.length > 1 ? "s" : ""} sous l’habitude`] : [],
