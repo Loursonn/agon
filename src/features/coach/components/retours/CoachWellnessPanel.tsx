@@ -153,7 +153,11 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
   const grid = useMemo(() => itemGrid(wh, today, span === 90 ? 28 : span), [wh, today, span]);
   const zones7 = useMemo(() => domsByZone(wh, today, 7), [wh, today]);
   const byWorkout = useMemo(() => domsByWorkout(wh, today, 28), [wh, today]);
-  const pain7 = useMemo(() => painByDay(wh, today, 7), [wh, today]);
+  // Semaine en cours, lundi → dimanche (jours à venir : « — »).
+  const painWeek = useMemo(() => {
+    const monday = addDays(today, -((new Date(today + "T12:00:00").getDay() + 6) % 7));
+    return painByDay(wh, addDays(monday, 6), 7);
+  }, [wh, today]);
 
   const lastDay = Object.keys(wh).filter((d) => d <= today).sort().pop() ?? null;
   const last = lastDay ? wh[lastDay] : null;
@@ -333,15 +337,8 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
       </section>
 
       <section className={COL}>
-        <SectionHead n={4} title="Douleur · 7 jours" />
-        <div className={cn(CARD, "px-4 py-3.5")}>
-          <div className="grid grid-cols-7 gap-1.5">
-            {pain7.map((p) => <PainDayCell key={p.day} p={p} />)}
-          </div>
-          <div className="mt-3 text-[11.5px] leading-[1.45] text-agon-tx3">
-            Note du matin sur 10, zone la plus forte. Même règle que le feu : orange à 4 et plus, rouge si la veille était déjà à 4 et plus.
-          </div>
-        </div>
+        <SectionHead n={4} title="Douleur · semaine" />
+        <PainWeekChart days={painWeek} />
       </section>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] items-start gap-[22px]">
@@ -409,19 +406,47 @@ function FragmentRow({ label, cells, mean }: { label: string; cells: { day: IsoD
   );
 }
 
-function PainDayCell({ p }: { p: PainDay }) {
-  const color = p.light ? LIGHT[p.light].color : null;
-  const top = p.zones[0];
+const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+
+/** Douleur du matin lundi → dimanche : petite courbe 0-10, note en dessous, couleur du feu. */
+function PainWeekChart({ days }: { days: PainDay[] }) {
+  const W = 700, H = 44, pad = 6;
+  const x = (i: number) => 50 + i * 100;
+  const y = (v: number) => pad + (1 - v / 10) * (H - 2 * pad);
+  // Segments continus entre jours notés consécutifs.
+  const segs: string[] = [];
+  days.forEach((d, i) => {
+    const prev = days[i - 1];
+    if (d.pain != null && prev?.pain != null) segs.push(`M${x(i - 1)},${y(prev.pain)} L${x(i)},${y(d.pain)}`);
+  });
+  const colorOf = (d: PainDay) => (d.light ? LIGHT[d.light].color : C.tx3);
   return (
-    <div className="flex min-w-0 flex-col items-center gap-1 rounded-[10px] px-1 py-2 text-center"
-      title={p.zones.length ? p.zones.map((z) => `${z.label} ${z.level}/10`).join(" · ") : undefined}
-      style={color ? { background: alpha(color, 0.12), border: `1px solid ${alpha(color, 0.4)}` } : { background: C.s2, border: `1px solid transparent` }}>
-      <span className="agon-mono text-[10px] uppercase tracking-[0.08em] text-agon-tx3">{shortDay(p.day)}</span>
-      <span className={cn("agon-mono text-[22px] leading-none", !color && "text-agon-tx3")} style={color ? { color } : undefined}>
-        {p.pain == null ? "—" : p.pain}
-      </span>
-      <span className="w-full truncate text-[11px] text-agon-tx2">{top ? top.label : p.pain == null ? "Pas de saisie" : "Aucune"}</span>
-      {p.sick && <Pill color={C.r}>Malade</Pill>}
+    <div className={cn(CARD, "max-w-[460px] px-3 py-2.5")}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[44px] w-full" aria-label="Douleur du matin, lundi à dimanche">
+        <line x1={0} x2={W} y1={y(4)} y2={y(4)} stroke={alpha(C.o, 0.35)} strokeDasharray="6 6" vectorEffect="non-scaling-stroke" />
+        {segs.map((d) => <path key={d} d={d} fill="none" stroke={C.tx2} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
+      </svg>
+      <div className="relative -mt-[44px] grid h-[44px] grid-cols-7">
+        {days.map((d) => (
+          <span key={d.day} className="relative">
+            {d.pain != null && (
+              <span className="absolute left-1/2 size-[7px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+                style={{ top: y(d.pain), background: colorOf(d) }} />
+            )}
+          </span>
+        ))}
+      </div>
+      <div className="mt-1 grid grid-cols-7 text-center">
+        {days.map((d, i) => (
+          <div key={d.day} className="flex flex-col items-center leading-tight"
+            title={[frDate(d.day, false), d.zones.map((z) => `${z.label} ${z.level}/10`).join(" · "), d.sick ? "malade" : ""].filter(Boolean).join(" · ")}>
+            <span className="text-[10px] text-agon-tx3">{WEEKDAYS[i]}</span>
+            <span className={cn("agon-mono text-[11px]", d.pain == null && "text-agon-tx3")} style={d.pain != null ? { color: colorOf(d) } : undefined}>
+              {d.pain == null ? "—" : d.pain}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
