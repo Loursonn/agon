@@ -38,6 +38,25 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-wellness-frise-periode",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Wellness : une seule frise pour toute la période",
+    summary:
+      "Dans Retours › Wellness › Détails, le choix 7 j / 28 j / 3 mois s'applique maintenant à tout : ressenti, douleur, courbatures, jours malade et alertes s'alignent sur la même frise de dates.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Une ligne par donnée, alignée jour par jour : on voit d'un coup d'œil si la douleur monte quand le ressenti baisse.",
+          "Sur 3 mois, une colonne par semaine (douleur la plus forte, nombre de jours de courbatures) pour rester lisible.",
+          "Cliquez sur « Ressenti » pour déplier les 6 questions ; survolez une case pour le détail (zones, notes, alerte).",
+          "Les courbatures par zone et après les séances suivent aussi la période choisie.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-statuts-seance-unifies",
     date: "2026-11-29",
     kind: "fix",
