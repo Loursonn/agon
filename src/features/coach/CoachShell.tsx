@@ -178,12 +178,13 @@ function CoachSidebar() {
         />
 
         {/* Footer — coach profile */}
-        <SidebarFooter className="border-t border-agon-brd px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
+        <SidebarFooter className="border-t border-agon-brd px-5 py-3.5 group-data-[collapsible=icon]:px-0">
+          <div className="flex items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
             <div className="agon-mono flex size-[30px] flex-shrink-0 items-center justify-center rounded-full border border-agon-accent text-[11px] text-agon-accent">
               {(profile?.full_name || "?").charAt(0).toUpperCase()}
             </div>
-            <div className="min-w-0">
+            {/* Barre repliée : avatar seul, la déconnexion reste dans Réglages. */}
+            <div className="min-w-0 group-data-[collapsible=icon]:hidden">
               <div className="overflow-hidden text-ellipsis whitespace-nowrap text-[12px] font-medium text-agon-tx">
                 {profile?.full_name || "Coach"}
               </div>

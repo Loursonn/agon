@@ -2836,3 +2836,13 @@ Demande d'Hugo (15/11) : « lorsqu'un athlète a une compétition, il faut la me
   chaque ouverture de l'accueil (~10 requêtes chacun, séries de course comprises) était exclu (prod gratuite).
 - Feu vert = pas d'alerte wellness, même si une note s'écarte de l'habitude. Sans feu enregistré ce matin (athlète pas
   passé par l'app) : l'alerte d'écart à l'habitude reste, avec ses mots « Alerte / À surveiller ».
+
+## 2026-11-29 — Le feu du matin sans la charge
+
+- **Choix (Hugo, 29/11)** : « Ne te fie pas du tout à la monotonie, la charge, la contrainte, etc., pour donner un feu. »
+  Ce sont des indicateurs du coach (suivi de charge), pas un état de l'athlète. Constat : tous les feux restaient orange,
+  même à 92 de wellness, parce qu'un seul signal de charge suffisait (réalisé > prévu + 10 %, km > +7 %, sortie non
+  prévue au-dessus du plafond, monotonie > 2).
+- `wellnessLight` ne lit plus la charge (version `feux-2026-11-29`) : signaux d'orange et rouge « charge en hausse + VFC
+  sous la zone » retirés ; le feu ne repose que sur les ressentis du matin et la montre. `getWellnessLight` ne lit plus
+  `getLoadWeeks` (une requête de moins). Les feux déjà enregistrés se réécrivent au prochain calcul.

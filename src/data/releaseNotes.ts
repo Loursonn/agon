@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-feu-sans-charge",
+    date: "2026-11-29",
+    kind: "fix",
+    title: "Le feu du matin ne dépend plus de la charge",
+    summary: "Le feu vert / orange / rouge dit seulement comment l'athlète va ce matin : ses ressentis et sa montre. Un athlète en pleine forme n'est plus en orange à cause de sa charge.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "La charge au-dessus du prévu, la hausse des kilomètres, la monotonie et la contrainte ne colorent plus le feu : ce sont vos indicateurs, ils restent dans le suivi de charge.",
+          "Le feu reste orange pour une douleur, une envie ou une fatigue en baisse, une FC de repos ou une VFC hors habitude, et passe au rouge si ça se répète.",
+          "Barre de gauche repliée : seul votre avatar reste en bas, la déconnexion est dans Réglages.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-sept-allures",
     date: "2026-11-29",
     kind: "feature",

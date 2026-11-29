@@ -17,11 +17,15 @@
  * anormalement au-dessus. Un signal seul = orange (vigilance) ; le même
  * signal plusieurs jours de suite (2 suffisent) = rouge. Un jour sans la
  * mesure casse la série : une mesure absente ne compte jamais.
+ *
+ * La charge (réalisé vs prévu, km, monotonie, contrainte) n'entre pas dans le
+ * feu (Hugo, 2026-11-29) : ce sont des indicateurs du coach, lus ailleurs. Le
+ * feu ne dit que l'état de l'athlète ce matin (ressentis, montre).
  */
 import { addDays, type IsoDay } from "./dates.ts";
 
 export const LIGHT_PARAMS = {
-  version: "feux-2026-11-14",
+  version: "feux-2026-11-29",
   /** Moyenne glissante VFC / FC de repos. */
   windowDays: 7,
   minWindowNights: 5,
@@ -37,10 +41,6 @@ export const LIGHT_PARAMS = {
   /** Sommeil de la montre : plancher d'écart-type (min) et seuil de baisse (z). */
   sleepSdFloorMin: 15,
   sleepDropZ: -1,
-  /** Orange : réalisé > prévu + 10 %, km > +7 %, monotonie > 2 (Foster 1998). */
-  loadOverPlanPct: 10,
-  kmRisePct: 7,
-  monotony: 2,
   /**
    * Douleur du matin : échelle 0-10 de la carte douleur (1-3 = gêne, 4 et plus
    * = douleur). Signal à partir de 4 (Hugo, 14/11).
@@ -67,7 +67,6 @@ export const LIGHT_PARAMS = {
   wellnessScoreZ: -1,
   /** Orange : 2 items du wellness à z < −1,5. */
   wellnessItemsLow: 2,
-  redMinSigns: 2,
 } as const;
 
 export type Light = "green" | "orange" | "red";
@@ -110,23 +109,10 @@ export interface MorningEntry {
 /** Saisies par jour "YYYY-MM-DD" : sert à la persistance sur plusieurs jours. */
 export type MorningHistory = Readonly<Record<IsoDay, MorningEntry>>;
 
-/** Charge des 7 derniers jours (fenêtre glissante, aujourd'hui inclus). */
-export interface LoadSignals {
-  done: number;
-  planned: number | null;
-  /** Charge réalisée des 7 jours d'avant. */
-  previous: number | null;
-  kmVariationPct: number | null;
-  monotony: number | null;
-  /** Une séance non prévue a dépassé le plafond (1,10 × plus longue course de 30 j). */
-  unplannedOverCeiling: boolean;
-}
-
 export interface LightInputs {
   today: IsoDay;
   watch: readonly WatchDay[];
   wellness: WellnessSignals | null;
-  load: LoadSignals | null;
   /**
    * Saisies des derniers jours (et leur habitude, 28 j avant). Absent : seule
    * la saisie `wellness` du jour compte, sans persistance.
@@ -161,8 +147,8 @@ export interface RestingHrStatus {
 }
 
 export type SignalKey =
-  | "load_over_plan" | "km_rise" | "unplanned_over_ceiling" | "monotony" | "hrv_low" | "resting_hr_high"
-  | "wellness_items" | "pain" | "load_rising" | "wellness_score" | "envie_low" | "sleep_drop"
+  | "hrv_low" | "resting_hr_high"
+  | "wellness_items" | "pain" | "wellness_score" | "envie_low" | "sleep_drop"
   | "missed_benchmark" | "sick" | "stride_pain" | "envie_down" | "fatigue" | "hrv_high";
 
 export interface LightSignal {
@@ -180,7 +166,7 @@ export interface LightResult {
   morning: LightSignal[];
   /** Signaux d'orange (au moins un = orange). */
   orange: LightSignal[];
-  /** Signes d'accompagnement comptés pour le rouge. */
+  /** Signes d'accompagnement (affichage seulement, ne changent pas la couleur). */
   redSigns: LightSignal[];
   hrv: HrvStatus;
   restingHr: RestingHrStatus;
@@ -363,7 +349,7 @@ const suffix = (days: number) => (days >= 2 ? ` depuis ${days} jours` : "");
 
 // ── Feu ──────────────────────────────────────────────────────────────────────
 
-/** Feu du jour, ou null si rien n'est mesuré (ni wellness récent, ni montre, ni charge). */
+/** Feu du jour, ou null si rien n'est mesuré (ni wellness récent, ni montre). */
 export function wellnessLight(inp: LightInputs): LightResult | null {
   const P = LIGHT_PARAMS;
   const { brand, days } = currentWatch(inp.watch, inp.today);
@@ -374,8 +360,7 @@ export function wellnessLight(inp: LightInputs): LightResult | null {
   const sleepDropWatch = watchSleepDrop(series(days, (w) => w.sleepMin), inp.today);
 
   const w = inp.wellness;
-  const load = inp.load && (inp.load.done > 0 || inp.load.planned != null) ? inp.load : null;
-  if (!w && days.size === 0 && !load) return null;
+  if (!w && days.size === 0) return null;
 
   // Signaux du matin (Hugo, 14/11), avec leurs jours de suite.
   const hist: MorningHistory = inp.morning ?? (w ? { [w.day]: { envie: w.envie, pain: w.pain, items: {} } } : {});
@@ -409,18 +394,6 @@ export function wellnessLight(inp: LightInputs): LightResult | null {
   }
 
   const orange: LightSignal[] = [...morning];
-  if (load) {
-    if (load.planned != null && load.planned > 0 && load.done > load.planned * (1 + P.loadOverPlanPct / 100)) {
-      orange.push({ key: "load_over_plan", text: `Charge des 7 jours ${Math.round((load.done / load.planned - 1) * 100)} % au-dessus du prévu` });
-    }
-    if (load.kmVariationPct != null && load.kmVariationPct > P.kmRisePct) {
-      orange.push({ key: "km_rise", text: `Kilomètres +${Math.round(load.kmVariationPct)} % sur 7 jours` });
-    }
-    if (load.unplannedOverCeiling) orange.push({ key: "unplanned_over_ceiling", text: "Sortie non prévue au-dessus du plafond" });
-    if (load.monotony != null && load.monotony > P.monotony) {
-      orange.push({ key: "monotony", text: `Monotonie ${fr(load.monotony, 2)} (au-dessus de 2)` });
-    }
-  }
   if (w && w.itemsLow >= P.wellnessItemsLow) orange.push({ key: "wellness_items", text: `${w.itemsLow} ressentis nettement sous l'habitude` });
 
   const redSigns: LightSignal[] = [];
@@ -429,10 +402,6 @@ export function wellnessLight(inp: LightInputs): LightResult | null {
   if (w?.envie != null && w.envie <= P.envieLow) redSigns.push({ key: "envie_low", text: `Envie ${w.envie}/5` });
   if (sleepDropWatch || w?.sleepItemLow) redSigns.push({ key: "sleep_drop", text: "Sommeil en baisse" });
   if (inp.missedBenchmark) redSigns.push({ key: "missed_benchmark", text: "Séance repère ratée" });
-
-  const loadRising = !!load && (
-    (load.previous != null && load.done > load.previous) || (load.planned != null && load.done > load.planned)
-  );
 
   const repeated = morning.filter((s) => (s.days ?? 0) >= P.persistDays);
   const join = (xs: readonly LightSignal[]) => xs.map((s) => s.text).join(" · ");
@@ -448,9 +417,6 @@ export function wellnessLight(inp: LightInputs): LightResult | null {
   } else if (repeated.length > 0) {
     light = "red";
     sentence = `${join(repeated)} : ${repeated.length > 1 ? "les signaux se répètent" : "le signal se répète"}, à prendre au sérieux`;
-  } else if (loadRising && hrv.below && redSigns.length >= P.redMinSigns) {
-    light = "red";
-    sentence = `Charge en hausse et VFC sous ta zone · ${redSigns.map((s) => s.text).join(" · ")}`;
   } else if (morning.length > 0) {
     light = "orange";
     sentence = morning.length > 1
