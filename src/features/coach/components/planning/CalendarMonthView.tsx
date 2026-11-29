@@ -27,6 +27,7 @@ import { BiometryLevelsDialog } from "./day-details/BiometryLevelsDialog";
 import { buildProjectionCoverage, isProjectionCovered } from "@/lib/planningProjection";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { watchCardsOfDay } from "@/lib/planningCard";
+import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
 import { DOW_LABELS, TEST_COLOR, BIO_COLOR, BIO_BANK_ID, BIO_TITLE, TYPE_COLOR, BankItemType } from "./calendar/calendarConstants";
 import { findCurrentCycleId, dayCollisionDetection } from "./calendar/calendarUtils";
 import { DroppableDay } from "./calendar/DroppableDay";
@@ -226,10 +227,13 @@ export function CalendarMonthView({
     [enrichedRealEvents, projectedEvents],
   );
 
+  // Séance liée à une activité de montre : le clic ouvre l'activité réalisée.
+  const openLinked = useOpenLinkedActivity(athleteId, "Planning");
   const handleEventClick = useCallback((day: Date, event: CalEvent) => {
+    if (openLinked(event, { cards: watchByDate.get(format(day, "yyyy-MM-dd")) })) return;
     setDrawerDay(day);
     setDrawerInitialEvent(event);
-  }, []);
+  }, [openLinked, watchByDate]);
 
   // Sensors : require 8px of movement before drag starts (prevent accidental drags)
   const sensors = useSensors(

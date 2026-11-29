@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useParams } from "react-router-dom";
+import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
 import { SessionPainChip, SessionPainDetail } from "@/features/shared/components/SessionPain";
 import { WatchRunTag } from "@/features/shared/components/WatchRunTag";
 import { format } from "date-fns";
@@ -155,6 +157,9 @@ interface EnergyRetourCardProps {
 
 export function EnergyRetourCard({ session }: EnergyRetourCardProps) {
   const [expanded, setExpanded] = useState(false);
+  // Liée à une sortie de montre : le clic ouvre l'activité réalisée.
+  const { athleteId } = useParams<{ athleteId: string }>();
+  const openLinked = useOpenLinkedActivity(athleteId, "Retours");
   const kc = KIND_COLOR[session.session_kind ?? ""] ?? C.pierre;
   const kindTint = KIND_TINT[session.session_kind ?? ""] ?? KIND_TINT_OTHER;
 
@@ -184,7 +189,8 @@ export function EnergyRetourCard({ session }: EnergyRetourCardProps) {
     <div className="overflow-hidden rounded-[6px] border border-agon-brd bg-agon-s1">
       {/* Header (clickable) */}
       <div
-        onClick={() => setExpanded(v => !v)}
+        onClick={() => { if (!openLinked({ type: "energy", id: session.id }, { watchRun: session.watch_run })) setExpanded(v => !v); }}
+        title={session.watch_run ? "Ouvrir l’activité réalisée (FC, allure, tours)" : undefined}
         className="flex cursor-pointer items-center justify-between px-3.5 py-2.5"
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">

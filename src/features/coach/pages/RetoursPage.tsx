@@ -160,7 +160,7 @@ export default function RetoursPage() {
     );
   }
 
-  /** Pose sur chaque séance prévue la sortie de montre qui s'y rattache (affichage seul). */
+  /** Pose sur chaque séance prévue la sortie de montre qui s'y rattache (étiquette, clic vers l'activité). */
   const withWatch = (list: EnergySessionDetail[]): EnergySessionDetail[] =>
     list.map((e) => ({ ...e, watch_run: matchByPlanned.get(e.id) ?? null }));
   const weekCurrentRaw = weekData?.current_week;

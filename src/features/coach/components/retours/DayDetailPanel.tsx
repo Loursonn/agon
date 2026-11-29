@@ -13,6 +13,7 @@ import { VideoRequestsList } from "./VideoRequestsList";
 import { painList } from "@/lib/painZones";
 import { SessionPainDetail } from "@/features/shared/components/SessionPain";
 import type { WellnessDay, WorkoutDetail, EnergySessionDetail, FreeActivityDetail } from "@/features/shared/types/retours.types";
+import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
 
 /** Activité libre : patine de la charte (ancienne sarcelle). */
 const SECTION_LABEL = "text-[9px] font-bold uppercase tracking-[0.4px] text-agon-tx3";
@@ -408,8 +409,10 @@ const ENERGY_TONE = {
   planned: { bar: "border-l-agon-alerte", chip: "bg-agon-alerte/[0.125] text-agon-alerte", text: "text-agon-alerte" },
 };
 
-function EnergyCard({ e }: { e: EnergySessionDetail }) {
+function EnergyCard({ e, athleteId }: { e: EnergySessionDetail; athleteId?: string }) {
   const [open, setOpen] = useState(false);
+  // Liée à une sortie de montre : le clic ouvre l'activité réalisée.
+  const openLinked = useOpenLinkedActivity(athleteId, "Retours");
   const dur      = e.duration_min != null ? `${e.duration_min}min` : null;
   const dist     = e.distance_m != null
     ? e.distance_m >= 1000 ? `${(e.distance_m / 1000).toFixed(1)}km` : `${e.distance_m}m`
@@ -425,8 +428,9 @@ function EnergyCard({ e }: { e: EnergySessionDetail }) {
     <div className={cn("mb-2 overflow-hidden rounded-[4px] border-l-[3px] bg-agon-s2", tone.bar)}>
       {/* Header */}
       <div
-        onClick={() => hasDetail && setOpen((v) => !v)}
-        className={cn(HEAD_ROW, hasDetail ? "cursor-pointer" : "cursor-default")}
+        onClick={() => { if (!openLinked({ type: "energy", id: e.id }, { watchRun: e.watch_run }) && hasDetail) setOpen((v) => !v); }}
+        title={e.watch_run ? "Ouvrir l’activité réalisée (FC, allure, tours)" : undefined}
+        className={cn(HEAD_ROW, hasDetail || e.watch_run ? "cursor-pointer" : "cursor-default")}
       >
         <div className="flex min-w-0 items-center gap-[7px]">
           <Zap size={13} color={col} className="flex-none" />
@@ -625,7 +629,7 @@ export function DayDetailPanel({ date, wellness, workouts = [], energySessions =
                 onOpenEvolution={athleteId && w.session_id ? () => setEvolutionWorkout(w) : undefined}
               />
             ))}
-            {energySessions.map((e) => <EnergyCard key={e.id} e={e} />)}
+            {energySessions.map((e) => <EnergyCard key={e.id} e={e} athleteId={athleteId} />)}
             {freeActivities.map((f) => <FreeActivityCard key={f.id} f={f} />)}
           </div>
         )}

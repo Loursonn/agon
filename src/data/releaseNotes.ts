@@ -38,6 +38,31 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-clic-seance-montre",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Une séance faite avec la montre s'ouvre directement sur la sortie réalisée",
+    summary:
+      "Quand une séance prévue a été faite avec une montre Garmin ou COROS, un clic dessus ouvre la sortie réalisée (fréquence cardiaque, allure, tours), comme si vous cliquiez sur l'activité elle-même.",
+    sections: [
+      {
+        title: "Où ça marche",
+        points: [
+          "Planning, en vue semaine comme en vue mois, sur ordinateur et sur téléphone.",
+          "Programmation sur téléphone, et les Retours (semaine, jour et détail des séances), pour les séances marquées « Réalisée — montre ».",
+          "Une séance rapprochée automatiquement mais pas encore confirmée s'ouvre de la même façon.",
+        ],
+      },
+      {
+        title: "Le programme prévu reste à un clic",
+        points: [
+          "En haut de la sortie, « Voir le prévu » affiche le programme de la séance et « Modifier la séance » ouvre son éditeur.",
+          "Une séance sans montre, ou de musculation, s'ouvre comme avant.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-video-exercice-seance",
     date: "2026-11-29",
     kind: "feature",
