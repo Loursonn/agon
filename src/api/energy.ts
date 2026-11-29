@@ -1,5 +1,7 @@
 import type { QueryClient, Query } from "@tanstack/react-query";
 import type { IsoDay } from "@shared/domain/dates";
+import type { PlannedRunInput } from "@shared/domain/plannedRunKm";
+import type { PlanStepForLoad } from "@shared/domain/trainingLoad";
 import { expandIntervals, computeTotals } from "@/lib/energy";
 import type {
   AssignmentStatus,
@@ -121,6 +123,8 @@ export const energyKeys = {
   session: (ownerId: string, id: string) => ["energy", ownerId, "session", id] as const,
   /** Une séance programmée (préfixe athlète : couverte par invalidateEnergy). */
   assignment: (aid: string, id: string) => ["energy", aid, "assignment", id] as const,
+  /** Séances prévues pour le prévisionnel de km (préfixe athlète). */
+  plannedRuns: (aid: string, from: IsoDay, to: IsoDay) => ["energy", aid, "plannedRuns", from, to] as const,
 };
 
 // ── Lectures : séances programmées ────────────────────────────────────────────
@@ -138,6 +142,33 @@ export async function listEnergyAssignments(p: EnergyAssignmentListParams): Prom
     "Lecture des séances énergie impossible",
   );
   return rows.map(toEnergyAssignment);
+}
+
+/**
+ * Séances énergie programmées entre deux jours inclus, réduites à ce que lit le
+ * prévisionnel de km (`@shared/domain/plannedRunKm`) : type, sport, étapes.
+ */
+export async function getPlannedRunRows(athleteId: string, from: IsoDay, to: IsoDay): Promise<PlannedRunInput[]> {
+  const rows = unwrapRows<RawRow>(
+    (await db().from("energy_session_assignments")
+      .select("id, scheduled_date, status, energy_sessions(session_kind, modality, intervals, total_distance_m)")
+      .eq("athlete_id", athleteId)
+      .gte("scheduled_date", from)
+      .lte("scheduled_date", to)) as never,
+    "Lecture des séances énergie impossible",
+  );
+  return rows.map((r) => {
+    const s = (r.energy_sessions ?? null) as RawRow | null;
+    return {
+      id: String(r.id),
+      day: String(r.scheduled_date ?? "").slice(0, 10),
+      status: (r.status as string | null) ?? null,
+      sessionKind: (s?.session_kind as string | null) ?? null,
+      modality: (s?.modality as string | null) ?? null,
+      intervals: Array.isArray(s?.intervals) ? (s!.intervals as PlanStepForLoad[]) : null,
+      totalDistanceM: toNum(s?.total_distance_m),
+    };
+  });
 }
 
 /** Séances énergie d'un athlète (avec la séance complète), sur une plage ou toutes. */

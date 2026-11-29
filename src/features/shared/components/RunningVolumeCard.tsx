@@ -12,6 +12,7 @@ import {
 } from "@/lib/activityDisplay";
 import { iso, weekDetail, type RunningWeekDetail } from "@/lib/runningVolume";
 import type { RunningVolume, RunOuting, WatchActivityInput } from "@/features/shared/hooks/useRunningVolume";
+import { plannedKmBetween, plannedKmText, type PlannedKmText, type PlannedRun } from "@shared/domain/plannedRunKm";
 
 const MONTHS_FR = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const DAYS_FR = ["DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"];
@@ -85,11 +86,14 @@ export function RunningVolumeCard({
   others = [],
   isLoading,
   activityHref,
+  planned = [],
 }: {
   volume: RunningVolume;
   outings?: RunOuting[];
   others?: WatchActivityInput[];
   isLoading?: boolean;
+  /** Séances de course prévues (`usePlannedRunKm`) : « 18,4 / 32 km prévus » */
+  planned?: PlannedRun[];
   /** Lien vers le détail d'une sortie de montre ; absent = lignes non cliquables */
   activityHref?: (activityId: string) => string;
 }) {
@@ -117,7 +121,7 @@ export function RunningVolumeCard({
     month: i === 0 || dateOf(w.monday).getMonth() !== dateOf(volume.weeks[i - 1].monday).getMonth(),
   }));
 
-  const hasData = volume.weeks.some((w) => w.km > 0) || others.length > 0;
+  const hasData = volume.weeks.some((w) => w.km > 0) || others.length > 0 || planned.length > 0;
   // Moyenne des semaines terminées : la semaine en cours, incomplète, la tirerait vers le bas.
   const done = volume.weeks.slice(0, -1);
   const avgKm = done.length ? Math.round((done.reduce((s, w) => s + w.km, 0) / done.length) * 10) / 10 : 0;
@@ -125,6 +129,11 @@ export function RunningVolumeCard({
   const week = useMemo(
     () => (volume.weeks[sel] ? weekDetail(outings, others, volume.weeks[sel].monday, iso(new Date())) : null),
     [outings, others, volume.weeks, sel],
+  );
+
+  const plannedText = useMemo(
+    () => (week ? plannedKmText(plannedKmBetween(planned, week.monday, week.sunday)) : null),
+    [planned, week],
   );
 
   const pick = (state: unknown) => {
@@ -151,6 +160,7 @@ export function RunningVolumeCard({
           {week && (
             <WeekHero
               week={week}
+              planned={plannedText}
               isCurrent={sel === lastIndex}
               isLoading={isLoading}
               canPrev={sel > 0}
@@ -303,6 +313,7 @@ export function RunningVolumeCard({
 /** En-tête : la semaine choisie en grand, son écart avec la précédente, ses 7 jours. */
 function WeekHero({
   week,
+  planned,
   isCurrent,
   isLoading,
   canPrev,
@@ -311,6 +322,7 @@ function WeekHero({
   onNext,
 }: {
   week: RunningWeekDetail;
+  planned: PlannedKmText | null;
   isCurrent: boolean;
   isLoading?: boolean;
   canPrev: boolean;
@@ -356,12 +368,19 @@ function WeekHero({
 
       <div className="mt-2 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-baseline gap-1.5 text-agon-tx" style={DISPLAY}>
-            <span className="text-[40px] font-semibold leading-[0.95] tracking-[-0.01em]">
+          <div className="flex flex-wrap items-baseline gap-x-1.5 text-agon-tx" style={DISPLAY}>
+            <span className="whitespace-nowrap text-[40px] font-semibold leading-[0.95] tracking-[-0.01em]">
               {isLoading ? "…" : week.km > 0 ? kmNum(week.km) : "—"}
             </span>
-            {week.km > 0 && <span className="text-[14px] uppercase text-agon-tx2">km</span>}
+            {planned ? (
+              <span className="whitespace-nowrap text-[14px] text-agon-tx2" data-testid="running-week-planned" style={DATA}>
+                / {planned.total}
+              </span>
+            ) : (
+              week.km > 0 && <span className="text-[14px] uppercase text-agon-tx2">km</span>
+            )}
           </div>
+          {planned?.note && <div className="mt-0.5 text-[10px] text-agon-tx3">{planned.note}</div>}
           <div className="mt-1.5 truncate text-[10.5px] text-agon-tx2">{facts.join(" · ")}</div>
         </div>
 

@@ -19,6 +19,8 @@ import { RECOVERY_STAGE_SHORT } from "@/features/shared/types/medical";
 import { InjuryStageTrack } from "@/features/shared/components/medical/InjuryStageTrack";
 import { mondayOf } from "@/lib/trainingLoadWeek";
 import { addDays, localIsoDay } from "@shared/domain/dates";
+import { plannedKmText } from "@shared/domain/plannedRunKm";
+import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
 import { CARD, Chevron, KICKER, MONO, PhoneButton, PhonePage, Section, Tag, fmtDec, rowLine } from "./phoneUi";
 
 const DOW = ["L", "M", "M", "J", "V", "S", "D"];
@@ -49,6 +51,8 @@ export default function CoachPhoneRetours() {
   const active = activeInjuries(injuries);
   const { summaryBetween, matchByPlanned } = useRunningVolume(athleteId, freeSessions, monday);
   const { km } = summaryBetween(monday, sunday);
+  const planned = usePlannedRunKm(athleteId, monday, sunday);
+  const plannedText = plannedKmText(planned.between(monday, sunday));
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -127,11 +131,17 @@ export default function CoachPhoneRetours() {
             {[
               { l: "Séances", v: sessions.length ? `${done}/${sessions.length}` : "—", c: sessions.length && done === sessions.length ? C.g : sessions.length && done / sessions.length >= 0.75 ? C.g : sessions.length ? C.o : undefined },
               { l: "RPE moyen", v: fmtDec(rpeAvg, 1) },
-              { l: "Course", v: km > 0 ? `${fmtDec(km, 1)}` : "—", u: km > 0 ? "km" : undefined },
+              { l: "Course", v: km > 0 ? `${fmtDec(km, 1)}` : "—", u: km > 0 && !plannedText ? "km" : undefined, p: plannedText },
             ].map((t) => (
               <div key={t.l} style={{ padding: "10px 12px", borderRadius: 12, background: C.s1, border: `1px solid ${C.brd}`, minWidth: 0 }}>
                 <div style={{ fontSize: 11, color: C.tx3, whiteSpace: "nowrap" }}>{t.l}</div>
                 <div style={{ whiteSpace: "nowrap" }}><span style={{ ...MONO, fontSize: 20, color: "c" in t && t.c ? t.c : C.tx }}>{t.v}</span>{t.u && <span style={{ ...MONO, fontSize: 10.5, color: C.tx3 }}> {t.u}</span>}</div>
+                {"p" in t && t.p && (
+                  <div data-testid="phone-run-planned" style={{ ...MONO, fontSize: 10.5, color: C.tx3, lineHeight: 1.3 }}>
+                    / {t.p.total}
+                    {t.p.note && <div style={{ fontFamily: "var(--agon-font-ui)", fontSize: 10, color: C.tx3, marginTop: 2 }}>{t.p.note}</div>}
+                  </div>
+                )}
               </div>
             ))}
           </div>

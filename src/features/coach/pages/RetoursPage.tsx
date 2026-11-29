@@ -29,6 +29,8 @@ const PAGE = "px-4 pb-20 pt-4 md:px-5";
 import { localISO } from "@/lib/date";
 import { PageSkeleton } from "@/features/shared/components/skeletons";
 import { KPICard } from "@/features/coach/components/KPICard";
+import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
+import { plannedKmText } from "@shared/domain/plannedRunKm";
 import { useMonthlyRetours } from "@/features/shared/hooks/useMonthlyRetours";
 import { useWeeklyRetours } from "@/features/shared/hooks/useWeeklyRetours";
 import { useAthleteModifications } from "@/features/shared/hooks/useAthleteModifications";
@@ -139,6 +141,8 @@ export default function RetoursPage() {
   const { km: runKm, watchKm: runWatchKm } = summaryBetween(periodStart, periodEnd);
   // « Garmin [modèle] » : attribution exigée là où un total inclut des km Garmin.
   const runOrigins = watchOrigins(runs, periodStart, periodEnd);
+  const runPlanned = usePlannedRunKm(athleteId, periodStart, periodEnd);
+  const runPlannedText = plannedKmText(runPlanned.between(periodStart, periodEnd));
 
   if (isLoading) return <PageSkeleton />;
   // Lecture en échec : le dire, plutôt qu'afficher une période vide trompeuse.
@@ -383,7 +387,7 @@ export default function RetoursPage() {
           { icon: <Heart size={14} />,           accent: C.g,     title: "Wellness moyen", value: avgWellness, subtitle: "/100",                                                    onClick: () => setDetailView("wellness")     },
           { icon: <Dumbbell size={14} />,        accent: C.ac,    title: "Séances",         value: workoutsVal, subtitle: completionRate != null ? `${completionRate} %` : undefined, subtitle2: avgRpeSubtitle, onClick: () => setDetailView("workouts") },
           { icon: <FlaskConical size={14} />,    accent: C.ame,   title: "Tests",           value: testsVal,    subtitle: undefined,                                                onClick: () => setDetailView("tests")        },
-          { icon: <Footprints size={14} />,      accent: C.b,     title: "Course à pied",   value: runKm.toLocaleString("fr-FR", { maximumFractionDigits: 1 }), subtitle: "km", subtitle2: runWatchKm > 0 ? `dont ${runWatchKm.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${runOrigins.length ? runOrigins.join(", ") : "montre"}` : undefined },
+          { icon: <Footprints size={14} />,      accent: C.b,     title: "Course à pied",   value: runKm.toLocaleString("fr-FR", { maximumFractionDigits: 1 }), subtitle: runPlannedText ? `/ ${runPlannedText.total}` : "km", subtitle2: [runPlannedText?.note, runWatchKm > 0 ? `dont ${runWatchKm.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${runOrigins.length ? runOrigins.join(", ") : "montre"}` : null].filter(Boolean).join(" · ") || undefined },
           { icon: <Trophy size={14} />,          accent: C.rouge, title: "Compétitions",    value: compsVal,    subtitle: undefined,                                                onClick: () => setDetailView("competitions") },
           { icon: <UtensilsCrossed size={14} />, accent: C.r,     title: "Nutrition",       value: avgKcal,     subtitle: avgKcal != null ? "kcal/j" : undefined,                  onClick: () => setDetailView("nutrition")    },
         ].map((kpi) => (

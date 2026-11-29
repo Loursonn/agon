@@ -38,6 +38,32 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-km-course-previsionnel",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Course : les km prévus de la semaine à côté des km réalisés",
+    summary:
+      "Quand vous programmez des séances de course, l'app calcule les km prévus de la semaine et les affiche à côté du volume réalisé : « 18,4 / 32 km prévus ».",
+    sections: [
+      {
+        title: "Le calcul",
+        points: [
+          "Un bloc en distance compte sa distance ; un bloc en durée compte durée × allure (allure cible, % VMA ou VC de l'athlète).",
+          "Un bloc en zone de fréquence cardiaque prend la vitesse de sa zone, calculée sur la vitesse critique de l'athlète.",
+          "Quand l'allure est introuvable (effort sans cible, % VMA sans VMA…), aucun km n'est inventé : la séance est signalée « dont 1 séance sans allure ».",
+        ],
+      },
+      {
+        title: "Où le voir",
+        points: [
+          "Sous la semaine du planning, carte « Volume course ».",
+          "Dans le volume de course à pied de la fiche athlète, et sur le profil de l'athlète.",
+          "Dans la tuile « Course à pied » des Retours, sur ordinateur et sur téléphone.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-statuts-seance-restes",
     date: "2026-11-29",
     kind: "fix",

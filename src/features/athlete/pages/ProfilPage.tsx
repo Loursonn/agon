@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import { todayKey } from "@/lib/date";
 import { MedicalEntriesSection } from "@/features/shared/components/medical/MedicalEntriesSection";
 import { RunningVolumeCard } from "@/features/shared/components/RunningVolumeCard";
+import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
+import { runningWeeksRange } from "@/lib/runningVolume";
 import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
 import { AthleteStaffPanel } from "@/features/staff/components/AthleteStaffPanel";
 import { CoCoachPanel } from "@/features/shared/components/CoCoachPanel";
@@ -84,6 +86,8 @@ export default function ProfilPage() {
     return () => window.clearTimeout(t);
   }, [hash]);
   const { volume, outings: runOutings, others: otherActivities, isLoading: volumeLoading } = useRunningVolume(athleteId ?? undefined, freeSessions);
+  const runRange = runningWeeksRange();
+  const { runs: runPlanned } = usePlannedRunKm(athleteId, runRange.from, runRange.to);
 
   // Pesées journalisées, plus récente d'abord
   const weighIns = Object.entries(weightLog ?? {})
@@ -262,6 +266,7 @@ export default function ProfilPage() {
           outings={runOutings}
           others={otherActivities}
           isLoading={volumeLoading}
+          planned={runPlanned}
           activityHref={(id) => (viewOnly ? `/coach/athletes/${athleteId}/seance/${id}` : `/athlete/program/activity/${id}`)}
         />
       </div>

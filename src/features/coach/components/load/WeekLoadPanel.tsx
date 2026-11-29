@@ -10,6 +10,9 @@ import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { ratioZone, LOAD_PARAMS, type WeekLoad } from "@shared/domain/trainingLoad";
 import { useLoadWeeks } from "@/features/shared/hooks/useLoadWeeks";
+import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
+import { addDays } from "@shared/domain/dates";
+import { plannedKmText } from "@shared/domain/plannedRunKm";
 import { zoneColor } from "@/lib/seance";
 
 
@@ -112,6 +115,9 @@ function RatioGauge({ ratio }: { ratio: number | null }) {
 
 export function WeekLoadPanel({ athleteId, weekStart }: { athleteId: string; weekStart: string }) {
   const { data, isLoading, isError } = useLoadWeeks(athleteId, weekStart, 6);
+  const weekEnd = addDays(weekStart, 6);
+  const planned = usePlannedRunKm(athleteId, weekStart, weekEnd);
+  const plannedText = plannedKmText(planned.between(weekStart, weekEnd));
   if (isLoading) return <div className="h-[180px] rounded-[12px] border border-agon-brd bg-agon-s1" />;
   if (isError || !data) return <div className="text-[12px] text-agon-tx3">Charge de la semaine : lecture impossible.</div>;
   const w = data.weeks[data.weeks.length - 1];
@@ -140,7 +146,8 @@ export function WeekLoadPanel({ athleteId, weekStart }: { athleteId: string; wee
         </Card>
         <Card tone="blue">
           <Kicker>Volume course</Kicker>
-          <Big value={w.km.total > 0 ? dec(w.km.total, 1) : DASH} unit="km" className="text-agon-info" />
+          <Big value={w.km.total > 0 ? dec(w.km.total, 1) : DASH} unit={plannedText ? `/ ${plannedText.total}` : "km"} className="text-agon-info" />
+          {plannedText?.note && <div className="text-[11px] text-agon-tx3">{plannedText.note}</div>}
           <div className={NOTE}>
             {pct(w.kmVariationPct)} vs semaine précédente · dont compromised {w.km.compromised > 0 ? dec(w.km.compromised, 1) : DASH} km
           </div>
