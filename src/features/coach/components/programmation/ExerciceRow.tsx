@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { GripVertical, X, Check, Video } from "lucide-react"
+import { GripVertical, X, Check, Video, PlayCircle } from "lucide-react"
 import type { Exercice } from "./types"
 import { SyntheseBar } from "./SyntheseBar"
 import { ExerciceParamsPanel } from "./ExerciceParamsPanel"
@@ -11,6 +11,10 @@ import { useExerciseBankMuscles } from "./hooks/useExerciseBankMuscles"
 import { resolveMuscles } from "@/lib/muscleVolume"
 import { useExerciceRM } from "./hooks/useExerciceRM"
 import { resolveExerciceParams, resolveVideoRequest } from "@/lib/sessionOccurrence"
+import { resolveExerciseVideo } from "@shared/domain/youtube"
+import { useAuth } from "@/hooks/useAuth"
+import { useExerciseBankVideos } from "./hooks/useExerciseBankVideos"
+import { ExerciceVideoDialog } from "./ExerciceVideoDialog"
 
 /** Étiquette « méthode / libre / vidéo » : couleur du bloc posée en style. */
 const TAG = "shrink-0 rounded-[4px] px-[5px] py-px text-[8px] font-bold"
@@ -61,6 +65,7 @@ export function ExerciceRow({
   const [showParams, setShowParams] = useState(false)
   const [showRm, setShowRm] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [showVideo, setShowVideo] = useState(false)
 
   const accent = accentColor ?? C.ac
   const accentSoft = accent + "1F"
@@ -73,6 +78,12 @@ export function ExerciceRow({
   const displayParams = getDisplayParams(exercice, activeWeek, effectiveMultiSemaine)
 
   const hasName = !!exercice.exercise_name
+
+  const { profile } = useAuth()
+  const canEditBank = !!(profile?.is_certified_coach || profile?.is_admin)
+  const { data: bankVideos } = useExerciseBankVideos()
+  const video = resolveExerciseVideo(exercice, bankVideos ?? {})
+  const showVideoBtn = exercice.mode !== 'libre' && hasName
 
   return (
     <div
@@ -168,6 +179,17 @@ export function ExerciceRow({
 
         {/* Actions */}
         <div className="flex shrink-0 gap-[3px]">
+          {showVideoBtn && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setShowVideo(true) }}
+              title={video ? "Voir la vidéo de l'exercice" : "Pas de vidéo : en ajouter une"}
+              aria-label={video ? "Voir la vidéo de l'exercice" : "Ajouter une vidéo à l'exercice"}
+              data-video={video ? video.source : "aucune"}
+              className={cn(SQ_BTN, "border", !video && "border-agon-brd-l bg-transparent text-agon-tx3/50 hover:text-agon-tx3")}
+              style={video ? { color: accent, background: accentSoft, borderColor: accent + "40" } : undefined}
+            ><PlayCircle size={12} /></button>
+          )}
           {confirmingDelete ? (
             <>
               <button
@@ -204,6 +226,16 @@ export function ExerciceRow({
             <ExerciceMusclesEditor exercice={exercice} onChange={onChange} />
           )}
         </div>
+      )}
+
+      {showVideo && (
+        <ExerciceVideoDialog
+          exercice={exercice}
+          video={video}
+          canEditBank={canEditBank}
+          onChange={onChange}
+          onClose={() => setShowVideo(false)}
+        />
       )}
 
       {/* RM Drawer */}

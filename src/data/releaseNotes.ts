@@ -38,6 +38,31 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-video-exercice-seance",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "La vidéo de chaque exercice, directement dans la séance",
+    summary:
+      "Quand vous programmez une séance de musculation, chaque exercice a maintenant un petit bouton lecture : vous vérifiez la vidéo d'un clic et vous la changez sans passer par la banque d'exercices.",
+    sections: [
+      {
+        title: "Voir la vidéo",
+        points: [
+          "Le bouton ▶ à droite de chaque exercice ouvre sa vidéo de démonstration. Il est en couleur quand l'exercice a une vidéo, grisé quand il n'en a pas.",
+          "« Ouvrir sur YouTube » l'affiche en grand dans un nouvel onglet.",
+        ],
+      },
+      {
+        title: "Changer ou ajouter la vidéo",
+        points: [
+          "« Modifier la vidéo » : collez un lien YouTube (vidéo, Short, live), l'aperçu se met à jour avant d'enregistrer.",
+          "Coach certifié : la vidéo change dans la banque, pour toutes les séances qui utilisent cet exercice.",
+          "Sinon, la vidéo est enregistrée pour cette séance seulement : votre athlète la voit à la place de celle de la banque. Vous pouvez revenir à la vidéo de la banque à tout moment.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-evenements-soin-rdv",
     date: "2026-11-29",
     kind: "feature",

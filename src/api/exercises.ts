@@ -49,6 +49,7 @@ export const exerciseKeys = {
   library: ["exercises", "library"] as const,
   search: (search: string, type: string) => ["exercises", "search", search, type] as const,
   videos: (idsKey: string) => ["exercises", "videos", idsKey] as const,
+  bankVideos: ["exercises", "bank-videos"] as const,
   muscles: ["exercises", "muscles"] as const,
 };
 
@@ -136,6 +137,23 @@ export async function getExerciseVideos(exerciseIds: string[]): Promise<Record<s
   return Object.fromEntries(rows.map((r) => [r.id, r.youtube_id as string]));
 }
 
+/**
+ * exercise_id → youtube_id de toute la banque (exercices qui ont une vidéo),
+ * par pages de 1000 : un seul appel pour tout l'éditeur de séance.
+ */
+export async function getExerciseBankVideos(): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (let from = 0; ; from += 1000) {
+    const page = unwrapRows(
+      await db().from("exercises").select("id, youtube_id").not("youtube_id", "is", null).order("id").range(from, from + 999),
+      "Vidéos d'exercices non chargées",
+    );
+    for (const r of page) if (r.youtube_id) out[r.id] = r.youtube_id;
+    if (page.length < 1000) break;
+  }
+  return out;
+}
+
 /** Muscles (2 principaux max + secondaires) de chaque exercice de la banque, par id. */
 export async function getExerciseBankMuscles(): Promise<Map<string, BankMuscles>> {
   const rows = unwrapRows(
@@ -209,6 +227,22 @@ export async function setGarminEquivalent(id: string, pick: { category: string; 
 /** Modifie un exercice (caractéristiques, vidéo, type, validation…). */
 export async function updateExercise(id: string, patch: ExerciseUpdate): Promise<void> {
   check(await db().from("exercises").update(patch).eq("id", id), "Modification de l'exercice impossible");
+}
+
+/**
+ * Vidéo de démo d'un exercice de la banque (`null` : la retirer). Réservé aux
+ * coachs certifiés et admins (policy `exercises_update_certified`) : une mise
+ * à jour refusée par la base ne renvoie aucune ligne, ce qui lève ici au lieu
+ * de passer pour un succès.
+ */
+export async function setExerciseVideo(id: string, youtubeId: string | null): Promise<void> {
+  const rows = unwrapRows(
+    await db().from("exercises").update({ youtube_id: youtubeId }).eq("id", id).select("id"),
+    "Modification de la vidéo impossible",
+  );
+  if (rows.length === 0) {
+    throw new ApiError("Modification de la vidéo impossible", { message: "exercice introuvable ou banque non modifiable" });
+  }
 }
 
 export async function deleteExercise(id: string): Promise<void> {

@@ -38,6 +38,8 @@ export interface WorkoutExerciceData {
   video_request?: VideoRequest | null;
   /** Exercice ajouté par l'athlète pendant la séance (hors programme). */
   added?: boolean;
+  /** Vidéo de démo propre à la séance (passe devant celle de la banque). */
+  youtube_id?: string;
 }
 
 export interface WorkoutBlocData {
@@ -217,6 +219,7 @@ function buildProgBlocs(
           methode_id: ex.methode_id,
           comment: (ex as { comment?: string }).comment,
           superset_with_next: ex.superset_with_next,
+          youtube_id: ex.youtube_id,
           video_request: resolveVideoRequest(ex, weekNumber),
         };
       }),

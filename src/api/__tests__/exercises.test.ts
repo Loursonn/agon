@@ -3,7 +3,7 @@ import { fakeDb } from "@shared/__tests__/fakeDb";
 import { setDbForTests } from "@/api/client";
 import {
   createBankExercise, createExercise, createExercises, deleteExercise, exerciseKeys, getAthleteBankExercises,
-  getExerciseBankMuscles, getExerciseBankPage, getExerciseLibrary, getExerciseVideos, invalidateExercises,
+  getExerciseBankMuscles, getExerciseBankPage, getExerciseBankVideos, setExerciseVideo, getExerciseLibrary, getExerciseVideos, invalidateExercises,
   mergeExercises, mergePatch, searchExercises, setGarminEquivalent, searchMergeCandidates, updateExercise,
 } from "@/api/exercises";
 
@@ -50,6 +50,29 @@ describe("api/exercises", () => {
     }).db);
     expect(await getExerciseVideos(["1", "2"])).toEqual({ "1": "yt1" });
     expect(await getExerciseVideos([])).toEqual({});
+  });
+
+  it("getExerciseBankVideos : toute la banque avec vidéo, par pages de 1000", async () => {
+    const many = Array.from({ length: 1200 }, (_, i) => ex(`e${String(i).padStart(4, "0")}`, `Exo ${i}`, { youtube_id: `yt${i}` }));
+    setDbForTests(fakeDb({ exercises: [...many, ex("sans", "Sans vidéo")] }).db);
+    const v = await getExerciseBankVideos();
+    expect(Object.keys(v)).toHaveLength(1200);
+    expect(v.e0007).toBe("yt7");
+    expect(v.sans).toBeUndefined();
+    setDbForTests(fakeDb({}, { table: "exercises", op: "select" }).db);
+    await expect(getExerciseBankVideos()).rejects.toThrow(/Vidéos/);
+  });
+
+  it("setExerciseVideo écrit, et lève si aucune ligne n'a changé (refus RLS) ou en cas d'erreur", async () => {
+    const { db, tables } = fakeDb({ exercises: [ex("1", "A", { youtube_id: "old" })] });
+    setDbForTests(db);
+    await setExerciseVideo("1", "dQw4w9WgXcQ");
+    expect(tables.exercises[0].youtube_id).toBe("dQw4w9WgXcQ");
+    await setExerciseVideo("1", null);
+    expect(tables.exercises[0].youtube_id).toBeNull();
+    await expect(setExerciseVideo("absent", "dQw4w9WgXcQ")).rejects.toThrow(/vidéo impossible/);
+    setDbForTests(fakeDb({ exercises: [ex("1", "A")] }, { table: "exercises", op: "update" }).db);
+    await expect(setExerciseVideo("1", "dQw4w9WgXcQ")).rejects.toThrow(/vidéo impossible/);
   });
 
   it("getExerciseBankMuscles : 2 principaux + secondaires, par id", async () => {

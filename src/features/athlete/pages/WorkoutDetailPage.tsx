@@ -42,6 +42,7 @@ import { parseKm } from "@/features/shared/components/runDistance";
 import { toast } from "sonner";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useExerciseVideos } from "@/features/shared/hooks/useExerciseVideos";
+import { resolveExerciseVideo } from "@shared/domain/youtube";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { usePRLogs, usePRsByRef, useRecordLinks } from "@/features/shared/hooks/usePRLogs";
@@ -1296,9 +1297,9 @@ export default function WorkoutDetailPage() {
                                 muscle: ex.muscle,
                                 prescription: formatPrescription(ex.params),
                                 coachComment: ex.comment,
-                                youtubeId: ex.exercise_id ? videoMap[ex.exercise_id] : undefined,
+                                youtubeId: resolveExerciseVideo(ex, videoMap)?.youtubeId,
                                 onShowVideo: () => {
-                                  const ytId = ex.exercise_id ? videoMap[ex.exercise_id] : undefined;
+                                  const ytId = resolveExerciseVideo(ex, videoMap)?.youtubeId;
                                   if (ytId) setVideoModal({ name: ex.exercise_name, ytId });
                                 },
                                 params: ex.params,
@@ -1405,9 +1406,9 @@ export default function WorkoutDetailPage() {
                         muscle={ex.muscle}
                         prescription={ex.added ? "Hors programme" : formatPrescription(ex.params)}
                         coachComment={ex.comment}
-                        youtubeId={ex.exercise_id ? videoMap[ex.exercise_id] : undefined}
+                        youtubeId={resolveExerciseVideo(ex, videoMap)?.youtubeId}
                         onShowVideo={() => {
-                          const ytId = ex.exercise_id ? videoMap[ex.exercise_id] : undefined;
+                          const ytId = resolveExerciseVideo(ex, videoMap)?.youtubeId;
                           if (ytId) setVideoModal({ name: ex.exercise_name, ytId });
                         }}
                         supersetTag={supersetIds.length ? `Superset ${ssPos}/${ch.length}` : undefined}
