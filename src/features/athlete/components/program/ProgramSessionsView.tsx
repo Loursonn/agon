@@ -1,4 +1,5 @@
 import { ActivePlanCard } from "@/features/athlete/components/program/ActivePlanCard";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { C } from "@/lib/theme";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { CompetitionFormModal } from "@/features/coach/components/planning/CompetitionFormModal";
@@ -85,10 +86,15 @@ export function ProgramSessionsView() {
     weekBounds ? athleteId : null, weekBounds ?? { start: "", end: "" },
   );
   const fichesByDate = useMemo(() => groupScheduleByDate(scheduledDocs), [scheduledDocs]);
+  // Compteur commun (src/lib/sessionStatus.ts) : une séance rattachée à la montre est faite,
+  // une séance annulée ne compte pas — même chiffre que Retours et Planning côté coach.
   const weekDone = useMemo(() => {
-    const all = (data?.weekDays ?? []).flatMap((d) => d.sessions);
-    return { planned: all.length, done: all.filter((x) => x.status === "completed").length };
-  }, [data?.weekDays]);
+    const linked = new Set((watchWeek ?? []).flatMap((d) => d.planned.filter((p) => p.activity).map((p) => `${p.kind}:${p.id}`)));
+    const st = (data?.weekDays ?? []).flatMap((d) => d.sessions).map((x) =>
+      sessionDisplayStatus({ status: x.status, date: x.scheduledDate, watch_run: linked.has(`${x.kind}:${x.id}`) ? true : null }, today));
+    const live = st.filter((v) => v !== "cancelled");
+    return { planned: live.length, done: live.filter((v) => v === "done").length };
+  }, [data?.weekDays, watchWeek, today]);
 
   // ── Mutations ────────────────────────────────────────────────────────────────
 

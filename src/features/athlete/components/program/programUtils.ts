@@ -1,5 +1,6 @@
 import { MONTHS_FR } from "@/features/athlete/components/program/programConstants";
 import type { WeekDay, WeekSession } from "@/features/shared/hooks/useActivePlan";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -17,7 +18,7 @@ export function isoFromDate(d: Date): string {
 
 /** Séance ratée : manquée, ou prévue un jour passé (le cron ne l'a pas encore marquée). */
 export function isMissedWeekSession(s: WeekSession, today: string): boolean {
-  return s.status === "missed" || (s.status === "planned" && s.scheduledDate < today);
+  return sessionDisplayStatus({ status: s.status, date: s.scheduledDate }, today) === "missed";
 }
 export function localMonday(): string {
   const d = new Date();

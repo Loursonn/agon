@@ -1,4 +1,6 @@
 import { ShareSessionButton, ShareSessionLauncher, type ShareTarget } from "@/features/athlete/components/share/ShareSessionButton";
+import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { AllCompetitionsSheet } from "@/features/athlete/components/AllCompetitionsSheet";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { C } from "@/lib/theme";
@@ -106,6 +108,9 @@ export default function TodayPage() {
   const { data: nextComp } = useUpcomingCompetition(athleteId);
   const { data: allCompetitions = [] } = useCompetitions(athleteId);
   const weekDays = useWeekProgram(null);
+  // Séances rattachées à la montre : comptées faites (règle commune src/lib/sessionStatus.ts).
+  const { data: watchWeek } = usePlannedVsDone(athleteId ?? undefined, weekDays[0]?.date, weekDays[weekDays.length - 1]?.date);
+  const watchLinked = useMemo(() => new Set((watchWeek ?? []).flatMap((d) => d.planned.filter((p) => p.activity).map((p) => `${p.kind}:${p.id}`))), [watchWeek]);
 
   // Active plan (new system) for other sessions + unplanned session start
   const { data: activePlanData } = useActivePlan(athleteId ?? "");
@@ -271,18 +276,23 @@ export default function TodayPage() {
   let secNum = 0;
   const sec = () => ++secNum;
 
-  // Semaine de l'accueil : teinte du thème, une pastille par séance (couleur du type).
+  // Semaine de l'accueil : teinte du thème, une pastille par séance (couleur du type ;
+  // statut commun src/lib/sessionStatus.ts : vert si faite, orange si manquée).
+  const wSt = (date: string, done: boolean) => sessionDisplayStatus({ status: done ? "completed" : "planned", date }, today);
+  const eSt = (ev: UnifiedCalendarEvent) => sessionDisplayStatus({ status: ev.status, date: ev.date, partial: !!ev.partial, watch_run: watchLinked.has(`energy:${ev.id}`) ? true : null }, today);
+  const wDone = (x: { isCompleted: boolean; workoutLogId?: string }) => x.isCompleted || watchLinked.has(`workout:${x.workoutLogId}`);
   const weekStripDays: WeekStripDay[] = weekDays.map((day) => {
     const dayEnergy = energyByDate.get(day.date) ?? [];
     const dayFree = freeSessions.filter((f) => f.date === day.date && f.sport);
     const dots = [
-      ...day.sessions.map((x) => (x.isCompleted ? TYPE_COLOR.fait : TYPE_COLOR.muscu)),
-      ...dayEnergy.map((ev) => (ev.status === "completed" ? TYPE_COLOR.fait : ev.sessionKind === "specifique" ? TYPE_COLOR.hyrox : TYPE_COLOR.energie)),
+      ...day.sessions.map((x) => { const st = wSt(day.date, wDone(x)); return st === "done" ? TYPE_COLOR.fait : st === "missed" ? C.o : TYPE_COLOR.muscu; }),
+      ...dayEnergy.map((ev) => { const st = eSt(ev); return st === "done" ? TYPE_COLOR.fait : st === "missed" ? C.o : ev.sessionKind === "specifique" ? TYPE_COLOR.hyrox : TYPE_COLOR.energie; }),
       ...day.tests.map((t) => (t.completed ? TYPE_COLOR.fait : TYPE_COLOR.test)),
       ...dayFree.map(() => TYPE_COLOR.fait),
     ];
-    const planned = day.sessions.length + dayEnergy.length;
-    const done = day.sessions.filter((x) => x.isCompleted).length + dayEnergy.filter((ev) => ev.status === "completed").length;
+    const liveEnergy = dayEnergy.filter((ev) => eSt(ev) !== "cancelled");
+    const planned = day.sessions.length + liveEnergy.length;
+    const done = day.sessions.filter(wDone).length + liveEnergy.filter((ev) => eSt(ev) === "done").length;
     return {
       day,
       theme: dayThemesByDate[day.date] ?? null,
@@ -295,8 +305,9 @@ export default function TodayPage() {
   const weekCount = weekDays.reduce(
     (acc, day) => {
       const dayEnergy = energyByDate.get(day.date) ?? [];
-      acc.planned += day.sessions.length + dayEnergy.length;
-      acc.done += day.sessions.filter((x) => x.isCompleted).length + dayEnergy.filter((ev) => ev.status === "completed").length;
+      const liveEnergy = dayEnergy.filter((ev) => eSt(ev) !== "cancelled");
+      acc.planned += day.sessions.length + liveEnergy.length;
+      acc.done += day.sessions.filter(wDone).length + liveEnergy.filter((ev) => eSt(ev) === "done").length;
       return acc;
     },
     { planned: 0, done: 0 },

@@ -22,6 +22,7 @@ import type { MyStaffAthlete } from "../../hooks/useMyStaffLinks";
 import { useStaffProgram } from "../../hooks/useStaffProgram";
 import { canWrite } from "../../lib/staffPermissions";
 import { StaffDayCard } from "./StaffDayCard";
+import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { ScheduleFicheDialog } from "./ScheduleFicheDialog";
 
 type View = "week" | "month";
@@ -54,6 +55,9 @@ export function StaffProgramTab({ link }: { link: MyStaffAthlete }) {
 
   const range = useMemo(() => ({ start: iso(start), end: iso(end) }), [start, end]);
   const { isLoading, eventsByDate, sessionsById, occurrences, scheduleByDate } = useStaffProgram(link.athleteId, range);
+  // Séances rattachées à la montre : « Faite », comme côté coach (src/lib/sessionStatus.ts).
+  const { data: watchWeek } = usePlannedVsDone(link.athleteId, range.start, range.end);
+  const watchLinked = useMemo(() => new Set((watchWeek ?? []).flatMap((d) => d.planned.filter((x) => x.activity).map((x) => `${x.kind}:${x.id}`))), [watchWeek]);
 
   const writable = canWrite(link.permissions, "fiches") && !!link.coachId;
   const today = new Date();
@@ -94,6 +98,7 @@ export function StaffProgramTab({ link }: { link: MyStaffAthlete }) {
       fiches={scheduleByDate.get(iso(d)) ?? []}
       sessionsById={sessionsById}
       occurrences={occurrences}
+      watchLinked={watchLinked}
       canAddFiche={writable}
       canRemoveFiche={canRemove}
       authorLabel={authorLabel}

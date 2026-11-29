@@ -1,4 +1,6 @@
-import { Check, Watch } from "lucide-react";
+import { Watch } from "lucide-react";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { cn } from "@/lib/utils";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import { athleteMoveTitle } from "@/lib/athleteChoices";
@@ -22,9 +24,11 @@ export function EventCard({ event, watch }: { event: CalEvent; watch?: PlanningC
     ? (event.raw?.block_logs as Record<string, { done: boolean }> | null | undefined)
     : null;
   const bl = blockLogs ? Object.values(blockLogs) : [];
-  const status = st === "completed" ? null : st === "missed" ? { t: "Manquée", c: "text-agon-erreur" }
-    : bl.length ? { t: `${bl.filter((b) => b.done).length}/${bl.length} blocs`, c: "text-agon-info" }
-    : isProjected ? { t: "Prévue · programme", c: "text-agon-tx3" } : null;
+  const status = bl.length && st !== "completed" ? { t: `${bl.filter((b) => b.done).length}/${bl.length} blocs`, c: "text-agon-info" } : null;
+  // Statut commun (src/lib/sessionStatus.ts) ; une séance rattachée à la montre est faite.
+  const shown = event.type === "workout" || event.type === "energy"
+    ? sessionDisplayStatus({ status: st, date: event.date, partial: !!event.partial, watch_run: watch === "done" ? true : null })
+    : null;
   const dashed = isProjected && st !== "completed";
   return (
     <div
@@ -39,11 +43,6 @@ export function EventCard({ event, watch }: { event: CalEvent; watch?: PlanningC
       <div className="flex min-w-0 items-center gap-1">
         <span className={cn("agon-mono min-w-0 overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-[9px] py-1 text-[11px] font-medium uppercase tracking-[0.08em] text-agon-ink", tone.solid)}>{label}</span>
         <span className="flex-1" />
-        {st === "completed" && (
-          <span title="Réalisée" aria-label="Réalisée" className="inline-flex flex-shrink-0 text-agon-succes">
-            <Check size={12} strokeWidth={2.5} />
-          </span>
-        )}
         {event.type === "workout" && event.rescheduledByAthlete && (
           <span title={athleteMoveTitle(event.date, event.originalScheduledDate)} className="text-[10px] font-extrabold text-agon-alerte">↷</span>
         )}
@@ -56,8 +55,9 @@ export function EventCard({ event, watch }: { event: CalEvent; watch?: PlanningC
       <div className={cn("line-clamp-2 text-[14px] font-medium leading-[1.3] text-agon-tx", dashed && "italic")}>
         {event.type === "free_activity" && event.sportEmoji ? event.sportEmoji + " " : ""}{event.title}
       </div>
-      {(status || event.rpe != null) && (
+      {(shown || status || event.rpe != null) && (
         <div className="agon-mono flex items-center gap-1.5 text-[11px] text-agon-tx2">
+          {shown && <SessionStatusBadge status={shown} size="sm" />}
           {status && <span className={status.c}>{status.t}</span>}
           {event.rpe != null && <span>RPE {event.rpe}</span>}
         </div>

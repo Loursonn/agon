@@ -4,6 +4,8 @@ import { WatchRunTag } from "@/features/shared/components/WatchRunTag";
 import { X, Moon, Sunrise, CheckCircle2, Zap, ChevronDown, ChevronUp, Footprints, BarChart2 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { wellnessView } from "@/lib/wellness";
@@ -409,7 +411,7 @@ const ENERGY_TONE = {
   planned: { bar: "border-l-agon-alerte", chip: "bg-agon-alerte/[0.125] text-agon-alerte", text: "text-agon-alerte" },
 };
 
-function EnergyCard({ e, athleteId }: { e: EnergySessionDetail; athleteId?: string }) {
+function EnergyCard({ e, day, athleteId }: { e: EnergySessionDetail; day: string; athleteId?: string }) {
   const [open, setOpen] = useState(false);
   // Liée à une sortie de montre : le clic ouvre l'activité réalisée.
   const openLinked = useOpenLinkedActivity(athleteId, "Retours");
@@ -450,9 +452,9 @@ function EnergyCard({ e, athleteId }: { e: EnergySessionDetail; athleteId?: stri
           {e.watch_run && !e.completed && !e.partial
             ? <WatchRunTag match={e.watch_run} size={9} />
             : (
-              <span className={cn("text-[9px] font-bold", tone.text)}>
-                {e.partial ? `Partielle ${doneCount}/${totalCount}` : e.completed ? "✓" : "Planifiée"}
-              </span>
+              e.partial
+                ? <span className={cn("text-[9px] font-bold", tone.text)}>Partielle {doneCount}/{totalCount}</span>
+                : <SessionStatusBadge status={sessionDisplayStatus({ ...e, date: day })} size="sm" />
             )}
           {e.watch_run && (e.completed || e.partial) && <WatchRunTag match={e.watch_run} size={9} />}
           {hasDetail && (open ? <ChevronUp size={12} color={C.tx3} /> : <ChevronDown size={12} color={C.tx3} />)}
@@ -629,7 +631,7 @@ export function DayDetailPanel({ date, wellness, workouts = [], energySessions =
                 onOpenEvolution={athleteId && w.session_id ? () => setEvolutionWorkout(w) : undefined}
               />
             ))}
-            {energySessions.map((e) => <EnergyCard key={e.id} e={e} athleteId={athleteId} />)}
+            {energySessions.map((e) => <EnergyCard key={e.id} e={e} day={date} athleteId={athleteId} />)}
             {freeActivities.map((f) => <FreeActivityCard key={f.id} f={f} />)}
           </div>
         )}

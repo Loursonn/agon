@@ -38,6 +38,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-statuts-seance-unifies",
+    date: "2026-11-29",
+    kind: "fix",
+    title: "Le statut d'une séance est le même sur tous les écrans",
+    summary:
+      "Une séance affiche désormais un seul des quatre statuts, avec le même mot et la même pastille partout : À faire, Faite, Manquée ou Annulée. Le nombre de séances faites est aussi le même partout.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Une séance passée qui n'a pas été faite s'affiche « Manquée » (pastille orange) dans Retours, le Planning, le Programme de l'athlète et chez le staff, au lieu de « Planifiée » ou « Prévue ».",
+          "Une séance faite avec la montre compte comme « Faite », y compris dans Retours et le Planning sur téléphone.",
+          "Le chiffre « Séances » du planning sur téléphone indique les séances faites sur les séances prévues de la semaine, comme dans Retours.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-feu-verdict-unique",
     date: "2026-11-29",
     kind: "feature",

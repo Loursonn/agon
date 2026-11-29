@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { WatchRunTag } from "@/features/shared/components/WatchRunTag";
 import { isToday, format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
+import { sessionDisplayStatus, SESSION_STATUS_LABEL, type SessionDisplayStatus } from "@/lib/sessionStatus";
 import { Check, X, ChevronDown, ChevronUp, Hourglass } from "lucide-react";
 import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -75,13 +76,15 @@ interface DayColumnProps {
 
 type StatusTone = { card: string; pill: string; label: string; filled: boolean };
 
-function statusColors(status: string, rescheduled = false): StatusTone {
-  // Planche CoachRetours : aplat 12 %, filet 42 %, pastille pleine.
-  if (rescheduled)            return { card: "border-agon-alerte/[0.42] bg-agon-alerte/[0.12]", pill: "bg-agon-alerte", label: "Déplacée", filled: true };
-  if (status === "completed") return { card: "border-agon-succes/[0.42] bg-agon-succes/[0.12]", pill: "bg-agon-succes", label: "Faite", filled: true };
-  if (status === "missed")    return { card: "border-agon-rouge/[0.42] bg-agon-rouge/[0.12]",   pill: "bg-agon-rouge",  label: "Manquée", filled: true };
-  if (status === "skipped")   return { card: "border-agon-brd bg-agon-s2",   pill: "", label: "Sautée", filled: false };
-  return                             { card: "border-agon-brd-l bg-agon-s2", pill: "", label: "Planifiée", filled: false };
+function statusColors(st: SessionDisplayStatus, rescheduled = false): StatusTone {
+  // Charte statuts (src/lib/sessionStatus.ts) : pleine verte « Faite »,
+  // pleine orange « Manquée », contour discret « À faire » / « Annulée ».
+  const label = SESSION_STATUS_LABEL[st];
+  if (st === "done")         return { card: "border-agon-succes/[0.42] bg-agon-succes/[0.12]", pill: "bg-agon-succes", label, filled: true };
+  if (st === "missed")       return { card: "border-agon-alerte/[0.42] bg-agon-alerte/[0.12]", pill: "bg-agon-alerte", label, filled: true };
+  if (rescheduled)           return { card: "border-agon-alerte/[0.42] bg-agon-alerte/[0.12]", pill: "", label: "Déplacée", filled: false };
+  if (st === "cancelled")    return { card: "border-agon-brd bg-agon-s2",   pill: "", label, filled: false };
+  return                            { card: "border-agon-brd-l bg-agon-s2", pill: "", label, filled: false };
 }
 
 function StatusPill({ cols }: { cols: StatusTone }) {
@@ -150,10 +153,10 @@ function WellnessBlock({ wellness, onClick }: { wellness: WellnessDay; onClick: 
 
 // ── Workout row ───────────────────────────────────────────────────────────────
 
-function WorkoutRow({ workout, prevWorkout, isRescheduled, onShowDetail, onOpenEvolution }: { workout: DayWorkout; prevWorkout?: DayWorkout | null; isRescheduled?: boolean; onShowDetail: () => void; onOpenEvolution?: () => void }) {
+function WorkoutRow({ workout, day, prevWorkout, isRescheduled, onShowDetail, onOpenEvolution }: { workout: DayWorkout; day: string; prevWorkout?: DayWorkout | null; isRescheduled?: boolean; onShowDetail: () => void; onOpenEvolution?: () => void }) {
   const [open, setOpen] = useState(false);
   const done = workout.status === "completed";
-  const cols = statusColors(workout.status, isRescheduled);
+  const cols = statusColors(sessionDisplayStatus({ status: workout.status, date: day }), isRescheduled);
   const perfCount = workout.performed_exercises.length;
 
   return (
@@ -306,13 +309,13 @@ function EnergyStepRow({ step, log, index }: { step: any; log: Record<string, En
 
 // ── Energy row ────────────────────────────────────────────────────────────────
 
-function EnergyRow({ session, isRescheduled, athleteId }: { session: DayEnergy; isRescheduled?: boolean; athleteId?: string }) {
+function EnergyRow({ session, day, isRescheduled, athleteId }: { session: DayEnergy; day: string; isRescheduled?: boolean; athleteId?: string }) {
   const [open, setOpen] = useState(false);
   // Liée à une sortie de montre : le clic ouvre l'activité réalisée.
   const openLinked = useOpenLinkedActivity(athleteId, "Retours");
   const toActivity = () => openLinked({ type: "energy", id: session.id }, { watchRun: session.watch_run });
   const done     = session.status === "completed";
-  const cols     = statusColors(session.status, isRescheduled);
+  const cols     = statusColors(sessionDisplayStatus({ ...session, date: day }), isRescheduled);
   const hasSteps = (session as { intervals?: unknown[] }).intervals?.length ?? 0 > 0;
   const hasDetail = done || session.note || session.duration_min != null;
   const kindText = ENERGY_KIND_TEXT[session.session_kind ?? ""] ?? "text-agon-pierre";
@@ -408,7 +411,7 @@ function TestRow({ test }: { test: DayTest }) {
   const hasResults = done && (test.results_note || structuredVars);
 
   return (
-    <div className={cardShell(done ? statusColors("completed") : statusColors("planned"), BAR.test)}>
+    <div className={cardShell(done ? statusColors("done") : statusColors("todo"), BAR.test)}>
       {/* Header */}
       <div
         onClick={hasResults ? () => setOpen(v => !v) : undefined}
@@ -416,7 +419,7 @@ function TestRow({ test }: { test: DayTest }) {
       >
         <CardTitle dot="bg-agon-amethyste" done={done}>{test.title}</CardTitle>
         <div className="flex w-full items-center gap-[5px]">
-          <StatusPill cols={done ? statusColors("completed") : statusColors("planned")} />
+          <StatusPill cols={done ? statusColors("done") : statusColors("todo")} />
           <span className="flex-1" />
           {hasResults && (open ? <ChevronUp size={9} color={C.tx3} /> : <ChevronDown size={9} color={C.tx3} />)}
         </div>
@@ -455,7 +458,7 @@ function FreeActivityRow({ activity, athleteId }: { activity: FreeActivityDetail
   const hasDetail = !seance && (activity.duration != null || activity.intensity != null || !!activity.note);
 
   return (
-    <div className={cardShell(statusColors("completed"), BAR.free)}>
+    <div className={cardShell(statusColors("done"), BAR.free)}>
       <div
         onClick={() => (seance ? navigate(seance) : hasDetail && setOpen((v) => !v))}
         title={seance ? "Ouvrir la séance (FC, allure, tours)" : undefined}
@@ -463,7 +466,7 @@ function FreeActivityRow({ activity, athleteId }: { activity: FreeActivityDetail
       >
         <CardTitle dot="bg-agon-succes" done>{activity.sportEmoji ? activity.sportEmoji + " " : ""}{activity.name}</CardTitle>
         <div className="flex w-full items-center gap-[5px]">
-          <StatusPill cols={{ ...statusColors("completed"), label: "Activité" }} />
+          <StatusPill cols={{ ...statusColors("done"), label: "Activité" }} />
           <span className="flex-1" />
           {seance && activity.duration != null && <span className={cn(MINI, "text-agon-tx3")}>{activity.duration} min</span>}
           {seance && <span className={cn(MINI, "text-agon-accent")}>Voir →</span>}
@@ -739,6 +742,7 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
                 <WorkoutRow
                   key={w.id}
                   workout={w}
+                  day={date}
                   prevWorkout={previousWorkouts?.find(pw => pw.session_name === w.session_name) ?? null}
                   isRescheduled={rescheduledWorkoutIds?.has(w.id)}
                   onShowDetail={() => setDetailWorkout(w)}
@@ -752,7 +756,7 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
           {energy.length > 0 && (
             <div className="flex flex-col gap-1.5">
               {energy.map(e => (
-                <EnergyRow key={e.id} session={e} isRescheduled={rescheduledEnergyIds?.has(e.id)} athleteId={athleteId} />
+                <EnergyRow key={e.id} session={e} day={date} isRescheduled={rescheduledEnergyIds?.has(e.id)} athleteId={athleteId} />
               ))}
             </div>
           )}
