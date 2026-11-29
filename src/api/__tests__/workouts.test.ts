@@ -59,6 +59,24 @@ describe("deletePlannedWorkouts", () => {
     expect(tables.workout_logs.map((r) => r.id).sort()).toEqual(["avant", "borne", "commencee", "faite", "notee"]);
   });
 
+  it("par séance du programme : seulement les siennes, après la date, même règle", async () => {
+    const { db, tables } = fakeDb({
+      workout_logs: [
+        log("passee", { session_id: "s1", scheduled_date: "2026-11-01" }),
+        log("aujourdhui", { session_id: "s1", scheduled_date: "2026-11-05" }),
+        log("future", { session_id: "s1", scheduled_date: "2026-11-12" }),
+        log("future-commencee", { session_id: "s1", scheduled_date: "2026-11-19", athlete_modifications: { sessionSets: {} } }),
+        log("autre-seance", { session_id: "s2", scheduled_date: "2026-11-12" }),
+        log("autre-athlete", { session_id: "s1", athlete_id: "b", scheduled_date: "2026-11-12" }),
+      ],
+    }, undefined, { linked_planned_ids: () => [] });
+    setDbForTests(db);
+    await deletePlannedWorkouts({ athleteId: "a", sessionId: "s1", after: "2026-11-05" });
+    expect(tables.workout_logs.map((r) => r.id).sort()).toEqual(
+      ["aujourdhui", "autre-athlete", "autre-seance", "future-commencee", "passee"],
+    );
+  });
+
   it("ne fait rien sans semaine", async () => {
     const { db, tables } = seed();
     setDbForTests(db);

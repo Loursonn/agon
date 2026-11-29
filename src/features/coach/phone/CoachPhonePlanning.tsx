@@ -248,7 +248,9 @@ function AddSessionSheet({ athleteId, coachId, date, onAdd, onAddTest, onClose, 
   onAdd: (s: { id: string; name: string }) => void;
   onAddTest: (t: { title: string; type: string }) => void;
 }) {
-  const { data: prog = [], isLoading } = useProgrammation(athleteId);
+  const { data: allProg = [], isLoading } = useProgrammation(athleteId);
+  // Séances archivées : plus proposées
+  const prog = useMemo(() => allProg.filter((s) => !s.archived_at), [allProg]);
   const navigate = useNavigate();
   const [mode, setMode] = useState<"seance" | "test">("seance");
   return (

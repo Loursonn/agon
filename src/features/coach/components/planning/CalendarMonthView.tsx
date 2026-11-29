@@ -108,6 +108,8 @@ export function CalendarMonthView({
   const { mutate: assignWorkout }       = useAssignWorkout();
   const { mutate: reschedule }          = useRescheduleWorkout();
   const { data: progSessions = [] }     = useProgrammation(athleteId);
+  // Séances archivées : plus proposées au glisser-déposer ni à l'ajout rapide
+  const pickableProg = useMemo(() => progSessions.filter((s) => !s.archived_at), [progSessions]);
   const { data: energySessions = [] }   = useEnergySessions({ created_by: coachId });
   const { mutate: assignEnergy }        = useAssignEnergySession();
   const { mutate: rescheduleEnergy }    = useUpdateEnergyAssignment();
@@ -188,8 +190,9 @@ export function CalendarMonthView({
     const out: CalEvent[] = [];
     const todayStr = format(new Date(), "yyyy-MM-dd");
     // Only project recurring sessions that have a day_of_week
+    // Une séance archivée n'est plus projetée
     const recurring = progSessions.filter(
-      (s) => s.recurrence === "weekly" && s.day_of_week != null
+      (s) => s.recurrence === "weekly" && s.day_of_week != null && !s.archived_at
     );
     for (let w = 0; w < (blockConfig.totalWeeks ?? 8); w++) {
       for (const sess of recurring) {
@@ -477,7 +480,7 @@ export function CalendarMonthView({
 
           {isWeek && (
             <PlanningBankBand
-              sessions={progSessions}
+              sessions={pickableProg}
               energySessions={energySessions}
               testDefinitions={pickableTests}
               activeDragId={activeDragId}
@@ -561,7 +564,7 @@ export function CalendarMonthView({
           {/* ── Bank sidebar (panneau unifié 4 catégories, aligné au calendrier) ── */}
           {!isWeek && (
             <PlanningBank
-              sessions={progSessions}
+              sessions={pickableProg}
               energySessions={energySessions}
               testDefinitions={pickableTests}
               activeDragId={activeDragId}
@@ -630,7 +633,7 @@ export function CalendarMonthView({
         date={quickAddDay}
         athleteId={athleteId}
         coachId={coachId}
-        sessions={progSessions}
+        sessions={pickableProg}
       />
 
       {/* Empty slot click → quick-add (secondary trigger via drawer "+" button works,

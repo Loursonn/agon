@@ -38,6 +38,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-archiver-seances-programme",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Archiver une séance du programme d'un athlète",
+    summary:
+      "Une séance de musculation que l'athlète ne fait plus peut être archivée : elle quitte son programme et son calendrier à venir, sans perdre ce qu'il a déjà fait.",
+    sections: [
+      {
+        title: "Où le trouver",
+        points: [
+          "Athlète → Programmation → Musculation : bouton « Archiver » (icône boîte) sur chaque séance, à côté de « Supprimer ».",
+          "Le filtre « Archivées » les retrouve ; « Désarchiver » la remet dans le programme.",
+        ],
+      },
+      {
+        title: "Ce qui se passe",
+        points: [
+          "Les séances à venir (à partir de demain) quittent le calendrier de l'athlète ; celles faites, commencées ou notées restent avec leurs retours.",
+          "Désarchiver ne replace pas les séances retirées : utilisez « Placer dans le planning » si besoin.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-retours-seances-montre",
     date: "2026-11-29",
     kind: "fix",

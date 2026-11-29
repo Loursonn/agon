@@ -96,6 +96,11 @@ export interface ProgSession {
   blocs: Bloc[]
   /** Banque seulement : masquée par le coach (hors listes, visible via « Masquées ») */
   hidden_at?: string
+  /**
+   * Programme d'un athlète : séance archivée (hors liste, projection et choix ;
+   * gardée pour que les séances déjà faites retrouvent leur contenu).
+   */
+  archived_at?: string
 }
 
 export function defaultExerciceParams(nb_series = 4): ExerciceParams {

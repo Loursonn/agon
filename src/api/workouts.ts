@@ -716,13 +716,20 @@ export function invalidateWorkouts(
  */
 export type PlannedWorkoutScope =
   | { microcycleIds: string[] }
-  | { athleteId: string; after: string; until: string };
+  | { athleteId: string; after: string; until: string }
+  /** Séances d'une séance du programme après `after` (séance archivée). */
+  | { athleteId: string; sessionId: string; after: string };
 
 export async function deletePlannedWorkouts(scope: PlannedWorkoutScope): Promise<void> {
   if ("microcycleIds" in scope && scope.microcycleIds.length === 0) return;
   let sel = db().from("workout_logs").select("id");
   if ("microcycleIds" in scope) {
     sel = sel.in("microcycle_id", scope.microcycleIds);
+  } else if ("sessionId" in scope) {
+    sel = sel
+      .eq("athlete_id", scope.athleteId)
+      .eq("session_id", scope.sessionId)
+      .gt("scheduled_date", scope.after);
   } else {
     sel = sel
       .eq("athlete_id", scope.athleteId)
