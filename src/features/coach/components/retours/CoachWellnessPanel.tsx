@@ -21,7 +21,7 @@ import { useHealthWindow } from "@/features/athlete/hooks/useHealthWindow";
 import { baselineAt, dailyValues } from "@/lib/healthView";
 import { painList } from "@/lib/painZones";
 import { BODY_ZONES, DOMS_LEVEL_COLOR, DOMS_LEVEL_LABEL } from "@/lib/bodyZones";
-import { domsByWorkout, domsByZone, domsMaxLevels, feltSummary, itemGrid, type GridItem } from "@/lib/coachWellness";
+import { domsByWorkout, domsByZone, domsMaxLevels, feltSummary, itemGrid, painByDay, type GridItem, type PainDay } from "@/lib/coachWellness";
 import { Pill, SectionHead, Segmented } from "@/features/shared/components/ordi/OrdiUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
 
@@ -153,6 +153,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
   const grid = useMemo(() => itemGrid(wh, today, span === 90 ? 28 : span), [wh, today, span]);
   const zones7 = useMemo(() => domsByZone(wh, today, 7), [wh, today]);
   const byWorkout = useMemo(() => domsByWorkout(wh, today, 28), [wh, today]);
+  const pain7 = useMemo(() => painByDay(wh, today, 7), [wh, today]);
 
   const lastDay = Object.keys(wh).filter((d) => d <= today).sort().pop() ?? null;
   const last = lastDay ? wh[lastDay] : null;
@@ -331,9 +332,21 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
         </div>
       </section>
 
+      <section className={COL}>
+        <SectionHead n={4} title="Douleur · 7 jours" />
+        <div className={cn(CARD, "px-4 py-3.5")}>
+          <div className="grid grid-cols-7 gap-1.5">
+            {pain7.map((p) => <PainDayCell key={p.day} p={p} />)}
+          </div>
+          <div className="mt-3 text-[11.5px] leading-[1.45] text-agon-tx3">
+            Note du matin sur 10, zone la plus forte. Même règle que le feu : orange à 4 et plus, rouge si la veille était déjà à 4 et plus.
+          </div>
+        </div>
+      </section>
+
       <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] items-start gap-[22px]">
         <section className={COL}>
-          <SectionHead n={4} title="Courbatures après les séances · 28 jours" />
+          <SectionHead n={5} title="Courbatures après les séances · 28 jours" />
           <div className={cn(CARD, "px-4 py-1")}>
             {byWorkout.length === 0 ? <div className={cn(EMPTY, "py-3")}>Aucune séance rattachée à des courbatures.</div> : byWorkout.map((w) => (
               <div key={w.name} className={cn(ROW_TOP, "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-[13px]")}>
@@ -347,7 +360,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
           </div>
         </section>
         <section className={COL}>
-          <SectionHead n={5} title="Courbatures · 7 jours" />
+          <SectionHead n={6} title="Courbatures · 7 jours" />
           <div className={cn(CARD, "flex flex-wrap gap-[18px] px-4 py-3.5")}>
             <BodyRead levels={domsMaxLevels(zones7)} />
             <div className="flex min-w-[180px] flex-1 flex-col">
@@ -363,7 +376,7 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
       </div>
 
       <section className={COL}>
-        <SectionHead n={6} title={lastDay ? `Saisie du jour · ${frDate(lastDay, false)}` : "Saisie du jour"} />
+        <SectionHead n={7} title={lastDay ? `Saisie du jour · ${frDate(lastDay, false)}` : "Saisie du jour"} />
         {!last ? <div className={EMPTY}>Aucune saisie.</div> : (
           <div className={cn(CARD, "flex flex-wrap items-center gap-[22px] px-4 py-3.5")}>
             <div>
@@ -393,6 +406,23 @@ function FragmentRow({ label, cells, mean }: { label: string; cells: { day: IsoD
       ))}
       <span className="agon-mono text-right text-[11px] text-agon-tx2">{dec(mean)}</span>
     </>
+  );
+}
+
+function PainDayCell({ p }: { p: PainDay }) {
+  const color = p.light ? LIGHT[p.light].color : null;
+  const top = p.zones[0];
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-1 rounded-[10px] px-1 py-2 text-center"
+      title={p.zones.length ? p.zones.map((z) => `${z.label} ${z.level}/10`).join(" · ") : undefined}
+      style={color ? { background: alpha(color, 0.12), border: `1px solid ${alpha(color, 0.4)}` } : { background: C.s2, border: `1px solid transparent` }}>
+      <span className="agon-mono text-[10px] uppercase tracking-[0.08em] text-agon-tx3">{shortDay(p.day)}</span>
+      <span className={cn("agon-mono text-[22px] leading-none", !color && "text-agon-tx3")} style={color ? { color } : undefined}>
+        {p.pain == null ? "—" : p.pain}
+      </span>
+      <span className="w-full truncate text-[11px] text-agon-tx2">{top ? top.label : p.pain == null ? "Pas de saisie" : "Aucune"}</span>
+      {p.sick && <Pill color={C.r}>Malade</Pill>}
+    </div>
   );
 }
 

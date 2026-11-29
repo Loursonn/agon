@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@shared/domain/dates";
 import type { WellnessEntry, WellnessHistory } from "@shared/domain/wellness";
-import { domsByWorkout, domsByZone, domsMaxLevels, feltSummary, itemGrid } from "../coachWellness";
+import { domsByWorkout, domsByZone, domsMaxLevels, feltSummary, itemGrid, painByDay } from "../coachWellness";
 
 const entry = (day: string, v: number, extra: Partial<WellnessEntry> = {}): WellnessEntry =>
   ({
@@ -84,5 +84,27 @@ describe("domsByWorkout", () => {
     expect(r.map((x) => x.name)).toEqual(["SDT", "VO2"]);
     expect(r[0].zones).toEqual([{ id: "ischios", label: expect.any(String), level: 3 }, { id: "fessiers", label: expect.any(String), level: 1 }]);
     expect(r[1].zones).toEqual([]);
+  });
+});
+
+describe("painByDay", () => {
+  it("une case par jour, couleur du feu (orange à 4, rouge si la veille aussi)", () => {
+    const d = (i: number) => addDays(TODAY, -i);
+    const h: WellnessHistory = {
+      [d(6)]: entry(d(6), 3, { pain: 0 }),
+      [d(5)]: entry(d(5), 3, { pain: 2, painLevels: { genou: 2 } }),
+      [d(4)]: entry(d(4), 3, { pain: 5, painLevels: { genou: 5, cou: 1 } }),
+      [d(3)]: entry(d(3), 3, { pain: 6, painLevels: { genou: 6 } }),
+      // d(2) : pas de saisie
+      [d(1)]: entry(d(1), 3, { pain: 4, painLevels: { genou: 4 }, sick: true }),
+      [d(0)]: entry(d(0), 3, { pain: null }),
+    };
+    const days = painByDay(h, TODAY, 7);
+    expect(days.map((x) => x.day)).toEqual([6, 5, 4, 3, 2, 1, 0].map(d));
+    expect(days.map((x) => x.pain)).toEqual([0, 2, 5, 6, null, 4, null]);
+    expect(days.map((x) => x.light)).toEqual(["green", "green", "orange", "red", null, "orange", null]);
+    expect(days[2].zones).toEqual([{ label: "Genou", level: 5 }, { label: "Cou", level: 1 }]);
+    expect(days[5].sick).toBe(true);
+    expect(days[4].sick).toBeNull();
   });
 });

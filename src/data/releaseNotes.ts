@@ -38,6 +38,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-wellness-douleur-7-jours",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Wellness : la douleur jour par jour sur 7 jours",
+    summary:
+      "Dans Retours › Wellness › Détails, une nouvelle section montre la douleur notée chaque matin sur les 7 derniers jours : pratique pour suivre un athlète blessé ou malade.",
+    sections: [
+      {
+        title: "Ce que vous voyez",
+        points: [
+          "Une case par jour avec la note de douleur sur 10 et la zone la plus forte (survolez la case pour voir toutes les zones).",
+          "La case prend la couleur du feu : vert sous 4, orange à 4 et plus, rouge si la douleur était déjà à 4 et plus la veille.",
+          "« — » quand l'athlète n'a pas rempli son wellness, et un repère « Malade » les jours où il s'est déclaré malade.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-archiver-seances-programme",
     date: "2026-11-29",
     kind: "feature",

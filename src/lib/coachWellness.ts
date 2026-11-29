@@ -6,7 +6,9 @@
  */
 import { addDays, type IsoDay } from "@shared/domain/dates";
 import { WELLNESS_ITEMS, wellnessScore, type WellnessHistory, type WellnessItem } from "@shared/domain/wellness";
+import { LIGHT_PARAMS } from "@shared/domain/wellnessLight";
 import { bodyZoneLabel } from "./bodyZones";
+import { painList } from "./painZones";
 
 export type GridItem = WellnessItem | "envie";
 export const GRID_ITEMS: readonly GridItem[] = [...WELLNESS_ITEMS, "envie"];
@@ -161,4 +163,37 @@ export function domsByWorkout(h: WellnessHistory, today: IsoDay, n = 28): DomsBy
     map.set(name, cur);
   }
   return [...map.values()].sort((a, b) => b.dates[b.dates.length - 1].localeCompare(a.dates[a.dates.length - 1]));
+}
+
+export interface PainDay {
+  day: IsoDay;
+  /** Note du matin 0-10 (zone la plus forte), null si pas de saisie ou pas répondu. */
+  pain: number | null;
+  /** Zones douloureuses notées, la plus forte d'abord. */
+  zones: Array<{ label: string; level: number }>;
+  sick: boolean | null;
+  /**
+   * Couleur du jour, même règle que le feu : vert sous `painMin`, orange à
+   * `painMin` ou plus, rouge si la veille était déjà à `painMin` ou plus.
+   */
+  light: "green" | "orange" | "red" | null;
+}
+
+/** Douleur du matin jour par jour sur `n` jours (le plus ancien d'abord). */
+export function painByDay(h: WellnessHistory, today: IsoDay, n = 7): PainDay[] {
+  const min = LIGHT_PARAMS.painMin;
+  const high = (d: IsoDay) => {
+    const p = h[d]?.pain;
+    return p != null && p >= min;
+  };
+  return window(today, n).map((day) => {
+    const e = h[day];
+    const pain = e?.pain ?? null;
+    const zones = painList(e?.painLevels)
+      .filter((z) => z.level != null && z.level > 0)
+      .map((z) => ({ label: z.label, level: z.level as number }))
+      .sort((a, b) => b.level - a.level);
+    const light = pain == null ? null : pain < min ? "green" : high(addDays(day, -1)) ? "red" : "orange";
+    return { day, pain, zones, sick: e?.sick ?? null, light };
+  });
 }
