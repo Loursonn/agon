@@ -281,7 +281,8 @@ function plannedZone(s: PlanStepForLoad, ctx: PlanContext): 1 | 2 | 3 {
   return 2;
 }
 
-function targetZone(t: PlanStepForLoad["target"], ctx: PlanContext): 1 | 2 | 3 | null {
+/** Zone YOXX (1-3) d'une cible d'intensité, `null` si elle n'en donne pas. */
+export function targetZone(t: PlanStepForLoad["target"], ctx: PlanContext): 1 | 2 | 3 | null {
   if (!t) return null;
   const mid = (a: unknown, b: unknown) => {
     const x = Number(a), y = Number(b);
@@ -318,7 +319,7 @@ function zoneOfSpeed(kmh: number | null, ctx: PlanContext): 1 | 2 | 3 | null {
 }
 
 /** Vitesse visée (km/h) d'une cible d'allure, `null` si inconnue. */
-function targetSpeedKmh(t: NonNullable<PlanStepForLoad["target"]>, ctx: PlanContext): number | null {
+export function targetSpeedKmh(t: NonNullable<PlanStepForLoad["target"]>, ctx: PlanContext): number | null {
   if (t.kind === "pace") {
     const a = Number(t.min_s_per_unit), b = Number(t.max_s_per_unit);
     const sPerKm = Number.isFinite(a) && Number.isFinite(b) ? (a + b) / 2 : Number.isFinite(a) ? a : NaN;
@@ -333,14 +334,19 @@ function targetSpeedKmh(t: NonNullable<PlanStepForLoad["target"]>, ctx: PlanCont
   return null;
 }
 
+/** Vitesse type d'une zone YOXX (km/h) : Z1 = 90 % de S1, Z2 = S1, Z3 = VC. `null` sans VC. */
+export function zoneSpeedKmh(zone: 1 | 2 | 3, ctx: Pick<PlanContext, "s1Kmh" | "csKmh">): number | null {
+  if (zone === 1) return ctx.s1Kmh !== null ? ctx.s1Kmh * 0.9 : null;
+  return zone === 2 ? ctx.s1Kmh : ctx.csKmh;
+}
+
 /** Durée (s) d'une étape : temps ; distance à la vitesse visée (ou celle de sa zone) ; station sans durée : 60 s. */
 function stepSeconds(s: PlanStepForLoad, zone: 1 | 2 | 3, ctx: PlanContext): number | null {
   const d = s.duration;
   const v = finite(d?.value ?? null);
   if (d?.kind === "time" && v !== null && v > 0) return v;
   if (d?.kind === "distance" && v !== null && v > 0) {
-    const kmh = (s.target ? targetSpeedKmh(s.target, ctx) : null)
-      ?? (zone === 1 ? (ctx.s1Kmh !== null ? ctx.s1Kmh * 0.9 : null) : zone === 2 ? ctx.s1Kmh : ctx.csKmh);
+    const kmh = (s.target ? targetSpeedKmh(s.target, ctx) : null) ?? zoneSpeedKmh(zone, ctx);
     return kmh && kmh > 0 ? (v / 1000 / kmh) * 3600 : null;
   }
   if (s.type === "exercise") return DEFAULT_STATION_S;

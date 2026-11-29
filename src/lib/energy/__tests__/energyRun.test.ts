@@ -51,8 +51,16 @@ describe("cible principale", () => {
   const w = (target: EnergyTarget) => iv("x", "work", { kind: "time", value: 60 }, target);
   it("% VMA → allure quand la VMA est connue, sinon le pourcentage", () => {
     const t = w({ kind: "pace_test_pct", test_metric: "VMA", min: 95, max: 95 });
-    expect(mainTarget(t, VMA)).toEqual({ value: "3:42", unit: "/km", secondary: "95 % VMA" });
+    expect(mainTarget(t, VMA)).toEqual({ value: "3:42", unit: "/km", secondary: "≈ allure VO2max · 95 % VMA" });
     expect(mainTarget(t, null)).toEqual({ value: "95", unit: " % VMA", secondary: null });
+  });
+  it("allure : repère de l'allure nommée de l'athlète", () => {
+    const t = w({ kind: "pace", min_s_per_unit: 240, max_s_per_unit: 240, unit: "min_per_km" });
+    // 15 km/h : SV2 quand la VC vaut 15 km/h.
+    expect(mainTarget(t, { VMA: 17, VC: 15 })?.secondary).toBe("≈ allure SV2 · 88 % VMA");
+    // Allure fixée par le coach : elle seule nomme 15 km/h.
+    expect(mainTarget(t, { "Allure tempo": 15 })?.secondary).toBe("≈ allure tempo");
+    expect(mainTarget(t, {})?.secondary).toBeNull();
   });
   it("allure en fourchette, la plus rapide d'abord", () => {
     expect(mainTarget(w({ kind: "pace", min_s_per_unit: 255, max_s_per_unit: 265, unit: "min_per_km" }))?.value).toBe("4:15–4:25");
@@ -90,7 +98,7 @@ describe("lecture", () => {
     expect(b.map((x) => x.title)).toEqual(["1 · Échauffement", "2 · Effort", "3 · Retour au calme"]);
     expect(b[0].phrase).toBe("15 min footing");
     expect(b[1].phrase).toBe("2 × (5 × 400 m, récup 1 min 30 s trot), 3 min de trot entre les séries");
-    expect(b[1].target).toEqual({ value: "3:42", unit: "/km", secondary: "95 % VMA" });
+    expect(b[1].target).toEqual({ value: "3:42", unit: "/km", secondary: "≈ allure VO2max · 95 % VMA" });
     expect(b[1].tints).toEqual([{ kind: "zone", zone: 5 }, { kind: "recup" }]);
   });
   it("départ fixe dans la phrase", () => {

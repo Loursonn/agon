@@ -9,6 +9,8 @@
  * Breakpoints : marges et tuiles se resserrent sous `md` / `sm`, colonnes à partir de `lg`.
  */
 import { useMemo, type ReactNode } from "react";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useNavigate } from "react-router-dom";
 import { format, parseISO, formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -137,13 +139,6 @@ const Chevron = () => <ChevronRight size={16} strokeWidth={1.5} className="flex-
 
 // ── Séance du jour ────────────────────────────────────────────────────────────
 
-const STATUS_PILL: Record<SessionStatus, { label: string; color: string | null }> = {
-  planned:     { label: "Planifié", color: null },
-  in_progress: { label: "En cours", color: C.b },
-  completed:   { label: "Terminé",  color: C.g },
-  missed:      { label: "Manqué",   color: C.rouge },
-  skipped:     { label: "Sauté",    color: C.o },
-};
 
 function rpeColor(rpe: number) {
   return rpe >= 8 ? C.rouge : rpe >= 7 ? C.o : rpe >= 5 ? C.ac : C.g;
@@ -294,7 +289,7 @@ export default function CoachHomePage() {
                             <span key={s.id} className="flex h-6 min-w-0 items-center gap-2 whitespace-nowrap">
                               <SessionBox status={s.status} />
                               <span className="overflow-hidden text-ellipsis text-[13.5px] font-medium">{s.sessionName ?? "Séance"}</span>
-                              <Pill color={STATUS_PILL[s.status].color}>{STATUS_PILL[s.status].label}</Pill>
+                              <SessionStatusBadge status={sessionDisplayStatus({ status: s.status })} size="sm" />
                               {s.rpeScore != null && <Pill color={rpeColor(s.rpeScore)}>RPE {s.rpeScore}</Pill>}
                             </span>
                           ))}

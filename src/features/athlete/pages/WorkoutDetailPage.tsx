@@ -44,7 +44,12 @@ import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useExerciseVideos } from "@/features/shared/hooks/useExerciseVideos";
 import { resolveExerciseVideo } from "@shared/domain/youtube";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { WorkoutBlocsPreview } from "@/features/athlete/components/workout-detail/WorkoutBlocsPreview";
+import { WorkoutReviewView } from "@/features/athlete/components/workout-detail/WorkoutReviewView";
+import { WorkoutMoreMenu } from "@/features/athlete/components/workout-detail/WorkoutMoreMenu";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
+import { isWorkoutStarted, type WorkoutStartState } from "@/lib/workoutStart";
 import { usePRLogs, usePRsByRef, useRecordLinks } from "@/features/shared/hooks/usePRLogs";
 import { MuscuShareSheet } from "@/features/athlete/components/workout-detail/MuscuShareSheet";
 import { ShareIconButton } from "@/features/shared/components/share/SessionShareSheet";
@@ -63,6 +68,21 @@ export default function WorkoutDetailPage() {
 
   const workout = useWorkoutSession(id);
   const { save: saveWorkoutSets, flushNow: flushWorkoutSets, discardPending } = useSaveWorkoutSets(id, athleteId);
+  const location = useLocation();
+
+  // ── Consulter / faire / relire ───────────────────────────────────────────
+  // Une séance non démarrée s'ouvre en aperçu (même par lien direct) : le
+  // chrono et la saisie n'arrivent qu'après « Démarrer la séance ».
+  const [startedLocal, setStarted] = useState(() => {
+    let activeId: string | null = null;
+    try { activeId = (JSON.parse(localStorage.getItem("activeWorkoutSession") ?? "null") as { id?: string } | null)?.id ?? null; } catch { /* ignore */ }
+    return isWorkoutStarted({
+      id,
+      startNow: !!(location.state as WorkoutStartState | null)?.startNow,
+      finishRequested: searchParams.get("finish") === "1",
+      activeId,
+    });
+  });
 
   // ── State ────────────────────────────────────────────────────────────────
   const [sets, setSets] = useState<AllSets>({});
@@ -278,6 +298,9 @@ export default function WorkoutDetailPage() {
     });
   }, [setsInit, prevSets]);
 
+  // Séance déjà en cours côté serveur ou séries déjà saisies : démarrée.
+  const started = startedLocal || isWorkoutStarted({ id, status: workout.status, sets });
+
   // ── Ouverture directe du dialogue de fin (?finish=1) ─────────────────────
   // Utilisé par le bandeau "séance non terminée" : l'athlète arrive
   // directement sur la clôture, sans avoir à retrouver le bouton.
@@ -292,10 +315,10 @@ export default function WorkoutDetailPage() {
 
   // ── Session timer ────────────────────────────────────────────────────────
   useEffect(() => {
-    if (workout.status === "completed") return;
+    if (workout.status === "completed" || !started) return;
     elapsedRef.current = setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => clearInterval(elapsedRef.current);
-  }, [workout.status]);
+  }, [workout.status, started]);
 
   // ── Persist active session to localStorage (timer + "revenir" button) ──
   useEffect(() => {
@@ -304,6 +327,7 @@ export default function WorkoutDetailPage() {
       localStorage.removeItem("activeWorkoutSession");
       return;
     }
+    if (!started) return;
     const stored = localStorage.getItem("activeWorkoutSession");
     let startedAt = Date.now();
     if (stored) {
@@ -317,7 +341,7 @@ export default function WorkoutDetailPage() {
       name: workout.sessionName,
       startedAt,
     }));
-  }, [id, workout.isLoading, workout.status, workout.sessionName]);
+  }, [id, workout.isLoading, workout.status, workout.sessionName, started]);
 
   // ── Flush save on unmount + visibility change ──────────────────────────
   const setsRef = useRef(sets);
@@ -358,7 +382,7 @@ export default function WorkoutDetailPage() {
   useEffect(() => { lastActivityRef.current = Date.now(); setShowInactiveReminder(false); }, [sets]);
 
   useEffect(() => {
-    if (workout.status === "completed") return;
+    if (workout.status === "completed" || !started) return;
     const CHECK_INTERVAL = 30_000; // check every 30s
     const INACTIVE_THRESHOLD = 10 * 60 * 1000; // 10 min
     const interval = setInterval(() => {
@@ -367,7 +391,7 @@ export default function WorkoutDetailPage() {
       }
     }, CHECK_INTERVAL);
     return () => clearInterval(interval);
-  }, [workout.status]);
+  }, [workout.status, started]);
 
   // ── Rest timer helpers ───────────────────────────────────────────────────
   const stopRest = useCallback(() => {
@@ -703,6 +727,7 @@ export default function WorkoutDetailPage() {
     },
     onSuccess: () => {
       void invalidateWorkouts(qc, { athleteId, logId: id });
+      setStarted(true);
       toast.success("Séance réouverte");
     },
     // La réouverture ne passe pas par la file hors ligne (elle annule une
@@ -810,7 +835,7 @@ export default function WorkoutDetailPage() {
   }, [sets, blocs]);
 
   const isCompleted = workout.status === "completed";
-  const canEdit = !isCompleted && !!id;
+  const canEdit = !isCompleted && !!id && started;
 
   // ── Annuler une séance lancée par erreur ─────────────────────────────────
   // La saisie en attente est oubliée AVANT l'appel (sinon l'envoi différé la
@@ -993,7 +1018,6 @@ export default function WorkoutDetailPage() {
           </button>
 
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 10, color: C.tx3 }}>{workout.sessionShort}</div>
             <div style={{ fontSize: 16, fontWeight: 800, color: C.tx }}>
               {workout.sessionName}
             </div>
@@ -1038,8 +1062,13 @@ export default function WorkoutDetailPage() {
             <ShareIconButton onClick={() => setShare("plain")} size={32} />
           )}
 
-          {/* Timer or "completed" badge */}
-          {!isCompleted ? (
+          {/* Chrono (séance en cours) ou statut + menu ⋯ (séance faite) */}
+          {isCompleted ? (
+            <>
+              <SessionStatusBadge status="done" />
+              <WorkoutMoreMenu pending={reopening} onReopen={() => reopenWorkout()} />
+            </>
+          ) : started ? (
             <div
               style={{
                 fontSize: 12,
@@ -1054,25 +1083,11 @@ export default function WorkoutDetailPage() {
             >
               {formatElapsed(elapsed)}
             </div>
-          ) : (
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                padding: "3px 10px",
-                borderRadius: 6,
-                background: C.gS,
-                color: C.g,
-                flexShrink: 0,
-              }}
-            >
-              ✓ Complétée
-            </span>
-          )}
+          ) : null}
         </div>
 
         {/* Progress bar */}
-        {!isCompleted && progTotal > 0 && (
+        {started && !isCompleted && progTotal > 0 && (
           <div
             style={{
               height: 3,
@@ -1135,6 +1150,16 @@ export default function WorkoutDetailPage() {
           >
             Aucun exercice dans cette séance
           </div>
+        ) : isCompleted ? (
+          <WorkoutReviewView
+            blocs={blocs}
+            sets={sets}
+            rpe={workout.rpeScore}
+            durationSec={workout.durationSec}
+            comment={localMods.sessionComment}
+          />
+        ) : !started ? (
+          <div data-testid="workout-preview"><WorkoutBlocsPreview blocs={blocs} /></div>
         ) : (
           blocs.map((bloc, blocIdx) => {
             if (focusOn && blocIdx !== activeBloc) return null;
@@ -1527,37 +1552,10 @@ export default function WorkoutDetailPage() {
           </button>
         )}
 
-        {/* Completed session comment */}
-        {isCompleted && localMods.sessionComment && (
-          <div
-            style={{
-              background: C.s1,
-              borderRadius: 6,
-              border: `1px solid ${C.brd}`,
-              padding: "12px 16px",
-            }}
-          >
-            <div
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                color: C.tx3,
-                textTransform: "uppercase",
-                letterSpacing: "0.5px",
-                marginBottom: 6,
-              }}
-            >
-              Commentaire
-            </div>
-            <div style={{ fontSize: 13, color: C.tx2 }}>
-              {localMods.sessionComment}
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* ── Sticky "Rouvrir" button (completed) ── */}
-      {isCompleted && (
+      {/* ── Aperçu : « Démarrer la séance » ── */}
+      {!isCompleted && !started && blocs.length > 0 && (
         <div
           style={{
             position: "fixed",
@@ -1572,24 +1570,11 @@ export default function WorkoutDetailPage() {
           }}
         >
           <button
-            onClick={() => reopenWorkout()}
-            disabled={reopening}
-            style={{
-              width: "100%",
-              maxWidth: 480,
-              padding: "14px 0",
-              borderRadius: 6,
-              border: `1px solid ${hexToRgba(ACCENT_ALT, 0.4)}`,
-              background: hexToRgba(ACCENT_ALT, 0.08),
-              color: ACCENT_ALT,
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: reopening ? "default" : "pointer",
-              fontFamily: "inherit",
-              opacity: reopening ? 0.6 : 1,
-            }}
+            type="button"
+            onClick={() => { haptic(); setStarted(true); window.scrollTo(0, 0); }}
+            style={{ width: "100%", maxWidth: 480, height: 52, borderRadius: 12, border: "none", background: ACCENT, color: C.ink, fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
           >
-            {reopening ? "Annulation…" : "↩ Annuler la complétion"}
+            Démarrer la séance ▶
           </button>
         </div>
       )}
@@ -1736,7 +1721,7 @@ export default function WorkoutDetailPage() {
       )}
 
       {/* ── Inactivity reminder ── */}
-      {showInactiveReminder && !isCompleted && (
+      {showInactiveReminder && started && !isCompleted && (
         <div style={{ position: "fixed", inset: 0, zIndex: 300, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
           <div style={{ background: C.s1, borderRadius: 6, padding: "28px 24px", maxWidth: 320, width: "100%", textAlign: "center", border: "1px solid " + C.brd }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>⏸</div>

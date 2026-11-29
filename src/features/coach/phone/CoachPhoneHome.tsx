@@ -1,9 +1,10 @@
 import { useMemo, type ReactNode } from "react";
+import { SESSION_STATUS_LABEL, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { useNavigate } from "react-router-dom";
 import { C, alpha } from "@/lib/theme";
 import { TYPE_COLOR, ROUGE } from "@/lib/peps";
 import { useAuth } from "@/hooks/useAuth";
-import { useCoachDashboard, type SessionStatus } from "@/features/shared/hooks/useCoachDashboard";
+import { useCoachDashboard } from "@/features/shared/hooks/useCoachDashboard";
 import { useWellnessAlerts } from "@/features/shared/hooks/useWellnessAlerts";
 import { useUnfinishedWorkouts } from "@/features/shared/hooks/useUnfinishedWorkouts";
 import { useUpcomingCompetitions } from "@/features/shared/hooks/useUpcomingCompetitions";
@@ -11,10 +12,6 @@ import { LIGHT_LABEL } from "@/features/shared/components/WellnessLightBadge";
 import { localIsoDay, addDays } from "@shared/domain/dates";
 import { Avatar, CARD, DISPLAY, KICKER, MONO, PhonePage, Section, Tag, dash, rowLine, shortDate } from "./phoneUi";
 import { useCoachDayWorkouts, yesterdayIso } from "./useCoachPhoneDay";
-
-const STATUS_LABEL: Record<SessionStatus, string> = {
-  planned: "Planifié", in_progress: "En cours", completed: "Terminé", missed: "Manqué", skipped: "Sauté",
-};
 
 const ICON_BTN = { background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex" } as const;
 
@@ -223,7 +220,7 @@ export default function CoachPhoneHome() {
                       {s ? s.sessionName ?? "Séance" : "Repos"}
                     </div>
                   </div>
-                  <span style={{ fontSize: 11, color: C.tx3, whiteSpace: "nowrap" }}>{s ? STATUS_LABEL[s.status] : isLoadingToday ? "" : "Repos"}</span>
+                  <span style={{ fontSize: 11, color: C.tx3, whiteSpace: "nowrap" }}>{s ? SESSION_STATUS_LABEL[sessionDisplayStatus({ status: s.status })] : isLoadingToday ? "" : "Repos"}</span>
                   <span style={{ ...MONO, fontSize: 14, minWidth: 26, textAlign: "right", color: t?.wellnessScore != null ? t.wellnessColor : C.tx3 }}>
                     {dash(t?.wellnessScore)}
                   </span>

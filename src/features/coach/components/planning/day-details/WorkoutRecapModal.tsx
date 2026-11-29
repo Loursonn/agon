@@ -9,7 +9,8 @@ import { useProgrammation } from "@/features/coach/components/programmation/hook
 import type { ProgSession, Bloc } from "@/features/coach/components/programmation/types";
 import { useSessionOccurrence } from "@/features/shared/hooks/useSessionOccurrence";
 import { AthleteChoicesPanel, AthleteMoveBadge } from "../AthleteChoicesPanel";
-import { STATUS_LABEL } from "./dayDetailsConstants";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
+import { eventDisplayStatus } from "./dayDetailsConstants";
 import { rpeColor, rpeBg, buildExoRows } from "./dayDetailsUtils";
 import { ExoAccordionRow } from "./ExoAccordionRow";
 
@@ -56,16 +57,7 @@ export function WorkoutRecapModal({ event, athleteId, onClose }: { event: CalEve
             <div style={{ fontSize: 16, fontWeight: 800, color: C.tx }}>{event.title}</div>
             <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4, flexWrap: "wrap" }}>
               <span style={{ fontSize: 11, color: C.tx3 }}>{format(new Date(event.date), "d MMMM yyyy", { locale: fr })}</span>
-              {event.status && STATUS_LABEL[event.status] && (
-                <span style={{
-                  fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: 6,
-                  background: STATUS_LABEL[event.status].color + "20",
-                  color: STATUS_LABEL[event.status].color,
-                  textTransform: "uppercase",
-                }}>
-                  {STATUS_LABEL[event.status].label}
-                </span>
-              )}
+              {eventDisplayStatus(event) && <SessionStatusBadge status={eventDisplayStatus(event)!} size="sm" />}
               {event.rpe != null && (
                 <span style={{
                   fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: 6,

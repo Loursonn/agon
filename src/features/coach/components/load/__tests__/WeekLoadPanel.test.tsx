@@ -22,6 +22,11 @@ vi.mock("@/features/shared/hooks/useLoadWeeks", () => ({
   useLoadWeeks: () => ({ data: { weeks, missingRirSessions: 1 }, isLoading: false, isError: false }),
 }));
 
+const planned = vi.hoisted(() => ({ summary: { km: null as number | null, sessions: 0, missing: 0 } }));
+vi.mock("@/features/shared/hooks/usePlannedRunKm", () => ({
+  usePlannedRunKm: () => ({ runs: [], between: () => planned.summary, isLoading: false }),
+}));
+
 import { WeekLoadPanel } from "../WeekLoadPanel";
 
 describe("WeekLoadPanel", () => {
@@ -36,5 +41,13 @@ describe("WeekLoadPanel", () => {
     expect(screen.getByText("0,45")).toBeTruthy();
     expect(screen.getByText(/1 séance de muscu sans RIR/)).toBeTruthy();
     expect(screen.getByText(/Simulation HYROX \(125 pts, 60 %\)/)).toBeTruthy();
+  });
+
+  it("affiche les km prévus à côté du volume réalisé", () => {
+    planned.summary = { km: 32, sessions: 4, missing: 1 };
+    render(<WeekLoadPanel athleteId="ath" weekStart="2026-11-09" />);
+    expect(screen.getByText("/ 32 km prévus")).toBeTruthy();
+    expect(screen.getByText("dont 1 séance sans allure")).toBeTruthy();
+    planned.summary = { km: null, sessions: 0, missing: 0 };
   });
 });

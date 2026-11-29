@@ -10,7 +10,7 @@ import {
   type LapDraft,
 } from "@/api/activityDetail";
 import { invalidatePlanLinks } from "@/api/plannedVsDone";
-import { invalidateEnergy, setEnergyRpe, updateEnergyAssignment } from "@/api/energy";
+import { invalidateEnergy, setEnergyComment, setEnergyRpe } from "@/api/energy";
 import { invalidateWorkouts, setWorkoutNote, setWorkoutRpe } from "@/api/workouts";
 import { invalidateZoneModels } from "@/api/zoneModels";
 import { toast } from "sonner";
@@ -61,7 +61,7 @@ export function useSaveSeanceFeedback(athleteId: string) {
       const note = p.comment?.trim() ? p.comment.trim() : null;
       if (p.kind === "energy") {
         await setEnergyRpe(p.plannedId, p.rpe);
-        await updateEnergyAssignment(p.plannedId, { notes: note });
+        await setEnergyComment(p.plannedId, note);
       } else {
         await setWorkoutRpe(p.plannedId, p.rpe);
         await setWorkoutNote(p.plannedId, note);

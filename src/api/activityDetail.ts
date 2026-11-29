@@ -12,6 +12,7 @@ import {
   type PlanLinkInfo,
 } from "@/lib/activityDetail";
 import { cleanOverrides, isLapPhase, type LapOverrides, type LapPhase } from "@/lib/lapEdits";
+import { energyComment } from "@/lib/energy/energyComment";
 import { ApiError, db, unwrap, unwrapRows } from "./client";
 import { getBoundsAt } from "./zoneModels";
 
@@ -190,7 +191,7 @@ async function plannedOf(kind: PlanLinkInfo["plannedKind"], id: string): Promise
       "séance prévue",
     );
     if (!a?.energy_session_id) return none;
-    const feedback = { rpe: num(a.rpe_score), comment: a.notes?.trim() || null };
+    const feedback = { rpe: num(a.rpe_score), comment: energyComment(a.notes) };
     const s = unwrap(
       await db().from("energy_sessions").select("name, format, intervals, classique_structure")
         .eq("id", a.energy_session_id).maybeSingle(),

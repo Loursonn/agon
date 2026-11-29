@@ -38,6 +38,118 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-sept-allures",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Les 7 allures de course de chaque athlète",
+    summary: "Le profil sportif donne les 7 allures de l'athlète, de l'endurance fondamentale au sprint, et l'athlète voit en séance à quelle allure correspond sa cible.",
+    sections: [
+      {
+        title: "Profil sportif › Références",
+        points: [
+          "Endurance fondamentale, zone 2, SV1, tempo, SV2, VO2max et VMA / sprint, en min/km et en km/h.",
+          "Calculées depuis le seuil 1 et la vitesse critique (EF 80–90 % du seuil 1, zone 2 90–100 %, SV1 autour du seuil 1, tempo entre seuil 1 et VC, SV2 autour de la VC) et depuis la VMA (VO2max 95–100 %, sprint 100–110 %).",
+          "Sans vitesse critique, elles se calculent en % de VMA.",
+          "Le crayon fixe une allure à la main pour cet athlète (par exemple SV1 à 4:45/km) ; la croix la rend au calcul.",
+        ],
+      },
+      {
+        title: "Côté athlète",
+        points: [
+          "Sur un bloc avec une allure ou un % de VMA, l'athlète lit « ≈ allure SV1 » (ou EF, tempo…) sous la cible, avec ses propres valeurs.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-commentaire-seance-montre",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Séance faite avec la montre : le commentaire de l'athlète",
+    summary:
+      "Quand une séance d'énergie est faite avec une montre Garmin ou COROS, votre athlète peut la commenter et modifier son commentaire, et vous le lisez sans chercher.",
+    sections: [
+      {
+        title: "Pour vos athlètes",
+        points: [
+          "Sur la séance reçue de la montre, « Noter ma séance » enregistre la difficulté ressentie et un commentaire.",
+          "Une fois la séance notée, son retour reste affiché sur le même écran, avec « Modifier mon retour ».",
+        ],
+      },
+      {
+        title: "Pour vous",
+        points: [
+          "L'écran de l'activité réalisée affiche « Retour de [prénom] » (difficulté et commentaire), y compris quand vous l'ouvrez depuis les Retours.",
+          "Dans les Retours, le commentaire s'affiche directement sur la carte de la séance faite avec la montre, sans clic.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-km-course-previsionnel",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Course : les km prévus de la semaine à côté des km réalisés",
+    summary:
+      "Quand vous programmez des séances de course, l'app calcule les km prévus de la semaine et les affiche à côté du volume réalisé : « 18,4 / 32 km prévus ».",
+    sections: [
+      {
+        title: "Le calcul",
+        points: [
+          "Un bloc en distance compte sa distance ; un bloc en durée compte durée × allure (allure cible, % VMA ou VC de l'athlète).",
+          "Un bloc en zone de fréquence cardiaque prend la vitesse de sa zone, calculée sur la vitesse critique de l'athlète.",
+          "Quand l'allure est introuvable (effort sans cible, % VMA sans VMA…), aucun km n'est inventé : la séance est signalée « dont 1 séance sans allure ».",
+        ],
+      },
+      {
+        title: "Où le voir",
+        points: [
+          "Sous la semaine du planning, carte « Volume course ».",
+          "Dans le volume de course à pied de la fiche athlète, et sur le profil de l'athlète.",
+          "Dans la tuile « Course à pied » des Retours, sur ordinateur et sur téléphone.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-statuts-seance-restes",
+    date: "2026-11-29",
+    kind: "fix",
+    title: "Statut des séances : les derniers écrans alignés",
+    summary:
+      "Le planning sur ordinateur, les accueils, l'historique et le détail d'une journée affichent maintenant le même statut que Retours et le téléphone.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Planning sur ordinateur : une séance rapprochée d'une activité de la montre (même à confirmer) s'affiche « Faite », et non plus « Manquée ».",
+          "Détail d'une journée, récapitulatif de séance, accueil, historique des séances et microcycles : partout « À faire », « Faite », « Manquée » ou « Annulée ».",
+          "Kiné, nutri ou coach adjoint sans accès au programme : une séance passée non validée s'affiche « Passée », sans dire si elle a été faite à la montre.",
+          "La note de forme sur 100 ne prend plus de couleur ; seul le feu du matin en porte une.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-seance-apercu-relecture",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Séance athlète : consulter, faire, relire",
+    summary:
+      "Sur le téléphone de vos athlètes, l'écran de séance distingue maintenant la séance qu'on regarde, celle qu'on fait et celle qu'on relit.",
+    sections: [
+      {
+        title: "Ce qui change pour vos athlètes",
+        points: [
+          "Ouvrir une séance à faire, même depuis un lien partagé, montre l'aperçu : le chrono et la saisie démarrent seulement avec « Démarrer la séance ».",
+          "Une séance faite se relit d'un coup d'œil : bilan en tête (durée si connue, RPE, tonnage, séries), puis charges × répétitions de chaque exercice.",
+          "« Annuler la complétion » passe dans le menu ⋯ en haut de l'écran, avec une confirmation : fini le gros bandeau en bas.",
+          "La saisie pendant la séance ne change pas, hors ligne compris.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-wellness-frise-periode",
     date: "2026-11-29",
     kind: "feature",
@@ -50,7 +162,9 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         points: [
           "Une ligne par donnée, alignée jour par jour : on voit d'un coup d'œil si la douleur monte quand le ressenti baisse.",
           "Sur 3 mois, une colonne par semaine (douleur la plus forte, nombre de jours de courbatures) pour rester lisible.",
-          "Cliquez sur « Ressenti » pour déplier les 6 questions ; survolez une case pour le détail (zones, notes, alerte).",
+          "La note de douleur est écrite au-dessus de chaque point, aussi sur 28 jours.",
+          "Cliquez sur un jour pour voir sous la frise tout ce qu'il s'est passé : ressenti et ses 6 notes, douleur et zones, courbatures, zones et séance de la veille, malade, alertes.",
+          "Cliquez sur « Ressenti » pour déplier les 6 questions.",
           "Les courbatures par zone et après les séances suivent aussi la période choisie.",
         ],
       },

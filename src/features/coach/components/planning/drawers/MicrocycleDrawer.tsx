@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { format, parseISO, eachDayOfInterval } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Check, Minus, Edit3 } from "lucide-react";
@@ -19,9 +21,11 @@ function DayCard({
   workouts: Array<{ id: string; session_name: string; status: string; rpe: number | null }>;
 }) {
   const today   = format(new Date(), "yyyy-MM-dd") === format(day, "yyyy-MM-dd");
-  const done    = workouts.filter((w) => w.status === "completed");
-  const missed  = workouts.filter((w) => w.status === "missed");
-  const planned = workouts.filter((w) => w.status === "planned");
+  const iso     = format(day, "yyyy-MM-dd");
+  const st      = (w: { status: string }) => sessionDisplayStatus({ status: w.status, date: iso });
+  const done    = workouts.filter((w) => st(w) === "done");
+  const missed  = workouts.filter((w) => st(w) === "missed");
+  const planned = workouts.filter((w) => st(w) === "todo");
   const avgRpe  = done.filter((w) => w.rpe != null).reduce((s, w, _, a) => s + w.rpe! / a.length, 0) || null;
 
   return (
@@ -46,8 +50,8 @@ function DayCard({
           </div>
         </div>
         {workouts.length > 0 && (
-          <div style={{ fontSize: 8, color: done.length > 0 ? C.g : missed.length > 0 ? C.r : C.tx3, fontWeight: 700 }}>
-            {done.length > 0 ? "✓" : missed.length > 0 ? "✕" : "—"}
+          <div style={{ fontSize: 8, color: done.length > 0 ? C.g : missed.length > 0 ? C.o : C.tx3, fontWeight: 700 }}>
+            {done.length > 0 ? "✓" : missed.length > 0 ? "!" : "—"}
           </div>
         )}
       </div>
@@ -66,11 +70,11 @@ function DayCard({
         )}
         {planned.length > 0 && done.length === 0 && (
           <div style={{ fontSize: 8, color: C.tx3 }}>
-            {planned.length} planif.
+            {planned.length} à faire
           </div>
         )}
         {missed.length > 0 && (
-          <div style={{ fontSize: 8, color: C.r }}>✕ manquée</div>
+          <SessionStatusBadge status="missed" size="sm" style={{ fontSize: 8, padding: "0 5px" }} />
         )}
         {workouts.length === 0 && (
           <Minus size={9} color={C.tx3} style={{ opacity: 0.4 }} />
@@ -99,8 +103,10 @@ function WeekGrid({
   const days = eachDayOfInterval({ start: parseISO(startDate), end: parseISO(endDate) });
 
   const allWorkouts = Object.values(byDate).flat();
-  const completed   = allWorkouts.filter((w) => w.status === "completed").length;
-  const missed      = allWorkouts.filter((w) => w.status === "missed").length;
+  const statusOf    = (w: { status: string; date?: string | null }, d: string) => sessionDisplayStatus({ status: w.status, date: d });
+  const byDay       = Object.entries(byDate).flatMap(([d, ws]) => ws.map((w) => statusOf(w, d)));
+  const completed   = byDay.filter((x) => x === "done").length;
+  const missed      = byDay.filter((x) => x === "missed").length;
   const total       = allWorkouts.length;
   const rpes        = allWorkouts.filter((w) => w.rpe != null).map((w) => w.rpe!);
   const avgRpe      = rpes.length > 0 ? rpes.reduce((s, v) => s + v, 0) / rpes.length : null;
@@ -114,7 +120,7 @@ function WeekGrid({
         {total > 0 && (
           <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
             <span style={{ fontSize: 9, color: C.g, fontWeight: 600 }}>{completed}/{total} ✓</span>
-            {missed > 0 && <span style={{ fontSize: 9, color: C.r, fontWeight: 600 }}>{missed} ✕</span>}
+            {missed > 0 && <span style={{ fontSize: 9, color: C.o, fontWeight: 600 }}>{missed} manquée{missed > 1 ? "s" : ""}</span>}
             {avgRpe != null && (
               <span style={{ fontSize: 9, background: C.acS, color: C.ac, borderRadius: 4, padding: "0 5px", fontWeight: 700 }}>
                 RPE ~{avgRpe.toFixed(1)}

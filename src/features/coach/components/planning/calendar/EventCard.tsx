@@ -1,5 +1,5 @@
 import { Watch } from "lucide-react";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { isWatchLinkedState, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { cn } from "@/lib/utils";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
@@ -27,7 +27,7 @@ export function EventCard({ event, watch }: { event: CalEvent; watch?: PlanningC
   const status = bl.length && st !== "completed" ? { t: `${bl.filter((b) => b.done).length}/${bl.length} blocs`, c: "text-agon-info" } : null;
   // Statut commun (src/lib/sessionStatus.ts) ; une séance rattachée à la montre est faite.
   const shown = event.type === "workout" || event.type === "energy"
-    ? sessionDisplayStatus({ status: st, date: event.date, partial: !!event.partial, watch_run: watch === "done" ? true : null })
+    ? sessionDisplayStatus({ status: st, date: event.date, partial: !!event.partial, watch_run: isWatchLinkedState(watch) ? true : null })
     : null;
   const dashed = isProjected && st !== "completed";
   return (

@@ -130,3 +130,9 @@ export function weekDetail(
     deltaPct: prevKm > 0 ? Math.round(((km - prevKm) / prevKm) * 100) : null,
   };
 }
+
+/** Plage du graphique (lundi de la plus ancienne semaine → dimanche de la semaine en cours). */
+export function runningWeeksRange(now = new Date()): { from: string; to: string } {
+  const thisMonday = mondayOf(now);
+  return { from: iso(addDays(thisMonday, -7 * (RUNNING_WEEKS - 1))), to: iso(addDays(thisMonday, 6)) };
+}

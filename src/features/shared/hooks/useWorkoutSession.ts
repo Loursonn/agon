@@ -6,6 +6,7 @@
  *   NEW: ProgSession UUID — blocs/exercices stored in app_data (key=asp:prog)
  *   LEGACY: session id like "s_TIMESTAMP_x" — exercises in app_data (key=asp:exos::cycleId)
  */
+import { workoutDurationSec } from "@/lib/workoutReview";
 import { STALE_MS } from "@/lib/queryCache";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
@@ -77,6 +78,8 @@ export interface WorkoutSessionResult {
   blocs: WorkoutBlocData[];
   status: string;
   rpeScore: number | null;
+  /** Durée réelle de la séance faite (s) ; null si inconnue. */
+  durationSec: number | null;
   scheduledDate: string | null;
   weekNumber: number;
   /** Fiches de la séance (brutes : résoudre avec resolveFicheForWeek) */
@@ -299,6 +302,7 @@ export function useWorkoutSession(workoutLogId: string | undefined): WorkoutSess
       blocs: [],
       status: "planned",
       rpeScore: null,
+      durationSec: null,
       scheduledDate: null,
       weekNumber: 1,
       sessionFiches: [],
@@ -328,6 +332,7 @@ export function useWorkoutSession(workoutLogId: string | undefined): WorkoutSess
         blocs: overrideBlocs,
         status: wlog.status,
         rpeScore: wlog.rpe_score ?? null,
+        durationSec: workoutDurationSec(wlog),
         scheduledDate: wlog.scheduled_date,
         weekNumber,
         sessionFiches: earlyMods.coachOverride.fiches ?? [],
@@ -359,6 +364,7 @@ export function useWorkoutSession(workoutLogId: string | undefined): WorkoutSess
         blocs: legacyBlocs,
         status: wlog.status,
         rpeScore: wlog.rpe_score ?? null,
+        durationSec: workoutDurationSec(wlog),
         scheduledDate: wlog.scheduled_date,
         weekNumber,
         sessionFiches: [],
@@ -384,6 +390,7 @@ export function useWorkoutSession(workoutLogId: string | undefined): WorkoutSess
       blocs,
       status: wlog.status,
       rpeScore: wlog.rpe_score ?? null,
+      durationSec: workoutDurationSec(wlog),
       scheduledDate: wlog.scheduled_date,
       weekNumber,
       sessionFiches: progSession.fiches ?? [],

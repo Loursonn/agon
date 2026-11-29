@@ -4,7 +4,8 @@ import { C, H } from "@/lib/theme";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import type { AthleteModifications } from "@/features/shared/types/athlete";
 import { AthleteChoicesPanel, AthleteMoveBadge } from "../AthleteChoicesPanel";
-import { STATUS_LABEL } from "./dayDetailsConstants";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
+import { eventDisplayStatus } from "./dayDetailsConstants";
 import { rpeColor, rpeBg } from "./dayDetailsUtils";
 
 export function WorkoutDetailView({
@@ -25,21 +26,13 @@ export function WorkoutDetailView({
   const mods = (event.raw?.athlete_modifications as AthleteModifications | null) ?? null;
   const hasOverride  = !!mods?.coachOverride;
 
-  const statusInfo = event.status ? STATUS_LABEL[event.status] : null;
+  const shown = eventDisplayStatus(event);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {/* Status badge */}
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        {statusInfo && (
-          <span style={{
-            fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6,
-            background: statusInfo.color + "20", color: statusInfo.color,
-            textTransform: "uppercase", letterSpacing: "0.4px",
-          }}>
-            {statusInfo.label}
-          </span>
-        )}
+        {shown && <SessionStatusBadge status={shown} />}
         {event.rpe != null && (
           <span style={{
             fontSize: 10, fontWeight: 700, padding: "3px 8px", borderRadius: 6,

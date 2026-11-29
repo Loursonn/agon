@@ -40,7 +40,7 @@ export function KPICard({
         {loading ? (
           <Skeleton style={{ height: 32, width: "60%", borderRadius: 6, background: C.s2 }} />
         ) : (
-          <div style={{ display: "flex", alignItems: "baseline", gap: 6, whiteSpace: "nowrap" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 6, rowGap: 2, whiteSpace: "nowrap" }}>
             <span style={{ ...MONO, fontSize: 32, lineHeight: 1, color: value == null ? C.tx3 : accent }}>{value ?? "—"}</span>
             {subtitle && <span style={{ ...MONO, fontSize: 12, color: C.tx2 }}>{subtitle}</span>}
           </div>

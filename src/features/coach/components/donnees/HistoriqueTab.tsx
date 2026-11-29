@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { bodyZoneLabel, levelsList } from "@/lib/bodyZones";
 import { ChevronDown, ChevronRight, Copy, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,12 +18,6 @@ import { localISO } from "@/lib/date";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const STATUS_META: Record<string, { icon: string; color: string; label: string }> = {
-  completed: { icon: "✓", color: "text-agon-succes", label: "Faite"    },
-  missed:    { icon: "✗", color: "text-agon-erreur", label: "Manquée"  },
-  skipped:   { icon: "⏭", color: "text-agon-tx3",    label: "Passée"   },
-  planned:   { icon: "○", color: "text-agon-info",   label: "Prévue"   },
-};
 
 /** Couleur d'un en-tête d'accordéon (classes écrites en entier pour Tailwind). */
 type AccTone = "accent" | "amethyste" | "alerte" | "succes" | "erreur" | "tx3";
@@ -102,14 +98,14 @@ function AccordionHeader({
 
 function LogRow({ log, onCopy, onDelete }: { log: HistoLog; onCopy: () => void; onDelete: () => void }) {
   const [confirm, setConfirm] = useState(false);
-  const meta = STATUS_META[log.status] ?? STATUS_META.planned;
+  const st = sessionDisplayStatus({ status: log.status, date: log.scheduled_date });
   return (
     <div className="flex items-center gap-2 rounded border border-agon-brd bg-agon-s2 px-2.5 py-[7px]">
-      <span className={cn("w-4 shrink-0 text-center text-[13px] font-extrabold", meta.color)} title={meta.label}>{meta.icon}</span>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[12px] font-semibold text-agon-tx">{log.session_name}</div>
-        <div className="text-[10px] text-agon-tx3">{fmtDate(log.scheduled_date)} · {meta.label}</div>
+        <div className="text-[10px] text-agon-tx3">{fmtDate(log.scheduled_date)}</div>
       </div>
+      <SessionStatusBadge status={st} size="sm" />
       {confirm ? (
         <div className="flex shrink-0 gap-1.5">
           <button onClick={() => setConfirm(false)} className={CANCEL_BTN}>Annuler</button>

@@ -26,7 +26,7 @@ describe("wellnessTimeline", () => {
     const d = (i: number) => addDays(TODAY, -i);
     const h: WellnessHistory = {
       [d(2)]: entry(d(2), 4, { pain: 5, painLevels: { genou: 5 } }),
-      [d(1)]: entry(d(1), 4, { pain: 6, painLevels: { genou: 6 }, domsLevels: { quadriceps: 2 }, sick: true } as Partial<WellnessEntry>),
+      [d(1)]: entry(d(1), 4, { pain: 6, painLevels: { genou: 6 }, domsLevels: { quadriceps: 2 }, domsWorkout: { id: "00000000-0000-4000-8000-000000000001", name: "Séance A" }, sick: true } as Partial<WellnessEntry>),
     };
     const t = wellnessTimeline(h, TODAY, 7);
     expect(t.mode).toBe("day");
@@ -37,6 +37,7 @@ describe("wellnessTimeline", () => {
     expect(c.painTone).toBe("red");
     expect(t.columns[4].painTone).toBe("orange");
     expect(c.domsLevel).toBe(2);
+    expect(c.domsWorkouts).toEqual(["Séance A"]);
     expect(c.sickDays).toBe(1);
     expect(t.columns[6].pain).toBeNull();
     expect(t.columns[6].score).toBeNull();

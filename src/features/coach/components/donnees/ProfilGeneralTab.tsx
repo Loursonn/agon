@@ -25,6 +25,8 @@ import { useHyroxResults } from "@/features/shared/hooks/hyrox/useHyroxResults";
 import { formatMmSs } from "@/lib/time";
 import { MedicalEntriesSection } from "@/features/shared/components/medical/MedicalEntriesSection";
 import { RunningVolumeCard } from "@/features/shared/components/RunningVolumeCard";
+import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
+import { runningWeeksRange } from "@/lib/runningVolume";
 import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
 import { localISO } from "@/lib/date";
 import { FemaleTrackingBody } from "./FemaleTrackingBody";
@@ -253,6 +255,8 @@ export function ProfilGeneralTab() {
   const { athleteId: urlAthleteId } = useParams<{ athleteId: string }>();
   const ap = athleteProfile as Profile | null;
   const { volume: runVolume, outings: runOutings, others: otherActivities, isLoading: runLoading } = useRunningVolume(athleteId ?? undefined, freeSessions);
+  const runRange = runningWeeksRange();
+  const { runs: runPlanned } = usePlannedRunKm(athleteId, runRange.from, runRange.to);
   const { enabled: hyroxEnabled, toggling: hyroxToggling, toggle: toggleHyrox } = useHyroxFlag(athleteId);
   const { data: hyroxRaces = [] } = useHyroxResults(hyroxEnabled ? athleteId : undefined);
 
@@ -317,12 +321,13 @@ export function ProfilGeneralTab() {
       )}
 
       {/* ── 1b. Volume de course à pied ── */}
-      <Section icon={Footprints} title="Volume de course à pied" subtitle="Km réalisés : semaine, 7 jours glissants, 12 dernières semaines — touche une semaine pour ses sorties" tone="accent">
+      <Section icon={Footprints} title="Volume de course à pied" subtitle="Km réalisés (et prévus) : semaine, 7 jours glissants, 12 dernières semaines — touche une semaine pour ses sorties" tone="accent">
         <RunningVolumeCard
           volume={runVolume}
           outings={runOutings}
           others={otherActivities}
           isLoading={runLoading}
+          planned={runPlanned}
           activityHref={athleteId ? (id) => `/coach/athletes/${athleteId}/seance/${id}` : undefined}
         />
       </Section>

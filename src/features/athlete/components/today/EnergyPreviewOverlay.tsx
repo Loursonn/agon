@@ -30,6 +30,10 @@ import { useSaveSessionPain } from "@/features/shared/hooks/useSessionPain";
 import { EMPTY_SESSION_PAIN, sessionPainPayload, type SessionPainAnswer } from "@/lib/sessionPain";
 import { EnergyShareSheet, type EnergyShareDone } from "@/features/athlete/components/energy/EnergyShareSheet";
 import { parseKm } from "@/features/shared/components/runDistance";
+import { useEnergyAssignment } from "@/features/shared/hooks/useEnergyAssignment";
+import { useSaveSeanceFeedback } from "@/features/shared/hooks/useActivityDetail";
+import { SeanceFeedbackCard } from "@/features/shared/components/seance/SeanceFeedbackCard";
+import { energyComment } from "@/lib/energy/energyComment";
 
 export function EnergyPreviewOverlay({
   event,
@@ -75,6 +79,9 @@ export function EnergyPreviewOverlay({
   const complete        = useCompleteEnergyAssignment();
   const updateAssignment = useUpdateEnergyAssignment();
   const upsertRpe       = useUpsertEnergyRpe();
+  // Retour déjà donné (RPE + commentaire), relu après « Modifier mon retour ».
+  const { data: fresh } = useEnergyAssignment(athleteId, assignmentId);
+  const saveFeedback    = useSaveSeanceFeedback(athleteId);
 
   const workBlocks = getWorkIntervals(session?.intervals ?? []);
   const isComplex  = workBlocks.length > 1;
@@ -202,7 +209,7 @@ export function EnergyPreviewOverlay({
       durationMin: durationMin != null && Number.isFinite(durationMin) ? durationMin : null,
       distanceKm: justDone ? (runDist.activity === "course" ? parseKm(runDist.km) : null) : numOrNull(raw.distance_km),
       blockLogs: justDone ? (isComplex ? localBlocks : null) : ((raw.block_logs ?? null) as BlockLogs | null),
-      comment: justDone ? globalNote || null : (typeof raw.notes === "string" ? raw.notes : null),
+      comment: justDone ? globalNote || null : energyComment(typeof raw.notes === "string" ? raw.notes : null),
     } : null;
     return (
       <EnergyShareSheet
@@ -341,6 +348,9 @@ export function EnergyPreviewOverlay({
   // ── Phase PREVIEW ─────────────────────────────────────────────────────────
   const energyKind = session.session_kind !== "specifique" && session.format !== "classique";
   if (energyKind && watchActivity && !showDetail) {
+    const raw = (event.raw ?? {}) as Record<string, unknown>;
+    const feedbackRpe = fresh ? fresh.rpe_score ?? null : (typeof raw.rpe_score === "number" ? raw.rpe_score : null);
+    const feedbackComment = energyComment(fresh ? fresh.notes : (typeof raw.notes === "string" ? raw.notes : null));
     return (
       <EnergyDoneView
         session={session}
@@ -349,6 +359,15 @@ export function EnergyPreviewOverlay({
         isCompleted={isCompleted}
         onClose={onClose}
         onNote={!isCompleted ? () => setPhase("log") : undefined}
+        feedback={isCompleted ? (
+          <SeanceFeedbackCard
+            title="Ton retour"
+            rpe={feedbackRpe}
+            comment={feedbackComment}
+            onSave={(rpe, comment) => saveFeedback.mutateAsync({ kind: "energy", plannedId: assignmentId, rpe, comment })}
+            saving={saveFeedback.isPending}
+          />
+        ) : undefined}
         onLaps={() => navigate(`/athlete/program/activity/${watchActivity.id}`)}
         onDetail={() => setShowDetail(true)}
         onShare={() => setShare("plain")}

@@ -1,6 +1,7 @@
 import { C } from "@/lib/theme";
 import { TYPE_COLOR as PEPS } from "@/lib/peps";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
+import { sessionDisplayStatus, type SessionDisplayStatus } from "@/lib/sessionStatus";
 
 export const FREE_COLOR  = PEPS.libre;  // patine (peps)
 export const TEST_COLOR  = PEPS.test;   // rose (peps)
@@ -19,10 +20,8 @@ export const TYPE_COLOR: Record<CalEvent["type"], string> = {
   life_event:    C.tx3,      // même repli qu'avant (`?? C.tx3` à l'usage)
 };
 
-export const STATUS_LABEL: Record<string, { label: string; color: string }> = {
-  planned:     { label: "Planifiée",  color: C.tx3 },
-  in_progress: { label: "En cours",   color: C.b   },
-  completed:   { label: "Complétée",  color: C.g   },
-  missed:      { label: "Manquée",    color: C.r   },
-  skipped:     { label: "Sautée",     color: C.o   },
-};
+/** Statut commun (src/lib/sessionStatus.ts) d'une séance muscu / énergie, sinon null. */
+export function eventDisplayStatus(event: CalEvent): SessionDisplayStatus | null {
+  if (event.type !== "workout" && event.type !== "energy") return null;
+  return sessionDisplayStatus({ status: event.status, date: event.date, partial: !!event.partial });
+}

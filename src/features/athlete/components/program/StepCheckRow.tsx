@@ -13,11 +13,13 @@ import { stepDistanceM } from "@/lib/energy/paceEquivalents";
 const STEP_BTN = "flex size-8 cursor-pointer items-center justify-center rounded-[4px] border-none font-[inherit] font-bold";
 
 export function StepCheckRow({
-  step, state, vma, onDone, onPartial, onComment,
+  step, state, vma, refs, onDone, onPartial, onComment,
 }: {
   step: EnergyStep;
   state: StepState | undefined;
   vma?: number | null;
+  /** Références de l'athlète, pour « ≈ allure SV1 ». */
+  refs?: Record<string, number> | null;
   onDone: () => void;
   onPartial: () => void;
   onComment: (v: string) => void;
@@ -59,6 +61,7 @@ export function StepCheckRow({
             target={step.target}
             repDistanceM={stepDistanceM(step.duration)}
             vma={vma}
+            refs={refs}
             omitPrimary
             fontSize={9}
           />
