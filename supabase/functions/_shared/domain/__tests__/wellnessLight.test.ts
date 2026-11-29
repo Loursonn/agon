@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "../dates";
 import {
-  wellnessLight, type LoadSignals, type MorningEntry, type MorningHistory, type WatchDay, type WellnessSignals,
+  wellnessLight, type MorningEntry, type MorningHistory, type WatchDay, type WellnessSignals,
 } from "../wellnessLight";
 
 const TODAY = "2026-11-13";
@@ -22,15 +22,10 @@ const fineWeek = nights(7, 0, (i) => ({ hrvMs: Math.exp(i % 2 ? 4.3 : 4.2), rest
 const W = (over: Partial<WellnessSignals> = {}): WellnessSignals => ({
   day: TODAY, itemsLow: 0, scoreZ: 0, sleepItemLow: false, envie: 4, pain: 0, sick: false, ...over,
 });
-const L = (over: Partial<LoadSignals> = {}): LoadSignals => ({
-  done: 500, planned: 520, previous: 520, kmVariationPct: 0, monotony: 1.5, unplannedOverCeiling: false, ...over,
-});
 
 describe("feu du matin", () => {
-  it("contre-exemple 1 : charge en hausse, VFC sous la zone, FC de repos z +2, envie 2 → rouge", () => {
-    const r = wellnessLight({
-      today: TODAY, watch: [...habit, ...lowWeek], wellness: W({ envie: 2 }), load: L({ done: 580, planned: 560, previous: 544 }),
-    })!;
+  it("contre-exemple 1 : VFC sous la zone, FC de repos z +2, envie 2 → rouge", () => {
+    const r = wellnessLight({ today: TODAY, watch: [...habit, ...lowWeek], wellness: W({ envie: 2 }) })!;
     expect(r.hrv.zoneLow).toBeCloseTo(4.19, 2);
     expect(r.hrv.zoneHigh).toBeCloseTo(4.31, 2);
     expect(r.hrv.mean7).toBeCloseTo(4.12, 6);
@@ -42,8 +37,8 @@ describe("feu du matin", () => {
     expect(r.hrv.belowDays).toBe(3);
   });
 
-  it("même tableau sans hausse de charge : rouge depuis le 14/11, VFC et FC de repos se répètent", () => {
-    const r = wellnessLight({ today: TODAY, watch: [...habit, ...lowWeek], wellness: W({ envie: 2 }), load: L({ done: 500, planned: 560, previous: 544 }) })!;
+  it("rouge parce que VFC et FC de repos se répètent", () => {
+    const r = wellnessLight({ today: TODAY, watch: [...habit, ...lowWeek], wellness: W({ envie: 2 }) })!;
     expect(r.light).toBe("red");
     expect(r.morning.map((s) => s.key)).toEqual(["envie_down", "resting_hr_high", "hrv_low"]);
     expect(r.morning.find((s) => s.key === "hrv_low")!.days).toBe(3);
@@ -54,7 +49,7 @@ describe("feu du matin", () => {
   });
 
   it("tout dans l'habitude : vert", () => {
-    const r = wellnessLight({ today: TODAY, watch: [...habit, ...fineWeek], wellness: W(), load: L() })!;
+    const r = wellnessLight({ today: TODAY, watch: [...habit, ...fineWeek], wellness: W() })!;
     expect(r.light).toBe("green");
     expect(r.sentence).toBe("Rien à signaler ce matin");
     expect(r.morning).toEqual([]);
@@ -62,7 +57,7 @@ describe("feu du matin", () => {
   });
 
   it("sans montre ni historique : un jour de ressentis bas reste orange, malade = rouge", () => {
-    const base = { today: TODAY, watch: [], load: L({ done: 700, planned: 500, previous: 400 }) };
+    const base = { today: TODAY, watch: [] };
     const bad = wellnessLight({ ...base, wellness: W({ envie: 1, scoreZ: -2, itemsLow: 3 }) })!;
     expect(bad.light).toBe("orange");
     expect(bad.brand).toBeNull();
@@ -72,19 +67,19 @@ describe("feu du matin", () => {
 
   it("moins de 5 nuits sur 7 : pas de moyenne VFC, pas d'alerte", () => {
     const sparse = lowWeek.filter((_, i) => i % 2 === 0); // 4 nuits
-    const r = wellnessLight({ today: TODAY, watch: [...habit, ...sparse], wellness: W(), load: null })!;
+    const r = wellnessLight({ today: TODAY, watch: [...habit, ...sparse], wellness: W() })!;
     expect(r.hrv.mean7).toBeNull();
     expect(r.orange.some((s) => s.key === "hrv_low")).toBe(false);
   });
 
   it("avant J14 : zone calculée depuis J1, alerte VFC pas encore active", () => {
     const young = [...nights(6, 7, () => ({ hrvMs: Math.exp(4.3) })), ...nights(7, 0, () => ({ hrvMs: Math.exp(4.0) }))];
-    const r = wellnessLight({ today: TODAY, watch: young, wellness: W(), load: null })!;
+    const r = wellnessLight({ today: TODAY, watch: young, wellness: W() })!;
     expect(r.hrv.dayIndex).toBe(13);
     expect(r.hrv.zoneLow).not.toBeNull();
     expect(r.hrv.active).toBe(false);
     expect(r.light).toBe("green");
-    const r14 = wellnessLight({ today: TODAY, watch: [...nights(1, 13, () => ({ hrvMs: Math.exp(4.3) })), ...young], wellness: W(), load: null })!;
+    const r14 = wellnessLight({ today: TODAY, watch: [...nights(1, 13, () => ({ hrvMs: Math.exp(4.3) })), ...young], wellness: W() })!;
     expect(r14.hrv.dayIndex).toBe(14);
     expect(r14.hrv.active).toBe(true);
   });
@@ -92,7 +87,7 @@ describe("feu du matin", () => {
   it("changement de montre : seule la nouvelle marque compte, l'habitude repart de J1", () => {
     const old = nights(40, 8, (i) => ({ hrvMs: Math.exp(i % 2 ? 4.37 : 4.13), restingHr: 50 }), "garmin");
     const fresh = nights(8, 0, () => ({ hrvMs: Math.exp(3.9), restingHr: 58 }), "coros");
-    const r = wellnessLight({ today: TODAY, watch: [...old, ...fresh], wellness: W(), load: null })!;
+    const r = wellnessLight({ today: TODAY, watch: [...old, ...fresh], wellness: W() })!;
     expect(r.brand).toBe("coros");
     expect(r.hrv.dayIndex).toBe(8);
     expect(r.hrv.active).toBe(false);
@@ -100,32 +95,32 @@ describe("feu du matin", () => {
     expect(r.light).toBe("green");
   });
 
-  it("orange : charge > prévu + 10 %, km +7 %, monotonie > 2, douleur > 3, 2 ressentis bas", () => {
-    const r = wellnessLight({
-      today: TODAY, watch: [],
-      wellness: W({ pain: 4, itemsLow: 2 }),
-      load: L({ done: 600, planned: 500, kmVariationPct: 8, monotony: 2.3, unplannedOverCeiling: true }),
-    })!;
+  it("orange : douleur > 3, 2 ressentis bas", () => {
+    const r = wellnessLight({ today: TODAY, watch: [], wellness: W({ pain: 4, itemsLow: 2 }) })!;
     expect(r.light).toBe("orange");
-    expect(r.orange.map((s) => s.key)).toEqual(["pain", "load_over_plan", "km_rise", "unplanned_over_ceiling", "monotony", "wellness_items"]);
+    expect(r.orange.map((s) => s.key)).toEqual(["pain", "wellness_items"]);
     expect(r.sentence).toBe("Douleur 4/10 : signal isolé, à surveiller (rouge s'il se répète demain)");
   });
 
   it("orange sans signal du matin : la phrase reprend le premier signal", () => {
-    const r = wellnessLight({ today: TODAY, watch: [], wellness: W(), load: L({ done: 600, planned: 500 }) })!;
+    const r = wellnessLight({ today: TODAY, watch: [], wellness: W({ itemsLow: 2 }) })!;
     expect(r.light).toBe("orange");
-    expect(r.sentence).toBe("Charge des 7 jours 20 % au-dessus du prévu : à surveiller");
+    expect(r.sentence).toBe("2 ressentis nettement sous l'habitude : à surveiller");
+  });
+
+  it("la charge n'entre pas dans le feu : bon matin = vert (Hugo, 29/11)", () => {
+    const r = wellnessLight({ today: TODAY, watch: [...habit, ...fineWeek], wellness: W({ envie: 5 }) })!;
+    expect(r.light).toBe("green");
   });
 
   it("aucune donnée : pas de feu (« — »)", () => {
-    expect(wellnessLight({ today: TODAY, watch: [], wellness: null, load: null })).toBeNull();
-    expect(wellnessLight({ today: TODAY, watch: [], wellness: null, load: L({ done: 0, planned: null }) })).toBeNull();
+    expect(wellnessLight({ today: TODAY, watch: [], wellness: null })).toBeNull();
   });
 
   it("sommeil de la montre en baisse : signe de rouge", () => {
     const sleepHabit = nights(28, 7, (i) => ({ hrvMs: Math.exp(i % 2 ? 4.37 : 4.13), restingHr: 51, sleepMin: i % 2 ? 460 : 440 }));
     const sleepLow = nights(7, 0, () => ({ hrvMs: Math.exp(4.12), restingHr: 51, sleepMin: 380 }));
-    const r = wellnessLight({ today: TODAY, watch: [...sleepHabit, ...sleepLow], wellness: W({ envie: 2 }), load: L({ done: 600, previous: 500 }) })!;
+    const r = wellnessLight({ today: TODAY, watch: [...sleepHabit, ...sleepLow], wellness: W({ envie: 2 }) })!;
     expect(r.redSigns.map((s) => s.key)).toEqual(["envie_low", "sleep_drop"]);
     expect(r.light).toBe("red");
   });
@@ -144,7 +139,7 @@ function habitEntries(n: number, endOffset: number, e: MorningEntry = E()): Morn
   return Object.fromEntries(Array.from({ length: n }, (_, i) => [day(endOffset + i), e]));
 }
 const run = (morning: MorningHistory, watch: WatchDay[] = []) =>
-  wellnessLight({ today: TODAY, watch, wellness: W(morning[TODAY] ? { pain: morning[TODAY].pain, envie: morning[TODAY].envie } : {}), morning, load: null })!;
+  wellnessLight({ today: TODAY, watch, wellness: W(morning[TODAY] ? { pain: morning[TODAY].pain, envie: morning[TODAY].envie } : {}), morning })!;
 
 describe("feu du matin : signaux d'Hugo (14/11)", () => {
   it("douleur : 1-3 = gêne, pas de signal ; 4 et plus = douleur", () => {
@@ -174,8 +169,7 @@ describe("feu du matin : signaux d'Hugo (14/11)", () => {
 
   it("douleur de la veille seulement (pas encore de saisie aujourd'hui) : signal d'hier ; d'avant-hier : rien", () => {
     expect(run({ [day(2)]: E({ pain: 6 }), [day(1)]: E({ pain: 6 }) }).light).toBe("red");
-    const old = wellnessLight({ today: TODAY, watch: [], wellness: null, morning: { [day(2)]: E({ pain: 6 }) }, load: L() })!;
-    expect(old.morning).toEqual([]);
+    expect(wellnessLight({ today: TODAY, watch: [], wellness: null, morning: { [day(2)]: E({ pain: 6 }) } })).toBeNull();
   });
 
   it("douleur un jour, envie basse le lendemain : signaux différents, pas de répétition", () => {

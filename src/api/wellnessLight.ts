@@ -5,14 +5,11 @@ import {
   type Light,
   wellnessLight,
   type LightResult,
-  type LoadSignals,
   type WatchDay,
   type WellnessSignals,
 } from "@shared/domain/wellnessLight";
-import type { WeekLoad } from "@shared/domain/trainingLoad";
 import { assessWellness, Z_ITEM_VIGILANCE } from "@/lib/wellnessBaseline";
 import { getHealthDays, type HealthDay } from "./health";
-import { getLoadWeeks } from "./load";
 import { getWellnessHistory, tableMissing } from "./wellness";
 import { check, db, unwrapRows } from "./client";
 
@@ -51,26 +48,11 @@ export function watchDaysFromHealth(rows: readonly HealthDay[]): WatchDay[] {
   }));
 }
 
-/** Les 7 jours glissants finissant aujourd'hui, comparés aux 7 d'avant. */
-export function loadSignalsFrom(previous: WeekLoad | undefined, current: WeekLoad | undefined): LoadSignals | null {
-  if (!current) return null;
-  const ceiling = current.ceilingKm;
-  return {
-    done: current.done,
-    planned: current.planned,
-    previous: previous ? previous.done : null,
-    kmVariationPct: current.kmVariationPct,
-    monotony: current.monotony,
-    unplannedOverCeiling: ceiling != null && current.sessions.some((s) => s.planned == null && s.km != null && s.km > ceiling),
-  };
-}
-
 export async function getWellnessLight(athleteId: string, today: IsoDay): Promise<LightResult | null> {
-  const [health, history, load] = await Promise.all([
+  const [health, history] = await Promise.all([
     getHealthDays(athleteId, addDays(today, -(WATCH_DAYS - 1)), today),
     // 28 j d'habitude derrière chacun des jours de la série (persistance « depuis N jours »).
     getWellnessHistory(athleteId, { from: addDays(today, -(LIGHT_PARAMS.baselineDays + LIGHT_PARAMS.streakMaxDays)), to: today }),
-    getLoadWeeks(athleteId, addDays(today, -6), 2),
   ]);
 
   const a = assessWellness(history, today);
@@ -94,7 +76,6 @@ export async function getWellnessLight(athleteId: string, today: IsoDay): Promis
     watch: watchDaysFromHealth(health),
     wellness,
     morning: history,
-    load: loadSignalsFrom(load.weeks[0], load.weeks[1]),
   });
 }
 

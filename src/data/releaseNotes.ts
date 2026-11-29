@@ -38,6 +38,42 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-11-29-km-prevus-estimes",
+    date: "2026-11-29",
+    kind: "feature",
+    title: "Km prévus : une estimation même sans allure",
+    summary:
+      "Un footing programmé en durée, sans allure ni distance, compte maintenant dans les km prévus de la semaine : l'app estime son allure à partir de l'intensité, et le total s'affiche « ≈ 32 km prévus ».",
+    sections: [
+      {
+        title: "D'où vient l'allure estimée",
+        points: [
+          "Le RPE écrit dans la note du bloc ou la consigne du groupe : « RPE 2-3 » compte comme de la zone 2.",
+          "Sinon, un mot de la note (footing, EF, tempo, seuil, VMA…), la zone de fréquence cardiaque, le type de bloc (échauffement, récup, retour au calme en EF) ou le type de séance (footing en zone 2, seuil en SV1…).",
+          "L'allure retenue est celle de l'athlète (ses 7 allures, ou celle que vous avez fixée) ; sans VMA ni vitesse critique, celle d'un coureur loisir (zone 2 à 10,5 km/h).",
+          "« ≈ » signale qu'une partie du total est estimée ; un total sans « ≈ » vient uniquement d'allures et de distances programmées.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-11-29-feu-sans-charge",
+    date: "2026-11-29",
+    kind: "fix",
+    title: "Le feu du matin ne dépend plus de la charge",
+    summary: "Le feu vert / orange / rouge dit seulement comment l'athlète va ce matin : ses ressentis et sa montre. Un athlète en pleine forme n'est plus en orange à cause de sa charge.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "La charge au-dessus du prévu, la hausse des kilomètres, la monotonie et la contrainte ne colorent plus le feu : ce sont vos indicateurs, ils restent dans le suivi de charge.",
+          "Le feu reste orange pour une douleur, une envie ou une fatigue en baisse, une FC de repos ou une VFC hors habitude, et passe au rouge si ça se répète.",
+          "Barre de gauche repliée : seul votre avatar reste en bas, la déconnexion est dans Réglages.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-sept-allures",
     date: "2026-11-29",
     kind: "feature",
