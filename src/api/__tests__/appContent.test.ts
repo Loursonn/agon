@@ -1,11 +1,10 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { QueryClient } from "@tanstack/react-query";
 import { fakeDb, type Row } from "@shared/__tests__/fakeDb";
 import { setDbForTests } from "@/api/client";
 import {
-  appContentKeys, appendUserFeedback, getCoachFeedbacks, getHomeHiddenSections, invalidateRoadmap,
-  listAppUpdateReads, listMyRoadmapVotes, listRecentActivity, listUserFeedback, markAppUpdatesSeen, roadmapVoteCounts,
-  sendAppFeedback, setHomeHiddenSections, toggleRoadmapVote,
+  appendUserFeedback, getCoachFeedbacks, getHomeHiddenSections,
+  listAppUpdateReads, listRecentActivity, listUserFeedback, markAppUpdatesSeen,
+  sendAppFeedback, setHomeHiddenSections,
 } from "@/api/appContent";
 
 function setup(tables: Record<string, Row[]> = {}, failOn?: { table: string; op: string }) {
@@ -35,24 +34,6 @@ describe("api/appContent", () => {
     await markAppUpdatesSeen("c", []);
     expect(tables.app_update_reads.map((r) => r.update_id)).toEqual(["n1", "n2"]);
   });
-
-  it("roadmap : vote / retrait, compteurs agrégés", async () => {
-    setup({ roadmap_votes: [{ id: "v0", item_id: "i1", user_id: "x" }] });
-    await toggleRoadmapVote("c", "i1", false);
-    await toggleRoadmapVote("c", "i2", false);
-    expect(await roadmapVoteCounts()).toEqual({ i1: 2, i2: 1 });
-    await toggleRoadmapVote("c", "i1", true);
-    expect(await listMyRoadmapVotes("c")).toEqual(["i2"]);
-  });
-
-  it("invalidateRoadmap : un vote rafraîchit aussi les compteurs", async () => {
-    const qc = new QueryClient();
-    const keys = [appContentKeys.roadmapVotes("c"), appContentKeys.roadmapVoteCounts, appContentKeys.roadmapItems, appContentKeys.appFeedbackList];
-    for (const k of keys) qc.setQueryData(k, 1);
-    await invalidateRoadmap(qc);
-    expect(keys.map((k) => qc.getQueryState(k)?.isInvalidated)).toEqual([true, true, true, false]);
-  });
-
 
   it("retour sur l'app : envoi ; refus → lève", async () => {
     const { tables } = setup({ app_feedback: [] });

@@ -63,7 +63,6 @@ export default function CoachPhonePlus() {
     { label: "Paramètres", sub: "Compte, notifications, montres", to: "/coach/settings", show: true, icon: "settings" },
     { label: "Espace pro (staff)", to: "/staff", show: isStaffElsewhere, icon: "staff" },
     { label: "Avis athlètes", to: "/coach/avis", show: isCertified || isAdmin, icon: "other" },
-    { label: "Roadmap", to: "/coach/roadmap", show: isCertified || isAdmin, icon: "other" },
     { label: "Coachs", to: "/coach/coaches", show: isCertified, icon: "other" },
   ];
 

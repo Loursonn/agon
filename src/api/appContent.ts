@@ -1,7 +1,4 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type {
-  RoadmapItem, RoadmapPhase,
-} from "@/features/coach/types/roadmap";
 import type { AppFeedbackEntry, CoachFeedbacks } from "@/features/shared/types/athlete";
 import { check, db, unwrap, unwrapRows } from "./client";
 import { readAppData, writeAppData } from "./appData";
@@ -11,8 +8,6 @@ import { tableMissing } from "./wellness";
  * Contenu de l'app autour du coach et de l'athlète :
  * - Nouveautés : accusés de lecture (`app_update_reads`) ; le contenu est dans
  *   src/data/releaseNotes.ts.
- * - Roadmap (`roadmap_phases`, `roadmap_items`, `roadmap_votes`) : coachs
- *   certifiés et admin (RLS) ; phases réservées à l'admin.
  * - Retours sur l'app (`app_feedback`) : l'athlète envoie, admin / coach
  *   certifié trient.
  * - Anciens retours en `app_data` (`asp:coach_feedback`, `app:user_feedback`).
@@ -29,10 +24,6 @@ import { tableMissing } from "./wellness";
 export const appContentKeys = {
   updateReads: (userId: string) => ["app-update-reads", userId] as const,
   updateStats: ["app-update-stats"] as const,
-  roadmapPhases: ["roadmap-phases"] as const,
-  roadmapItems: ["roadmap-items"] as const,
-  roadmapVotes: (userId: string) => ["roadmap-votes", userId] as const,
-  roadmapVoteCounts: ["roadmap-vote-counts"] as const,
   appFeedbackList: ["app-feedback"] as const,
   coachFeedback: (athleteId: string) => ["coachFeedback", athleteId] as const,
   userFeedback: (athleteId: string) => ["appFeedback", athleteId] as const,
@@ -45,16 +36,6 @@ export function invalidateAppUpdates(qc: QueryClient, userId: string): Promise<v
   return Promise.all([
     qc.invalidateQueries({ queryKey: appContentKeys.updateReads(userId) }),
     qc.invalidateQueries({ queryKey: appContentKeys.updateStats }),
-  ]).then(() => undefined);
-}
-
-/** Phases, items, votes et compteurs (un vote change le compteur affiché). */
-export function invalidateRoadmap(qc: QueryClient): Promise<void> {
-  return Promise.all([
-    qc.invalidateQueries({ queryKey: appContentKeys.roadmapPhases }),
-    qc.invalidateQueries({ queryKey: appContentKeys.roadmapItems }),
-    qc.invalidateQueries({ queryKey: ["roadmap-votes"] }),
-    qc.invalidateQueries({ queryKey: appContentKeys.roadmapVoteCounts }),
   ]).then(() => undefined);
 }
 
@@ -99,98 +80,6 @@ export interface AppUpdateRead {
 /** Admin : qui a vu chaque nouveauté. */
 export async function listAppUpdateStats(): Promise<AppUpdateRead[]> {
   return unwrapRows(await db().rpc("get_app_update_reads"), "Lecture des statistiques impossible") as unknown as AppUpdateRead[];
-}
-
-// ── Roadmap ──────────────────────────────────────────────────────────────────
-
-export async function listRoadmapPhases(): Promise<RoadmapPhase[]> {
-  const rows = unwrapRows(
-    await db().from("roadmap_phases").select("*").order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
-    "Lecture de la roadmap impossible",
-  );
-  return rows as unknown as RoadmapPhase[];
-}
-
-export async function listRoadmapItems(): Promise<RoadmapItem[]> {
-  const rows = unwrapRows(
-    await db().from("roadmap_items").select("*").order("sort_order", { ascending: true }).order("created_at", { ascending: true }),
-    "Lecture de la roadmap impossible",
-  );
-  return rows as unknown as RoadmapItem[];
-}
-
-/** Items votés par l'utilisateur. */
-export async function listMyRoadmapVotes(userId: string): Promise<string[]> {
-  const rows = unwrapRows(
-    await db().from("roadmap_votes").select("item_id").eq("user_id", userId),
-    "Lecture des votes impossible",
-  );
-  return rows.map((r) => r.item_id);
-}
-
-/** Votes par item (agrégés côté client). */
-export async function roadmapVoteCounts(): Promise<Record<string, number>> {
-  const rows = unwrapRows(await db().from("roadmap_votes").select("item_id"), "Lecture des votes impossible");
-  const counts: Record<string, number> = {};
-  for (const r of rows) counts[r.item_id] = (counts[r.item_id] ?? 0) + 1;
-  return counts;
-}
-
-/** `voted` = état actuel : vrai → retire le vote, faux → vote. */
-export async function toggleRoadmapVote(userId: string, itemId: string, voted: boolean): Promise<void> {
-  if (voted) {
-    check(await db().from("roadmap_votes").delete().eq("item_id", itemId).eq("user_id", userId), "Vote non retiré");
-  } else {
-    check(await db().from("roadmap_votes").insert({ item_id: itemId, user_id: userId }), "Vote non enregistré");
-  }
-}
-
-export type CreatePhaseInput = Pick<RoadmapPhase, "name" | "quarter" | "status" | "sort_order"> & {
-  description?: string | null;
-};
-export type UpdatePhaseInput = Partial<Omit<RoadmapPhase, "id" | "created_at" | "updated_at">> & { id: string };
-
-export async function createRoadmapPhase(input: CreatePhaseInput): Promise<RoadmapPhase> {
-  const row = unwrap(await db().from("roadmap_phases").insert(input).select().single(), "Phase non créée");
-  return row as unknown as RoadmapPhase;
-}
-
-export async function updateRoadmapPhase({ id, ...updates }: UpdatePhaseInput): Promise<RoadmapPhase> {
-  const row = unwrap(await db().from("roadmap_phases").update(updates).eq("id", id).select().single(), "Phase non modifiée");
-  return row as unknown as RoadmapPhase;
-}
-
-export async function deleteRoadmapPhase(id: string): Promise<void> {
-  check(await db().from("roadmap_phases").delete().eq("id", id), "Phase non supprimée");
-}
-
-export type CreateItemInput = {
-  phase_id?: string | null;
-  title: string;
-  description?: string | null;
-  category: RoadmapItem["category"];
-  priority: RoadmapItem["priority"];
-  status: RoadmapItem["status"];
-  sort_order?: number;
-};
-export type UpdateItemInput =
-  Partial<Omit<RoadmapItem, "id" | "created_at" | "updated_at" | "vote_count" | "user_voted">> & { id: string };
-
-export async function createRoadmapItem(input: CreateItemInput): Promise<RoadmapItem> {
-  const row = unwrap(
-    await db().from("roadmap_items").insert({ ...input, sort_order: input.sort_order ?? 0 }).select().single(),
-    "Item non créé",
-  );
-  return row as unknown as RoadmapItem;
-}
-
-export async function updateRoadmapItem({ id, ...updates }: UpdateItemInput): Promise<RoadmapItem> {
-  const row = unwrap(await db().from("roadmap_items").update(updates).eq("id", id).select().single(), "Item non modifié");
-  return row as unknown as RoadmapItem;
-}
-
-export async function deleteRoadmapItem(id: string): Promise<void> {
-  check(await db().from("roadmap_items").delete().eq("id", id), "Item non supprimé");
 }
 
 // ── Retours sur l'app (table app_feedback) ───────────────────────────────────
