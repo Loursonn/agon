@@ -4,27 +4,25 @@ import { alpha, C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
-import { AgonIcon } from "@/components/ui/AgonIcon";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useActiveInjuries } from "@/features/shared/hooks/useMedicalEntries";
 import { useUnfinishedWorkouts } from "@/features/shared/hooks/useUnfinishedWorkouts";
 import { CancelSessionConfirm } from "@/features/athlete/components/session/CancelSessionConfirm";
 import { useCancelWorkout } from "@/features/athlete/hooks/useCancelWorkout";
-import { AthleteTodoSheet } from "./components/AthleteTodoSheet";
 import { useAthleteStaff } from "@/features/staff/hooks/useAthleteStaff";
 import { shouldShowOnboarding } from "@/lib/onboarding";
 import { useAuth } from "@/hooks/useAuth";
 import { useAthleteCoaches } from "@/features/shared/hooks/useCoCoach";
 import { FicheViewerHost } from "@/features/shared/components/fiches/FicheViewerHost";
+import { activeAthleteTab, showNutritionTab } from "@/lib/athleteTabs";
 import { getBig3 } from "@/lib/calculations";
 import OfflineBanner from "@/features/shared/components/OfflineBanner";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { AthleteChromeContext, type AthleteChrome } from "./context/AthleteChromeContext";
 
-// Fenêtres ouvertes à la demande (tiroir profil, bilan de bloc, wellness…) :
-// chargées au premier affichage, pas au démarrage. Le bilan et le tiroir
-// profil tirent Recharts (~100 kB compressés) : hors du premier écran.
-const ProfileDrawer = lazy(() => import("./components/ProfileDrawer"));
+// Fenêtres ouvertes à la demande (bilan de bloc, wellness…) :
+// chargées au premier affichage, pas au démarrage. Le bilan tire
+// Recharts (~100 kB compressés) : hors du premier écran.
 const AthleteOnboarding = lazy(() => import("./components/AthleteOnboarding").then((m) => ({ default: m.AthleteOnboarding })));
 const AppFbForm = lazy(() => import("./components/AppFbForm"));
 const WellnessFlow = lazy<typeof import("@/components/athlete/WellnessFlow")["WellnessFlow"]>(() => import("@/components/athlete/WellnessFlow").then((m) => ({ default: m.WellnessFlow })));
@@ -42,13 +40,12 @@ const ip = { xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 24 24", width: 2
 const BASE_TABS = [
   { k: "",        l: "Aujourd'hui", icon: <svg {...ip}><path d="M3 10L12 4L21 10"/><path d="M4 10V20H20V10"/><path d="M8 20V10M12 20V10M16 20V10"/></svg> },
   { k: "program", l: "Programme",   icon: <svg {...ip}><rect x="3" y="5" width="18" height="16"/><path d="M3 10H21"/><path d="M8 3V7M16 3V7"/><path d="M7 14H9M11 14H13M15 14H17M7 17.5H9M11 17.5H13"/></svg> },
-  { k: "test",    l: "Tests",       icon: <svg {...ip}><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg> },
+  { k: "progres", l: "Progrès",     icon: <svg {...ip}><path d="M3 20H21"/><path d="M4 16L9 11L13 14L20 6"/><path d="M15 6H20V11"/></svg> },
 ];
-const HYROX_TAB = { k: "hyrox", l: "HYROX", icon: <svg {...ip}><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26Z" fill="none"/></svg> };
-const TAIL_TABS = [
-  { k: "alim",    l: "Nutrition",   icon: <svg {...ip}><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5.5"/><path d="M5 4V10M5 7H6.5"/><path d="M19 4V10M19 4H18V7H19"/></svg> },
-  { k: "profil",  l: "Profil",      icon: <svg {...ip}><circle cx="12" cy="7" r="3.5"/><path d="M5 21V19A7 7 0 0 1 19 19V21"/></svg> },
-];
+const NUTRITION_TAB =
+  { k: "alim",    l: "Nutrition",   icon: <svg {...ip}><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5.5"/><path d="M5 4V10M5 7H6.5"/><path d="M19 4V10M19 4H18V7H19"/></svg> };
+const PROFIL_TAB =
+  { k: "profil",  l: "Profil",      icon: <svg {...ip}><circle cx="12" cy="7" r="3.5"/><path d="M5 21V19A7 7 0 0 1 19 19V21"/></svg> };
 
 // ── Mise en page PC (≥ 1024 px, préfixe Tailwind `lg:`) ─────────────────────
 // Mobile : barre d'onglets fixe en bas, pleine largeur.
@@ -72,7 +69,6 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
   const navigate = useNavigate();
   const location = useLocation();
   const isDesktop = useIsDesktop();
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   // Pages qui dessinent leur propre en-tête (maquettes) : sur téléphone, la
   // barre globale du haut se masque.
@@ -96,7 +92,7 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
     showBlockHistory, setShowBlockHistory, blockHistory, setBlockHistory,
     exos, sessions, prs, combinedData, totalDone,
     saveWellness, goals, wellness, weightLog, archiveAndNewBlock,
-    freeSessions,
+    freeSessions, nutritionStrategy, nutritionLog,
   } = useAthleteContext();
 
   // Premier lancement (planche Ath1Onboarding) : nouvel athlète seulement.
@@ -126,20 +122,13 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
   const [cancelUnfinished, setCancelUnfinished] = useState<{ id: string; name: string } | null>(null);
   const cancelWorkout = useCancelWorkout(athleteId);
 
-  // Build tab list based on HYROX flag
-  const ATH_TABS = [...BASE_TABS, ...(athleteProfile?.is_hyrox_athlete ? [HYROX_TAB] : []), ...TAIL_TABS];
+  // Quatre onglets, cinq si la nutrition est suivie.
+  const ATH_TABS = [...BASE_TABS, ...(showNutritionTab(nutritionStrategy, nutritionLog) ? [NUTRITION_TAB] : []), PROFIL_TAB];
   // Information de l'athlète (spec staff §6) : pro ajouté ou droits modifiés, pas encore vu.
   const { data: staffLinks = [] } = useAthleteStaff(athleteId);
   const staffUnseen = staffLinks.filter((l) => l.status === "active" && !l.athlete_notified_at).length;
 
-  // Derive active tab from pathname
-  const pathSegments = location.pathname.split("/").filter(Boolean);
-  const lastSegment = pathSegments[pathSegments.length - 1] || "";
-  // Sous-page d'un onglet (/athlete/program/activity/:id) : l'onglet parent reste actif.
-  const tabSegment = ATH_TABS.some(t => t.k === lastSegment) ? lastSegment : pathSegments[1] ?? "";
-  // Pages ouvertes depuis Profil (seuils et zones, montres) : Profil reste actif.
-  const PROFIL_CHILDREN = ["zones", "montres"];
-  const activeTab = ATH_TABS.some(t => t.k === tabSegment) ? tabSegment : PROFIL_CHILDREN.includes(tabSegment) ? "profil" : "";
+  const activeTab = activeAthleteTab(location.pathname);
 
   // Active free session for "reprendre" button
   const activeFreeSess = sessions.find(s => {
@@ -188,7 +177,6 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
     </>
   ) : null;
   const chrome = useMemo<AthleteChrome>(() => ({
-    openMenu: () => setDrawerOpen(true),
     onSwitchMode,
     badges: pageBadges,
     register: registerHeader,
@@ -248,22 +236,13 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
                 Mode Coach
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              title="Mon profil"
-              aria-label="Mon profil"
-              className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md border border-agon-brd-l text-agon-tx3 lg:hidden"
-            >
-              <AgonIcon name="menu" size={16} />
-            </button>
             {userName && (
               <div className="hidden max-w-[100px] truncate text-agon-xs font-medium text-agon-tx3 min-[420px]:block lg:hidden">{userName}</div>
             )}
-            {/* PC (planche AthOrdiAAujourdhui) : prénom + initiales cerclées d'or, ouvre le menu */}
+            {/* PC (planche AthOrdiAAujourdhui) : prénom + initiales cerclées d'or, ouvre Profil */}
             <button
               type="button"
-              onClick={() => setDrawerOpen(true)}
+              onClick={() => navigate("profil")}
               aria-label="Mon profil"
               className="hidden items-center gap-[10px] text-[13px] text-agon-tx2 hover:text-agon-tx lg:flex"
             >
@@ -576,14 +555,7 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
         </div>
       )}
 
-      {drawerOpen && <Suspense fallback={null}><ProfileDrawer onClose={() => setDrawerOpen(false)} /></Suspense>}
-
       <FicheViewerHost athleteId={athleteId} viewOnly={viewOnly} />
-
-      {/* « À faire » : une fois par jour, quand aucune autre fenêtre n'est ouverte. */}
-      {!viewOnly && (
-        <AthleteTodoSheet uid={user?.id} blocked={onboarding || showWellness || showAppFeedback || drawerOpen || isOnWorkoutPage || !!activeWorkout} />
-      )}
 
       {onboarding && user && (
         <Suspense fallback={null}>

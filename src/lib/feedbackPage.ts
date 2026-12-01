@@ -5,6 +5,7 @@ const EXACT: Record<string, string> = {
   "/athlete/profil": "Profil",
   "/athlete/log": "Séance en cours",
   "/athlete/alim": "Alimentation",
+  "/athlete/progres": "Progrès",
   "/athlete/test": "Tests",
   "/athlete/zones": "Zones",
   "/athlete/review": "Bilan de la semaine",

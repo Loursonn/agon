@@ -20,3 +20,9 @@ export function CitationFigure({ barWidth = 1, margin = "20px 0 0" }: { barWidth
     </figure>
   );
 }
+
+/** Citation discrète en bas de l'accueil athlète (audit du 2026-11-29). */
+export function CitationLine() {
+  const { citation } = useCitationDuJour();
+  return <p className="m-0 text-center text-[12px] leading-[1.5] text-agon-tx3">« {citation.text} »</p>;
+}

@@ -13,7 +13,7 @@ const ctx = {
   showBlockHistory: false, setShowBlockHistory: vi.fn(), blockHistory: [], setBlockHistory: vi.fn(),
   exos: {}, sessions: [], prs: {}, combinedData: [], totalDone: 0,
   saveWellness: vi.fn(), goals: {}, wellness: null, weightLog: {}, archiveAndNewBlock: vi.fn(),
-  freeSessions: [],
+  freeSessions: [], nutritionStrategy: null as unknown, nutritionLog: {} as Record<string, unknown>,
 };
 vi.mock("@/features/shared/context/AthleteContext", () => ({ useAthleteContext: () => ctx }));
 vi.mock("@/features/shared/hooks/useMedicalEntries", () => ({ useActiveInjuries: () => ({ injuries: [] }) }));
@@ -21,8 +21,6 @@ vi.mock("@/features/shared/hooks/useUnfinishedWorkouts", () => ({ useUnfinishedW
 vi.mock("@/features/athlete/hooks/useCancelWorkout", () => ({ useCancelWorkout: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/features/staff/hooks/useAthleteStaff", () => ({ useAthleteStaff: () => ({ data: [] }) }));
 vi.mock("@/features/shared/components/fiches/FicheViewerHost", () => ({ FicheViewerHost: () => null }));
-vi.mock("@/features/athlete/components/AthleteTodoSheet", () => ({ AthleteTodoSheet: () => null }));
-vi.mock("@/features/athlete/components/ProfileDrawer", () => ({ default: () => <div>Tiroir profil</div> }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: null, profile: null }) }));
 vi.mock("@/features/shared/hooks/useCoCoach", () => ({ useAthleteCoaches: () => ({ data: null }) }));
 vi.mock("@/features/athlete/components/AppFbForm", () => ({ default: () => null }));
@@ -41,6 +39,7 @@ function renderLayout(onSwitchMode?: () => void) {
         <Route path="/athlete" element={<AthleteLayout onSwitchMode={onSwitchMode} />}>
           <Route index element={<div>Page du jour</div>} />
           <Route path="program" element={<div>Page programme</div>} />
+          <Route path="profil" element={<div>Page profil</div>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -69,14 +68,24 @@ describe("AthleteLayout responsive", () => {
     expect(sideBtn).toHaveAttribute("aria-current", "page");
   });
 
-  it("garde Mode Coach et le tiroir profil", async () => {
+  it("garde Mode Coach ; les initiales ouvrent Profil", () => {
     const onSwitch = vi.fn();
     renderLayout(onSwitch);
     fireEvent.click(screen.getByText("Mode Coach"));
     expect(onSwitch).toHaveBeenCalled();
-    fireEvent.click(screen.getByTitle("Mon profil"));
-    // Tiroir chargé à la demande (lazy).
-    expect(await screen.findByText("Tiroir profil")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Mon profil"));
+    expect(screen.getByText("Page profil")).toBeInTheDocument();
     expect(screen.getByTestId("offline-banner")).toBeInTheDocument();
+  });
+
+  it("quatre onglets, cinq avec la nutrition", () => {
+    const labels = () => Array.from(screen.getByRole("navigation", { name: "Onglets" }).querySelectorAll("button")).map((b) => b.textContent);
+    const { unmount } = renderLayout();
+    expect(labels()).toEqual(["Aujourd'hui", "Programme", "Progrès", "Profil"]);
+    unmount();
+    ctx.nutritionStrategy = { strategy: "seche" };
+    renderLayout();
+    expect(labels()).toEqual(["Aujourd'hui", "Programme", "Progrès", "Nutrition", "Profil"]);
+    ctx.nutritionStrategy = null;
   });
 });

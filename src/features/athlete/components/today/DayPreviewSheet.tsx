@@ -11,6 +11,8 @@ import type { FreeSession } from "@/features/shared/types/athlete";
 import type { RunMatch } from "@/features/shared/hooks/useRunningVolume";
 import type { UnifiedCalendarEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import { haptic, previewDetail } from "@/features/athlete/components/today/todayUtils";
+import { LifeEventRow } from "@/features/athlete/components/today/LifeEventRow";
+import type { LifeEvent } from "@/types/planning";
 import { localISO } from "@/lib/date";
 import { watchRunMeasure, watchRunText } from "@/lib/watchRunLabel";
 
@@ -53,6 +55,9 @@ export interface DayPreviewSheetProps {
   /** Événement (kiné, rendez-vous…) posé sur ce jour : jamais compté comme séance. */
   onAddEvent?: (date: string) => void;
   onEditActivity: (session: FreeSession) => void;
+  /** Événements de vie (kiné, voyage…) de l'athlète ; ceux du jour s'affichent, supprimables. */
+  lifeEvents?: LifeEvent[];
+  onDeleteEvent?: (id: string) => void;
   onTestPress: (id: string) => void;
   competitionsByDate: Map<string, CompetitionDayCardData[]>;
   viewOnly?: boolean;
@@ -61,8 +66,9 @@ export interface DayPreviewSheetProps {
   watchByPlanned?: Map<string, RunMatch>;
 }
 
-export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, energyByDate, onEnergyPreview, onShare, onAddActivity, onAddEvent, onEditActivity, onTestPress, competitionsByDate, viewOnly, dayTheme, watchByPlanned }: DayPreviewSheetProps) {
+export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, energyByDate, onEnergyPreview, onShare, onAddActivity, onAddEvent, onEditActivity, lifeEvents = [], onDeleteEvent, onTestPress, competitionsByDate, viewOnly, dayTheme, watchByPlanned }: DayPreviewSheetProps) {
   if (!day) return null;
+  const dayEvents = lifeEvents.filter((e) => e.date_start <= day.date && day.date <= e.date_end);
   const date = new Date(day.date + "T12:00:00");
   const dateLabel = `${DAYS_FULL_FR[day.dow]} ${date.getDate()} ${MONTHS_FR[date.getMonth()]}`;
   const todayISO = localISO();
@@ -229,6 +235,9 @@ export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, en
               })}
             </>
           )}
+
+          {/* Événements du jour (jamais comptés comme séance) */}
+          {dayEvents.map((e) => <LifeEventRow key={e.id} event={e} onDelete={viewOnly ? undefined : onDeleteEvent} />)}
 
           {/* Free activities logged for this day */}
           {dayFreeActivities.length > 0 && (

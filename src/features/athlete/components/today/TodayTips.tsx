@@ -16,7 +16,7 @@ function targetBox(target: string): Box | null {
 
 /**
  * Bulles d'aide d'Aujourd'hui après le premier lancement (planche
- * Ath1Onboarding, écran 04) : séance du jour, Programme, Tests. Chaque bulle
+ * Ath1Onboarding, écran 04) : séance du jour, Programme, Progrès. Chaque bulle
  * pointe sa cible (flèche + halo or) ; cible absente → bulle en bas d'écran.
  */
 export function TodayTips({ uid }: { uid: string | null | undefined }) {

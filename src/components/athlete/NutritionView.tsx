@@ -3,6 +3,7 @@ import { errorMessage } from "@/lib/errors";
 import { toast } from "sonner";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { listWeighIns } from "@/lib/weighIns";
 import { addDays, localIsoDay } from "@shared/domain/dates";
 import {
   calorieMode,
@@ -96,9 +97,11 @@ interface Props {
   nutritionStrategy: NutritionStrategy | null;
   weightLog?: Record<string, number>;
   viewOnly?: boolean;
+  /** Ouvre la fiche « Mon poids » (pesée, courbe, objectif). */
+  onOpenWeight?: () => void;
 }
 
-export default function NutritionView({ athleteId, bmr, nutritionStrategy, weightLog, viewOnly = false }: Props) {
+export default function NutritionView({ athleteId, bmr, nutritionStrategy, weightLog, viewOnly = false, onOpenWeight }: Props) {
   const isDesktop = useIsDesktop();
   const today = localIsoDay();
   // Journal lu par la couche API (lève en cas d'erreur, jamais `{}` à la place).
@@ -209,10 +212,7 @@ export default function NutritionView({ athleteId, bmr, nutritionStrategy, weigh
   })();
 
   const weightData = (() => {
-    if (!weightLog) return null;
-    const entries = Object.entries(weightLog)
-      .filter(([, v]) => typeof v === "number" && v > 0)
-      .sort(([a], [b]) => a.localeCompare(b));
+    const entries = listWeighIns(weightLog).reverse().map((w): [string, number] => [w.date, w.kg]);
     if (entries.length === 0) return null;
     const last30 = entries.filter(([d]) => d >= isoDaysAgo(today, 30));
     const series = (last30.length >= 2 ? last30 : entries.slice(-10)).map(([d, v]) => ({ d, v }));
@@ -303,8 +303,8 @@ export default function NutritionView({ athleteId, bmr, nutritionStrategy, weigh
       </div>
 
       {/* ── Série + poids ── */}
-      {(streakData || weightData) && (
-        <div className={isDesktop ? "contents" : cn("grid gap-2.5", streakData && weightData ? "grid-cols-2" : "grid-cols-1")}>
+      {(streakData || weightData || (onOpenWeight && !viewOnly)) && (
+        <div className={isDesktop ? "contents" : cn("grid gap-2.5", streakData && (weightData || (onOpenWeight && !viewOnly)) ? "grid-cols-2" : "grid-cols-1")}>
           {streakData && (
             <div className="flex min-w-0 flex-col gap-2.5 rounded-[14px] border border-agon-alerte/[0.4] bg-agon-alerte/[0.12] p-3.5">
               <div className="flex items-center gap-2">
@@ -329,8 +329,15 @@ export default function NutritionView({ athleteId, bmr, nutritionStrategy, weigh
             </div>
           )}
 
+          {!weightData && onOpenWeight && !viewOnly && (
+            <button type="button" onClick={onOpenWeight} className="flex min-w-0 cursor-pointer flex-col justify-center gap-1.5 rounded-[14px] border border-agon-info/[0.4] bg-agon-info/[0.12] p-3.5 text-left font-[inherit]">
+              <span className={KICK}>Poids</span>
+              <span className="text-[14px] text-agon-tx">+ Ajouter ma pesée</span>
+            </button>
+          )}
+
           {weightData && (
-            <div className="flex min-w-0 flex-col gap-2.5 rounded-[14px] border border-agon-info/[0.4] bg-agon-info/[0.12] p-3.5">
+            <button type="button" onClick={onOpenWeight} disabled={!onOpenWeight} aria-label="Mon poids" className="flex min-w-0 flex-col gap-2.5 rounded-[14px] border border-agon-info/[0.4] bg-agon-info/[0.12] p-3.5 text-left font-[inherit] enabled:cursor-pointer">
               <div className="flex items-center gap-2">
                 <IconSquare fill="bg-agon-info" size={24}><path d="M5 20H19L17 8H7Z" /><circle cx="12" cy="5" r="2" /></IconSquare>
                 <span className={KICK}>Poids</span>
@@ -364,7 +371,8 @@ export default function NutritionView({ athleteId, bmr, nutritionStrategy, weigh
               })() : (
                 <div className="text-[10px] text-agon-tx3">Pas assez de pesées récentes</div>
               )}
-            </div>
+              {onOpenWeight && <span className="text-[12px] text-agon-info">{viewOnly ? "Voir les pesées ›" : "Voir et ajouter une pesée ›"}</span>}
+            </button>
           )}
         </div>
       )}

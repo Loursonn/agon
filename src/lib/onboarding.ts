@@ -49,7 +49,7 @@ export interface Tip { title: string; text: string; target: string }
 export const TIPS: Tip[] = [
   { target: "seance", title: "Ta séance du jour", text: "Touche « Aperçu » pour voir les exercices, puis lance la séance. Ton coach reçoit tout à la fin." },
   { target: "tab-program", title: "Ton programme", text: "L’onglet Programme montre ta semaine et les séances à venir. Tu peux y déplacer une séance si besoin." },
-  { target: "tab-test", title: "Tes tests", text: "L’onglet Tests garde tes valeurs et tes records. Un test prévu par ton coach s’y remplit en une minute." },
+  { target: "tab-progres", title: "Tes progrès", text: "L’onglet Progrès réunit tes tendances, tes tests et tes records. Un test prévu par ton coach se remplit en une minute." },
 ];
 
 /** Bulle à montrer (index), ou null. */

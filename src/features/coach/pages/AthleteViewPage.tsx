@@ -4,28 +4,24 @@ import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import TodayPage from "@/features/athlete/pages/TodayPage";
 import ProgramPage from "@/features/athlete/pages/ProgramPage";
 import ProfilPage from "@/features/athlete/pages/ProfilPage";
-import AthleteTestPage from "@/features/athlete/pages/AthleteTestPage";
+import ProgresPage from "@/features/athlete/pages/ProgresPage";
 import AlimPage from "@/features/athlete/pages/AlimPage";
-import AthleteHyroxPage from "@/features/athlete/pages/HyroxPage";
 import { FicheViewerHost } from "@/features/shared/components/fiches/FicheViewerHost";
+import { showNutritionTab } from "@/lib/athleteTabs";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 
 const BASE_TABS = [
   { key: "today",   label: "Aujourd'hui" },
   { key: "program", label: "Programme"   },
-  { key: "test",    label: "Tests"       },
+  { key: "progres", label: "Progrès"     },
 ] as const;
 
-const HYROX_TAB = { key: "hyrox" as const, label: "HYROX" };
-
-const TAIL_TABS = [
-  { key: "alim",    label: "Nutrition"   },
-  { key: "profil",  label: "Profil"      },
-] as const;
+const NUTRITION_TAB = { key: "alim" as const, label: "Nutrition" };
+const PROFIL_TAB = { key: "profil" as const, label: "Profil" };
 
 export default function AthleteViewPage() {
-  const { athleteProfile, athleteId } = useAthleteContext();
-  const INNER_TABS = [...BASE_TABS, ...(athleteProfile?.is_hyrox_athlete ? [HYROX_TAB] : []), ...TAIL_TABS];
+  const { athleteId, nutritionStrategy, nutritionLog } = useAthleteContext();
+  const INNER_TABS = [...BASE_TABS, ...(showNutritionTab(nutritionStrategy, nutritionLog) ? [NUTRITION_TAB] : []), PROFIL_TAB];
   const [tab, setTab] = useState<string>("today");
   // Les pages athlète choisissent leur mise en page selon l'écran (`lg:`,
   // useIsDesktop), pas selon ce cadre : sur ordinateur elles se mettent en
@@ -71,8 +67,7 @@ export default function AthleteViewPage() {
       <div style={{ padding: isDesktop ? "0 24px" : undefined }}>
         {tab === "today"   && <TodayPage />}
         {tab === "program" && <ProgramPage />}
-        {tab === "test"    && <AthleteTestPage />}
-        {tab === "hyrox"   && <AthleteHyroxPage />}
+        {tab === "progres" && <ProgresPage />}
         {tab === "alim"    && <AlimPage />}
         {tab === "profil"  && <ProfilPage />}
       </div>

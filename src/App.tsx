@@ -10,6 +10,7 @@ import { OfflineQueryProvider } from "@/features/shared/components/OfflineQueryP
 import UpdatePrompt from "@/features/shared/components/UpdatePrompt";
 import ClientBuildReporter from "@/features/shared/components/ClientBuildReporter";
 import { OFFLINE_CACHE_MAX_AGE_MS, readOfflineProfile, readStoredAuthUser } from "@/lib/offline/offlineCache";
+import { progresRedirect } from "@/lib/athleteTabs";
 import { arrivalChunks, type ArrivalChunk } from "@/lib/arrivalChunks";
 import { PHONE_QUERY } from "@/hooks/useIsPhone";
 import { startOfflinePersistence } from "@/lib/offline/offlinePersistence";
@@ -96,13 +97,12 @@ const ActivitySeancePage = lazy(() => import("./features/athlete/pages/ActivityS
 // Legacy pages still accessible via direct navigation
 const LogSeancePage   = lazy(() => import("./features/athlete/pages/LogSeancePage.tsx"));
 const AlimPage        = lazy(() => import("./features/athlete/pages/AlimPage.tsx"));
-const AthleteTestPage = lazy(() => import("./features/athlete/pages/AthleteTestPage.tsx"));
+const ProgresPage     = lazy(() => import("./features/athlete/pages/ProgresPage.tsx"));
 const AthleteZonesPage = lazy(() => import("./features/athlete/pages/AthleteZonesPage.tsx"));
 const WeeklyReviewPage = lazy(() => import("./features/athlete/pages/WeeklyReviewPage.tsx"));
 const AthleteSantePage = lazy(() => import("./features/athlete/pages/AthleteSantePage.tsx"));
 const CycleBilanPage = lazy(() => import("./features/athlete/pages/CycleBilanPage.tsx"));
 const AthleteMontresPage = lazy(() => import("./features/athlete/pages/AthleteMontresPage.tsx"));
-const AthleteHyroxPage = lazy(() => import("./features/athlete/pages/HyroxPage.tsx"));
 const SpecificExecutionPage = lazy(() => import("./features/athlete/pages/SpecificExecutionPage.tsx"));
 
 // Pages coach globales (lazy)
@@ -230,6 +230,12 @@ function Page({ children }: { children: ReactNode }) {
   );
 }
 
+/** Anciennes pages Tests et HYROX : renvoyées dans Progrès, paramètres gardés. */
+function ProgresRedirect({ view }: { view: "tests" | "hyrox" }) {
+  const { search } = useLocation();
+  return <Navigate to={progresRedirect(view, search)} replace />;
+}
+
 /** Layout lié à un athlète : remonté seulement quand l'athlète change. */
 function AthleteScoped({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
@@ -272,13 +278,14 @@ function AppRoutes() {
             {/* Legacy routes kept for backward compat */}
             <Route path="log" element={<Page><LogSeancePage /></Page>} />
             <Route path="alim" element={<Page><AlimPage /></Page>} />
-            <Route path="test" element={<Page><AthleteTestPage /></Page>} />
+            <Route path="progres" element={<Page><ProgresPage /></Page>} />
+            <Route path="test" element={<ProgresRedirect view="tests" />} />
             <Route path="zones" element={<Page><AthleteZonesPage /></Page>} />
             <Route path="review" element={<Page><WeeklyReviewPage /></Page>} />
             <Route path="montres" element={<Page><AthleteMontresPage /></Page>} />
             <Route path="sante" element={<Page><AthleteSantePage /></Page>} />
             <Route path="cycle-bilan" element={<Page><CycleBilanPage /></Page>} />
-            <Route path="hyrox" element={<Page><AthleteHyroxPage /></Page>} />
+            <Route path="hyrox" element={<ProgresRedirect view="hyrox" />} />
             <Route path="specific/:assignmentId" element={<Page><SpecificExecutionPage /></Page>} />
           </Route>
 

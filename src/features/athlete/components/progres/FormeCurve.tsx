@@ -7,11 +7,11 @@ const FLOOR = 64;
 const yOf = (score: number) => Math.min(FLOOR, Math.max(0, 100 - score));
 
 /**
- * Courbe de forme sur 14 jours (maquette « Aujourd'hui ») : seuil 60 en
- * pointillés orange, aire teintée, dernier point marqué. Un jour sans note
- * coupe la courbe (jamais de valeur inventée).
+ * Courbe de forme de la page Progrès : seuil 60 en pointillés orange, aire
+ * teintée, dernier point marqué. Un jour sans note coupe la courbe (jamais de
+ * valeur inventée) ; une note isolée reste visible par un point.
  */
-export function TodayFormeTrend({ scores, color }: { scores: Array<number | null>; color: string }) {
+export function FormeCurve({ scores, color }: { scores: Array<number | null>; color: string }) {
   const n = scores.length;
   const xOf = (i: number) => (n > 1 ? (i * W) / (n - 1) : 0);
   const segments: Array<Array<[number, number]>> = [];
@@ -30,7 +30,7 @@ export function TodayFormeTrend({ scores, color }: { scores: Array<number | null
   return (
     <svg
       width="100%" viewBox="0 -2 350 70" style={{ overflow: "visible", display: "block" }} role="img"
-      aria-label={vals.length ? `Forme sur 14 jours, de ${Math.min(...vals)} à ${Math.max(...vals)}` : "Forme sur 14 jours"}
+      aria-label={vals.length ? `Forme sur ${n} jours, de ${Math.min(...vals)} à ${Math.max(...vals)}` : `Forme sur ${n} jours`}
     >
       <line x1="0" y1="40" x2={W} y2="40" stroke="rgba(255,149,0,0.55)" strokeDasharray="3 4" />
       <text x={W} y="36" textAnchor="end" fill={C.o} style={{ ...MONO, fontSize: 10 }}>60</text>
@@ -40,6 +40,7 @@ export function TodayFormeTrend({ scores, color }: { scores: Array<number | null
           {seg.length > 1 && (
             <polygon points={`${pts(seg)} ${seg[seg.length - 1][0].toFixed(1)},${FLOOR} ${seg[0][0].toFixed(1)},${FLOOR}`} fill={`${color}1F`} />
           )}
+          {seg.length === 1 && <circle cx={seg[0][0]} cy={seg[0][1]} r={2} fill={color} />}
           <polyline points={pts(seg)} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
         </g>
       ))}

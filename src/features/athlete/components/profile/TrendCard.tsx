@@ -46,7 +46,7 @@ export function TrendCard({ label, value, unit, delta, deltaUnit = "", goodWhenU
         {unit && !empty && <span className="text-[10px] text-agon-tx3">{unit}</span>}
         {hasDelta && (
           <span className={cn("text-[10px] font-bold", deltaClass)}>
-            {delta! > 0 ? "▲" : "▼"} {Math.abs(delta!)}{deltaUnit}
+            {delta! > 0 ? "▲" : "▼"} {String(Math.abs(delta!)).replace(".", ",")}{deltaUnit}
           </span>
         )}
       </div>

@@ -2,28 +2,21 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { useAthleteChrome } from "@/features/athlete/context/AthleteChromeContext";
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useAuth } from "@/hooks/useAuth";
 import { confirmLogout, logoutDevice } from "@/lib/offline/logoutDevice";
 import { toast } from "sonner";
-import { todayKey } from "@/lib/date";
 import { MedicalEntriesSection } from "@/features/shared/components/medical/MedicalEntriesSection";
-import { RunningVolumeCard } from "@/features/shared/components/RunningVolumeCard";
-import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
-import { runningWeeksRange } from "@/lib/runningVolume";
-import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
+import { PrivacySection } from "@/features/shared/components/PrivacySection";
+import { AppFeedbackSection } from "@/features/athlete/components/profile/AppFeedbackSection";
+import { BookingSection } from "@/features/athlete/components/profile/BookingSection";
+import { CoachActions } from "@/features/athlete/components/profile/CoachActions";
+import { SeenRetours } from "@/features/athlete/components/profile/SeenRetours";
 import { AthleteStaffPanel } from "@/features/staff/components/AthleteStaffPanel";
 import { CoCoachPanel } from "@/features/shared/components/CoCoachPanel";
 import type { ReactNode } from "react";
-
-const MONTHS_FR = ["jan","fév","mar","avr","mai","jun","jul","aoû","sep","oct","nov","déc"];
-
-function todayShort(): string {
-  // Planche : « dim. 8 nov. »
-  return new Date().toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
-}
 
 function ageFromBirth(birth: string | null | undefined): number | null {
   if (!birth) return null;
@@ -34,32 +27,13 @@ function ageFromBirth(birth: string | null | undefined): number | null {
   return age;
 }
 
-/** Clés de pesée : « 20261018 » (todayKey) ou ISO « 2026-10-18 » → ISO */
-function weighKeyToISO(k: string): string {
-  return /^\d{8}$/.test(k) ? `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}` : k;
-}
-
-function shortDate(isoDate: string): string {
-  const d = new Date(isoDate + "T12:00:00");
-  return `${d.getDate()} ${MONTHS_FR[d.getMonth()]}`;
-}
-
-
 // ── Styles ──────────────────────────────────────────────────────────────────
 
 const inputClass = "box-border w-full rounded-[4px] border border-agon-brd bg-agon-s2 px-3 py-2 font-[inherit] text-[13px] text-agon-tx [outline:none]";
 const labelClass = "mb-1 block text-[10px] font-bold uppercase tracking-[0.4px] text-agon-tx3";
 const btnBase = "cursor-pointer rounded-[4px] px-5 py-2.5 font-[inherit] text-[13px] font-bold";
-/** Titre numéroté de la planche « Profil athlète » : « 01 — Profil » + filet. */
-function SectionTitle({ n, children }: { n: string; children: ReactNode }) {
-  return (
-    <div className="mb-3.5 flex flex-col gap-2.5">
-      <h2 className="agon-mono m-0 flex h-5 items-center whitespace-nowrap text-[11px] font-normal uppercase tracking-[0.12em] text-agon-tx2">
-        <span className="text-agon-accent">{n} —</span>&nbsp;{children}
-      </h2>
-      <div className="h-px bg-agon-brd" />
-    </div>
-  );
+function SectionTitle({ children }: { children: ReactNode }) {
+  return <h2 className="m-0 mb-3 text-[16px] font-semibold text-agon-tx">{children}</h2>;
 }
 /** Petit intitulé mono (sans couleur : text-agon-tx3 ou text-agon-tx2 selon l'endroit). */
 const KICKER = "agon-mono whitespace-nowrap text-[10px] uppercase tracking-[0.06em]";
@@ -69,33 +43,21 @@ const CARD = "rounded-[14px] border border-agon-brd bg-agon-s1";
 export default function ProfilPage() {
   const isDesktop = useIsDesktop();
   const { profile, updateAthleteProfile } = useAuth();
-  const {
-    athleteId, athleteProfile, viewOnly, freeSessions,
-    weightLog, saveWeighIn, nutritionStrategy, bodyWeight,
-  } = useAthleteContext();
+  const { athleteId, athleteProfile, viewOnly } = useAthleteContext();
   const chrome = useAthleteChrome();
 
   const [editing, setEditing] = useState(false);
   const displayProfile = athleteProfile ?? profile;
 
   // Lien direct vers une section (#mes-coachs depuis le menu, #mon-staff…)
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
   useEffect(() => {
     if (!hash) return;
     const t = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
     return () => window.clearTimeout(t);
   }, [hash]);
-  const { volume, outings: runOutings, others: otherActivities, isLoading: volumeLoading } = useRunningVolume(athleteId ?? undefined, freeSessions);
-  const runRange = runningWeeksRange();
-  const { runs: runPlanned } = usePlannedRunKm(athleteId, runRange.from, runRange.to);
-
-  // Pesées journalisées, plus récente d'abord
-  const weighIns = Object.entries(weightLog ?? {})
-    .filter(([, kg]) => typeof kg === "number" && kg > 0)
-    .map(([k, kg]) => ({ date: weighKeyToISO(k), kg }))
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const currentWeight = weighIns[0]?.kg ?? null;
-  const targetWeight = nutritionStrategy?.target_weight ?? (bodyWeight?.target || null);
+  // Retour d'autorisation COROS / Garmin : le résultat s'affiche sur la page des montres.
+  if (!viewOnly && /[?&](coros|garmin)=/.test(search)) return <Navigate to={`/athlete/montres${search}`} replace />;
 
   return (
     <div className={cn("mx-auto", isDesktop ? "max-w-[1248px]" : "max-w-[480px]")}>
@@ -124,17 +86,12 @@ export default function ProfilPage() {
 
       {/* ── Profil ── */}
       <div className="mb-6">
-        <SectionTitle n="01">Profil</SectionTitle>
+        <SectionTitle>Identité</SectionTitle>
         {editing && athleteId ? (
           <ProfileEditForm
             profile={displayProfile}
-            currentWeight={currentWeight}
-            onSave={async (fields, weighIn) => {
+            onSave={async (fields) => {
               await updateAthleteProfile(athleteId, fields);
-              if (weighIn != null && weighIn !== currentWeight) {
-                // Une seule pesée côté serveur (RPC), jamais le journal entier.
-                await saveWeighIn(weighIn);
-              }
               setEditing(false);
               toast.success("Profil mis à jour");
             }}
@@ -149,7 +106,6 @@ export default function ProfilPage() {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="agon-display truncate text-[16px] font-normal tracking-[0.05em] text-agon-tx">{displayProfile?.full_name ?? "—"}</div>
-                <div className="text-[12px] text-agon-tx3">{todayShort()}</div>
               </div>
               {!viewOnly && (
                 <button
@@ -173,70 +129,15 @@ export default function ProfilPage() {
                 </div>
               ))}
             </div>
-
-            {/* Poids : dernière pesée + 3 dernières + poids cible */}
-            <div className="relative z-[1] flex flex-col gap-2.5 overflow-hidden rounded-[14px] border border-agon-succes/40 bg-agon-succes/[0.122] py-3 pl-[15px] pr-3">
-              <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-agon-succes" />
-              <div className="flex items-end justify-between gap-2">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <span className={cn(KICKER, "text-agon-tx2")}>Poids</span>
-                  <span className={cn("agon-mono whitespace-nowrap text-[32px] leading-none", currentWeight != null ? "text-agon-succes" : "text-agon-tx3")}>
-                    {currentWeight != null ? currentWeight.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "—"}
-                    {currentWeight != null && <span className="text-[12px] text-agon-tx2"> kg</span>}
-                  </span>
-                </div>
-                {targetWeight ? (
-                  <div className="flex min-w-0 flex-col gap-1 text-right">
-                    <span className={cn(KICKER, "text-agon-tx2")}>Poids cible</span>
-                    <span className="agon-mono whitespace-nowrap text-[18px] leading-[1.1] text-agon-accent">
-                      {Number(targetWeight).toLocaleString("fr-FR", { maximumFractionDigits: 1 })}<span className="text-[11px] text-agon-tx3"> kg</span>
-                    </span>
-                  </div>
-                ) : null}
-              </div>
-              {weighIns.length > 0 ? (
-                <div className="flex gap-1.5">
-                  {weighIns.slice(0, 3).map((w, i) => (
-                    <div key={w.date} className={cn("flex min-w-0 flex-1 flex-col gap-0.5 rounded-[8px] border px-2.5 py-1.5", i === 0 ? "border-agon-succes/[0.451] bg-agon-succes/[0.161]" : "border-agon-brd bg-agon-s2")}>
-                      <span className="agon-mono text-[11px] uppercase tracking-[0.14em] text-agon-tx2">{shortDate(w.date)}</span>
-                      <span className={cn("agon-mono whitespace-nowrap text-[13px] leading-[1.1]", i === 0 ? "text-agon-succes" : "text-agon-tx")}>
-                        {w.kg.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}<span className="text-[11px] text-agon-tx3"> kg</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-[11px] text-agon-tx3">Aucune pesée : ajoute ton poids dans le bilan du jour ou via « Modifier ».</div>
-              )}
-            </div>
           </div>
         )}
       </div>
 
-      {!viewOnly && (
-        <Link
-          to="/athlete/zones"
-          className={cn(CARD, "-mt-3 mb-6 flex items-center justify-between p-4 text-[14px] font-semibold text-agon-tx no-underline")}
-        >
-          Mes seuils et zones FC
-          <span aria-hidden className="text-agon-tx3">›</span>
-        </Link>
-      )}
-      {!viewOnly && (
-        <Link
-          to="/athlete/montres"
-          className={cn(CARD, "-mt-4 mb-6 flex items-center justify-between p-4 text-[14px] font-semibold text-agon-tx no-underline")}
-        >
-          Montres et données
-          <span aria-hidden className="text-agon-tx3">›</span>
-        </Link>
-      )}
-
       {/* ── Blessures ── */}
       {athleteId && (
         <div className="mb-6">
-          <SectionTitle n="02">Blessures</SectionTitle>
-          <MedicalEntriesSection athleteId={athleteId} canEdit />
+          <SectionTitle>Blessures</SectionTitle>
+          <MedicalEntriesSection athleteId={athleteId} canEdit quickDeclare={!viewOnly} />
         </div>
       )}
 
@@ -245,33 +146,48 @@ export default function ProfilPage() {
       {/* ── Mes coachs (double coach) ── */}
       {!viewOnly && athleteId && (
         <div id="mes-coachs" className="mb-6 scroll-mt-14">
-          <SectionTitle n="03">Mes coachs</SectionTitle>
-          <CoCoachPanel athleteId={athleteId} athleteName={displayProfile?.full_name ?? "toi"} mode="athlete" />
+          <SectionTitle>Mes coachs</SectionTitle>
+          <div className="flex flex-col gap-3">
+            <CoCoachPanel athleteId={athleteId} athleteName={displayProfile?.full_name ?? "toi"} mode="athlete" />
+            <BookingSection />
+            <SeenRetours athleteId={athleteId} />
+            <CoachActions />
+          </div>
         </div>
       )}
 
       {/* ── Mon staff (kiné, ostéo, nutritionniste…) ── */}
       {!viewOnly && athleteId && (
         <div id="mon-staff" className="mb-6">
-          <SectionTitle n="04">Mon staff</SectionTitle>
+          <SectionTitle>Mon staff</SectionTitle>
           <AthleteStaffPanel athleteId={athleteId} athleteName={displayProfile?.full_name ?? "toi"} mode="athlete" />
         </div>
       )}
 
-      {/* ── Volume de course à pied ── */}
-      <div className="mb-6">
-        <SectionTitle n="05">Volume de course à pied</SectionTitle>
-        <RunningVolumeCard
-          volume={volume}
-          outings={runOutings}
-          others={otherActivities}
-          isLoading={volumeLoading}
-          planned={runPlanned}
-          activityHref={(id) => (viewOnly ? `/coach/athletes/${athleteId}/seance/${id}` : `/athlete/program/activity/${id}`)}
-        />
-      </div>
+      {/* ── Montres ── */}
+      {!viewOnly && (
+        <div className="mb-6">
+          <SectionTitle>Montres</SectionTitle>
+          <Link
+            to="/athlete/montres"
+            className={cn(CARD, "flex min-h-12 items-center justify-between px-4 text-[14px] text-agon-tx no-underline")}
+          >
+            Montres et données
+            <span aria-hidden className="text-agon-tx3">›</span>
+          </Link>
+        </div>
+      )}
 
-      {/* Données Strava : déplacées dans « Montres et données » (planche Ath2Montres). */}
+      {/* ── Réglages : confidentialité et avis. Droits personnels, jamais dans l'aperçu du coach. ── */}
+      {!viewOnly && (
+        <div className="mb-6">
+          <SectionTitle>Réglages</SectionTitle>
+          <div className="flex flex-col gap-3">
+            <PrivacySection />
+            <AppFeedbackSection />
+          </div>
+        </div>
+      )}
 
       {/* ── Déconnexion ── */}
       {!viewOnly && (
@@ -310,12 +226,10 @@ interface ProfileFields {
 }
 
 function ProfileEditForm({
-  profile, currentWeight, onSave, onCancel,
+  profile, onSave, onCancel,
 }: {
   profile: { first_name?: string | null; last_name?: string | null; birth_date?: string | null; height_cm?: number | null; gender?: "male" | "female" | null; weight_kg?: number | null; body_fat_pct?: number | null; base_metabolism?: number | null } | null;
-  currentWeight: number | null;
-  /** weighIn : pesée du jour (kg), enregistrée dans les pesées */
-  onSave: (f: ProfileFields, weighIn: number | null) => Promise<void>;
+  onSave: (f: ProfileFields) => Promise<void>;
   onCancel: () => void;
 }) {
   const [firstName, setFirstName] = useState(profile?.first_name ?? "");
@@ -323,14 +237,12 @@ function ProfileEditForm({
   const [birthDate, setBirthDate] = useState(profile?.birth_date ?? "");
   const [heightCm, setHeightCm] = useState(profile?.height_cm?.toString() ?? "");
   const [gender, setGender] = useState<"male" | "female" | "">(profile?.gender ?? "");
-  const [weighIn, setWeighIn] = useState(currentWeight?.toString() ?? "");
   const [saving, setSaving] = useState(false);
 
   const handleSave = async () => {
     setSaving(true);
     try {
       const bd = birthDate || null;
-      const kg = weighIn ? Number(weighIn.replace(",", ".")) : null;
       await onSave({
         first_name: firstName,
         last_name: lastName,
@@ -341,7 +253,7 @@ function ProfileEditForm({
         weight_kg: profile?.weight_kg ?? null,
         body_fat_pct: profile?.body_fat_pct ?? null,
         base_metabolism: profile?.base_metabolism ?? null,
-      }, kg && kg > 0 ? kg : null);
+      });
     } catch {
       toast.error("Erreur lors de la sauvegarde");
     } finally {
@@ -384,10 +296,6 @@ function ProfileEditForm({
         <div>
           <label className={labelClass}>Taille (cm)</label>
           <input className={inputClass} type="number" value={heightCm} onChange={e => setHeightCm(e.target.value)} placeholder="175" />
-        </div>
-        <div>
-          <label className={labelClass}>Pesée du jour (kg)</label>
-          <input className={inputClass} type="number" inputMode="decimal" step="0.1" value={weighIn} onChange={e => setWeighIn(e.target.value)} placeholder="75" />
         </div>
       </div>
       <div className="flex justify-end gap-2.5">

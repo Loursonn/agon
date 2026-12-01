@@ -5,17 +5,16 @@ import { appContentKeys, getHomeHiddenSections, invalidateHomeSections, setHomeH
 /** Sections de l'accueil athlète que le coach peut masquer (ordre d'affichage) */
 export const HOME_SECTIONS = [
   { key: "quote",     label: "Citation du jour" },
-  { key: "wellness",  label: "Wellness du jour" },
+  { key: "wellness",  label: "Ma forme (wellness)" },
   { key: "week",      label: "Cette semaine" },
   { key: "events",    label: "Mes événements" },
-  { key: "nutrition", label: "Alimentation du jour" },
+  { key: "nutrition", label: "Nutrition du jour" },
   { key: "test",      label: "Test / mesure du jour" },
   { key: "next_comp", label: "Prochaine compétition" },
-  { key: "trend",     label: "Tendance de forme" },
 ] as const;
 
 /** Toujours visibles, non masquables */
-export const HOME_LOCKED_SECTIONS = ["Retour du coach", "Séances du jour", "Jour de compétition / à commenter"];
+export const HOME_LOCKED_SECTIONS = ["Séances du jour", "Messages du coach", "Jour de compétition / à raconter"];
 
 export type HomeSectionKey = (typeof HOME_SECTIONS)[number]["key"];
 

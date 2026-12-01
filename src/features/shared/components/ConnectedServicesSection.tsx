@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { relativeSince } from "@/lib/relativeSince";
-import { ActivityFileImport } from "@/features/shared/components/ActivityFileImport";
 import {
   CONSENT_COPY,
   isGranted,
@@ -26,7 +25,7 @@ import {
 } from "@/features/shared/hooks/useProviderConnections";
 
 /**
- * Panneau « Services connectés » du profil athlète.
+ * Connexion des montres (page « Montres et données »).
  *
  * Deux principes tenus ici :
  *
@@ -141,7 +140,7 @@ const HINT = "text-[11px] leading-[1.45] text-agon-tx3";
 const ERROR_BOX = "rounded-[6px] border border-agon-erreur/[0.188] bg-agon-erreur-doux px-2.5 py-2 text-[11px] leading-normal text-agon-erreur";
 
 /** Résultat de l'autorisation posé dans l'URL par la fonction de retour : toast, puis retiré. */
-function useProviderOutcomes(onProblem: () => void) {
+function useProviderOutcomes() {
 
   /*
     Le résultat de l'autorisation arrive dans l'URL, posé par la fonction de
@@ -158,7 +157,6 @@ function useProviderOutcomes(onProblem: () => void) {
       const outcomes = outcomesFor(provider);
       const copy = outcomes[outcome] ?? outcomes.erreur;
       toast[copy.kind](copy.title, { description: copy.detail });
-      if (copy.kind !== "success") onProblem();
       params.delete(provider);
       touched = true;
     }
@@ -170,7 +168,6 @@ function useProviderOutcomes(onProblem: () => void) {
       "",
       window.location.pathname + (q ? `?${q}` : "") + window.location.hash,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }
 
@@ -184,11 +181,11 @@ const CARD = "rounded-[14px] border border-agon-brd bg-agon-s1 px-3.5 pb-4 pt-3.
 
 /**
  * Page « Montres et données » (planche Ath2Montres) : une carte par montre,
- * mêmes accords et mêmes actions que le panneau replié du tiroir.
+ * ses accords et ses actions.
  */
 export function ProviderCards() {
   const { data: connections, isLoading } = useProviderConnections();
-  useProviderOutcomes(() => {});
+  useProviderOutcomes();
   if (isLoading) return <div className="text-[12px] text-agon-tx3">Chargement…</div>;
   const garmin = connectionFor(connections, "garmin");
   const coros = connectionFor(connections, "coros");
@@ -212,65 +209,6 @@ export function ProviderCards() {
           </InCard.Provider>
         </div>
       ))}
-    </div>
-  );
-}
-
-export function ConnectedServicesSection() {
-  const [open, setOpen] = useState(false);
-  const { data: connections, isLoading } = useProviderConnections();
-  const coros = connectionFor(connections, "coros");
-  const garmin = connectionFor(connections, "garmin");
-  useProviderOutcomes(() => setOpen(true));
-
-  return (
-    <div className="overflow-hidden rounded-[6px] border border-agon-brd bg-agon-s1">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent px-4 py-3 font-[inherit]"
-      >
-        <div className="text-[12px] font-semibold uppercase tracking-[0.5px] text-agon-tx3">
-          Montres &amp; services connectés
-        </div>
-        <span className="flex items-center gap-2">
-          {([["coros", coros], ["garmin", garmin]] as const).map(([p, c]) =>
-            c?.status === "active" ? (
-              <span key={p} className="rounded-[10px] border border-agon-succes/[0.25] bg-agon-succes-doux px-[7px] py-0.5 text-[10px] text-agon-succes">
-                {PROVIDER_LABEL[p]}
-              </span>
-            ) : null,
-          )}
-          <span className={cn("inline-block text-[12px] text-agon-tx3 [transition:transform_0.2s]", open && "rotate-180")}>∨</span>
-        </span>
-      </button>
-
-      {open && (
-        <div className="flex flex-col gap-[18px] border-t border-agon-brd px-4 py-3.5">
-          {isLoading ? (
-            <div className="text-[12px] text-agon-tx3">Chargement…</div>
-          ) : (
-            <>
-              <CorosRow connection={coros} />
-
-              <div className="border-t border-agon-brd pt-3.5">
-                <GarminRow connection={garmin} />
-              </div>
-
-              {/*
-                L'import de fichiers vit dans ce panneau et non dans une page à
-                part : c'est ici qu'on vient quand on veut que ses données
-                entrent dans Agon, qu'elles arrivent par une montre connectée ou
-                par une archive. Et c'est aussi le seul moyen de récupérer un
-                historique ancien — Garmin n'expose que quatre-vingt-dix jours,
-                COROS limite les téléchargements quotidiens.
-              */}
-              <div className="border-t border-agon-brd pt-3.5">
-                <ActivityFileImport />
-              </div>
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
 }

@@ -1,8 +1,10 @@
+import { lazy, Suspense, useState } from "react";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import NutritionView from "@/components/athlete/NutritionView";
 import { useNutritionStrategy } from "@/features/shared/hooks/useNutrition";
-import { C } from "@/lib/theme";
+
+const WeightSheet = lazy(() => import("@/features/athlete/components/progres/WeightSheet").then((m) => ({ default: m.WeightSheet })));
 
 /**
  * Le journal est lu et écrit par NutritionView via `src/api/nutrition.ts`
@@ -12,6 +14,7 @@ import { C } from "@/lib/theme";
  */
 export default function AlimPage() {
   const { athleteId, viewOnly, athleteProfile, nutritionStrategy, weightLog } = useAthleteContext();
+  const [weightOpen, setWeightOpen] = useState(false);
   // Stratégie relue par la couche API (plan du coach à jour) ; le contexte sert
   // le temps du premier chargement.
   const strategyQuery = useNutritionStrategy(athleteId);
@@ -27,7 +30,9 @@ export default function AlimPage() {
       nutritionStrategy={strategy}
       weightLog={weightLog}
       viewOnly={viewOnly}
+      onOpenWeight={() => setWeightOpen(true)}
     />
+    {weightOpen && <Suspense fallback={null}><WeightSheet onClose={() => setWeightOpen(false)} /></Suspense>}
     </div>
   );
 }

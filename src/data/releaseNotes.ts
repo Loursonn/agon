@@ -38,6 +38,40 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-01-accueil-progres-athlete",
+    date: "2026-12-01",
+    kind: "feature",
+    title: "App athlète : accueil plus court et onglet Progrès",
+    summary:
+      "Tes athlètes voient leur séance en premier en ouvrant l'app. Leurs tendances, leurs tests et leur suivi HYROX sont réunis dans un seul onglet, et leur profil ne contient plus que leur profil.",
+    sections: [
+      {
+        title: "Accueil",
+        points: [
+          "L'ordre : séance du jour, forme du jour, semaine avec les événements, tes messages (retours, bilan, nouvelles fiches).",
+          "La fenêtre « À faire », la grande citation et la compétition affichée deux fois disparaissent. La prochaine compétition tient sur une ligne sous la semaine.",
+        ],
+      },
+      {
+        title: "Onglet Progrès",
+        points: [
+          "Tendances sur 7 jours, 30 jours ou 3 mois : ressenti, sommeil, assiduité, fatigue, stress, derniers records et volume de course.",
+          "Les tests et le suivi HYROX y sont aussi, à la place de leurs anciens onglets. Les anciens liens fonctionnent toujours.",
+          "VMA, FC max et autres références se trouvent à un seul endroit, en bas des tendances.",
+        ],
+      },
+      {
+        title: "Profil et nutrition",
+        points: [
+          "Le menu en haut à droite disparaît : identité, blessures, coachs, staff, montres et réglages sont dans Profil.",
+          "Le poids est à un seul endroit : dans Nutrition si tu as posé une stratégie, sinon dans Progrès. La pesée du jour s'y ajoute en deux touches.",
+          "L'onglet Nutrition apparaît seulement si tu as posé une stratégie ou si l'athlète a déjà saisi des repas.",
+          "La « Vue athlète » de ton espace coach montre les mêmes onglets.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-11-29-km-prevus-estimes",
     date: "2026-11-29",
     kind: "feature",
