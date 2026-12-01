@@ -11,7 +11,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth, type Profile } from "@/hooks/useAuth";
 import { AthleteProvider } from "@/features/shared/context/AthleteContext";
 import { MedicalEntriesSection } from "@/features/shared/components/medical/MedicalEntriesSection";
-import AthleteTestPage from "@/features/athlete/pages/AthleteTestPage";
+import TestsView from "@/features/athlete/components/progres/TestsView";
+import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import AlimPage from "@/features/athlete/pages/AlimPage";
 import { useMyStaffLinks, type MyStaffAthlete } from "../hooks/useMyStaffLinks";
 import { useStaffAthleteProfile } from "../hooks/useStaffAthleteData";
@@ -162,7 +163,7 @@ function DomainContent({ domain, link, userId }: { domain: StaffDomain; link: My
     case "nutrition":
       return <div style={{ maxWidth: narrow }}><AlimPage /></div>;
     case "tests":
-      return <div style={{ maxWidth: narrow }}><AthleteTestPage /></div>;
+      return <div style={{ maxWidth: narrow }}><div className="mx-auto w-full max-w-[480px] font-ui text-agon-tx lg:max-w-none"><TestsView header={<AthletePageHeader title="Tests" />} /></div></div>;
     case "fiches":
       return <StaffFichesTab link={link} />;
     case "commentaires":

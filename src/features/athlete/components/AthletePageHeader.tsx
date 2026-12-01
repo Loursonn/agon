@@ -12,7 +12,7 @@ export interface HeaderTab<K extends string = string> {
 
 /**
  * En-tête de page athlète, copié des maquettes : symbole Agon et date en
- * haut (avec une petite icône de menu), grand titre fin en capitales,
+ * haut, grand titre fin en capitales,
  * halo de couleur facultatif, onglets segmentés facultatifs.
  */
 export function AthletePageHeader<K extends string>({
@@ -109,19 +109,6 @@ export function AthletePageHeader<K extends string>({
             >
               <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square"><path d="M4 8H18M14 4L18 8L14 12" /><path d="M20 16H6M10 12L6 16L10 20" /></svg>
               Mode coach
-            </button>
-          )}
-          {chrome && (
-            <button
-              type="button"
-              onClick={chrome.openMenu}
-              aria-label="Menu"
-              title="Menu"
-              className="flex size-6 cursor-pointer items-center justify-center border-none bg-transparent p-0 text-agon-tx2 lg:hidden"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" aria-hidden>
-                <path d="M4 7H20M4 12H20M4 17H14" />
-              </svg>
             </button>
           )}
         </div>

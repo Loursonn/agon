@@ -119,6 +119,6 @@ describe("ruleInsights", () => {
     };
     const out = ruleInsights(s);
     expect(out.length).toBe(4);
-    expect(out[0]).toContain("6.5 h");
+    expect(out[0]).toContain("6,5 h");
   });
 });

@@ -24,6 +24,7 @@ import {
   type InjuryDetail,
 } from "@/lib/injuryDetails";
 import { stageOf } from "@/lib/injuryStage";
+import { DeclareInjurySheet } from "./DeclareInjurySheet";
 import { InjuryDetailFields, InjuryIntro } from "./InjuryDetailFields";
 import { InjuryStageTrack, stageColor } from "./InjuryStageTrack";
 import { card, ghostBtn, inputStyle, labelStyle, primaryBtn } from "./medicalStyles";
@@ -40,7 +41,7 @@ import { Chip } from "./medicalUi";
  * médicaux : Agon n'héberge pas de données de soins (décision du 2026-11-13).
  */
 export function MedicalEntriesSection({
-  athleteId, canEdit, canEditEntry, asStaff = false,
+  athleteId, canEdit, canEditEntry, asStaff = false, quickDeclare = false,
 }: {
   athleteId: string;
   /** Peut ajouter des blessures (et, par défaut, toutes les modifier). */
@@ -49,9 +50,12 @@ export function MedicalEntriesSection({
   canEditEntry?: (e: MedicalEntry) => boolean;
   /** Saisie par un professionnel du staff. */
   asStaff?: boolean;
+  /** Athlète : le bouton ouvre la déclaration rapide (un nom suffit), complétée ensuite. */
+  quickDeclare?: boolean;
 }) {
   const { data: entries = [], isLoading } = useMedicalEntries(athleteId);
   const [editing, setEditing] = useState<MedicalEntry | "new" | null>(null);
+  const [declaring, setDeclaring] = useState(false);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -75,12 +79,13 @@ export function MedicalEntriesSection({
 
       {canEdit && editing === null && (
         <button
-          onClick={() => setEditing("new")}
+          onClick={() => (quickDeclare ? setDeclaring(true) : setEditing("new"))}
           style={{ ...ghostBtn, justifyContent: "center", padding: "12px 0", borderRadius: 14, border: "1px dashed " + C.brdL }}
         >
-          <Plus size={13} /> Déclarer une blessure
+          <Plus size={13} /> {quickDeclare ? "Déclarer une gêne ou une blessure" : "Déclarer une blessure"}
         </button>
       )}
+      {declaring && <DeclareInjurySheet athleteId={athleteId} onClose={() => setDeclaring(false)} />}
     </div>
   );
 }

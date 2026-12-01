@@ -2846,3 +2846,19 @@ Demande d'Hugo (15/11) : « lorsqu'un athlète a une compétition, il faut la me
 - `wellnessLight` ne lit plus la charge (version `feux-2026-11-29`) : signaux d'orange et rouge « charge en hausse + VFC
   sous la zone » retirés ; le feu ne repose que sur les ressentis du matin et la montre. `getWellnessLight` ne lit plus
   `getLoadWeeks` (une requête de moins). Les feux déjà enregistrés se réécrivent au prochain calcul.
+
+## 2026-12-01 — Accueil athlète recomposé, onglet Progrès, profil unique (chantiers 3 et 4 de l'audit)
+
+- **Accueil épuré (Hugo)** : séance du jour, forme, semaine avec événements, messages du coach, puis nutrition et citation
+  en une ligne. La fenêtre « À faire » (décision du 16/11) est supprimée. Les conseils wellness de la tendance et la
+  tendance elle-même quittent l'accueil.
+- **Progrès (Hugo)** : onglets en haut, Tendances | Tests | HYROX (`/athlete/progres?onglet=…`). `/athlete/test` et
+  `/athlete/hyrox` redirigent en gardant `valeur` et `race`. HYROX garde ses trois vues (15/11).
+- **Tiroir du menu supprimé.** Profil = identité, blessures, coachs et staff, montres, réglages. Retirés sans
+  remplacement : « Mes fiches » (déjà dans Programme), le zoom « Objectifs ». Le retour d'autorisation COROS / Garmin
+  arrive sur Profil et est renvoyé vers « Montres et données », qui affiche le résultat.
+- **Un seul endroit** : poids dans Nutrition avec une stratégie, sinon dans Progrès (même fiche « Mon poids ») ; VMA et
+  FC max dans Progrès › Mes références.
+- **Onglet Nutrition (Hugo)** : stratégie posée par le coach ou repas déjà saisis (`showNutritionTab`).
+- **Lectures (Hugo)** : allègement côté app seulement, sans migration. La RPC groupée reste une tâche de la roadmap.
+- Aperçu du coach : mêmes onglets, sans actions personnelles et sans appel à l'IA.

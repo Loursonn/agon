@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { useAthleteContext } from '@/features/shared/context/AthleteContext';
 import { useAthleteTestResults } from '@/features/shared/hooks/tests/useAthleteTests';
 import { ListSkeleton, CardSkeleton } from '@/features/shared/components/skeletons';
@@ -19,16 +18,8 @@ import { TestValueTile } from '@/features/athlete/components/tests/TestValueTile
 import { TestDetailView } from '@/features/athlete/components/tests/TestDetailView';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 
-/** Titre numéroté de la planche : « 01 — Mes valeurs » + filet. */
-function SectionTitle({ n, children }: { n: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2.5">
-      <h2 className="agon-mono m-0 flex h-5 items-center whitespace-nowrap text-[11px] font-normal uppercase tracking-[0.12em] text-agon-tx2">
-        <span className="text-agon-accent">{n} —</span>&nbsp;{children}
-      </h2>
-      <div className="h-px bg-agon-brd" />
-    </div>
-  );
+function SectionTitle({ children }: { children: ReactNode }) {
+  return <h2 className="m-0 text-[15px] font-semibold text-agon-tx">{children}</h2>;
 }
 
 // ── Résultat (lecture seule) ──────────────────────────────────────────────────
@@ -73,20 +64,20 @@ function ResultRow({ result, last }: { result: AthleteTestResult; last: boolean 
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-/** Tests de l'athlète : téléphone = une colonne ; PC = valeurs à gauche, historique à droite. */
-export default function AthleteTestPage() {
+/** Progrès › Tests : téléphone = une colonne ; PC = valeurs à gauche, historique à droite. */
+export default function TestsView({ header }: { header: ReactNode }) {
   const { athleteId, viewOnly } = useAthleteContext();
   const isDesktop = useIsDesktop();
   const [mensuOpen, setMensuOpen] = useState(false);
 
   const { data: results = [], isLoading: loadingResults } = useAthleteTestResults(athleteId);
   const groups = useMemo(() => groupTestCards(buildTestValueCards(results)), [results]);
-  // « Voir le détail du test » après une saisie : /athlete/test?valeur=<variable>.
+  // « Voir le détail du test » après une saisie : /athlete/progres?onglet=tests&valeur=<variable>.
   const [params, setParams] = useSearchParams();
   const [openVar, setOpenVarState] = useState<string | null>(() => params.get('valeur'));
   const setOpenVar = (id: string | null) => {
     setOpenVarState(id);
-    if (!id && params.has('valeur')) { params.delete('valeur'); setParams(params, { replace: true }); }
+    if (!id && params.has('valeur')) setParams((p) => { const next = new URLSearchParams(p); next.delete('valeur'); return next; }, { replace: true });
   };
   const openCard = openVar ? groups.flatMap((g) => g.cards).find((c) => c.variableId === openVar) ?? null : null;
   // Ordinateur (planche AthOrdiBTests) : liste à gauche, détail à droite, toujours un test ouvert.
@@ -101,9 +92,9 @@ export default function AthleteTestPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[480px] font-ui text-agon-tx lg:max-w-none">
-      <AthletePageHeader title="Tests" />
-      <div className="px-5 pb-[60px] pt-6 lg:px-agon-2xl lg:pt-agon-xl">
+    <div>
+      {header}
+      <div className="px-5 pb-[60px] pt-6 lg:pt-agon-xl">
       <div className="lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-agon-2xl">
         <div>
           {/* Test permanent : Mensurations / Photos */}
@@ -125,7 +116,7 @@ export default function AthleteTestPage() {
 
           {/* Valeurs courantes */}
           <section className="mb-8 lg:mb-0">
-            <SectionTitle n="01">Mes valeurs</SectionTitle>
+            <SectionTitle>Mes valeurs</SectionTitle>
             <p className="mb-3.5 mt-2.5 text-[12px] text-agon-tx3">{isDesktop ? 'Rangées par dominante. Clique une valeur pour voir son évolution.' : 'Rangées par dominante. Touche une valeur pour voir tous tes tests et leur évolution.'}</p>
             {loadingResults ? (
               <div className="flex gap-agon-md">{[0, 1, 2].map(i => <CardSkeleton key={i} />)}</div>
@@ -168,7 +159,7 @@ export default function AthleteTestPage() {
 
         {/* Historique (ordinateur : sous les deux colonnes) */}
         <section className={deskCard ? 'lg:col-span-2 lg:mt-agon-xl' : undefined}>
-          <div className="mb-3.5"><SectionTitle n="02">Historique — {results.length}</SectionTitle></div>
+          <div className="mb-3.5"><SectionTitle>Historique ({results.length})</SectionTitle></div>
           {loadingResults ? (
             <ListSkeleton rows={3} />
           ) : results.length === 0 ? (

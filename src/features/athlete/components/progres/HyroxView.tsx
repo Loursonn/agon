@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useHyroxFlag } from "@/features/shared/hooks/hyrox/useHyroxFlag";
 import RacesView from "@/features/coach/components/hyrox/RacesView";
 import HyroxSeasonView from "@/features/athlete/components/hyrox/HyroxSeasonView";
+import { Segment } from "./Segment";
 import AthleteTestsView from "@/features/coach/components/hyrox/tests/AthleteTestsView";
 
-// Décision d'Hugo (15/11/2026) : trois onglets ; stations, runs et radar sont fondus dans « Ma saison ».
+// Décision d'Hugo (15/11/2026) : trois vues ; stations, runs et radar sont fondus dans « Ma saison ».
 const TABS = [
   { key: "saison", label: "Ma saison" },
   { key: "courses", label: "Courses" },
@@ -16,7 +16,8 @@ const TABS = [
 
 type TabKey = typeof TABS[number]["key"];
 
-export default function AthleteHyroxPage() {
+/** Progrès › HYROX : ses trois vues, sous le choix segmenté. */
+export default function HyroxView({ header }: { header: ReactNode }) {
   const { athleteId } = useAthleteContext();
   const { enabled } = useHyroxFlag(athleteId);
   const [params, setParams] = useSearchParams();
@@ -27,33 +28,33 @@ export default function AthleteHyroxPage() {
     setTab("courses");
   };
 
+  // Quitter Courses referme la course ouverte (elle vit dans l'adresse).
+  const changeTab = (k: TabKey) => {
+    setTab(k);
+    if (params.has("race")) setParams((p) => { const next = new URLSearchParams(p); next.delete("race"); return next; }, { replace: true });
+  };
+
   if (!enabled) {
     return (
-      <div className="p-10 text-center font-ui">
+      <>
+      {header}
+      <div className="p-10 text-center">
         <div className="mb-agon-sm text-agon-lg font-bold text-agon-tx">Le suivi HYROX n'est pas activé</div>
         <div className="text-agon-base text-agon-tx3">Demandez à votre coach d'activer le suivi HYROX depuis votre profil.</div>
       </div>
+      </>
     );
   }
 
-  // Téléphone : colonne de 480 px. PC : colonne élargie (les vues dessinent leurs grilles dedans).
   return (
-    <div className="mx-auto w-full max-w-[480px] font-ui lg:max-w-[1248px]">
-      <AthletePageHeader
-        title="HYROX"
-        titleSize={26}
-        padding="56px 20px 24px"
-        tabs={TABS}
-        activeTab={tab}
-        onTab={(k) => setTab(k as TabKey)}
-        tabTone="gold"
-      />
-
-      <div className="px-5 pb-10 pt-6">
+    <>
+      {header}
+      <div className="px-5 pb-10 pt-5">
+        <Segment label="Vue HYROX" items={TABS} value={tab} onChange={changeTab} className="mb-5" />
         {tab === "saison" && <HyroxSeasonView onOpenRace={openRace} />}
         {tab === "courses" && <RacesView />}
         {tab === "tests" && <AthleteTestsView />}
       </div>
-    </div>
+    </>
   );
 }

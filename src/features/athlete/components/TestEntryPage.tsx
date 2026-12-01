@@ -204,7 +204,7 @@ interface Saved {
  * ouverte depuis « Test du jour » ou le Programme. Valeur(s) au bon format,
  * date du test, ressenti 1 à 5, un mot ; puis confirmation (record ou écart).
  */
-export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPath = (id) => `/athlete/test?valeur=${id}` }: Props) {
+export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPath = (id) => `/athlete/progres?onglet=tests&valeur=${id}` }: Props) {
   const qc = useQueryClient();
   const ficheViewer = useFicheViewer();
   const navigate = useNavigate();

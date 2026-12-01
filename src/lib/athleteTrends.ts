@@ -199,8 +199,8 @@ export function ruleInsights(s: TrendSummary): string[] {
 
   if (s.health.delta !== null && Math.abs(s.health.delta) >= 4) {
     out.push({ prio: Math.abs(s.health.delta), text: s.health.delta > 0
-      ? `Ton score de santé progresse de ${s.health.delta} points ${per} : continue comme ça.`
-      : `Ton score de santé baisse de ${Math.abs(s.health.delta)} points ${per}, pense à bien récupérer.` });
+      ? `Ton ressenti progresse de ${s.health.delta} points ${per} : continue comme ça.`
+      : `Ton ressenti baisse de ${Math.abs(s.health.delta)} points ${per}, pense à bien récupérer.` });
   }
   if (s.sleep) {
     const deficit = Math.round((s.sleep.targetHours - s.sleep.avgHours) * 10) / 10;
@@ -229,5 +229,5 @@ export function ruleInsights(s: TrendSummary): string[] {
   if (s.fatigue.value !== null && s.fatigue.value <= 2.5) out.push({ prio: 7, text: "Ta fatigue ressentie est élevée en ce moment, parles-en à ton coach si ça dure." });
   if (s.stress.value !== null && s.stress.value <= 2.5) out.push({ prio: 6, text: "Ton niveau de stress est élevé en ce moment." });
 
-  return out.sort((a, b) => b.prio - a.prio).slice(0, 4).map(o => o.text);
+  return out.sort((a, b) => b.prio - a.prio).slice(0, 4).map(o => o.text.replace(/(\d)\.(\d)/g, "$1,$2"));
 }
