@@ -1,17 +1,15 @@
 import type { ReactNode } from "react";
 
 /**
- * Section numérotée de l'accueil athlète (maquette « Aujourd'hui ») :
- * « 01 — Wellness du jour », action à droite, filet fin dessous.
+ * Bloc de l'accueil athlète : titre lisible (sans numéro ni capitales, audit
+ * du 2026-11-29), action à droite.
  */
 export function TodaySection({
-  num,
   title,
   right,
   gap = 12,
   children,
 }: {
-  num: number;
   title: string;
   right?: ReactNode;
   gap?: number;
@@ -19,32 +17,52 @@ export function TodaySection({
 }) {
   return (
     <section aria-label={title} className="flex flex-col" style={{ gap }}>
-      <div className="flex flex-col gap-2">
-        <div className="flex min-h-6 items-center justify-between gap-3">
-          <h2 className="agon-mono m-0 whitespace-nowrap text-[11px] font-normal uppercase tracking-[0.12em] text-agon-tx2">
-            <span className="text-agon-tx3">{String(num).padStart(2, "0")} —</span> {title}
-          </h2>
-          {right && <div className="flex items-center gap-3">{right}</div>}
-        </div>
-        <div className="h-px bg-agon-sable/[0.12]" />
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <h2 className="m-0 whitespace-nowrap text-[15px] font-medium text-agon-tx2">{title}</h2>
+        {right && <div className="flex items-center gap-3">{right}</div>}
       </div>
       {children}
     </section>
   );
 }
 
-/** Lien d'action d'une section (« Modifier », « Détail → »), en or Mono. */
+/** Lien secondaire d'un bloc (« Modifier ») : blanc, l'or reste à l'action principale. */
 export function SectionLink({ children, onClick, label }: { children: ReactNode; onClick: () => void; label?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="agon-mono cursor-pointer border-none bg-transparent p-0 text-[11px] uppercase tracking-[0.12em] text-agon-accent"
+      className="cursor-pointer border-none bg-transparent p-0 font-[inherit] text-[13px] text-agon-tx underline decoration-agon-brd-l underline-offset-4"
     >
       {children}
     </button>
   );
+}
+
+/** « Nouveau » : élément du coach pas encore vu. */
+export function NewBadge() {
+  return (
+    <span className="flex flex-none items-center gap-1.5 text-[12px] text-agon-type-energie">
+      <span aria-hidden className="size-[7px] rounded-full bg-agon-type-energie" />
+      Nouveau
+    </span>
+  );
+}
+
+/** Ligne cliquable d'un bloc : libellé, valeur à droite, chevron. */
+export function TodayRow({ children, value, onClick }: { children: ReactNode; value?: ReactNode; onClick?: () => void }) {
+  const cls = "flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-agon-brd bg-agon-s1 px-3.5 py-2.5 text-left font-[inherit] text-[14px] text-agon-tx";
+  const inner = (
+    <>
+      <span className="min-w-0 flex-1">{children}</span>
+      {value != null && <span className="agon-mono flex-none text-[13px] text-agon-tx2">{value}</span>}
+      {onClick && <span aria-hidden className="flex-none text-agon-tx3">›</span>}
+    </>
+  );
+  return onClick
+    ? <button type="button" onClick={onClick} className={cls + " cursor-pointer"}>{inner}</button>
+    : <div className={cls}>{inner}</div>;
 }
 
 /** Petit bouton carré « + » d'une section. */
