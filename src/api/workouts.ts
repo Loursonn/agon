@@ -291,6 +291,8 @@ async function rpcRow(fn: string, args: Record<string, unknown>, what: string): 
 /** Code SQL levé par les RPC quand la séance n'existe plus. */
 export const WORKOUT_NOT_FOUND = "P0002";
 export const isWorkoutNotFound = (e: unknown) => e instanceof ApiError && e.code === WORKOUT_NOT_FOUND;
+/** Déplacement refusé : la même séance est déjà prévue ou faite le jour visé. */
+export const WORKOUT_DAY_TAKEN = "WORKOUT_DAY_TAKEN";
 
 /** Saisie envoyée par l'athlète : jamais l'adaptation du coach. */
 function entriesPayload(mods: object | null | undefined): Record<string, unknown> | null {
@@ -604,6 +606,32 @@ export async function rescheduleWorkoutByAthlete(p: {
   if (!cur) throw new ApiError("Déplacement impossible", { message: "séance introuvable", code: WORKOUT_NOT_FOUND });
   if (!isUntouchedSession(cur)) {
     throw new ApiError("Déplacement refusé", { message: "séance réalisée, commencée ou notée", code: "42501" });
+  }
+  // La même séance occupe déjà ce jour (index unique athlète + séance + date) :
+  // l'update échouerait. Copie passée en repos et intacte → on la réactive à
+  // sa place et l'ancienne passe en repos (l'athlète ne peut pas supprimer).
+  const clash = unwrap<RawRow>(
+    (await db().from("workout_logs").select(FULL_COLS)
+      .eq("athlete_id", cur.athlete_id).eq("session_id", cur.session_id).eq("scheduled_date", p.newDate)
+      .neq("id", p.logId).maybeSingle()) as never,
+    "Déplacement de la séance impossible",
+  );
+  if (clash) {
+    const other = toWorkoutLog(clash);
+    if (other.status !== "skipped" || !isUntouchedSession({ ...other, status: "planned" })) {
+      throw new ApiError("Déplacement refusé", { message: "cette séance est déjà prévue ou faite ce jour-là", code: WORKOUT_DAY_TAKEN });
+    }
+    const revived = unwrap<RawRow>(
+      (await db().from("workout_logs").update({
+        status: "planned",
+        original_scheduled_date: cur.original_scheduled_date ?? cur.scheduled_date,
+        rescheduled_by_athlete: true,
+        coach_alert: p.coachAlert || cur.coach_alert,
+      }).eq("id", other.id).select(BASE_COLS).single()) as never,
+      "Déplacement de la séance impossible",
+    );
+    await skipWorkout(p.logId);
+    return toWorkoutLog(revived!);
   }
   const row = unwrap<RawRow>(
     (await db().from("workout_logs").update({

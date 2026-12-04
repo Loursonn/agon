@@ -14,7 +14,13 @@ export type BiometryKey =
   | 'forearm_length_cm' | 'leg_standing_cm';
 
 export type PhotoSlot =
-  | 'face' | 'cote' | 'dos' | 'jambes_face' | 'jambes_dos';
+  | 'face' | 'cote' | 'dos' | 'jambes_face' | 'jambes_dos'
+  | MorphoPhotoSlot;
+
+/** Poses contractées de l'analyse morpho (BilanPro) : une par muscle à lire. */
+export type MorphoPhotoSlot =
+  | 'quadriceps_face' | 'ischios_profil' | 'mollets_pointe'
+  | 'double_biceps_face' | 'double_biceps_dos' | 'biceps_profil' | 'triceps_profil';
 
 export interface MeasurementField {
   key: MeasurementKey;
@@ -50,7 +56,7 @@ export const MYJUMP_FIELDS: MeasurementField[] = [
 export type BiometryLevel = 'avancee' | 'myjump';
 
 export const BIOMETRY_LEVEL_OPTIONS: { key: BiometryLevel; label: string; detail: string }[] = [
-  { key: 'avancee', label: 'Avancée', detail: 'envergure, longueurs de cuisse, jambe et bras' },
+  { key: 'avancee', label: 'Avancée', detail: 'envergure, longueurs de cuisse, jambe et bras, photos de poses' },
   { key: 'myjump',  label: 'MyJump',  detail: 'longueur du membre inférieur, hauteur de départ' },
 ];
 
@@ -93,6 +99,19 @@ export const PHOTO_SLOTS: { key: PhotoSlot; label: string }[] = [
   { key: 'jambes_face', label: 'Jambes (face)'  },
   { key: 'jambes_dos',  label: 'Jambes (dos)'   },
 ];
+
+/** Biométrie avancée : poses contractées pour lire chaque muscle (long ou court). */
+export const MORPHO_PHOTO_SLOTS: { key: MorphoPhotoSlot; label: string }[] = [
+  { key: 'quadriceps_face',    label: 'Quadriceps contractés (face)' },
+  { key: 'ischios_profil',     label: 'Ischios (profil, genou plié)' },
+  { key: 'mollets_pointe',     label: 'Mollets (dos, sur pointes)'   },
+  { key: 'double_biceps_face', label: 'Double biceps (face)'         },
+  { key: 'double_biceps_dos',  label: 'Double biceps (dos)'          },
+  { key: 'biceps_profil',      label: 'Biceps (profil, coude 90°)'   },
+  { key: 'triceps_profil',     label: 'Triceps (profil)'             },
+];
+
+export const ALL_PHOTO_SLOTS: { key: PhotoSlot; label: string }[] = [...PHOTO_SLOTS, ...MORPHO_PHOTO_SLOTS];
 
 export const MEASUREMENT_BUCKET = 'test-media';
 

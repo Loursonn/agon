@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import {
-  MEASUREMENT_FIELDS, BIOMETRY_FIELDS, SEGMENT_FIELDS, MYJUMP_FIELDS, ALL_MEASUREMENT_FIELDS, PHOTO_SLOTS, ALL_MEASUREMENT_KEYS,
+  MEASUREMENT_FIELDS, BIOMETRY_FIELDS, SEGMENT_FIELDS, MYJUMP_FIELDS, ALL_MEASUREMENT_FIELDS, PHOTO_SLOTS, MORPHO_PHOTO_SLOTS, ALL_MEASUREMENT_KEYS,
   CLASSIC_BIOMETRY_FIELDS, ADVANCED_BIOMETRY_FIELDS,
   type BiometryLevel, type MeasurementField, type MeasurementKey, type PhotoSlot, type MeasurementLog,
 } from '@/features/shared/types/measurements';
@@ -379,11 +379,15 @@ function EntryForm({
         </>
       )}
 
-      {/* Photos */}
-      <div>
-        <SectionLabel icon={<Camera size={12} color={C.g} />} text="Photos (optionnel)" />
+      {/* Photos : suivi relâché, puis poses contractées si biométrie avancée */}
+      {[
+        { slots: PHOTO_SLOTS, text: 'Photos (optionnel)' },
+        ...(!levels || levels.includes('avancee') ? [{ slots: MORPHO_PHOTO_SLOTS, text: 'Photos de poses (contractées)' }] : []),
+      ].map(group => (
+      <div key={group.text}>
+        <SectionLabel icon={<Camera size={12} color={C.g} />} text={group.text} />
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {PHOTO_SLOTS.map(s => {
+          {group.slots.map(s => {
             const newPrev = previews[s.key];
             const existingPath = existingPhotos[s.key];
             const showExisting = !!existingPath && !removed.has(s.key) && !newPrev;
@@ -420,6 +424,7 @@ function EntryForm({
           })}
         </div>
       </div>
+      ))}
 
       <button
         onClick={handleSave} disabled={saving}

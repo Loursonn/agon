@@ -323,6 +323,31 @@ describe("suppression / annulation", () => {
     await rescheduleWorkoutByAthlete({ logId: "w", newDate: "2026-11-13", coachAlert: false });
     expect(tables.workout_logs[0]).toMatchObject({ original_scheduled_date: "2026-11-10", coach_alert: true });
   });
+
+  it("déplacement sur un jour où la même séance a été passée en repos : on la réactive", async () => {
+    const { db, tables } = fakeDb({ workout_logs: [
+      log("w", { session_id: "S", original_scheduled_date: null, coach_alert: false }),
+      log("repos", { session_id: "S", scheduled_date: "2026-11-12", status: "skipped", coach_alert: false }),
+    ] });
+    setDbForTests(db);
+    const moved = await rescheduleWorkoutByAthlete({ logId: "w", newDate: "2026-11-12", coachAlert: false });
+    expect(moved.id).toBe("repos");
+    expect(tables.workout_logs.find((r) => r.id === "repos")).toMatchObject({
+      status: "planned", scheduled_date: "2026-11-12", original_scheduled_date: "2026-11-10", rescheduled_by_athlete: true,
+    });
+    expect(tables.workout_logs.find((r) => r.id === "w")).toMatchObject({ status: "skipped", scheduled_date: "2026-11-10" });
+  });
+
+  it("déplacement sur un jour où la même séance est déjà prévue ou faite : refus clair", async () => {
+    const { db, tables } = fakeDb({ workout_logs: [
+      log("w", { session_id: "S" }),
+      log("faite", { session_id: "S", scheduled_date: "2026-11-12", status: "completed" }),
+    ] });
+    setDbForTests(db);
+    await expect(rescheduleWorkoutByAthlete({ logId: "w", newDate: "2026-11-12", coachAlert: false }))
+      .rejects.toMatchObject({ code: "WORKOUT_DAY_TAKEN" });
+    expect(tables.workout_logs.find((r) => r.id === "w")).toMatchObject({ status: "planned", scheduled_date: "2026-11-10" });
+  });
 });
 
 describe("invalidateWorkouts", () => {
