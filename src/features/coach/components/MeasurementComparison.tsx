@@ -13,7 +13,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import {
-  ALL_MEASUREMENT_FIELDS as MEASUREMENT_FIELDS, PHOTO_SLOTS,
+  ALL_MEASUREMENT_FIELDS as MEASUREMENT_FIELDS, ALL_PHOTO_SLOTS,
   type MeasurementKey, type PhotoSlot, type MeasurementLog,
 } from '@/features/shared/types/measurements';
 import { useMeasurementLogs, useMeasurementPhotoUrls } from '@/features/shared/hooks/useMeasurements';
@@ -171,7 +171,7 @@ function MeasurementsTab({ logs }: { logs: MeasurementLog[] }) {
 // ── Onglet Photos ─────────────────────────────────────────────────────────────
 
 function PhotosTab({ logs }: { logs: MeasurementLog[] }) {
-  const firstFilled = PHOTO_SLOTS.find(s => logs.some(l => l.photos?.[s.key]))?.key ?? 'face';
+  const firstFilled = ALL_PHOTO_SLOTS.find(s => logs.some(l => l.photos?.[s.key]))?.key ?? 'face';
   const [sel, setSel] = useState<PhotoSlot>(firstFilled);
 
   const items = useMemo(() => {
@@ -188,7 +188,7 @@ function PhotosTab({ logs }: { logs: MeasurementLog[] }) {
   return (
     <div>
       <div className={FILTERS}>
-        {PHOTO_SLOTS.map(s => {
+        {ALL_PHOTO_SLOTS.map(s => {
           const has = logs.some(l => l.photos?.[s.key]);
           return (
             <button key={s.key} onClick={() => setSel(s.key)} disabled={!has} className={filterChip(s.key === sel, has)}>
