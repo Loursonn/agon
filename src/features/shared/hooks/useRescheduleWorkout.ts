@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { QK } from "@/lib/queryKeys";
-import { invalidateWorkouts, rescheduleWorkoutByAthlete } from "@/api/workouts";
+import { invalidateWorkouts, rescheduleWorkoutByAthlete, WORKOUT_DAY_TAKEN } from "@/api/workouts";
+import { ApiError } from "@/api/client";
 import { localIsoDay } from "@shared/domain/dates";
 
 /** Nombre de jours entre deux dates ISO (positif si b > a). */
@@ -72,11 +73,13 @@ export function useRescheduleWorkout() {
       return { previous, key };
     },
 
-    onError: (_err, _input, ctx) => {
+    onError: (err, _input, ctx) => {
       if (ctx?.previous !== undefined) {
         qc.setQueryData(ctx.key, ctx.previous);
       }
-      toast.error("Impossible de déplacer la séance");
+      toast.error(err instanceof ApiError && err.code === WORKOUT_DAY_TAKEN
+        ? "Cette séance est déjà prévue ou faite ce jour-là"
+        : "Impossible de déplacer la séance");
     },
 
     onSuccess: ({ coachAlert }, { athleteId, workoutLogId }) => {
