@@ -327,30 +327,31 @@ export function SessionRecapSheet({ session, athleteId, occurrence, onChange, on
           bloc={editing.bloc}
           week={nextWeek}
           athleteId={athleteId}
-          onCancel={() => setEditing(null)}
-          onApply={edited => { replaceExercise(applyEditToOccurrenceOnly(editing.ex, edited, nextWeek), "modifie"); setEditing(null) }}
+          onClose={() => setEditing(null)}
+          onEdit={edited => replaceExercise(applyEditToOccurrenceOnly(editing.ex, edited, nextWeek), "modifie")}
         />
       )}
     </div>
   )
 }
 
-/** Pop-up « Modifier » : réglages de la création de séance, pour la S+1 seulement. */
-function ExerciseS1Editor({ exercice, bloc, week, athleteId, onCancel, onApply }: {
+/** Pop-up « Modifier » : réglages de la création de séance, pour la S+1 seulement. Enregistré à chaque modif. */
+function ExerciseS1Editor({ exercice, bloc, week, athleteId, onClose, onEdit }: {
   exercice: Exercice; bloc: Bloc; week: number; athleteId: string
-  onCancel: () => void; onApply: (edited: Exercice) => void
+  onClose: () => void; onEdit: (edited: Exercice) => void
 }) {
   const [draft, setDraft] = useState(exercice)
+  const change = (d: Exercice) => { setDraft(d); onEdit(d) }
   return (
     <div className="fixed inset-0 z-[450] flex items-end justify-center md:items-center">
-      <div onClick={onCancel} className="absolute inset-0 bg-black/60" />
+      <div onClick={onClose} className="absolute inset-0 bg-black/60" />
       <div className="relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[10px] border border-agon-brd bg-agon-bg md:max-w-[620px] md:rounded-[10px]">
         <div className="flex shrink-0 items-center gap-2 border-b border-agon-brd px-4 py-3">
           <div className="min-w-0 flex-1">
             <div className={LAB}>Séance {week} seulement</div>
             <div className="text-[15px] font-bold text-agon-tx">{exercice.exercise_name || "Exercice"}</div>
           </div>
-          <button onClick={onCancel} aria-label="Fermer" className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] border border-agon-brd-l bg-transparent text-agon-tx3"><X size={14} /></button>
+          <button onClick={onClose} aria-label="Fermer" className="flex size-8 cursor-pointer items-center justify-center rounded-[6px] border border-agon-brd-l bg-transparent text-agon-tx3"><X size={14} /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-4 py-3">
           <ExerciceParamsPanel
@@ -360,13 +361,13 @@ function ExerciseS1Editor({ exercice, bloc, week, athleteId, onCancel, onApply }
             sessionMultiSemaine
             activeWeek={week}
             athleteId={athleteId}
-            onChange={setDraft}
+            onChange={change}
           />
           <div className="mt-2 text-[11px] text-agon-tx3">Séries, reps, charge, RIR, tempo, cluster et retour vidéo : séance {week} seulement. Le mode, la méthode et la consigne restent ceux de l&apos;exercice.</div>
         </div>
-        <div className="flex shrink-0 justify-end gap-2 border-t border-agon-brd px-4 py-3">
-          <button onClick={onCancel} className={BTN}>Annuler</button>
-          <button onClick={() => onApply(draft)} className="cursor-pointer rounded-[8px] border-0 bg-agon-accent px-3.5 py-1.5 text-[12.5px] font-bold text-agon-ink">Appliquer à la séance {week}</button>
+        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-agon-brd px-4 py-3">
+          <span className="text-[11.5px] text-agon-tx3">Enregistré automatiquement</span>
+          <button onClick={onClose} className="cursor-pointer rounded-[8px] border-0 bg-agon-accent px-4 py-1.5 text-[12.5px] font-bold text-agon-ink">OK</button>
         </div>
       </div>
     </div>

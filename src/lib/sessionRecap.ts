@@ -15,12 +15,27 @@ type SetsByExo = Record<string, SessionSetLog[]> | undefined | null;
  */
 export function copyRealiseParams(planned: ExerciceParams, sets: SessionSetLog[] | undefined): ExerciceParams {
   const next = structuredClone(planned);
-  const kgs = (sets ?? []).filter((s) => s.done && s.kg != null).map((s) => s.kg as number);
+  const done = (sets ?? []).filter((s) => s.done);
+  const kgs = done.filter((s) => s.kg != null).map((s) => s.kg as number);
   if (kgs.length) {
     next.charge_unit = "kg";
     next.charge = { mode: "global", value: Math.max(...kgs) };
   }
+  // Pas de reps prévues (vide ou 0) : fourchette réellement faite
+  const reps = done.map((s) => s.reps).filter((r): r is number => r != null && r > 0);
+  if (reps.length && !hasPlannedReps(planned)) {
+    const min = Math.min(...reps), max = Math.max(...reps);
+    next.reps = { mode: "global", value: min };
+    next.reps_max = { mode: "global", value: max > min ? max : null };
+    if (!next.nb_series) next.nb_series = done.length;
+  }
   return next;
+}
+
+function hasPlannedReps(p: ExerciceParams): boolean {
+  if (p.cluster) return true;
+  const vals = p.reps?.mode === "par_serie" ? p.reps.values : [p.reps?.value];
+  return vals.some((v) => v != null && v > 0);
 }
 
 /**
