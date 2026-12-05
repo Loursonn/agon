@@ -18,6 +18,8 @@ import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Heart, Dumbbell, FlaskConical, Trophy, UtensilsCrossed, MessageSquare, Footprints } from "lucide-react";
 import { sessionCompletion } from "@/lib/retoursCompletion";
 import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
+import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
+import { linkedActivityIds } from "@/lib/plannedVsDone";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { SectionHead } from "@/features/shared/components/ordi/OrdiUi";
@@ -143,6 +145,9 @@ export default function RetoursPage() {
   const runOrigins = watchOrigins(runs, periodStart, periodEnd);
   const runPlanned = usePlannedRunKm(athleteId, periodStart, periodEnd);
   const runPlannedText = plannedKmText(runPlanned.between(periodStart, periodEnd));
+  // Activités de montre déjà rattachées à une séance prévue (ex. muscu faite avec la montre) : pas de doublon en activité libre.
+  const { data: planVsDone } = usePlannedVsDone(athleteId, periodStart, periodEnd);
+  const linkedIds = linkedActivityIds(planVsDone);
 
   if (isLoading) return <PageSkeleton />;
   // Lecture en échec : le dire, plutôt qu'afficher une période vide trompeuse.
@@ -167,10 +172,11 @@ export default function RetoursPage() {
   const weekCurrentRaw = weekData?.current_week;
   // Sorties de montre rattachées à aucune séance prévue : affichées comme activité libre du jour.
   // Activités libres saisies : rattachées à leur activité de montre (vue séance au clic).
-  const linkedFree = linkFreeActivities(weekCurrentRaw?.free_activities ?? [], outings, watchOthers);
+  const freeOthers = watchOthers.filter((a) => !linkedIds.has(a.id));
+  const linkedFree = linkFreeActivities(weekCurrentRaw?.free_activities ?? [], outings, freeOthers);
   const watchFree = (from: string, to: string) => [
     ...watchRunsAsFreeActivities(outings, matchByActivity, from, to),
-    ...watchOthersAsFreeActivities(watchOthers.filter((a) => !linkedFree.usedOtherIds.has(a.id)), from, to),
+    ...watchOthersAsFreeActivities(freeOthers.filter((a) => !linkedFree.usedOtherIds.has(a.id)), from, to),
   ];
   const weekCurrent = weekCurrentRaw
     ? {

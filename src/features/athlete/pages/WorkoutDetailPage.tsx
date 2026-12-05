@@ -574,7 +574,8 @@ export default function WorkoutDetailPage() {
       while (exSets.length <= setIdx) exSets.push({ ...BLANK_SET });
       const s = { ...normalizeSet(exSets[setIdx]), [field]: value };
 
-      // Auto-validate: if not done/skipped, mark done
+      // Série pas encore faite : on pré-remplit, mais on ne la valide pas
+      // (la validation reste sur le bouton ✓ ou « Valider série »).
       if (!s.done && !s.skipped) {
         // If entering kg and reps still empty, autofill from prev
         if (field === "kg" && !s.reps && !padTarget.clusterNb) {
@@ -582,7 +583,6 @@ export default function WorkoutDetailPage() {
           const prevReps = parsePrevVal(prevStr, "reps");
           if (prevReps) s.reps = prevReps;
         }
-        s.done = true;
 
         // Auto-fill ALL empty cluster sub-rows with the same charge
         if (field === "kg" && padTarget.clusterNb && value) {

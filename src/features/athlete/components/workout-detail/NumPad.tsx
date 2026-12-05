@@ -37,7 +37,8 @@ export function NumPad({ target, value, onChange, onConfirm, onClose, presets, c
     } else if (key === ",") {
       if (!value.includes(",")) onChange(value + ",");
     } else {
-      onChange(value + key);
+      // Un « 0 » seul est remplacé par le chiffre tapé (pas de « 05 »)
+      onChange(value === "0" ? key : value + key);
     }
   }
 

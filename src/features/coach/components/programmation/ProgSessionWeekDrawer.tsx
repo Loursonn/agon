@@ -25,6 +25,7 @@ import { formatSetsReps, hasIso, isIsoAt } from "@/lib/formatSetsReps"
 import { IsoBadge } from "@/features/shared/components/IsoBadge"
 import { useCoachSessionOverride } from "@/features/shared/hooks/useCoachSessionOverride"
 import { compareDone, type Cmp } from "@/lib/compareDone"
+import { copyRealiseParams } from "@/lib/sessionRecap"
 
 /** Statuts : fait = succès, manqué = erreur, partiel / à programmer = alerte (remplacent vert, rouge vif et ambre hérités). */
 type Tone = "succes" | "erreur" | "alerte"
@@ -395,15 +396,9 @@ export function ProgSessionWeekDrawer({ session, cycleId, athleteId, onChange, o
         const src = sourceByExo.get(ex.id) ?? ex
         const thisWeek = resolveParams(src, activeWeek) ?? resolveParams(ex, activeWeek)
         if (!thisWeek) return ex
-        const next = structuredClone(thisWeek)
-        if (source === "realise") {
-          const sets = (atMods?.sessionSets?.[ex.id] ?? []) as SessionSetLog[]
-          const kgs = sets.filter(s => s.done && s.kg != null).map(s => s.kg as number)
-          if (kgs.length) {
-            next.charge_unit = "kg"
-            next.charge = { mode: "global", value: Math.max(...kgs) }
-          }
-        }
+        const next = source === "realise"
+          ? copyRealiseParams(thisWeek, atMods?.sessionSets?.[ex.id] as SessionSetLog[] | undefined)
+          : structuredClone(thisWeek)
         touched++
         const rec = ex.params as Record<string, ExerciceParams>
         return { ...ex, params: { ...rec, [String(nextWeek)]: next } }

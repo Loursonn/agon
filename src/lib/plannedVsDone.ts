@@ -165,3 +165,10 @@ export function buildPlannedVsDone(input: {
   }
   return [...days.values()];
 }
+
+/** Activités de montre déjà rattachées à une séance prévue (muscu, test…) : à ne pas montrer une 2e fois en activité libre. */
+export function linkedActivityIds(days: readonly PlannedVsDoneDay[] | undefined): Set<string> {
+  const ids = new Set<string>();
+  for (const d of days ?? []) for (const p of d.planned) if (p.activity) ids.add(p.activity.id);
+  return ids;
+}

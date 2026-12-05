@@ -44,5 +44,6 @@ describe("firstPendingBloc / supersetChains / stepValue", () => {
     expect(stepValue("67,5", 2.5)).toBe("70");
     expect(stepValue("", 1)).toBe("1");
     expect(stepValue("1", -2.5)).toBe("0");
+    expect(stepValue("", -2.5)).toBe("");
   });
 });

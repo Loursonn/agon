@@ -54,7 +54,9 @@ const MINI = "agon-mono flex-none text-[9.5px]";
 function PainMini({ levels }: { levels?: Record<string, number> | null }) {
   const text = sessionPainText(levels);
   if (!text) return null;
-  return <span title={"Douleur pendant la séance : " + text} className={cn(MINI, "font-semibold text-agon-rouge")}>DOULEUR</span>;
+  // ≤ 3/10 : à garder à l'œil (orange) ; ≥ 4/10 : à regarder (rouge)
+  const max = Math.max(0, ...Object.values(levels ?? {}));
+  return <span title={"Douleur pendant la séance : " + text} className={cn(MINI, "font-semibold", max >= 4 ? "text-agon-erreur" : "text-agon-alerte")}>DOULEUR {max}/10</span>;
 }
 const CHECK_DONE = "text-[8px] font-bold text-agon-succes";
 const CHECK_PARTIAL = "text-[8px] font-bold text-agon-alerte";
@@ -159,13 +161,18 @@ function WorkoutRow({ workout, day, prevWorkout, isRescheduled, onShowDetail, on
   const done = workout.status === "completed";
   const cols = statusColors(sessionDisplayStatus({ status: workout.status, date: day }), isRescheduled);
   const perfCount = workout.performed_exercises.length;
+  // Séries prévues non faites (seulement si l'athlète a saisi sa séance)
+  const skipped = done && perfCount > 0
+    ? Math.max(0, workout.planned_exercises.reduce((a, p) => a + (p.sets || 0), 0)
+        - workout.performed_exercises.reduce((a, p) => a + p.sets.filter(st => st.done).length, 0))
+    : 0;
 
   return (
     <div className={cardShell(cols, BAR.muscu)}>
       {/* Header */}
       <div
         onClick={onOpenEvolution ?? (done ? () => setOpen(v => !v) : undefined)}
-        title={onOpenEvolution ? "Prévu / Réalisé / Séance +1" : undefined}
+        title={onOpenEvolution ? "Récap de la séance et séance suivante" : undefined}
         className={cn(ROW_HEAD, onOpenEvolution || done ? "cursor-pointer" : "cursor-default")}
       >
         <CardTitle dot="bg-agon-accent" done={done}>{workout.session_name}</CardTitle>
@@ -183,6 +190,9 @@ function WorkoutRow({ workout, day, prevWorkout, isRescheduled, onShowDetail, on
           <span className={cn(MINI, rpeText(workout.rpe_score))}>RPE {workout.rpe_score}</span>
         )}
         <PainMini levels={workout.pain_levels} />
+        {skipped > 0 && (
+          <span title="Séries prévues non faites" className={cn(MINI, "font-semibold text-agon-alerte")}>{skipped} SAUTÉE{skipped > 1 ? "S" : ""}</span>
+        )}
         {done && (
           <span
             onClick={onOpenEvolution ? (e) => { e.stopPropagation(); setOpen(v => !v); } : undefined}

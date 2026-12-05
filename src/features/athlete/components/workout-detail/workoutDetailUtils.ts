@@ -85,9 +85,10 @@ export function initSetState(
     };
   }
   const t = getSetTarget(params, setIdx, oneRm);
+  // Un prévu à 0 kg ou 0 rep = « pas renseigné » : la case reste vide
   return {
-    kg: t.kg != null ? String(t.kg).replace(".", ",") : "",
-    reps: t.reps != null ? String(t.reps) : "",
+    kg: t.kg ? String(t.kg).replace(".", ",") : "",
+    reps: t.reps ? String(t.reps) : "",
     rir: t.rir != null ? String(t.rir) : "",
     done: false,
     skipped: false,
