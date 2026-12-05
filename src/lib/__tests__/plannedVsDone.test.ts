@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPlannedVsDone, daysBetween } from "@/lib/plannedVsDone";
+import { buildPlannedVsDone, daysBetween, linkedActivityIds } from "@/lib/plannedVsDone";
 
 const act = (id: string, date: string, startedAt: string) => ({
   id, date, startedAt, source: "garmin", sport: "running", distanceM: 10000, durationS: 3000, deviceName: null,
@@ -113,5 +113,27 @@ describe("compétition remplie comme une séance", () => {
     expect(day.planned[0]).toMatchObject({ kind: "competition", done: true, linkStatus: "auto" });
     expect(day.planned[0].activity?.id).toBe("race");
     expect(day.free.map((a) => a.id)).toEqual(["warm", "autre"]);
+  });
+});
+
+describe("linkedActivityIds (pas de doublon muscu + montre)", () => {
+  const days = buildPlannedVsDone({
+    from: "2026-12-01",
+    to: "2026-12-01",
+    planned: [{ kind: "workout", id: "upper1", date: "2026-12-01", label: "Upper 1", status: "completed" }],
+    activities: [
+      { ...act("muscu-montre", "2026-12-01", "2026-12-01T17:00:00Z"), sport: "strength_training" },
+      { ...act("velo", "2026-12-01", "2026-12-01T08:00:00Z"), sport: "cycling" },
+    ],
+    links: [{ id: "l1", activityId: "muscu-montre", plannedKind: "workout", plannedId: "upper1", status: "auto" }],
+    zoneSummaries: [],
+  });
+
+  it("l'activité montre rattachée à la muscu est repérée, le vélo libre ne l'est pas", () => {
+    expect([...linkedActivityIds(days)]).toEqual(["muscu-montre"]);
+  });
+
+  it("sans données : aucun rattachement", () => {
+    expect(linkedActivityIds(undefined).size).toBe(0);
   });
 });
