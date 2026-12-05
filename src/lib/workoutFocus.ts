@@ -88,6 +88,8 @@ export function firstPendingBloc(blocs: readonly (readonly FocusExercise[])[], s
 /** Valeur ± d'une charge ou de reps saisies en texte (« 67,5 ») ; jamais négative. */
 export function stepValue(raw: string, step: number): string {
   const n = parseFloat(String(raw ?? "").replace(",", "."));
+  // Champ vide + « − » : il reste vide (pas de « 0 » affiché au début)
+  if (!Number.isFinite(n) && step < 0) return "";
   const next = Math.max(0, (Number.isFinite(n) ? n : 0) + step);
   return String(Math.round(next * 100) / 100);
 }
