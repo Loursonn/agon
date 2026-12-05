@@ -1,7 +1,7 @@
 /**
  * SessionEvolutionDrawer
- * Ouvre, depuis Retours, la vue Prévu / Réalisé / Séance +1 d'une séance de
- * programmation, positionnée sur l'occurrence cliquée. Les modifs de la
+ * Ouvre, depuis Retours, le récap coach de la séance cliquée (SessionRecapSheet :
+ * chiffres clés + S+1), avec accès à la vue détaillée Prévu / Réalisé / Séance +1. Les modifs de la
  * colonne « Séance +1 » sont enregistrées dans le modèle (asp:prog) : elles
  * valent pour les occurrences à venir.
  */
@@ -12,6 +12,7 @@ import { toast } from "sonner"
 import { QK } from "@/lib/queryKeys"
 import { programKeys } from "@/api/program"
 import { ProgSessionWeekDrawer } from "@/features/coach/components/programmation/ProgSessionWeekDrawer"
+import { SessionRecapSheet } from "./SessionRecapSheet"
 import { useProgrammation } from "@/features/coach/components/programmation/hooks/useProgrammation"
 import { useUpdateProgrammation } from "@/features/coach/components/programmation/hooks/useUpdateProgrammation"
 import type { ProgSession } from "@/features/coach/components/programmation/types"
@@ -29,6 +30,8 @@ export function SessionEvolutionDrawer({ athleteId, sessionId, occurrence, onClo
   const { data: sessions, isSuccess, isLoading } = useProgrammation(athleteId)
   const updateMutation = useUpdateProgrammation(athleteId)
   const [draft, setDraft] = useState<ProgSession | null>(null)
+  // Récap + S+1 par défaut ; « Vue détaillée » = navigation par séance et éditeur complet
+  const [detailed, setDetailed] = useState(false)
   const pending = useRef<ProgSession | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>()
 
@@ -86,6 +89,19 @@ export function SessionEvolutionDrawer({ athleteId, sessionId, occurrence, onClo
           </div>
         </div>
       </div>
+    )
+  }
+
+  if (!detailed) {
+    return (
+      <SessionRecapSheet
+        session={session}
+        athleteId={athleteId}
+        occurrence={occurrence}
+        onChange={handleChange}
+        onClose={handleClose}
+        onDetailed={() => { flush(); setDetailed(true) }}
+      />
     )
   }
 
