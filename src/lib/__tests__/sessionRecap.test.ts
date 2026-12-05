@@ -32,6 +32,14 @@ describe("copyRealiseParams", () => {
     expect(out.reps).toEqual({ mode: "global", value: 8 });
     expect(out.reps_max).toEqual({ mode: "global", value: 12 });
   });
+  it("reps prévues à 0 : fourchette de reps réalisée", () => {
+    const p = { ...params(3, null), reps: { mode: "global" as const, value: 0 }, reps_max: undefined };
+    const out = copyRealiseParams(p, [done(45, 6), done(45, 5), done(45, 4)]);
+    expect(out.reps).toEqual({ mode: "global", value: 4 });
+    expect(out.reps_max).toEqual({ mode: "global", value: 6 });
+    expect(out.charge).toEqual({ mode: "global", value: 45 });
+    expect(out.nb_series).toBe(3);
+  });
   it("sans charge réalisée : prévu inchangé", () => {
     const p = { ...params(3), charge_unit: "%RM" as const, charge: { mode: "global" as const, value: 75 } };
     expect(copyRealiseParams(p, [done(null, 8)])).toEqual(p);
