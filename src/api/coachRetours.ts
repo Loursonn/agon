@@ -27,6 +27,16 @@ export interface WeeklyRetour {
   /** Réaction de l'athlète = retour vu. Remise à null quand le coach modifie son retour. */
   athlete_reaction: RetourReaction | null;
   reacted_at: string | null;
+  /** « Bilan de la semaine » validé par le coach (côté coach seulement). `null` = à valider. */
+  validated_at: string | null;
+  validated_by: string | null;
+}
+
+/** Statut de validation d'une semaine, par athlète (accueil coach). */
+export interface WeekValidation {
+  athlete_id: string;
+  validated_at: string | null;
+  validated_by: string | null;
 }
 
 export interface ExerciseComment {
@@ -44,6 +54,8 @@ export const coachRetourKeys = {
   week: (athleteId: string | undefined, weekStart: string | undefined) => ["weekly-retour", athleteId, weekStart] as const,
   weekPrefix: (athleteId: string) => ["weekly-retour", athleteId] as const,
   list: (athleteId: string | undefined) => ["weekly-retours", athleteId] as const,
+  /** Validations d'une semaine pour plusieurs athlètes (accueil coach). */
+  validations: (weekStart: string, ids: readonly string[]) => ["week-validations", weekStart, [...ids].sort().join(",")] as const,
 };
 
 /**
@@ -56,6 +68,7 @@ export function invalidateCoachRetours(qc: QueryClient, athleteId?: string | nul
     qc.invalidateQueries({ queryKey: athleteId ? coachRetourKeys.list(athleteId) : ["weekly-retours"] }),
     qc.invalidateQueries({ queryKey: athleteId ? ["staff", "retours", athleteId] : ["staff", "retours"] }),
     qc.invalidateQueries({ queryKey: QK.weeklyRetours() }),
+    qc.invalidateQueries({ queryKey: ["week-validations"] }),
   ]).then(() => undefined);
 }
 
@@ -110,6 +123,33 @@ export async function upsertWeeklyRetour(p: {
     "Retour non enregistré",
   );
   return row as unknown as WeeklyRetour;
+}
+
+// ── Bilan de la semaine validé ───────────────────────────────────────────────
+
+/**
+ * Coach (référent ou co-coach) : valide ou annule le bilan d'une semaine
+ * (RPC `set_week_validation`, ne touche que la validation). Valider sans
+ * retour crée la ligne avec un commentaire vide. Renvoie `null` si l'on
+ * annule une semaine sans ligne.
+ */
+export async function setWeekValidation(athleteId: string, weekStart: string, validated: boolean): Promise<WeeklyRetour | null> {
+  const row = unwrap(
+    await db().rpc("set_week_validation", { p_athlete_id: athleteId, p_week: weekStart, p_validated: validated }),
+    validated ? "Validation non enregistrée" : "Annulation non enregistrée",
+  );
+  return (row as unknown as WeeklyRetour | null)?.id ? (row as unknown as WeeklyRetour) : null;
+}
+
+/** Validations d'une semaine pour plusieurs athlètes. Un athlète absent = à valider. */
+export async function listWeekValidations(athleteIds: readonly string[], weekStart: string): Promise<WeekValidation[]> {
+  if (athleteIds.length === 0) return [];
+  const rows = unwrapRows(
+    await db().from("weekly_retours").select("athlete_id, validated_at, validated_by")
+      .in("athlete_id", [...athleteIds]).eq("week_start", weekStart),
+    "Lecture des bilans validés impossible",
+  );
+  return rows as unknown as WeekValidation[];
 }
 
 // ── Commentaires d'exercice ──────────────────────────────────────────────────

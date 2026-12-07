@@ -4,7 +4,7 @@ import { fakeDb, type FakeRpc, type Row } from "@shared/__tests__/fakeDb";
 import { setDbForTests } from "@/api/client";
 import {
   coachRetourKeys, deleteExerciseComment, getWeeklyRetour, invalidateCoachRetours, listAthleteRetours, reactToRetour,
-  upsertExerciseComment, upsertWeeklyRetour,
+  upsertExerciseComment, upsertWeeklyRetour, setWeekValidation, listWeekValidations,
 } from "@/api/coachRetours";
 
 function setup(tables: Record<string, Row[]> = {}, opts: { failOn?: { table: string; op: string }; rpcs?: Record<string, FakeRpc> } = {}) {
@@ -34,6 +34,28 @@ describe("api/coachRetours", () => {
     const r = await upsertWeeklyRetour({ athleteId: "a", coachId: "c", weekStart: "2026-11-02", comment: "v2" });
     expect(tables.weekly_retours).toHaveLength(1);
     expect(r).toMatchObject({ id: "r1", comment: "v2", athlete_reaction: null, reacted_at: null });
+  });
+
+  it("bilan de la semaine : validation par RPC, lecture par semaine, refus → lève", async () => {
+    const calls: unknown[] = [];
+    setup({}, { rpcs: { set_week_validation: (a) => (calls.push(a), { id: "r1", athlete_id: "a", week_start: "2026-11-30", validated_at: "t" }) } });
+    expect(await setWeekValidation("a", "2026-11-30", true)).toMatchObject({ id: "r1", validated_at: "t" });
+    expect(calls).toEqual([{ p_athlete_id: "a", p_week: "2026-11-30", p_validated: true }]);
+    // Annuler une semaine sans ligne : la RPC renvoie une ligne vide.
+    setup({}, { rpcs: { set_week_validation: () => ({ id: null }) } });
+    expect(await setWeekValidation("a", "2026-11-30", false)).toBeNull();
+    setup({}, { failOn: { table: "set_week_validation", op: "rpc" } });
+    await expect(setWeekValidation("a", "2026-11-30", true)).rejects.toThrow(/Validation non enregistrée/);
+
+    setup({ weekly_retours: [
+      { id: "r1", athlete_id: "a", week_start: "2026-11-30", validated_at: "t", validated_by: "c" },
+      { id: "r2", athlete_id: "b", week_start: "2026-11-30", validated_at: null, validated_by: null },
+      { id: "r3", athlete_id: "a", week_start: "2026-11-23", validated_at: "t", validated_by: "c" },
+      { id: "r4", athlete_id: "z", week_start: "2026-11-30", validated_at: "t", validated_by: "c" },
+    ] });
+    const v = await listWeekValidations(["a", "b"], "2026-11-30");
+    expect(v.map((x) => [x.athlete_id, x.validated_at])).toEqual([["a", "t"], ["b", null]]);
+    expect(await listWeekValidations([], "2026-11-30")).toEqual([]);
   });
 
   it("réaction par RPC ; refus → lève", async () => {

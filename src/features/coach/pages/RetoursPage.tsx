@@ -49,6 +49,7 @@ import { SeancePreviewProvider } from "../components/seance/SeancePreview";
 import { TestsDetailView } from "../components/retours/TestsDetailView";
 import { CompetitionsDetailView } from "../components/retours/CompetitionsDetailView";
 import { NutritionDetailView } from "../components/retours/NutritionDetailView";
+import { WeekValidationCard } from "@/features/coach/components/retours/WeekValidationCard";
 import { useWeeklyCoachRetour, useUpsertWeeklyRetour, reactionEmoji } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { useAuth } from "@/hooks/useAuth";
 import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
@@ -728,6 +729,18 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
           </div>
         )}
       </div>
+
+      {/* ── Bilan de la semaine validé (côté coach) : tout en bas ── */}
+      {viewMode === "week" && athleteId && (
+        <WeekValidationCard
+          athleteId={athleteId}
+          weekStart={weekStartStr}
+          retour={retourData}
+          draft={retourDraft}
+          onRetourSaved={setRetourDraft}
+          athleteFirstName={firstName}
+        />
+      )}
     </div>
   );
 }

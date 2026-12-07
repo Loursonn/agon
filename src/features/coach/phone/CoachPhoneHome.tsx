@@ -12,6 +12,8 @@ import { LIGHT_LABEL } from "@/features/shared/components/WellnessLightBadge";
 import { localIsoDay, addDays } from "@shared/domain/dates";
 import { Avatar, CARD, DISPLAY, KICKER, MONO, PhonePage, Section, Tag, dash, rowLine, shortDate } from "./phoneUi";
 import { useCoachDayWorkouts, yesterdayIso } from "./useCoachPhoneDay";
+import { useWeekValidations } from "@/features/shared/hooks/useWeeklyCoachRetour";
+import { reviewedWeek, weekValidationRows } from "@/lib/weekValidation";
 
 const ICON_BTN = { background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex" } as const;
 
@@ -69,6 +71,13 @@ export default function CoachPhoneHome() {
   const yQ = useCoachDayWorkouts(yesterday);
 
   const nameOf = useMemo(() => new Map(athletes.map((a) => [a.id, a.full_name])), [athletes]);
+  const lastWeek = reviewedWeek(today);
+  const { data: validations = [] } = useWeekValidations(ids, lastWeek);
+  const weekRows = useMemo(
+    () => weekValidationRows(athletes.map((a) => ({ id: a.id, name: a.full_name ?? "Athlète" })), validations),
+    [athletes, validations],
+  );
+  const validatedCount = weekRows.filter((r) => r.validatedAt).length;
   const firstName = (profile?.first_name || profile?.full_name?.split(" ")[0] || "coach").trim();
 
   // ── 01 À traiter : blessé > alerte > manquée hier > à clôturer ──────────────
@@ -244,6 +253,28 @@ export default function CoachPhoneHome() {
                   <div style={{ fontSize: 12, color: C.tx2 }}>{c.athleteName}{c.priority ? ` · ${c.priority}` : ""}</div>
                 </div>
                 <Tag color={c.priority === "A" ? ROUGE : C.tx2} filled={c.priority === "A"}>{c.daysUntil === 0 ? "Jour J" : `J-${c.daysUntil}`}</Tag>
+              </button>
+            ))}
+          </Rows>
+        </Section>
+      )}
+
+      {/* Bilan de la semaine écoulée : validé ou à valider (Suivi › Retours) */}
+      {weekRows.length > 0 && (
+        <Section
+          n={competitions.length > 0 ? 5 : 4}
+          title="Bilan de la semaine"
+          right={<span style={KICKER}>{validatedCount}/{weekRows.length} validé{validatedCount > 1 ? "s" : ""}</span>}
+        >
+          <Rows>
+            {weekRows.map((r, i) => (
+              <button key={r.athleteId} type="button" onClick={() => open(`/coach/athletes/${r.athleteId}/suivi?view=retours&week=${lastWeek}`)} style={{
+                display: "flex", alignItems: "center", gap: 10, padding: "10px 0", width: "100%", textAlign: "left",
+                background: "none", border: "none", boxShadow: rowLine(i), color: C.tx, fontFamily: "inherit", cursor: "pointer",
+              }}>
+                <Avatar name={r.name} size={32} />
+                <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
+                {r.validatedAt ? <Tag color={C.g} filled>Validé</Tag> : <Tag>À valider</Tag>}
               </button>
             ))}
           </Rows>

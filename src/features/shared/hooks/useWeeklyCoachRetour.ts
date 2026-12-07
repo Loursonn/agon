@@ -1,11 +1,12 @@
 import { STALE_MS } from "@/lib/queryCache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  coachRetourKeys, getWeeklyRetour, invalidateCoachRetours, listAthleteRetours, reactToRetour, upsertWeeklyRetour,
-  type RetourReaction, type WeeklyRetour,
+  coachRetourKeys, getWeeklyRetour, invalidateCoachRetours, listAthleteRetours, listWeekValidations, reactToRetour,
+  setWeekValidation, upsertWeeklyRetour,
+  type RetourReaction, type WeeklyRetour, type WeekValidation,
 } from "@/api/coachRetours";
 
-export type { RetourReaction, WeeklyRetour } from "@/api/coachRetours";
+export type { RetourReaction, WeeklyRetour, WeekValidation } from "@/api/coachRetours";
 
 export const RETOUR_REACTIONS: { key: RetourReaction; emoji: string; label: string }[] = [
   { key: "like",   emoji: "👍", label: "Bien reçu" },
@@ -68,5 +69,29 @@ export function useUpsertWeeklyRetour() {
       qc.setQueryData(coachRetourKeys.week(data.athlete_id, data.week_start), data);
       void invalidateCoachRetours(qc, data.athlete_id);
     },
+  });
+}
+
+/** Coach : valide ou annule le « Bilan de la semaine » (côté coach seulement). */
+export function useSetWeekValidation() {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ athleteId, weekStart, validated }: { athleteId: string; weekStart: string; validated: boolean }) =>
+      setWeekValidation(athleteId, weekStart, validated),
+    onSuccess: (data, vars) => {
+      if (data) qc.setQueryData(coachRetourKeys.week(vars.athleteId, vars.weekStart), data);
+      void invalidateCoachRetours(qc, vars.athleteId);
+    },
+  });
+}
+
+/** Validations d'une semaine pour plusieurs athlètes (accueil coach). */
+export function useWeekValidations(athleteIds: readonly string[], weekStart: string) {
+  return useQuery<WeekValidation[]>({
+    queryKey: coachRetourKeys.validations(weekStart, athleteIds),
+    queryFn: () => listWeekValidations(athleteIds, weekStart),
+    enabled: athleteIds.length > 0,
+    staleTime: STALE_MS,
   });
 }

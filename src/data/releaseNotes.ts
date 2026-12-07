@@ -38,6 +38,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07-bilan-semaine-valide",
+    date: "2026-12-07",
+    kind: "feature",
+    title: "Bilan de la semaine : valide chaque athlète",
+    summary:
+      "Une fois la semaine relue, le retour écrit et la suite programmée, tu valides le bilan de la semaine de l'athlète. L'accueil te montre d'un coup d'œil qui est validé et qui reste à faire.",
+    sections: [
+      {
+        title: "Dans la fiche athlète",
+        points: [
+          "Suivi › Retours, tout en bas : « Valider le bilan de la semaine » pour la semaine affichée. Le statut passe à « Validé » avec la date ; « Annuler la validation » le remet à valider.",
+          "Pas encore de retour écrit ? Une fenêtre te propose de l'écrire avant de valider, ou de valider sans retour.",
+          "L'athlète ne voit pas ce statut : c'est ton outil de suivi.",
+        ],
+      },
+      {
+        title: "Sur l'accueil",
+        points: [
+          "Nouvelle section « Bilan de la semaine », après Compétitions : chaque athlète avec son statut pour la semaine écoulée. Un clic ouvre ses Retours sur cette semaine.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-07-hyrox-allege-textes-courts",
     date: "2026-12-07",
     kind: "feature",
