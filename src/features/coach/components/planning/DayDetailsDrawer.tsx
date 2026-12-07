@@ -12,6 +12,7 @@ import type { WellnessData } from "@/features/shared/types/athlete";
 import type { NutritionDailyLog } from "@/lib/nutrition";
 import { CompetitionFormModal } from "./CompetitionFormModal";
 import { CoachSessionOverrideModal } from "./CoachSessionOverrideModal";
+import { ProgramSessionEditModal } from "./ProgramSessionEditModal";
 import { DayThemeEditor } from "./DayThemeEditor";
 import { WatchCard } from "@/features/shared/components/planning/WatchCard";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
@@ -63,6 +64,7 @@ export function DayDetailsDrawer({
   const [editingComp,   setEditingComp]   = useState<Competition | null>(null);
   const [creatingComp,  setCreatingComp]  = useState(false);
   const [overrideLogId, setOverrideLogId] = useState<string | null>(null);
+  const [programEdit, setProgramEdit] = useState<{ sessionId: string; date?: string } | null>(null);
   const [energyPreview, setEnergyPreview] = useState<CalEvent | null>(null);
   const { user } = useAuth();
   // Track when user wants to open the full energy session modal from detail view
@@ -195,6 +197,7 @@ export function DayDetailsDrawer({
               <WorkoutDetailView
                 event={selectedEvent}
                 onAdaptForDay={() => setOverrideLogId(selectedEvent.id)}
+                onEditProgram={(sessionId) => setProgramEdit({ sessionId, date: selectedEvent.date })}
                 athleteId={athleteId}
                 onOpenRecap={() => setWorkoutRecapEvent(selectedEvent)}
               />
@@ -448,6 +451,14 @@ export function DayDetailsDrawer({
           workoutLogId={overrideLogId}
           athleteId={athleteId}
           onClose={() => setOverrideLogId(null)}
+        />
+      )}
+      {programEdit && (
+        <ProgramSessionEditModal
+          athleteId={athleteId}
+          sessionId={programEdit.sessionId}
+          date={programEdit.date}
+          onClose={() => setProgramEdit(null)}
         />
       )}
     </>
