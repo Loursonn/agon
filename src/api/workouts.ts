@@ -336,6 +336,28 @@ export function cancelWorkoutEntries(logId: string): Promise<WorkoutLog> {
 /** Refus « séance déjà réalisée » de `cancelWorkoutEntries`. */
 export const isWorkoutAlreadyDone = (e: unknown) => (e as { code?: string } | null)?.code === "55000";
 
+/** Nom de la séance pour ce seul jour (`workout_logs.session_name`), le programme ne change pas. */
+export async function renameWorkoutLog(logId: string, name: string): Promise<void> {
+  const n = name.trim();
+  if (!n) throw new ApiError("Nom non enregistré", { message: "nom vide", code: "22023" });
+  check(await db().from("workout_logs").update({ session_name: n }).eq("id", logId), "Nom de la séance non enregistré");
+}
+
+/**
+ * Séance du programme renommée : les séances encore prévues à partir de `from`
+ * prennent le nouveau nom. Les séances faites, manquées ou passées gardent
+ * celui sous lequel elles ont eu lieu.
+ */
+export async function renamePlannedWorkouts(p: { athleteId: string; sessionId: string; name: string; from: IsoDay }): Promise<void> {
+  const n = p.name.trim();
+  if (!n) return;
+  check(
+    await db().from("workout_logs").update({ session_name: n })
+      .eq("athlete_id", p.athleteId).eq("session_id", p.sessionId).eq("status", "planned").gte("scheduled_date", p.from),
+    "Nom des séances prévues non mis à jour",
+  );
+}
+
 /** Note libre de l'athlète sur la séance (`workout_logs.notes`). */
 export async function setWorkoutNote(logId: string, note: string | null): Promise<void> {
   check(await db().from("workout_logs").update({ notes: note }).eq("id", logId), "Note de séance non enregistrée");

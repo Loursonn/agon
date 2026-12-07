@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { Pencil } from "lucide-react";
 import { C, H } from "@/lib/theme";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
@@ -11,15 +10,18 @@ import { rpeColor, rpeBg } from "./dayDetailsUtils";
 export function WorkoutDetailView({
   event,
   onAdaptForDay,
+  onEditProgram,
   athleteId,
   onOpenRecap,
 }: {
   event: CalEvent;
+  /** Modifier ce jour seulement (nom, exercices) : séance réelle pas encore faite. */
   onAdaptForDay?: () => void;
+  /** Modifier la séance du programme, sur place (toutes les semaines). */
+  onEditProgram?: (sessionId: string) => void;
   athleteId?: string;
   onOpenRecap: () => void;
 }) {
-  const navigate     = useNavigate();
   const sessionId    = event.raw?.session_id as string | undefined;
   const isProjected  = event.raw?.source === "block_plan";
   const isCompleted  = event.status === "completed";
@@ -63,23 +65,7 @@ export function WorkoutDetailView({
 
       <AthleteChoicesPanel event={event} />
 
-      {/* Edit session programme */}
-      {sessionId && athleteId && (
-        <button
-          onClick={() => navigate(`/coach/athletes/${athleteId}/programmation`)}
-          style={{
-            width: "100%", padding: "10px 14px", borderRadius: 4,
-            border: "1px solid " + C.coach + "40", background: C.coachS,
-            color: C.coach, fontSize: 12, fontWeight: 600,
-            cursor: "pointer", fontFamily: "inherit",
-            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-          }}
-        >
-          <Pencil size={13} /> Modifier la séance
-        </button>
-      )}
-
-      {/* Adapt-for-this-day — real, not-yet-done workouts (projected must be assigned first) */}
+      {/* Modifier : ce jour seulement, ou la séance du programme (toutes les semaines) */}
       {!isProjected && !isCompleted && onAdaptForDay && (
         <button
           onClick={onAdaptForDay}
@@ -91,7 +77,21 @@ export function WorkoutDetailView({
             display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
           }}
         >
-          {hasOverride ? "Modifier l'adaptation du jour" : "Adapter pour ce jour"}
+          <Pencil size={13} /> {hasOverride ? "Modifier ce jour (déjà adaptée)" : "Modifier ce jour seulement"}
+        </button>
+      )}
+      {sessionId && athleteId && onEditProgram && (
+        <button
+          onClick={() => onEditProgram(sessionId)}
+          style={{
+            width: "100%", padding: "10px 14px", borderRadius: 4,
+            border: "1px solid " + C.coach + "40", background: C.coachS,
+            color: C.coach, fontSize: 12, fontWeight: 600,
+            cursor: "pointer", fontFamily: "inherit",
+            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+          }}
+        >
+          <Pencil size={13} /> Modifier la séance du programme
         </button>
       )}
 

@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07-modifier-seance-depuis-planning",
+    date: "2026-12-07",
+    kind: "fix",
+    title: "Modifier une séance depuis le Planning, sans passer par Programmation",
+    summary: "Dans le Planning, une séance de musculation se modifie sur place : ce jour seulement, ou la séance du programme pour toutes les semaines, nom compris.",
+    sections: [
+      {
+        title: "Planning › clic sur une séance",
+        points: [
+          "« Modifier ce jour seulement » : nom, exercices et charges pour cette date ; les autres semaines ne bougent pas.",
+          "« Modifier la séance du programme » : l'éditeur s'ouvre dans le Planning ; le changement vaut pour toutes les semaines, et un nouveau nom passe aussi sur les séances encore prévues.",
+          "Les séances déjà faites gardent le nom sous lequel elles ont eu lieu.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-07-bilan-semaine-valide",
     date: "2026-12-07",
     kind: "feature",

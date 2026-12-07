@@ -9,6 +9,7 @@ import {
   listAthleteChoices, completeWorkout, patchWorkoutEntries, setWorkoutRpe,
   setCoachOverride, reopenWorkout, cancelWorkoutEntries, isWorkoutAlreadyDone, removeWorkout, skipWorkout, rescheduleWorkoutByAthlete,
   invalidateWorkouts, workoutKeys, getWorkoutStats, isWorkoutNotFound, getWorkoutLog, planWorkout,
+  renameWorkoutLog, renamePlannedWorkouts,
 } from "@/api/workouts";
 
 const log = (id: string, o: Record<string, unknown>) => ({
@@ -430,5 +431,32 @@ describe("listSessionOccurrenceLogs — une requête pour toutes les séances", 
     const rows = await listSessionOccurrenceLogs("a", ["s1", "s2"], "2026-11-10");
     expect(rows).toHaveLength(1205);
     expect(new Set(rows.map((r) => r.id)).size).toBe(1205);
+  });
+});
+
+describe("renommer une séance depuis le Planning", () => {
+  it("ce jour seulement : seul ce log change de nom ; un nom vide est refusé", async () => {
+    const { db, tables } = fakeDb({ workout_logs: [log("j1", { session_id: "s", session_name: "Haut" }), log("j2", { session_id: "s", session_name: "Haut", scheduled_date: "2026-11-17" })] });
+    setDbForTests(db);
+    await renameWorkoutLog("j1", "  Haut léger ");
+    expect(tables.workout_logs.map((r: Row) => r.session_name)).toEqual(["Haut léger", "Haut"]);
+    await expect(renameWorkoutLog("j1", "  ")).rejects.toThrow();
+  });
+
+  it("toute la séance : seules les séances prévues à partir d'aujourd'hui sont renommées", async () => {
+    const { db, tables } = fakeDb({
+      workout_logs: [
+        log("passee", { session_id: "s", session_name: "Haut", scheduled_date: "2026-11-03" }),
+        log("faite", { session_id: "s", session_name: "Haut", status: "completed", scheduled_date: "2026-11-20" }),
+        log("avenir", { session_id: "s", session_name: "Haut", scheduled_date: "2026-11-24" }),
+        log("autre", { session_id: "t", session_name: "Bas", scheduled_date: "2026-11-24" }),
+        log("autre-athlete", { athlete_id: "b", session_id: "s", session_name: "Haut", scheduled_date: "2026-11-24" }),
+      ],
+    });
+    setDbForTests(db);
+    await renamePlannedWorkouts({ athleteId: "a", sessionId: "s", name: "Haut force", from: "2026-11-10" });
+    expect(Object.fromEntries(tables.workout_logs.map((r: Row) => [r.id, r.session_name]))).toEqual({
+      passee: "Haut", faite: "Haut", avenir: "Haut force", autre: "Bas", "autre-athlete": "Haut",
+    });
   });
 });

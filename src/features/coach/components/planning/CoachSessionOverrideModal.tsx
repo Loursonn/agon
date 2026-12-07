@@ -19,6 +19,7 @@ import type { AthleteModifications } from "@/features/shared/types/athlete";
 import { flattenFichesToWeek } from "@/features/shared/types/fiches";
 import { resolveExerciceParams, resolveVideoRequest } from "@/lib/sessionOccurrence";
 import { useSessionOccurrence } from "@/features/shared/hooks/useSessionOccurrence";
+import { useRenameWorkoutLog } from "@/features/coach/hooks/useRenameSession";
 
 // ── Param flattening ─────────────────────────────────────────────────────────
 
@@ -47,7 +48,12 @@ interface Props {
 }
 
 export function CoachSessionOverrideModal({ workoutLogId, athleteId, onClose }: Props) {
-  const { mutate: saveOverride, isPending } = useCoachSessionOverride();
+  const { mutate: saveOverride, isPending: savingOverride } = useCoachSessionOverride();
+  const renameLog = useRenameWorkoutLog(athleteId);
+  const isPending = savingOverride || renameLog.isPending;
+  // Nom de ce jour (workout_logs.session_name) et blocs de départ, pour n'écrire que ce qui change
+  const [dayName, setDayName] = useState<string | null>(null);
+  const [initialBlocs, setInitialBlocs] = useState<string | null>(null);
 
   // ── Fetch the log (source session + week + existing override) ──────────────
   const { data: wlog, isLoading: loadingLog } = useQuery({
@@ -96,6 +102,8 @@ export function CoachSessionOverrideModal({ workoutLogId, athleteId, onClose }: 
       ? existingOverride.fiches
       : flattenFichesToWeek(sourceSession?.fiches, weekNumber);
 
+    setDayName(wlog?.session_name ?? name);
+    setInitialBlocs(JSON.stringify({ blocs, fiches: fiches ?? null }));
     setSession({
       id: sourceSession?.id ?? wlog?.session_id ?? "override",
       name,
@@ -110,8 +118,15 @@ export function CoachSessionOverrideModal({ workoutLogId, athleteId, onClose }: 
   const loading = loadingLog || loadingSessions || !session;
   const canEdit = !!sourceSession || !!existingOverride;
 
-  function handleSave() {
+  async function handleSave() {
     if (!session) return;
+    const name = (dayName ?? "").trim();
+    if (name && name !== wlog?.session_name) {
+      try { await renameLog.mutateAsync({ logId: workoutLogId, name }); } catch { return; }
+    }
+    // Seul le nom a changé : pas d'adaptation créée pour rien
+    const contentChanged = JSON.stringify({ blocs: session.blocs, fiches: session.fiches ?? null }) !== initialBlocs;
+    if (!contentChanged && !existingOverride) { onClose(); return; }
     saveOverride(
       { workoutLogId, athleteId, override: { blocs: session.blocs, fiches: session.fiches } },
       { onSuccess: onClose },
@@ -141,10 +156,10 @@ export function CoachSessionOverrideModal({ workoutLogId, athleteId, onClose }: 
         }}>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: C.tx }}>
-              Adapter pour ce jour
+              Modifier ce jour seulement
             </div>
             <div style={{ fontSize: 11, color: C.tx3, marginTop: 2 }}>
-              {session?.name ?? "…"} — modifie exercices &amp; charges pour cette séance uniquement
+              Nom, exercices et charges pour cette date uniquement ; le programme ne change pas
             </div>
           </div>
           <button
@@ -178,12 +193,26 @@ export function CoachSessionOverrideModal({ workoutLogId, athleteId, onClose }: 
               Édition indisponible : séance introuvable dans la programmation.
             </div>
           ) : (
+            <>
+            <label style={{ display: "block", fontSize: 11, color: C.tx3, margin: "6px 0 4px" }} htmlFor="day-session-name">
+              Nom de la séance ce jour-là
+            </label>
+            <input
+              id="day-session-name"
+              value={dayName ?? ""}
+              onChange={(e) => setDayName(e.target.value)}
+              style={{
+                width: "100%", padding: "9px 12px", borderRadius: 4, border: "1px solid " + C.brdL,
+                background: C.s1, color: C.tx, fontSize: 14, fontFamily: "inherit", marginBottom: 12,
+              }}
+            />
             <SessionBlocEditor
               session={session!}
               cycleId={undefined}
               athleteId={athleteId}
               onChange={setSession}
             />
+            </>
           )}
         </div>
 
@@ -223,7 +252,7 @@ export function CoachSessionOverrideModal({ workoutLogId, athleteId, onClose }: 
             Annuler
           </button>
           <button
-            onClick={handleSave}
+            onClick={() => void handleSave()}
             disabled={isPending || !canEdit}
             style={{
               padding: "10px 18px", borderRadius: 4,
