@@ -96,10 +96,10 @@ DO $$ BEGIN
   INSERT INTO t_res VALUES ('policies: plus aucun doublon strict (même cmd, rôles, USING, CHECK)',
     NOT EXISTS (SELECT 1 FROM pg_policies GROUP BY schemaname, tablename, cmd, roles, permissive, qual, with_check
                  HAVING count(*) > 1), '');
-  INSERT INTO t_res VALUES ('policies: banque de tests ouverte à coach_athlete',
+  -- Depuis 20261207153000 : banque commune réservée à l'admin, ces policies n'existent plus.
+  INSERT INTO t_res VALUES ('policies: banque de tests commune réservée à l''admin',
     (SELECT count(*) FROM pg_policies
-      WHERE policyname IN ('td_update_coach_library', 'td_delete_coach_library', 'tv_write_coach_library')
-        AND qual LIKE '%coach_athlete%') = 3, '');
+      WHERE policyname IN ('td_update_coach_library', 'td_delete_coach_library', 'tv_write_coach_library')) = 0, '');
 END $$;
 
 -- Mesures de référence (postgres, sans RLS), pour comparer avec chaque rôle
@@ -188,13 +188,13 @@ DO $$ DECLARE ids record; n int; v uuid; BEGIN
   SELECT count(*) INTO n FROM profiles WHERE id = ids.coach_athlete AND coach_id IS NULL;
   INSERT INTO t_res VALUES ('coach-athlète: se retire de ses athlètes', n = 1, n::text);
 
+  -- Depuis 20261207153000 : la banque commune est réservée à l'admin.
   UPDATE test_definitions SET description = description WHERE id = ids.lib_def;
   GET DIAGNOSTICS n = ROW_COUNT;
-  INSERT INTO t_res VALUES ('coach-athlète: modifie un test de la banque commune', n = 1, n::text);
+  INSERT INTO t_res VALUES ('coach-athlète: ne modifie pas un test de la banque commune', n = 0, n::text);
   UPDATE test_variables SET label = label WHERE test_definition_id = ids.lib_def;
   GET DIAGNOSTICS n = ROW_COUNT;
-  INSERT INTO t_res VALUES ('coach-athlète: modifie les variables d''un test de la banque',
-    n = (SELECT count(*) FROM test_variables WHERE test_definition_id = ids.lib_def), n::text);
+  INSERT INTO t_res VALUES ('coach-athlète: ne modifie pas les variables d''un test de la banque', n = 0, n::text);
 END $$;
 RESET ROLE;
 

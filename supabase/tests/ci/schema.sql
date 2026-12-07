@@ -14841,12 +14841,6 @@ CREATE POLICY "td_delete" ON "public"."test_definitions" FOR DELETE USING (((( S
 
 
 
-CREATE POLICY "td_delete_coach_library" ON "public"."test_definitions" FOR DELETE TO "authenticated" USING ((("created_by" IS NULL) AND (EXISTS ( SELECT 1
-   FROM "public"."profiles"
-  WHERE (("profiles"."id" = ( SELECT "auth"."uid"() AS "uid")) AND ("profiles"."role" = ANY (ARRAY['coach'::"text", 'coach_athlete'::"text"])))))));
-
-
-
 CREATE POLICY "td_insert" ON "public"."test_definitions" FOR INSERT WITH CHECK (((( SELECT "auth"."uid"() AS "uid") = "created_by") OR (EXISTS ( SELECT 1
    FROM "public"."profiles"
   WHERE (("profiles"."id" = ( SELECT "auth"."uid"() AS "uid")) AND ("profiles"."is_admin" = true))))));
@@ -14860,12 +14854,6 @@ CREATE POLICY "td_select" ON "public"."test_definitions" FOR SELECT USING ((( SE
 CREATE POLICY "td_update" ON "public"."test_definitions" FOR UPDATE USING (((( SELECT "auth"."uid"() AS "uid") = "created_by") OR (EXISTS ( SELECT 1
    FROM "public"."profiles"
   WHERE (("profiles"."id" = ( SELECT "auth"."uid"() AS "uid")) AND ("profiles"."is_admin" = true))))));
-
-
-
-CREATE POLICY "td_update_coach_library" ON "public"."test_definitions" FOR UPDATE TO "authenticated" USING ((("created_by" IS NULL) AND (EXISTS ( SELECT 1
-   FROM "public"."profiles"
-  WHERE (("profiles"."id" = ( SELECT "auth"."uid"() AS "uid")) AND ("profiles"."role" = ANY (ARRAY['coach'::"text", 'coach_athlete'::"text"]))))))) WITH CHECK (("created_by" IS NULL));
 
 
 
@@ -14972,18 +14960,6 @@ CREATE POLICY "tv_update" ON "public"."test_variables" FOR UPDATE USING ((EXISTS
   WHERE (("td"."id" = "test_variables"."test_definition_id") AND (("td"."created_by" = ( SELECT "auth"."uid"() AS "uid")) OR (EXISTS ( SELECT 1
            FROM "public"."profiles"
           WHERE (("profiles"."id" = ( SELECT "auth"."uid"() AS "uid")) AND ("profiles"."is_admin" = true)))))))));
-
-
-
-CREATE POLICY "tv_write_coach_library" ON "public"."test_variables" TO "authenticated" USING (((EXISTS ( SELECT 1
-   FROM "public"."test_definitions" "td"
-  WHERE (("td"."id" = "test_variables"."test_definition_id") AND ("td"."created_by" IS NULL)))) AND (EXISTS ( SELECT 1
-   FROM "public"."profiles"
-  WHERE (("profiles"."id" = ( SELECT "auth"."uid"() AS "uid")) AND ("profiles"."role" = ANY (ARRAY['coach'::"text", 'coach_athlete'::"text"]))))))) WITH CHECK (((EXISTS ( SELECT 1
-   FROM "public"."test_definitions" "td"
-  WHERE (("td"."id" = "test_variables"."test_definition_id") AND ("td"."created_by" IS NULL)))) AND (EXISTS ( SELECT 1
-   FROM "public"."profiles"
-  WHERE (("profiles"."id" = ( SELECT "auth"."uid"() AS "uid")) AND ("profiles"."role" = ANY (ARRAY['coach'::"text", 'coach_athlete'::"text"])))))));
 
 
 
