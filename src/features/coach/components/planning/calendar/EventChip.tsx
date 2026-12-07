@@ -65,7 +65,7 @@ export function EventChip({
           ↷
         </span>
       )}
-      {event.type === "workout" && !!(event.raw?.athlete_modifications as { coachOverride?: unknown } | null)?.coachOverride && (
+      {event.type === "workout" && isDayAdapted(event) && (
         <span title="Séance adaptée pour ce jour" className="ml-0.5 flex-shrink-0 text-agon-alerte"></span>
       )}
       {event.rpe != null && (
@@ -78,4 +78,10 @@ export function EventChip({
       )}
     </div>
   );
+}
+
+/** Adaptée pour ce jour par le coach (une version figée n'est pas une adaptation). */
+function isDayAdapted(event: CalEvent): boolean {
+  const ovr = (event.raw?.athlete_modifications as { coachOverride?: { frozen?: boolean } } | null)?.coachOverride;
+  return !!ovr && !ovr.frozen;
 }

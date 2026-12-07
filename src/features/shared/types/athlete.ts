@@ -202,6 +202,11 @@ export interface CoachSessionOverride {
   /** Fiches de la séance pour ce jour (flattened, pas de variante par semaine) */
   fiches?: import("./fiches").FicheAttachment[];
   createdAt: string;         // ISO timestamp
+  /**
+   * Version figée par le coach en modifiant « cette séance et les suivantes » :
+   * l'ancienne version de la séance, gardée pour ce jour. Pas une adaptation.
+   */
+  frozen?: boolean;
 }
 
 export interface AthleteModifications {

@@ -354,3 +354,10 @@ describe('computeZoneDistribution', () => {
     expect(total).toBe(800);
   });
 });
+
+describe('targetToIntensityPct — étape sans cible', () => {
+  it("renvoie null au lieu de planter (exercice d'une séance spécifique)", () => {
+    expect(targetToIntensityPct(undefined)).toBeNull();
+    expect(targetToIntensityPct(null)).toBeNull();
+  });
+});

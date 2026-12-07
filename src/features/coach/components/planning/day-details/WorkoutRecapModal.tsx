@@ -1,7 +1,8 @@
 import { addedExercisesOf } from "@/lib/addedExercises";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { X } from "lucide-react";
+import { useEffect } from "react";
+import { Pencil, X } from "lucide-react";
 import { C } from "@/lib/theme";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import type { AthleteModifications } from "@/features/shared/types/athlete";
@@ -14,13 +15,31 @@ import { eventDisplayStatus } from "./dayDetailsConstants";
 import { rpeColor, rpeBg, buildExoRows } from "./dayDetailsUtils";
 import { ExoAccordionRow } from "./ExoAccordionRow";
 
-export function WorkoutRecapModal({ event, athleteId, onClose }: { event: CalEvent; athleteId: string; onClose: () => void }) {
+/**
+ * Aperçu centré d'une séance muscu du Planning : exercices prévus (et réalisés
+ * si elle est faite). `onEdit` : bouton « Modifier la séance » (séance à venir).
+ */
+export function WorkoutRecapModal({ event, athleteId, onClose, onEdit }: {
+  event: CalEvent;
+  athleteId: string;
+  onClose: () => void;
+  onEdit?: () => void;
+}) {
   const mods = (event.raw?.athlete_modifications as AthleteModifications | null) ?? null;
   const sessionSets = mods?.sessionSets ?? null;
   const isCompleted = event.status === "completed";
   const sessionId = event.raw?.session_id as string | undefined;
-  // Occurrence de ce jour (n-ième fois que la séance est planifiée)
-  const { data: weekNumber } = useSessionOccurrence(athleteId, sessionId, event.date);
+  // Occurrence de ce jour (n-ième fois que la séance est planifiée) ; séance
+  // projetée du bloc : sa semaine du bloc.
+  const isProjected = event.raw?.source === "block_plan";
+  const { data: occurrence } = useSessionOccurrence(athleteId, isProjected ? undefined : sessionId, event.date);
+  const weekNumber = isProjected ? Number(event.raw?.week ?? 1) : occurrence;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const { data: progSessions = [], isLoading } = useProgrammation(athleteId);
   const progSession = progSessions.find((s: ProgSession) => s.id === sessionId);
@@ -38,15 +57,13 @@ export function WorkoutRecapModal({ event, athleteId, onClose }: { event: CalEve
   return (
     <>
       <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,0.65)" }} />
-      <div style={{
-        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 71,
-        maxHeight: "92vh",
-        background: C.s1, borderRadius: "6px 6px 0 0", border: "1px solid " + C.brd,
-        borderBottom: "none",
-        display: "flex", flexDirection: "column",
-        animation: "slideUp 200ms ease-out",
+      <div role="dialog" aria-label={event.title} style={{
+        position: "fixed", top: "50%", left: "50%", zIndex: 71,
+        transform: "translate(-50%, -50%)",
+        width: 720, maxWidth: "96vw", maxHeight: "90vh",
+        background: C.s1, borderRadius: 6, border: "1px solid " + C.brd,
+        display: "flex", flexDirection: "column", overflow: "hidden",
       }}>
-        <style>{`@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }`}</style>
 
         {/* Header */}
         <div style={{
@@ -64,6 +81,16 @@ export function WorkoutRecapModal({ event, athleteId, onClose }: { event: CalEve
                   background: rpeBg(event.rpe), color: rpeColor(event.rpe),
                 }}>
                   RPE {event.rpe}/10
+                </span>
+              )}
+              {isProjected && (
+                <span style={{ fontSize: 9, padding: "2px 7px", borderRadius: 6, background: C.s2, color: C.tx3, fontStyle: "italic" }}>
+                  Prévue (bloc)
+                </span>
+              )}
+              {mods?.coachOverride && !mods.coachOverride.frozen && (
+                <span style={{ fontSize: 9, fontWeight: 700, padding: "2px 7px", borderRadius: 6, background: C.oS, color: C.o }}>
+                  Adaptée ce jour
                 </span>
               )}
               <AthleteMoveBadge event={event} />
@@ -151,6 +178,21 @@ export function WorkoutRecapModal({ event, athleteId, onClose }: { event: CalEve
             </>
           )}
         </div>
+
+        {onEdit && (
+          <div style={{ padding: "12px 20px", borderTop: "1px solid " + C.brd, display: "flex", justifyContent: "flex-end", flexShrink: 0 }}>
+            <button
+              onClick={onEdit}
+              style={{
+                display: "flex", alignItems: "center", gap: 6,
+                padding: "10px 18px", borderRadius: 4, border: "1px solid " + C.ac, background: C.ac,
+                color: C.ink, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
+              }}
+            >
+              <Pencil size={13} /> Modifier la séance
+            </button>
+          </div>
+        )}
       </div>
     </>
   );

@@ -38,6 +38,31 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07-planning-apercu-centre",
+    date: "2026-12-07",
+    kind: "feature",
+    title: "Planning : chaque séance s'ouvre en aperçu, un seul bouton pour la modifier",
+    summary: "Musculation, énergie ou HYROX : un clic sur une séance du Planning ouvre son contenu au centre de l'écran. « Modifier la séance » ouvre l'éditeur dans une fenêtre, et tu choisis en enregistrant si le changement vaut pour ce jour ou pour la suite.",
+    sections: [
+      {
+        title: "Planning › clic sur une séance",
+        points: [
+          "L'aperçu montre directement les exercices ou les blocs prévus et le statut de la séance.",
+          "« Modifier la séance » : nom et contenu dans une fenêtre, sans quitter le Planning (l'énergie et l'HYROX ne passent plus par une page à part).",
+          "En enregistrant : « Appliquer sur cette séance uniquement » ou « Appliquer sur cette séance et les suivantes ».",
+          "Une séance déjà faite s'ouvre en lecture seule : Prévu / Réalisé.",
+        ],
+      },
+      {
+        title: "Ce que change « et les suivantes »",
+        points: [
+          "Musculation : la séance du programme change à partir de cette date ; les séances d'avant gardent leur version.",
+          "Énergie et HYROX : seulement pour cet athlète, de cette date à la suite. La séance de ta banque ne change pas.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-07-modifier-seance-depuis-planning",
     date: "2026-12-07",
     kind: "fix",

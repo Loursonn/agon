@@ -1,14 +1,11 @@
-import { useNavigate } from "react-router-dom";
-import { Pencil } from "lucide-react";
 import { C } from "@/lib/theme";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
-import type { Bloc } from "@/features/coach/components/programmation/types";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { ENERGY_KIND_LABEL, eventDisplayStatus } from "./dayDetailsConstants";
 import { rpeColor, rpeBg } from "./dayDetailsUtils";
 
-export function EnergyDetailView({ event, onOpenPreview, athleteId }: { event: CalEvent; onOpenPreview: () => void; athleteId?: string }) {
-  const navigate = useNavigate();
+/** Statut de la séance programmée (badges, blocs faits, consigne), en tête de l'aperçu centré. */
+export function EnergyDetailView({ event }: { event: CalEvent }) {
   const blockLogs = event.raw?.block_logs as Record<string, { done: boolean; note?: string }> | null | undefined;
   const blEntries = blockLogs ? Object.entries(blockLogs) : [];
   const doneCount  = blEntries.filter(([, b]) => b.done).length;
@@ -73,37 +70,6 @@ export function EnergyDetailView({ event, onOpenPreview, athleteId }: { event: C
         </div>
       )}
 
-      {/* Link to full session programme */}
-      <button
-        onClick={onOpenPreview}
-        style={{
-          padding: "10px 14px", borderRadius: 4, border: "1px solid " + C.o + "40",
-          background: C.oS, color: C.o, fontSize: 12, fontWeight: 600,
-          cursor: "pointer", fontFamily: "inherit", textAlign: "left" as const,
-        }}
-      >
-        Voir le programme de la séance →
-      </button>
-
-      {/* Edit energy session */}
-      {event.energySessionId && (
-        <button
-          onClick={() => {
-            const base = athleteId
-              ? `/coach/athletes/${athleteId}/energy/${event.energySessionId}/edit`
-              : `/coach/energy-library/${event.energySessionId}/edit`;
-            navigate(base);
-          }}
-          style={{
-            padding: "10px 14px", borderRadius: 4, border: "1px solid " + C.coach + "40",
-            background: C.coachS, color: C.coach, fontSize: 12, fontWeight: 600,
-            cursor: "pointer", fontFamily: "inherit",
-            display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-          }}
-        >
-          <Pencil size={13} /> Modifier la séance
-        </button>
-      )}
     </div>
   );
 }

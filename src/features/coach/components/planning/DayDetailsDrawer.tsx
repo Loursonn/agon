@@ -11,21 +11,17 @@ import { competitionDayLabel, type Competition } from "@/types/planning";
 import type { WellnessData } from "@/features/shared/types/athlete";
 import type { NutritionDailyLog } from "@/lib/nutrition";
 import { CompetitionFormModal } from "./CompetitionFormModal";
-import { CoachSessionOverrideModal } from "./CoachSessionOverrideModal";
-import { ProgramSessionEditModal } from "./ProgramSessionEditModal";
+import { PlanningSessionPreview } from "./PlanningSessionPreview";
+import { opensInPreview } from "@/lib/sessionEditScope";
 import { DayThemeEditor } from "./DayThemeEditor";
 import { WatchCard } from "@/features/shared/components/planning/WatchCard";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { standsAlone, watchCardsOfDay } from "@/lib/planningCard";
 import { FREE_COLOR, TEST_COLOR } from "./day-details/dayDetailsConstants";
-import { WorkoutRecapModal } from "./day-details/WorkoutRecapModal";
-import { WorkoutDetailView } from "./day-details/WorkoutDetailView";
 import { EventCard } from "./day-details/EventCard";
 import { WellnessDayView } from "./day-details/WellnessDayView";
 import { NutritionDayView } from "./day-details/NutritionDayView";
-import { EnergyDetailView } from "./day-details/EnergyDetailView";
 import { FreeActivityDetailView } from "./day-details/FreeActivityDetailView";
-import { EnergyEventPreview } from "./day-details/EnergyEventPreview";
 import { BiometryLevelsEditor } from "./day-details/BiometryLevelsEditor";
 import { isBiometric } from "./calendar/calendarUtils";
 
@@ -63,20 +59,16 @@ export function DayDetailsDrawer({
   const [selectedEvent, setSelectedEvent] = useState<CalEvent | null>(initialSelectedEvent ?? null);
   const [editingComp,   setEditingComp]   = useState<Competition | null>(null);
   const [creatingComp,  setCreatingComp]  = useState(false);
-  const [overrideLogId, setOverrideLogId] = useState<string | null>(null);
-  const [programEdit, setProgramEdit] = useState<{ sessionId: string; date?: string } | null>(null);
-  const [energyPreview, setEnergyPreview] = useState<CalEvent | null>(null);
+  // Séance (muscu, énergie, HYROX) : aperçu centré par-dessus le panneau du jour.
+  const [previewEvent, setPreviewEvent] = useState<CalEvent | null>(null);
   const { user } = useAuth();
-  // Track when user wants to open the full energy session modal from detail view
-  const [energyFullPreview, setEnergyFullPreview] = useState<CalEvent | null>(null);
-  const [workoutRecapEvent, setWorkoutRecapEvent] = useState<CalEvent | null>(null);
 
   useEffect(() => {
     setSelectedEvent(initialSelectedEvent ?? null);
-    setEnergyPreview(null);
-    setEnergyFullPreview(null);
-    setWorkoutRecapEvent(null);
+    setPreviewEvent(null);
   }, [day, initialSelectedEvent]);
+
+  const selectEvent = (e: CalEvent) => (opensInPreview(e) ? setPreviewEvent(e) : setSelectedEvent(e));
 
   // Montre (P34) : une séance rattachée à une activité devient sa carte (jamais deux cartes).
   const watchDate = day ? format(day, "yyyy-MM-dd") : undefined;
@@ -101,7 +93,7 @@ export function DayDetailsDrawer({
     const c = linkedCard.get(`${e.type}:${e.id}`);
     return c
       ? <WatchCard key={e.id} card={c} day={watchDay} athleteId={athleteId} seancePath={seancePath} />
-      : <EventCard key={e.id} event={e} athleteId={athleteId} coachId={coachId} onSelect={setSelectedEvent} />;
+      : <EventCard key={e.id} event={e} athleteId={athleteId} coachId={coachId} onSelect={selectEvent} />;
   };
 
   const wKey = dateStr.replace(/-/g, "");
@@ -110,8 +102,7 @@ export function DayDetailsDrawer({
 
   const handleClose = () => {
     setSelectedEvent(null);
-    setEnergyPreview(null);
-    setEnergyFullPreview(null);
+    setPreviewEvent(null);
     onClose();
   };
 
@@ -189,19 +180,7 @@ export function DayDetailsDrawer({
           display: "flex", flexDirection: "column", gap: 20,
         }}>
           {selectedEvent ? (
-            selectedEvent.type === "energy" ? (
-              <EnergyDetailView event={selectedEvent} onOpenPreview={() => setEnergyFullPreview(selectedEvent)} athleteId={athleteId} />
-            ) : selectedEvent.type === "free_activity" ? (
-              <FreeActivityDetailView event={selectedEvent} />
-            ) : (
-              <WorkoutDetailView
-                event={selectedEvent}
-                onAdaptForDay={() => setOverrideLogId(selectedEvent.id)}
-                onEditProgram={(sessionId) => setProgramEdit({ sessionId, date: selectedEvent.date })}
-                athleteId={athleteId}
-                onOpenRecap={() => setWorkoutRecapEvent(selectedEvent)}
-              />
-            )
+            <FreeActivityDetailView event={selectedEvent} />
           ) : (
             <>
               {/* Jour de compétition — en tête du jour, cliquable pour modifier */}
@@ -318,7 +297,7 @@ export function DayDetailsDrawer({
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     {freeEvents.map((e) => (
-                      <EventCard key={e.id} event={e} athleteId={athleteId} coachId={coachId} onSelect={setSelectedEvent} />
+                      <EventCard key={e.id} event={e} athleteId={athleteId} coachId={coachId} onSelect={selectEvent} />
                     ))}
                   </div>
                 </section>
@@ -427,38 +406,13 @@ export function DayDetailsDrawer({
         />
       )}
 
-      {/* Energy session full preview modal (from detail view → "Voir programme") */}
-      {(energyPreview || energyFullPreview) && (
-        <EnergyEventPreview
-          event={(energyFullPreview ?? energyPreview)!}
+      {/* Séance : aperçu centré, puis « Modifier la séance » */}
+      {previewEvent && (
+        <PlanningSessionPreview
+          event={previewEvent}
           athleteId={athleteId}
-          onClose={() => { setEnergyPreview(null); setEnergyFullPreview(null); }}
-        />
-      )}
-
-      {/* Workout recap modal (Prévu vs Réalisé) */}
-      {workoutRecapEvent && (
-        <WorkoutRecapModal
-          event={workoutRecapEvent}
-          athleteId={athleteId}
-          onClose={() => setWorkoutRecapEvent(null)}
-        />
-      )}
-
-      {/* Coach per-day session adaptation modal */}
-      {overrideLogId && (
-        <CoachSessionOverrideModal
-          workoutLogId={overrideLogId}
-          athleteId={athleteId}
-          onClose={() => setOverrideLogId(null)}
-        />
-      )}
-      {programEdit && (
-        <ProgramSessionEditModal
-          athleteId={athleteId}
-          sessionId={programEdit.sessionId}
-          date={programEdit.date}
-          onClose={() => setProgramEdit(null)}
+          coachId={user?.id ?? coachId}
+          onClose={() => setPreviewEvent(null)}
         />
       )}
     </>
