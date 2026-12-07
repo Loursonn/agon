@@ -281,7 +281,8 @@ function WellnessRow({ e, onDelete, deleting }: { e: WellnessEntry; onDelete: ()
   );
 }
 
-function WellnessHistory() {
+/** Historique wellness par mois : affiché dans Suivi › Wellness (plus dans Historique). */
+export function WellnessHistory() {
   const { athleteId } = useAthleteContext();
   // Historique lu par src/api/wellness (asp:wh + blocs archivés, jours ISO).
   const { data: history, isLoading, error } = useWellnessHistory(athleteId);
@@ -524,7 +525,6 @@ export function HistoriqueTab() {
         </div>
       )}
 
-      <WellnessHistory />
 
       {copyLog && (
         <CopyDialog

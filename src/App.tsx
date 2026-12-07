@@ -1,6 +1,8 @@
 import { Fragment, lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
 import { MutationCache, onlineManager, QueryClient } from "@tanstack/react-query";
 import { makeProbe, startConnectivityCheck } from "@/lib/offline/connectivity";
+import { LEGACY_ATHLETE_SEGMENTS } from "@/lib/coachAthleteTabs";
+import LegacyAthleteTab from "@/features/coach/pages/LegacyAthleteTab";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner, toast as sonnerToast } from "sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -118,29 +120,21 @@ const AthleteFeedbackPage = lazy(() => import("./features/coach/pages/AthleteFee
 // Pages coach par athlète (lazy)
 const PlanningPage      = lazy(CHUNKS.PlanningPage);
 const ProgrammationPage = lazy(() => import("./features/coach/pages/ProgrammationPage.tsx"));
-const DonneesPage       = lazy(() => import("./features/coach/pages/DonneesPage.tsx"));
-const RetoursPage       = lazy(() => import("./features/coach/pages/RetoursPage.tsx"));
 const CoachReviewsPage = lazy(() => import("./features/coach/pages/CoachReviewsPage.tsx"));
-const CoachAthleteReviewPage = lazy(() => import("./features/coach/pages/CoachAthleteReviewPage.tsx"));
 const AthleteViewPage           = lazy(() => import("./features/coach/pages/AthleteViewPage.tsx"));
 const EnergySessionEditorPage   = lazy(() => import("./features/coach/pages/EnergySessionEditorPage.tsx"));
+const SuiviPage                 = lazy(() => import("./features/coach/pages/SuiviPage.tsx"));
 const ProfilAthletePage         = lazy(() => import("./features/coach/pages/ProfilAthletePage.tsx"));
 const EnergyLibraryPage         = lazy(() => import("./features/coach/pages/EnergyLibraryPage.tsx"));
 const CoachHyroxPage            = lazy(() => import("./features/coach/pages/HyroxPage.tsx"));
 const FichesPage                = lazy(() => import("./features/coach/pages/FichesPage.tsx"));
 const CoachUpdatesPage          = lazy(() => import("./features/coach/pages/CoachUpdatesPage.tsx"));
-const AthleteFichesPage         = lazy(() => import("./features/coach/pages/AthleteFichesPage.tsx"));
-const CoachStaffPage            = lazy(() => import("./features/staff/pages/CoachStaffPage.tsx"));
 const CoachSeancePage           = lazy(() => import("./features/coach/pages/SeancePage.tsx"));
 // Coach sur téléphone (planches « Coach tél. ») : écrans à part, même route
 const CoachPhoneHome     = lazy(CHUNKS.CoachPhoneHome);
 const CoachPhoneAthletes = lazy(CHUNKS.CoachPhoneAthletes);
 const CoachPhonePlus     = lazy(() => import("./features/coach/phone/CoachPhonePlus.tsx"));
 const CoachPhonePlanning = lazy(CHUNKS.CoachPhonePlanning);
-const CoachPhoneRetours  = lazy(() => import("./features/coach/phone/CoachPhoneRetours.tsx"));
-const CoachPhoneWellness = lazy(() => import("./features/coach/phone/CoachPhoneWellness.tsx"));
-const CoachPhoneSante    = lazy(() => import("./features/coach/phone/CoachPhoneSante.tsx"));
-const CoachPhoneTests    = lazy(() => import("./features/coach/phone/CoachPhoneTests.tsx"));
 const CoachPhoneProgrammation = lazy(() => import("./features/coach/phone/CoachPhoneProgrammation.tsx"));
 const CoachPhoneFiches   = lazy(() => import("./features/coach/phone/CoachPhoneFiches.tsx"));
 const CoachPhoneBanque   = lazy(() => import("./features/coach/phone/CoachPhoneBanque.tsx"));
@@ -338,18 +332,14 @@ function AppRoutes() {
               <Route index element={<Navigate to="planning" replace />} />
               <Route path="planning"       element={<Page><PhoneOr phone={<CoachPhonePlanning />} desktop={<PlanningPage />} /></Page>} />
               <Route path="programmation"  element={<Page><PhoneOr phone={<CoachPhoneProgrammation />} desktop={<ProgrammationPage />} /></Page>} />
-              <Route path="profil-sportif" element={<Page><ProfilAthletePage /></Page>} />
-              <Route path="donnees"       element={<Page><DonneesPage /></Page>} />
-              <Route path="review"        element={<Page><CoachAthleteReviewPage /></Page>} />
-              <Route path="retours"       element={<Page><PhoneOr phone={<CoachPhoneRetours />} desktop={<RetoursPage />} /></Page>} />
-              {/* Téléphone : onglet Wellness à part (ordinateur : dans Retours) */}
-              <Route path="wellness"      element={<Page><PhoneOr phone={<CoachPhoneWellness />} desktop={<Navigate to="../retours?vue=wellness" replace />} /></Page>} />
-              {/* Legacy : Tests vit maintenant dans Profil athlète → Suivi Testing */}
-              <Route path="tests"         element={<Page><PhoneOr phone={<CoachPhoneTests />} desktop={<Navigate to="../profil-sportif?view=testing" replace />} /></Page>} />
-              <Route path="sante"         element={<Page><PhoneOr phone={<CoachPhoneSante />} desktop={<Navigate to="../donnees" replace />} /></Page>} />
+              {/* Chantier 5 (audit 29/11) : 5 onglets — Planning, Programmation, Suivi, Profil, HYROX. */}
+              <Route path="suivi"         element={<Page><SuiviPage /></Page>} />
+              <Route path="profil"        element={<Page><ProfilAthletePage /></Page>} />
+              {/* Anciennes adresses → onglet et sous-vue qui les remplacent (src/lib/coachAthleteTabs.ts). */}
+              {LEGACY_ATHLETE_SEGMENTS.map((seg) => (
+                <Route key={seg} path={seg} element={<LegacyAthleteTab segment={seg} />} />
+              ))}
               <Route path="hyrox"         element={<Page><CoachHyroxPage /></Page>} />
-              <Route path="fiches"        element={<Page><AthleteFichesPage /></Page>} />
-              <Route path="staff"         element={<Page><CoachStaffPage /></Page>} />
               <Route path="athlete-view"  element={<Page><AthleteViewPage /></Page>} />
               <Route path="seance/:activityId" element={<Page><CoachSeancePage /></Page>} />
             </Route>

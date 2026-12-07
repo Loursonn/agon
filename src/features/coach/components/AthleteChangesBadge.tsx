@@ -91,7 +91,7 @@ export function AthleteChangesBadge({ athleteId, athleteName }: { athleteId: str
         </ul>
         <button
           type="button"
-          onClick={() => { onOpenChange(false); navigate(`/coach/athletes/${athleteId}/retours`); }}
+          onClick={() => { onOpenChange(false); navigate(`/coach/athletes/${athleteId}/suivi`); }}
           className="w-full cursor-pointer border-0 border-t border-agon-brd bg-transparent px-3.5 py-2.5 text-left text-[12px] text-agon-accent"
         >
           Tout voir dans Retours ›

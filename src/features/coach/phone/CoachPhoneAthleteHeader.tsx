@@ -7,19 +7,11 @@ import { useAthleteCycles, useCycleWeeks } from "@/features/coach/components/pro
 import { useUpcomingCompetition } from "@/features/shared/hooks/useUpcomingCompetition";
 import { useWellnessLight } from "@/features/shared/hooks/useWellnessLight";
 import { localIsoDay } from "@shared/domain/dates";
+import { subViewsOf, visibleAthleteTabs } from "@/lib/coachAthleteTabs";
+import { useSelectedAthlete } from "@/features/coach/context/SelectedAthleteContext";
 import type { CycleLite, CycleWeek } from "@/api/program";
 import { Avatar, Chevron, DISPLAY, Dot, MONO, Tag, lightColor, shortDate } from "./phoneUi";
 
-export const PHONE_ATHLETE_TABS = [
-  { to: "planning", label: "Planning" },
-  { to: "programmation", label: "Programmation" },
-  { to: "retours", label: "Retours" },
-  { to: "review", label: "Review" },
-  { to: "wellness", label: "Wellness" },
-  { to: "sante", label: "Santé" },
-  { to: "tests", label: "Tests" },
-  { to: "profil-sportif", label: "Profil" },
-] as const;
 
 /** Cycle qui couvre `day` (sinon le plus récent) et rang de la semaine (1…n, null hors cycle). */
 export function useCurrentCycle(athleteId: string | undefined, day: string = localIsoDay()) {
@@ -50,6 +42,8 @@ export default function CoachPhoneAthleteHeader() {
   const { data: compet } = useUpcomingCompetition(athleteId);
   const light = useWellnessLight(athleteId);
   const feu = lightColor(light.data?.light);
+  const { selectedAthlete } = useSelectedAthlete();
+  const tabList = visibleAthleteTabs(selectedAthlete?.is_hyrox_athlete);
 
   // « Modifier une séance » a son propre en-tête (plein écran).
   const { pathname } = useLocation();
@@ -62,14 +56,40 @@ export default function CoachPhoneAthleteHeader() {
   // Séance de montre (planches SeanceCoachTel, HyroxCoachTel) : en-tête compact,
   // retour au planning, onglet Planning actif.
   const seance = pathname.includes("/seance/");
+  // Sous-vues de Suivi et Profil (?view=), comme à l'ordinateur.
+  const tabSeg = pathname.split("/")[4] ?? "";
+  const subViews = subViewsOf(tabSeg);
+  const activeView = search.get("view") ?? subViews[0]?.key;
+  const subNav = subViews.length > 0 && (
+    <nav aria-label="Sous-onglets" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -20px", padding: "10px 20px 12px" }}>
+      {subViews.map((v) => {
+        const on = v.key === activeView;
+        return (
+          <button
+            key={v.key}
+            type="button"
+            aria-pressed={on}
+            ref={on ? (el) => el?.scrollIntoView({ block: "nearest", inline: "nearest" }) : undefined}
+            onClick={() => navigate(`/coach/athletes/${athleteId}/${tabSeg}?view=${v.key}`)}
+            style={{
+              flex: "none", whiteSpace: "nowrap", height: 30, padding: "0 12px", borderRadius: 999, fontSize: 12.5, cursor: "pointer",
+              border: `1px solid ${on ? C.tx3 : C.brd}`, background: on ? C.s2 : "transparent", color: on ? C.tx : C.tx3, fontWeight: on ? 500 : 400,
+            }}
+          >
+            {v.short ?? v.label}
+          </button>
+        );
+      })}
+    </nav>
+  );
   const tabs = (
     <nav aria-label="Onglets de l’athlète" style={{ display: "flex", fontSize: 13.5, overflowX: "auto", scrollbarWidth: "none", margin: "0 -20px", padding: "0 20px" }}>
-      {PHONE_ATHLETE_TABS.map((t) => (
+      {tabList.map((t) => (
         <NavLink
-          key={t.to}
-          to={`/coach/athletes/${athleteId}/${t.to}`}
+          key={t.key}
+          to={`/coach/athletes/${athleteId}/${t.key}`}
           style={({ isActive }) => {
-            const on = isActive || (seance && t.to === "planning");
+            const on = isActive || (seance && t.key === "planning");
             return {
               padding: "9px 0", marginRight: 18, whiteSpace: "nowrap", textDecoration: "none", flex: "none",
               color: on ? C.tx : C.tx3, borderBottom: `2px solid ${on ? C.ac : "transparent"}`, fontWeight: on ? 500 : 400,
@@ -103,6 +123,7 @@ export default function CoachPhoneAthleteHeader() {
     );
   }
 
+
   return (
     <header style={{ padding: "18px 20px 0", display: "flex", flexDirection: "column", gap: 14, borderBottom: `1px solid ${C.brd}`, background: C.bg }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 28 }}>
@@ -110,7 +131,7 @@ export default function CoachPhoneAthleteHeader() {
           <Chevron dir="left" color={C.tx2} size={20} />
         </button>
         <span style={{ ...MONO, fontSize: 11, color: C.tx3 }}>{shortDate(localIsoDay())}</span>
-        <button type="button" aria-label="Fiches et staff de l’athlète" onClick={() => navigate(`/coach/athletes/${athleteId}/fiches`)} style={{ background: "none", border: "none", padding: 4, margin: -4, cursor: "pointer", display: "flex" }}>
+        <button type="button" aria-label="Fiches et staff de l’athlète" onClick={() => navigate(`/coach/athletes/${athleteId}/profil?view=fiches`)} style={{ background: "none", border: "none", padding: 4, margin: -4, cursor: "pointer", display: "flex" }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.tx2} strokeWidth="1.5" strokeLinecap="square"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
         </button>
       </div>
@@ -130,6 +151,7 @@ export default function CoachPhoneAthleteHeader() {
         </span>
       </div>
       {tabs}
+      {subNav}
     </header>
   );
 }

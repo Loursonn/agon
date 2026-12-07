@@ -2,7 +2,7 @@ import { countAddedExercises } from "@/lib/athleteChanges";
 import { sessionDisplayStatus, SESSION_STATUS_LABEL } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { C, alpha } from "@/lib/theme";
 import { ROUGE, TYPE_COLOR } from "@/lib/peps";
@@ -18,7 +18,8 @@ import { stageOf } from "@/lib/injuryStage";
 import { RECOVERY_STAGE_SHORT } from "@/features/shared/types/medical";
 import { InjuryStageTrack } from "@/features/shared/components/medical/InjuryStageTrack";
 import { mondayOf } from "@/lib/trainingLoadWeek";
-import { addDays, localIsoDay } from "@shared/domain/dates";
+import { addDays, isIsoDay, localIsoDay } from "@shared/domain/dates";
+import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
 import { plannedKmText } from "@shared/domain/plannedRunKm";
 import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
 import { CARD, Chevron, KICKER, MONO, PhoneButton, PhonePage, Section, Tag, fmtDec, rowLine } from "./phoneUi";
@@ -36,7 +37,15 @@ export default function CoachPhoneRetours() {
   const { freeSessions, athleteProfile } = useAthleteContext();
   const first = (athleteProfile?.first_name || athleteProfile?.full_name?.split(" ")[0] || "l’athlète").trim();
   const today = localIsoDay();
-  const [offset, setOffset] = useState(0);
+  const navigate = useNavigate();
+  const [search] = useSearchParams();
+  // `?week=AAAA-MM-JJ` (lien depuis le Bilan de la semaine) : ouvre cette semaine-là.
+  const [offset, setOffset] = useState(() => {
+    const w = search.get("week");
+    if (!w || !isIsoDay(w)) return 0;
+    const ms = new Date(mondayOf(w) + "T12:00:00").getTime() - new Date(mondayOf(today) + "T12:00:00").getTime();
+    return Math.round(ms / (7 * 86400000));
+  });
   const monday = addDays(mondayOf(today), offset * 7);
   const sunday = addDays(monday, 6);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(monday, i)), [monday]);
@@ -45,6 +54,7 @@ export default function CoachPhoneRetours() {
   const week = weekQ.data?.current_week ?? null;
   const { data: mods = [] } = useAthleteModifications(athleteId);
   const { data: retour } = useWeeklyCoachRetour(athleteId, monday);
+  const { data: weekReview } = useWeeklyReview(athleteId, monday);
   const upsert = useUpsertWeeklyRetour();
   const { data: medical = [] } = useMedicalEntries(athleteId);
   const injuries = medical.filter((e) => e.kind === "blessure");
@@ -211,6 +221,11 @@ export default function CoachPhoneRetours() {
             ) : (
               <PhoneButton primary onClick={() => setEditing(true)} style={{ width: "100%", height: 50, borderRadius: 14, fontSize: 14 }}>
                 {retour?.comment ? "Modifier le retour" : "Écrire un retour"}
+              </PhoneButton>
+            )}
+            {weekReview?.status === "submitted" && (
+              <PhoneButton onClick={() => navigate(`/coach/athletes/${athleteId}/suivi?view=bilan&week=${monday}`)} style={{ width: "100%", height: 44, borderRadius: 14 }}>
+                Lire son bilan de la semaine
               </PhoneButton>
             )}
           </Section>
