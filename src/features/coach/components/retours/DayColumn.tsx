@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { wellnessView } from "@/lib/wellness";
 import { WELLNESS_ITEMS, WELLNESS_ITEM_LABEL, WELLNESS_ITEM_SHORT } from "@shared/domain/wellness";
 import { DayDetailPanel } from "./DayDetailPanel";
+import { LinkActivityButton } from "./LinkActivityDialog";
 import { SessionEvolutionDrawer } from "./SessionEvolutionDrawer";
 import { VideoRequestsPill } from "./VideoRequestsList";
 import { ROLE_COLOR, ROLE_LABEL_FR } from "@/features/coach/components/energy/energyLabels";
@@ -157,10 +158,11 @@ function WellnessBlock({ wellness, onClick }: { wellness: WellnessDay; onClick: 
 
 // ── Workout row ───────────────────────────────────────────────────────────────
 
-function WorkoutRow({ workout, day, prevWorkout, isRescheduled, onShowDetail, onOpenEvolution }: { workout: DayWorkout; day: string; prevWorkout?: DayWorkout | null; isRescheduled?: boolean; onShowDetail: () => void; onOpenEvolution?: () => void }) {
+function WorkoutRow({ workout, day, prevWorkout, isRescheduled, onShowDetail, onOpenEvolution, athleteId }: { workout: DayWorkout; day: string; prevWorkout?: DayWorkout | null; isRescheduled?: boolean; onShowDetail: () => void; onOpenEvolution?: () => void; athleteId?: string }) {
   const [open, setOpen] = useState(false);
   const done = workout.status === "completed";
-  const cols = statusColors(sessionDisplayStatus({ status: workout.status, date: day }), isRescheduled);
+  const shown = sessionDisplayStatus({ status: workout.status, date: day, watch_run: workout.watch_run });
+  const cols = statusColors(shown, isRescheduled);
   const perfCount = workout.performed_exercises.length;
   // Séries prévues non faites (seulement si l'athlète a saisi sa séance)
   const skipped = done && perfCount > 0
@@ -179,6 +181,14 @@ function WorkoutRow({ workout, day, prevWorkout, isRescheduled, onShowDetail, on
         <CardTitle dot="bg-agon-accent" done={done}>{workout.session_name}</CardTitle>
         <div className="flex w-full min-w-0 flex-wrap items-center gap-[5px]">
         <StatusPill cols={cols} />
+        {(shown === "missed" || workout.plan_linked) && (
+          <LinkActivityButton
+            athleteId={athleteId}
+            planned={{ kind: "workout", id: workout.id, date: day, label: workout.session_name }}
+            linked={!!workout.plan_linked}
+            size={8}
+          />
+        )}
         <span className="flex-1" />
         <VideoRequestsPill requests={workout.video_requests} />
         {workout.occurrence != null && (
@@ -327,7 +337,8 @@ function EnergyRow({ session, day, isRescheduled, athleteId }: { session: DayEne
   const openLinked = useOpenLinkedActivity(athleteId, "Retours");
   const toActivity = () => openLinked({ type: "energy", id: session.id }, { watchRun: session.watch_run });
   const done     = session.status === "completed";
-  const cols     = statusColors(sessionDisplayStatus({ ...session, date: day }), isRescheduled);
+  const shown    = sessionDisplayStatus({ ...session, date: day });
+  const cols     = statusColors(shown, isRescheduled);
   const hasSteps = (session as { intervals?: unknown[] }).intervals?.length ?? 0 > 0;
   const hasDetail = done || session.note || session.duration_min != null;
   const kindText = ENERGY_KIND_TEXT[session.session_kind ?? ""] ?? "text-agon-pierre";
@@ -343,6 +354,14 @@ function EnergyRow({ session, day, isRescheduled, athleteId }: { session: DayEne
         <CardTitle dot="bg-agon-info" done={done}>{session.session_label}</CardTitle>
         <div className="flex w-full min-w-0 flex-wrap items-center gap-[5px]">
         {session.watch_run ? <WatchRunTag match={session.watch_run} size={8} /> : <StatusPill cols={cols} />}
+        {(shown === "missed" || session.plan_linked) && (
+          <LinkActivityButton
+            athleteId={athleteId}
+            planned={{ kind: "energy", id: session.id, date: day, label: session.session_label }}
+            linked={!!session.plan_linked}
+            size={8}
+          />
+        )}
         <span className="flex-1" />
         {session.rpe_score != null && (
           <span className={cn(MINI, rpeText(session.rpe_score))}>
@@ -765,6 +784,7 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
                   isRescheduled={rescheduledWorkoutIds?.has(w.id)}
                   onShowDetail={() => setDetailWorkout(w)}
                   onOpenEvolution={athleteId && w.session_id ? () => setEvolutionWorkout(w) : undefined}
+                  athleteId={athleteId}
                 />
               ))}
             </div>

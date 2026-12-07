@@ -20,6 +20,7 @@ import { sessionCompletion } from "@/lib/retoursCompletion";
 import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { linkedActivityIds } from "@/lib/plannedVsDone";
+import { planLinkIndex, retoursWatchRun } from "@/lib/manualPlanLink";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { SectionHead } from "@/features/shared/components/ordi/OrdiUi";
@@ -190,9 +191,23 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
     );
   }
 
-  /** Pose sur chaque séance prévue la sortie de montre qui s'y rattache (étiquette, clic vers l'activité). */
+  /**
+   * Pose sur chaque séance prévue l'activité de montre qui s'y rattache (étiquette, clic vers l'activité) :
+   * le lien du planning (auto ou posé à la main) d'abord, sinon le rapprochement course du navigateur.
+   */
+  const planIndex = planVsDone ? planLinkIndex(planVsDone) : null;
   const withWatch = (list: EnergySessionDetail[]): EnergySessionDetail[] =>
-    list.map((e) => ({ ...e, watch_run: matchByPlanned.get(e.id) ?? null }));
+    list.map((e) => ({
+      ...e,
+      watch_run: retoursWatchRun("energy", e.id, matchByPlanned.get(e.id), planIndex),
+      plan_linked: planIndex?.linked.has(`energy:${e.id}`) ?? false,
+    }));
+  const withWorkoutLink = <T extends { id: string }>(list: T[]): T[] =>
+    list.map((w) => ({
+      ...w,
+      watch_run: retoursWatchRun("workout", w.id, null, planIndex),
+      plan_linked: planIndex?.linked.has(`workout:${w.id}`) ?? false,
+    }));
   const weekCurrentRaw = weekData?.current_week;
   // Sorties de montre rattachées à aucune séance prévue : affichées comme activité libre du jour.
   // Activités libres saisies : rattachées à leur activité de montre (vue séance au clic).
@@ -205,12 +220,13 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   const weekCurrent = weekCurrentRaw
     ? {
         ...weekCurrentRaw,
+        workouts: withWorkoutLink(weekCurrentRaw.workouts),
         energy_sessions: withWatch(weekCurrentRaw.energy_sessions),
         free_activities: [...linkedFree.free, ...watchFree(periodStart, periodEnd)],
       }
     : weekCurrentRaw;
   const monthData = monthDataRaw
-    ? { ...monthDataRaw, energy_sessions: withWatch(monthDataRaw.energy_sessions) }
+    ? { ...monthDataRaw, workouts: withWorkoutLink(monthDataRaw.workouts), energy_sessions: withWatch(monthDataRaw.energy_sessions) }
     : monthDataRaw;
 
   // ── Labels ────────────────────────────────────────────────────────────────

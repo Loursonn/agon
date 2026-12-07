@@ -5,6 +5,7 @@ import { X, Moon, Sunrise, CheckCircle2, Zap, ChevronDown, ChevronUp, Footprints
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { LinkActivityButton } from "./LinkActivityDialog";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -456,6 +457,13 @@ function EnergyCard({ e, day, athleteId }: { e: EnergySessionDetail; day: string
                 ? <span className={cn("text-[9px] font-bold", tone.text)}>Partielle {doneCount}/{totalCount}</span>
                 : <SessionStatusBadge status={sessionDisplayStatus({ ...e, date: day })} size="sm" />
             )}
+          {(e.plan_linked || (!e.watch_run && sessionDisplayStatus({ ...e, date: day }) === "missed")) && (
+            <LinkActivityButton
+              athleteId={athleteId}
+              planned={{ kind: "energy", id: e.id, date: day, label: e.session_label }}
+              linked={!!e.plan_linked}
+            />
+          )}
           {e.watch_run && (e.completed || e.partial) && <WatchRunTag match={e.watch_run} size={9} />}
           {hasDetail && (open ? <ChevronUp size={12} color={C.tx3} /> : <ChevronDown size={12} color={C.tx3} />)}
         </div>

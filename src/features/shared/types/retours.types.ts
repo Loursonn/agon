@@ -100,8 +100,10 @@ export interface EnergySessionDetail {
   step_log: Record<string, EnergyStepLog> | null; // per-step completion
   block_logs: Record<string, { done: boolean; note?: string }> | null;
   activity_url: string | null;
-  /** Sortie de montre rattachée (posée par la page Retours via `useRunningVolume`) */
+  /** Sortie de montre rattachée (posée par la page Retours : lien du planning, sinon `useRunningVolume`) */
   watch_run?: import('@/lib/watchRunMatching').RunMatch | null;
+  /** Rattachée en base (`activity_plan_links`) : le coach peut la délier. Posé par la page Retours. */
+  plan_linked?: boolean;
 }
 
 // ── Activité libre ────────────────────────────────────────────────────────────
@@ -146,6 +148,9 @@ export interface WeeklyRetourData {
     athlete_forme: number | null;
     /** Séance de programmation (asp:prog) */
     session_id: string | null;
+    /** Activité de montre rattachée en base (posée par la page Retours) : la séance compte comme faite. */
+    watch_run?: import('@/lib/watchRunMatching').RunMatch | null;
+    plan_linked?: boolean;
     /** Rang de la séance : n-ième fois qu'elle est planifiée (null si inconnu) */
     occurrence: number | null;
     /** Retours vidéo demandés par le coach sur cette séance */
@@ -227,6 +232,9 @@ export interface WorkoutDetail {
   occurrence: number | null;
   /** Retours vidéo demandés par le coach sur cette séance */
   video_requests: VideoRequestStatus[];
+  /** Activité de montre rattachée en base (posée par la page Retours) : la séance compte comme faite. */
+  watch_run?: import('@/lib/watchRunMatching').RunMatch | null;
+  plan_linked?: boolean;
 }
 
 /** Retour vidéo demandé sur un exercice + suivi de l'athlète. */

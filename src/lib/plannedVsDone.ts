@@ -77,6 +77,8 @@ export interface PlannedItem extends PlannedInput {
   done: boolean;
   /** RPE retenu pour la séance : celui d'Agon, sinon celui de la sortie rattachée. */
   rpe: EffectiveRpe | null;
+  /** Activités refusées pour cette séance (« Ce n'est pas cette séance », lien défait). */
+  rejectedActivityIds?: string[];
 }
 
 export interface EffectiveRpe {
@@ -137,6 +139,12 @@ export function buildPlannedVsDone(input: {
   const active = input.links.filter((l) => l.status !== "rejected" && acts.has(l.activityId) && known.has(`${l.plannedKind}:${l.plannedId}`));
   const byPlanned = new Map(active.map((l) => [`${l.plannedKind}:${l.plannedId}`, l]));
   const linkedActs = new Set(active.map((l) => l.activityId));
+  const rejected = new Map<string, string[]>();
+  for (const l of input.links) {
+    if (l.status !== "rejected") continue;
+    const k = `${l.plannedKind}:${l.plannedId}`;
+    rejected.set(k, [...(rejected.get(k) ?? []), l.activityId]);
+  }
 
   const days = new Map<string, PlannedVsDoneDay>(
     daysBetween(input.from, input.to).map((d) => [d, { date: d, planned: [], free: [] }]),
@@ -154,6 +162,7 @@ export function buildPlannedVsDone(input: {
       linkStatus: l ? (l.status as "auto" | "confirmed") : null,
       done: p.status === "completed" || activity !== null,
       rpe: effectiveRpe(p.agonRpe, activity?.rpe),
+      ...(rejected.has(`${p.kind}:${p.id}`) ? { rejectedActivityIds: rejected.get(`${p.kind}:${p.id}`) } : {}),
     });
   }
   for (const a of acts.values()) {

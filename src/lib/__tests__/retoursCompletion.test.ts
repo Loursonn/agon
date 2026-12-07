@@ -26,6 +26,10 @@ describe("sessionCompletion", () => {
     expect(sessionCompletion(workouts, energySessions)).toEqual({ done: 8, total: 10 });
   });
 
+  it("compte une muscu manquée liée à la main à une activité de montre", () => {
+    expect(sessionCompletion([{ status: "missed", watch_run: { plannedId: "m" } }, { status: "missed" }], [])).toEqual({ done: 1, total: 2 });
+  });
+
   it("compte une séance énergie faite en partie", () => {
     expect(sessionCompletion([], [energy("planned", { partial: true })])).toEqual({ done: 1, total: 1 });
   });

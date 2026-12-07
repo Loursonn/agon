@@ -38,6 +38,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07-lier-activite-seance-manquee",
+    date: "2026-12-07",
+    kind: "feature",
+    title: "Lier toi-même une activité de montre à une séance manquée",
+    summary: "Quand Agon n'a pas reconnu la sortie de ton athlète, la séance restait « Manquée ». Tu peux maintenant la lier toi-même, ou défaire un mauvais rattachement.",
+    sections: [
+      {
+        title: "Suivi › Retours",
+        points: [
+          "Sur une séance manquée, « Lier » montre les activités de la semaine (montre ou fichier importé) : choisis la bonne, la séance passe « Faite » et compte dans les séances réalisées.",
+          "Une activité qu'Agon avait proposée pour une autre séance est signalée : la lier ici la déplace.",
+          "Sur une séance liée, « Délier » la remet « Manquée » ; l'activité redevient libre et ne sera plus proposée pour cette séance.",
+          "Ça marche pour l'énergie, le spécifique et la musculation. Le lien est le même partout : Planning et app de l'athlète le voient aussi.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-07-planning-apercu-centre",
     date: "2026-12-07",
     kind: "feature",
