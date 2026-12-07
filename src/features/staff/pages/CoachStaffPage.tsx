@@ -1,7 +1,7 @@
 /**
  * Onglet « Coachs & staff » de la fiche athlète (planche CoachOrdiBStaff) :
  * 01 coachs (référent + co-coach), 02 staff (kiné, ostéo…), 03 invitations.
- * Route : /coach/athletes/:athleteId/staff
+ * Route : /coach/athletes/:athleteId/profil?view=staff
  */
 import { useState } from "react";
 import { useParams } from "react-router-dom";

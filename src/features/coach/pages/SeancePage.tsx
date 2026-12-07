@@ -18,7 +18,7 @@ export default function SeancePage() {
       role="coach"
       athleteFirstName={first}
       back={backFrom(location.state) ?? { to: `/coach/athletes/${athleteId}/planning`, label: "Planning" }}
-      thresholdsLink={`/coach/athletes/${athleteId}/profil-sportif?view=testing`}
+      thresholdsLink={`/coach/athletes/${athleteId}/profil?view=testing`}
       plannedEnergyId={plannedEnergyFromState(location.state)}
       plannedActions={(link) => {
         const assignmentId = plannedEnergyOf(link, location.state);

@@ -2,7 +2,7 @@
  * ProfilSportifPage
  *
  * Références de performance + zones FC ajustables + métriques personnalisées.
- * Route : /coach/athletes/:athleteId/profil-sportif
+ * Route : /coach/athletes/:athleteId/profil (sous-vue « sportif »)
  */
 import { STALE_MS } from "@/lib/queryCache";
 import { useState } from "react";

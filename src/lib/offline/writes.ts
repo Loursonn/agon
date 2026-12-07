@@ -346,7 +346,9 @@ let queue: WriteQueue<WriteKind> | null = null;
 let queryClient: QueryClient | null = null;
 
 function isOnline(): boolean {
-  return onlineManager.isOnline() && (typeof navigator === "undefined" || navigator.onLine !== false);
+  // onlineManager seul : connectivity.ts le corrige quand le navigateur se
+  // croit hors ligne à tort (navigator.onLine peut rester faux).
+  return onlineManager.isOnline();
 }
 
 function safeLocalStorage(): Storage | null {

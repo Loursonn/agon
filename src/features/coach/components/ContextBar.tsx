@@ -7,6 +7,7 @@ import { AthleteChangesBadge } from "@/features/coach/components/AthleteChangesB
 import { useCoachApiDrafts, useCoachApiHistory } from "@/features/coach/hooks/useCoachApiDrafts";
 import { ClaudeDraftsSheet } from "@/features/coach/components/ClaudeDraftsSheet";
 import { cn } from "@/lib/utils";
+import { ATHLETE_TABS, PROFIL_VIEWS, SUIVI_VIEWS, visibleAthleteTabs } from "@/lib/coachAthleteTabs";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import ClaimLinkButton from "@/features/coach/components/ClaimLinkButton";
 import {
@@ -25,20 +26,8 @@ import {
 
 // ── Navigation tabs ────────────────────────────────────────────────────────────
 
-/** `short` : libellé compact sous 1280 px, pour que la barre tienne sans défiler (ex. 1100 px). */
-const ALL_TABS: { key: string; label: string; short?: string; pushRight?: boolean; hyroxOnly?: boolean }[] = [
-  { key: "planning",        label: "Planning"        },
-  { key: "programmation",   label: "Programmation"   },
-  { key: "retours",         label: "Retours"         },
-  { key: "review",          label: "Review"          },
-  { key: "profil-sportif",  label: "Profil athlète", short: "Profil" },
-  { key: "hyrox",           label: "HYROX", hyroxOnly: true },
-  { key: "fiches",          label: "Fiches"          },
-  { key: "staff",           label: "Coachs & staff", short: "Staff" },
-  { key: "athlete-view",    label: "Vue athlète", pushRight: true },
-  { key: "donnees",         label: "Historique" },
-];
-
+// Cinq onglets, les mêmes qu'au téléphone (chantier 5 de l'audit, src/lib/coachAthleteTabs.ts).
+// Suivi et Profil ont leurs sous-vues ; Planning et HYROX gardent les leurs ci-dessous.
 const SUB_TABS: Record<string, { key: string; label: string }[]> = {
   planning: [
     { key: "month",        label: "Mois"          },
@@ -47,11 +36,8 @@ const SUB_TABS: Record<string, { key: string; label: string }[]> = {
     { key: "summary",      label: "Synthèse"      },
     { key: "competitions", label: "Compétitions"  },
   ],
-  "profil-sportif": [
-    { key: "sportif",  label: "Profil Sportif Actuel" },
-    { key: "general",  label: "Profil Général"        },
-    { key: "testing",  label: "Suivi Testing"         },
-  ],
+  suivi: [...SUIVI_VIEWS],
+  profil: [...PROFIL_VIEWS],
   programmation: [],
   hyrox: [
     { key: "courses",  label: "Courses"           },
@@ -80,17 +66,18 @@ export default function ContextBar() {
   const { data: claudeDrafts = [] } = useCoachApiDrafts(athleteId);
   const { data: claudeHistory = [] } = useCoachApiHistory(athleteId);
 
-  // Filter HYROX tab based on athlete flag
-  const TABS = ALL_TABS.filter(t => !t.hyroxOnly || selectedAthlete?.is_hyrox_athlete);
+  // HYROX seulement si l'athlète est suivi en HYROX
+  const TABS = visibleAthleteTabs(selectedAthlete?.is_hyrox_athlete);
 
   // Active tab derived from URL segment
   const segments = location.pathname.split("/");
-  const activeTab = ALL_TABS.find((t) => segments.includes(t.key))?.key ?? "planning";
+  const activeTab = ATHLETE_TABS.find((t) => segments.includes(t.key))?.key
+    ?? (segments.includes("athlete-view") ? null : "planning");
 
   // Active sub-tab from ?view= param
   const searchParams = new URLSearchParams(location.search);
   const activeSubView = searchParams.get("view");
-  const subTabs = SUB_TABS[activeTab] ?? [];
+  const subTabs = activeTab ? SUB_TABS[activeTab] ?? [] : [];
   const isDesktop = useIsDesktop();
   // Planning : la semaine pleine largeur est la vue par défaut à l'ordinateur (P24), le mois au téléphone.
   const defaultSubView = activeTab === "planning" && isDesktop ? "week" : subTabs[0]?.key ?? null;
@@ -170,6 +157,14 @@ export default function ContextBar() {
           <ClaudeDraftsSheet athleteId={athleteId} open={draftsOpen} onOpenChange={setDraftsOpen} />
         )}
 
+        {/* Vue athlète : l'app telle que l'athlète la voit (bouton, plus un onglet). */}
+        <button
+          onClick={() => navigate(`/coach/athletes/${athleteId}/athlete-view`)}
+          className={cn(OUTLINE_BTN, "whitespace-nowrap", !activeTab && "border-agon-accent text-agon-accent")}
+        >
+          Vue athlète
+        </button>
+
         {/* Changer d'athlète — combobox */}
         <Popover open={comboOpen} onOpenChange={setComboOpen}>
           <PopoverTrigger asChild>
@@ -220,20 +215,13 @@ export default function ContextBar() {
             <button
               key={tab.key}
               onClick={() => goTab(tab.key)}
-              title={tab.short ? tab.label : undefined}
               className={cn(
                 TAB_BASE,
                 "h-[42px] px-2.5 text-[13px] xl:px-3.5",
-                tab.pushRight && "ml-auto",
                 active ? "text-agon-tx shadow-[inset_0_-2px_0_var(--agon-accent)]" : "text-agon-tx3 hover:text-agon-tx2",
               )}
             >
-              {tab.short ? (
-                <>
-                  <span className="xl:hidden">{tab.short}</span>
-                  <span className="hidden xl:inline">{tab.label}</span>
-                </>
-              ) : tab.label}
+              {tab.label}
             </button>
           );
         })}

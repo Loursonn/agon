@@ -38,6 +38,41 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07-fiche-athlete-5-onglets",
+    date: "2026-12-07",
+    kind: "feature",
+    title: "Fiche athlète : 5 onglets au lieu de 10",
+    summary:
+      "La fiche d'un athlète tient maintenant en cinq onglets, les mêmes sur ordinateur et sur téléphone : Planning, Programmation, Suivi, Profil, et HYROX si l'athlète en fait. Tout ce qui se trouvait ailleurs est rangé dedans.",
+    sections: [
+      {
+        title: "Suivi",
+        points: [
+          "Retours, Wellness, Santé, Historique et Bilan de la semaine sont réunis dans l'onglet Suivi.",
+          "Ton retour de la semaine s'écrit à un seul endroit : Suivi › Retours, sous la semaine. Depuis le bilan de l'athlète, un bouton t'y emmène directement.",
+          "L'historique wellness, jour par jour, est dans Suivi › Wellness.",
+        ],
+      },
+      {
+        title: "Profil",
+        points: [
+          "Profil sportif, Profil général, Tests, Fiches et Coachs & staff sont réunis dans l'onglet Profil.",
+          "« Vue athlète » devient un bouton en haut de la fiche.",
+          "Tes anciens liens et favoris continuent de marcher : ils ouvrent le bon onglet.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-07-faux-hors-ligne",
+    date: "2026-12-07",
+    kind: "fix",
+    title: "Fini le bandeau « Hors ligne » quand Internet marche",
+    summary:
+      "Sur certains ordinateurs, l'espace coach affichait « Hors ligne : modifications désactivées » alors que la connexion fonctionnait. Agon vérifie maintenant auprès du serveur : si la connexion passe, le bandeau disparaît tout seul en quelques secondes et tu peux de nouveau modifier.",
+    sections: [],
+  },
+  {
     id: "2026-12-07-retours-apercu-seance",
     date: "2026-12-07",
     kind: "feature",

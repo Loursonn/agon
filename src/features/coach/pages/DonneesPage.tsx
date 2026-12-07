@@ -6,7 +6,7 @@ import {
 } from "@/features/shared/components/ProviderActivityList";
 import { ActivityFileImport } from "@/features/shared/components/ActivityFileImport";
 
-/** Onglet Historique (route legacy "donnees"). Stratégie vit dans Profil athlète. */
+/** Suivi › Historique (ancienne route « donnees »). Stratégie vit dans Profil › Profil général ; l'historique wellness dans Suivi › Wellness. */
 export default function DonneesPage() {
   const { athleteId } = useAthleteContext();
 

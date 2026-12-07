@@ -87,7 +87,7 @@ export function usePhoneEventActions(athleteId: string, onDone: () => void) {
         onEdit: sessionId ? () => navigate(editSessionPath(athleteId, sessionId, e.date)) : undefined,
         onRest: done ? undefined : () => restWorkout.mutate(e, after),
         onRemove: done ? undefined : () => del.mutate({ id: e.id, type: e.type, athleteId, coachId, sessionId, sessionName: e.title, date: e.date, status: e.status }, after),
-        onOpen: done ? () => navigate(`/coach/athletes/${athleteId}/retours`) : undefined,
+        onOpen: done ? () => navigate(`/coach/athletes/${athleteId}/suivi`) : undefined,
         openLabel: "Voir dans les retours",
       };
     }
@@ -98,7 +98,7 @@ export function usePhoneEventActions(athleteId: string, onDone: () => void) {
         onEdit: e.energySessionId ? () => navigate(`/coach/athletes/${athleteId}/energy/${e.energySessionId}/edit`) : undefined,
         onRest: done ? undefined : () => energyOp.mutate({ kind: "rest", e }, after),
         onRemove: done ? undefined : () => del.mutate({ id: e.id, type: e.type, athleteId, coachId }, after),
-        onOpen: done ? () => navigate(`/coach/athletes/${athleteId}/retours`) : undefined,
+        onOpen: done ? () => navigate(`/coach/athletes/${athleteId}/suivi`) : undefined,
         openLabel: "Voir dans les retours",
       };
     }
@@ -106,7 +106,7 @@ export function usePhoneEventActions(athleteId: string, onDone: () => void) {
       return {
         onMove: e.completed ? undefined : (date) => moveTest.mutate({ id: e.id, date, athleteId }, after),
         onRemove: e.completed ? undefined : () => del.mutate({ id: e.id, type: e.type, athleteId }, after),
-        onOpen: () => navigate(`/coach/athletes/${athleteId}/tests`),
+        onOpen: () => navigate(`/coach/athletes/${athleteId}/profil?view=testing`),
         openLabel: "Tests de l’athlète",
       };
     }

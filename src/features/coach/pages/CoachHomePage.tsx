@@ -311,7 +311,7 @@ export default function CoachHomePage() {
               <Section n={nx()} title="Blessé / malade">
                 <div className="flex flex-col gap-2">
                   {wellnessInjuries.map((a) => (
-                    <TintCard key={`${a.athleteId}_${a.day}`} color={C.rouge} onClick={() => navigate(`/coach/athletes/${a.athleteId}/retours?vue=wellness`)}>
+                    <TintCard key={`${a.athleteId}_${a.day}`} color={C.rouge} onClick={() => navigate(`/coach/athletes/${a.athleteId}/suivi?view=wellness`)}>
                       <Avatar name={a.athleteName} color={C.rouge} />
                       <TwoLines title={a.athleteName} sub={`${a.day === localISO() ? "Aujourd’hui" : "Hier"} — ${a.note}`} />
                       <Pill color={C.rouge}>Blessé</Pill>
@@ -346,7 +346,7 @@ export default function CoachHomePage() {
                     const alerte = a.level === "alerte";
                     const accent = alerte ? C.rouge : C.o;
                     return (
-                      <TintCard key={a.athleteId} color={accent} onClick={() => navigate(`/coach/athletes/${a.athleteId}/retours?vue=wellness`)}>
+                      <TintCard key={a.athleteId} color={accent} onClick={() => navigate(`/coach/athletes/${a.athleteId}/suivi?view=wellness`)}>
                         <Avatar name={a.athleteName} color={accent} />
                         <TwoLines
                           title={a.athleteName}
@@ -469,7 +469,7 @@ export default function CoachHomePage() {
                     <button
                       key={r.id}
                       type="button"
-                      onClick={() => navigate(`/coach/athletes/${r.athleteId}/tests`)}
+                      onClick={() => navigate(`/coach/athletes/${r.athleteId}/profil?view=testing`)}
                       className={cn(ROW_BTN, ROW_LINE, "gap-3.5 px-4 py-[13px] text-agon-tx")}
                     >
                       {r.coachValidated === true ? (

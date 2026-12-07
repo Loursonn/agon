@@ -77,7 +77,7 @@ export default function CoachReviewsPage() {
             </thead>
             <tbody>
               {rows.map(({ athlete, review, state }) => (
-                <tr key={athlete.id} onClick={() => navigate(`/coach/athletes/${athlete.id}/review?week=${week}`)} style={{ cursor: "pointer" }}>
+                <tr key={athlete.id} onClick={() => navigate(`/coach/athletes/${athlete.id}/suivi?view=bilan&week=${week}`)} style={{ cursor: "pointer" }}>
                   <td style={td}>{athlete.full_name ?? "—"}</td>
                   <td style={td}>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>

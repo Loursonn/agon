@@ -84,7 +84,7 @@ export default function CoachPhoneHome() {
         key: `al-${a.athleteId}`, athleteId: a.athleteId, name: a.athleteName,
         tag: a.light ? LIGHT_LABEL[a.light] : red ? "Alerte" : "Vigilance", color: red ? ROUGE : C.o,
         text: a.text,
-        action: "Voir le wellness", to: `/coach/athletes/${a.athleteId}/wellness`,
+        action: "Voir le wellness", to: `/coach/athletes/${a.athleteId}/suivi?view=wellness`,
       });
     }
     for (const m of missedSessions) {

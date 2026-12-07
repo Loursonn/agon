@@ -1,50 +1,57 @@
 /**
- * ProfilAthletePage — onglet « Profil athlète » (route profil-sportif).
- * Header unifié pour les 3 sous-onglets (?view=) :
- *   - sportif  : Profil Sportif Actuel
- *   - general  : Profil Général (profil + blessures + stratégie)
- *   - testing  : Suivi Testing
+ * ProfilAthletePage — onglet « Profil » de la fiche athlète (route `profil`).
+ * Sous-vues (?view=), les mêmes sur ordinateur et téléphone :
+ *   - sportif  : Profil sportif actuel
+ *   - general  : Profil général (profil + blessures + stratégie)
+ *   - testing  : Tests (suivi des tests ; écran téléphone dédié)
+ *   - fiches   : Fiches de l'athlète
+ *   - staff    : Coachs & staff
  */
+import { lazy, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useIsPhone } from "@/hooks/useIsPhone";
+import { profilView, type ProfilView } from "@/lib/coachAthleteTabs";
 import ProfilSportifPage from "./ProfilSportifPage";
-import TestPage from "./TestPage";
 import { ProfilGeneralTab } from "@/features/coach/components/donnees/ProfilGeneralTab";
 
-type ProfilView = "sportif" | "general" | "testing";
+const TestPage = lazy(() => import("./TestPage"));
+const AthleteFichesPage = lazy(() => import("./AthleteFichesPage"));
+const CoachStaffPage = lazy(() => import("@/features/staff/pages/CoachStaffPage"));
+const CoachPhoneTests = lazy(() => import("../phone/CoachPhoneTests"));
 
-const HEADERS: Record<ProfilView, { title: string; subtitle: string }> = {
-  sportif: {
-    title: "Profil Sportif Actuel",
-    subtitle: "Références de performance — alimentent les calculs de zones et l'éditeur de séances énergétiques.",
-  },
+const HEADERS: Partial<Record<ProfilView, { title: string; subtitle: string }>> = {
   general: {
-    title: "Profil Général",
+    title: "Profil général",
     subtitle: "Informations personnelles, blessures et stratégie de suivi.",
   },
   testing: {
-    title: "Suivi Testing",
+    title: "Tests",
     subtitle: "Tests à remplir, évolution par catégorie et historique des résultats.",
   },
 };
 
 export default function ProfilAthletePage() {
   const [searchParams] = useSearchParams();
-  const raw = searchParams.get("view");
-  // Legacy ?view=strategie → fusionné dans Profil Général
-  const view: ProfilView = raw === "general" || raw === "strategie" ? "general" : raw === "testing" ? "testing" : "sportif";
-  const { title, subtitle } = HEADERS[view];
+  const view = profilView(searchParams.get("view"));
+  const isPhone = useIsPhone();
 
+  // Écrans complets, avec leur propre en-tête.
+  if (view === "fiches") return <Suspense fallback={null}><AthleteFichesPage /></Suspense>;
+  if (view === "staff") return <Suspense fallback={null}><CoachStaffPage /></Suspense>;
+  if (view === "testing" && isPhone) return <Suspense fallback={null}><CoachPhoneTests /></Suspense>;
+
+  const header = HEADERS[view];
   return (
-    <div className="px-6 pb-[60px]">
-      {/* Header commun aux sous-onglets ; « Profil sportif » a son propre titre (planche). */}
-      {view !== "sportif" && <div className="pb-4 pt-5">
-        <div className="text-[20px] font-extrabold text-agon-tx">{title}</div>
-        <div className="mt-1 text-[12px] text-agon-tx3">{subtitle}</div>
+    <div className="px-4 pb-[60px] md:px-6">
+      {/* « Profil sportif » a son propre titre (planche). */}
+      {header && <div className="pb-4 pt-5">
+        <div className="text-[20px] font-extrabold text-agon-tx">{header.title}</div>
+        <div className="mt-1 text-[12px] text-agon-tx3">{header.subtitle}</div>
       </div>}
 
       {view === "sportif" && <div className="pt-6"><ProfilSportifPage /></div>}
       {view === "general" && <ProfilGeneralTab />}
-      {view === "testing" && <TestPage embedded />}
+      {view === "testing" && <Suspense fallback={null}><TestPage embedded /></Suspense>}
     </div>
   );
 }

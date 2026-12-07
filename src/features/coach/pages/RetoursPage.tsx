@@ -2,7 +2,7 @@ import { countAddedExercises } from "@/lib/athleteChanges";
 import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useState, useEffect, useRef } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import AthleteSantePage from "@/features/athlete/pages/AthleteSantePage";
 import { DeclaredWellness } from "@/features/coach/components/sante/DeclaredWellness";
@@ -51,6 +51,10 @@ import { CompetitionsDetailView } from "../components/retours/CompetitionsDetail
 import { NutritionDetailView } from "../components/retours/NutritionDetailView";
 import { useWeeklyCoachRetour, useUpsertWeeklyRetour, reactionEmoji } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { useAuth } from "@/hooks/useAuth";
+import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
+import { WellnessHistory } from "@/features/coach/components/donnees/HistoriqueTab";
+import { isIsoDay } from "@shared/domain/dates";
+import type { SuiviView } from "@/lib/coachAthleteTabs";
 import { useMedicalEntries } from "@/features/shared/hooks/useMedicalEntries";
 import { activeInjuries, fmtInjuryDate, injuryFacts, injurySummary } from "@/lib/injuryDetails";
 import { DECLARED_BY_LABEL, RECOVERY_STAGE_LABEL } from "@/features/shared/types/medical";
@@ -73,29 +77,36 @@ function detailFromParam(raw: string | null): DetailView {
   return DETAIL_VIEWS.includes(raw as (typeof DETAIL_VIEWS)[number]) ? (raw as DetailView) : null;
 }
 
-/** Les séances réalisées s'ouvrent en aperçu centré : le coach reste sur ses Retours. */
-export default function RetoursPage() {
+type RetoursSection = Extract<SuiviView, "retours" | "wellness" | "sante">;
+
+/**
+ * Suivi › Retours, Wellness ou Santé (ordinateur). La sous-vue vient de
+ * l'onglet Suivi (`?view=`). Les séances réalisées s'ouvrent en aperçu centré :
+ * le coach reste sur ses Retours.
+ */
+export default function RetoursPage({ section = "retours" }: { section?: RetoursSection }) {
   const { athleteId } = useParams<{ athleteId: string }>();
   return (
     <SeancePreviewProvider athleteId={athleteId}>
-      <RetoursPageContent />
+      <RetoursPageContent section={section} />
     </SeancePreviewProvider>
   );
 }
 
-function RetoursPageContent() {
+/** `?week=AAAA-MM-JJ` (lien depuis le Bilan de la semaine) : ouvre cette semaine-là. */
+function weekFromParam(raw: string | null): Date {
+  const d = raw && isIsoDay(raw) ? new Date(raw + "T12:00:00") : new Date();
+  return startOfWeek(d, { weekStartsOn: 1 });
+}
+
+function RetoursPageContent({ section }: { section: RetoursSection }) {
+  const navigate = useNavigate();
   const { athleteId } = useParams<{ athleteId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const { goals, freeSessions, athleteProfile } = useAthleteContext();
   const [viewMode, setViewMode] = useState<ViewMode>("week");
-  // Planche CoachOrdiASante : « Wellness | Santé » (mesures de la montre).
-  // « Retours | Wellness | Santé » : "wellness" garde la vue semaine / mois historique ; "bienetre" = Wellness P26.
-  const [tab, setTab] = useState<"wellness" | "bienetre" | "sante">(() => {
-    const v = searchParams.get("vue");
-    return v === "sante" ? "sante" : v === "wellness" ? "bienetre" : "wellness";
-  });
-  const [selectedMonth, setSelectedMonth] = useState(startOfMonth(new Date()));
-  const [selectedWeek, setSelectedWeek]   = useState(startOfWeek(new Date(), { weekStartsOn: 1 }));
+  const [selectedWeek, setSelectedWeek]   = useState(() => weekFromParam(searchParams.get("week")));
+  const [selectedMonth, setSelectedMonth] = useState(() => startOfMonth(selectedWeek));
   const [detailView, setDetailView]       = useState<DetailView>(() => detailFromParam(searchParams.get("detail")));
 
   /** Referme le détail et retire le paramètre d'URL, pour ne pas le réouvrir au retour. */
@@ -124,6 +135,7 @@ function RetoursPageContent() {
   const { user } = useAuth();
   const weekStartStr = format(selectedWeek, "yyyy-MM-dd");
   const { data: retourData } = useWeeklyCoachRetour(athleteId, weekStartStr);
+  const { data: weekReview } = useWeeklyReview(athleteId, weekStartStr);
   const upsertRetour = useUpsertWeeklyRetour();
   const [retourDraft, setRetourDraft] = useState("");
   const retourSynced = useRef(false);
@@ -263,34 +275,21 @@ function RetoursPageContent() {
     : null;
 
   const firstName = ((athleteProfile as { full_name?: string | null } | null)?.full_name ?? "").trim().split(/\s+/)[0] || "L’athlète";
-  const tabSwitch = (
-    <div role="tablist" className="mb-4 flex self-start rounded-[8px] bg-agon-s2 p-0.5">
-      {(["wellness", "bienetre", "sante"] as const).map((k) => (
-        <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn(
-          "cursor-pointer rounded-[6px] border-none px-3.5 py-[5px] text-[12px]",
-          tab === k ? "bg-agon-s1 font-semibold text-agon-tx" : "bg-transparent font-medium text-agon-tx3",
-        )}>
-          {k === "wellness" ? "Retours" : k === "bienetre" ? "Wellness" : "Santé"}
-        </button>
-      ))}
-    </div>
-  );
-
-  if (tab === "bienetre" && athleteId) {
+  if (section === "wellness" && athleteId) {
     return (
       <div className={cn(PAGE, "flex flex-col")}>
-        <h1 className={RETOURS_TITLE}>Retours</h1>
-        {tabSwitch}
+        <h1 className={RETOURS_TITLE}>Wellness</h1>
         <CoachWellnessPanel athleteId={athleteId} firstName={firstName} />
+        {/* L'historique wellness (avec suppression d'une saisie) vit ici, plus dans Historique. */}
+        <div className="mt-6"><WellnessHistory /></div>
       </div>
     );
   }
 
-  if (tab === "sante" && athleteId) {
+  if (section === "sante" && athleteId) {
     return (
       <div className={cn(PAGE, "flex flex-col")}>
-        <h1 className={RETOURS_TITLE}>Retours</h1>
-        {tabSwitch}
+        <h1 className={RETOURS_TITLE}>Santé</h1>
         <AthleteSantePage
           coachView={{ firstName }}
           top={
@@ -303,7 +302,7 @@ function RetoursPageContent() {
           montreTitle={<SanteKicker n={2} style={{ marginTop: 14 }}>Mesures de la montre</SanteKicker>}
           bottom={
             <>
-              <DeclaredWellness athleteId={athleteId} firstName={firstName} n={3} onOpenWellness={() => setTab("bienetre")} />
+              <DeclaredWellness athleteId={athleteId} firstName={firstName} n={3} onOpenWellness={() => navigate(`/coach/athletes/${athleteId}/suivi?view=wellness`)} />
               <FeltMeasuredChart athleteId={athleteId} n={4} />
             </>
           }
@@ -331,7 +330,6 @@ function RetoursPageContent() {
             ))}
           </div>
         </div>
-        {tabSwitch}
         <RetoursCycleView athleteId={athleteId} runSummary={summaryBetween} />
       </div>
     );
@@ -389,7 +387,6 @@ function RetoursPageContent() {
         </div>
       </div>
 
-      {tabSwitch}
 
       {/* Feu du matin calculé (règles du 07/11) */}
       <div className="mb-4">
@@ -444,6 +441,15 @@ function RetoursPageContent() {
           <div className="mb-3 flex flex-wrap items-center gap-2.5">
             <MessageSquare size={14} color={C.ac} />
             <span className="agon-display text-[14px] font-medium tracking-[0.08em] text-agon-tx">Retour coach</span>
+            {weekReview?.status === "submitted" && (
+              <button
+                type="button"
+                onClick={() => navigate(`/coach/athletes/${athleteId}/suivi?view=bilan&week=${weekStartStr}`)}
+                className="cursor-pointer border-none bg-transparent p-0 text-[12px] text-agon-tx2 underline underline-offset-2"
+              >
+                Lire son bilan de la semaine
+              </button>
+            )}
             {retourData?.comment && retourDraft === retourData.comment && (
               <span className="agon-mono rounded-full bg-agon-succes px-[9px] py-1 text-[11px] font-medium uppercase tracking-[0.08em] text-agon-ink">Enregistré</span>
             )}
