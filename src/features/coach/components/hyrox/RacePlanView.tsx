@@ -51,7 +51,7 @@ export default function RacePlanView() {
     <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingTop: 16 }}>
       {athleteId && <SeasonGoalsCard athleteId={athleteId} defaultCategory={lastRace ? raceCategory(lastRace) : "women"} />}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <span style={KICKER}><span style={{ color: C.ac }}>02 —</span> Objectifs de course</span>
+        <span style={KICKER}>Objectifs de course</span>
         <button type="button" onClick={() => setEditing("new")} style={buttonStyle("primary")}><Plus size={14} /> Nouvel objectif</button>
       </div>
       {isLoading ? (

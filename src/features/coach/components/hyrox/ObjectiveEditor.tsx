@@ -145,7 +145,7 @@ export default function ObjectiveEditor({ athleteId, plan, competitions, races, 
   const runShown = runDraft ?? (runS != null ? runText(runS) : "");
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingTop: 16, maxWidth: 900 }}>
-      <span style={KICKER}><span style={{ color: C.ac }}>02 —</span> {plan ? "Modifier l'objectif" : "Nouvel objectif de course"}</span>
+      <span style={KICKER}>{plan ? "Modifier l'objectif" : "Nouvel objectif de course"}</span>
       <div style={{ ...CARD, padding: 16, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
         <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={LABEL}>Pour</span>

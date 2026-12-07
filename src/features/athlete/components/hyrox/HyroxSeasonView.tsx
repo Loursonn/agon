@@ -17,7 +17,7 @@ import { effortProfile } from "@/lib/hyrox/effortProfile";
 import type { RefLookup } from "@/lib/hyrox/calc";
 import { seasonOf } from "@/lib/hyrox/season";
 import { fmtClock } from "@/lib/seance";
-import { localIsoDay } from "@shared/domain/dates";
+import { fmtDay, localIsoDay } from "@shared/domain/dates";
 import { ddmm, fmtGap, objectiveColor } from "@/features/shared/components/hyrox/raceAnalysisShared";
 import EffortProfile from "@/features/shared/components/hyrox/EffortProfile";
 
@@ -25,23 +25,23 @@ import EffortProfile from "@/features/shared/components/hyrox/EffortProfile";
  * « Ma saison » (docs/HYROX_OBJECTIF_CONCEPTION.md §8.1, maquette validée par
  * Hugo le 16/11/2026) : une saison choisie, chaque course contre son objectif
  * (plan, sinon run du jour), l'objectif de saison fixé par le coach, les
- * leviers cumulés (§9.4) et le profil d'effort. Ordinateur : trois colonnes ;
- * téléphone : 01, 02, 05, 03, 04, 06, 07.
+ * leviers cumulés (§9.4) et le profil d'effort. En haut : dernière course et
+ * 3 leviers ; tout le reste sous « Analyse détaillée », replié (audit A12).
  */
 
 const H2: CSSProperties = { ...KICKER, margin: 0, color: C.tx3, fontWeight: 400 };
 const SECTION: CSSProperties = { ...CARD, padding: 20, display: "flex", flexDirection: "column", gap: 14, minWidth: 0 };
 
 const catLabel = (c: string) => CATEGORY_LABEL[c as keyof typeof CATEGORY_LABEL] ?? c;
-const dayLabel = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const dayLabel = (d: string) => fmtDay(d);
 const signed = (d: number) => (d === 0 ? "0" : `${d > 0 ? "+" : "−"}${fmtGap(d)}`);
 const stateColor = (s: ObjectiveState | null) => (s === "on" || s == null ? C.tx2 : objectiveColor(s));
 const shortName = (name: string) => name.replace(/^hyrox\s+/i, "");
 
-function Title({ n, children, right }: { n: string; children: ReactNode; right?: ReactNode }) {
+function Title({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-      <h2 style={H2}><span style={{ color: C.ac }}>{n} —</span> {children}</h2>
+      <h2 style={H2}>{children}</h2>
       {right}
     </div>
   );
@@ -65,7 +65,7 @@ function Stat({ label, value, sub, subColor }: { label: string; value: ReactNode
   );
 }
 
-// ── 01 Dernière course ───────────────────────────────────────────────────────
+// ── Dernière course ───────────────────────────────────────────────────────
 function LastRace({ item, goal, isRecord, onOpen }: { item: SeasonRace; goal: HyroxSeasonGoal | null; isRecord: boolean; onOpen: () => void }) {
   const { race, view, strategy } = item;
   const total = view?.vs.total ?? null;
@@ -73,7 +73,7 @@ function LastRace({ item, goal, isRecord, onOpen }: { item: SeasonRace; goal: Hy
   const vsGoal = goalObj ? race.total_s - goalObj.totalS : null;
   return (
     <section aria-label="Dernière course" style={{ ...SECTION, flex: "1 1 320px" }}>
-      <Title n="01" right={isRecord ? <Pill color={C.g}>RECORD PERSO</Pill> : undefined}>Dernière course</Title>
+      <Title right={isRecord ? <Pill color={C.g}>RECORD PERSO</Pill> : undefined}>Dernière course</Title>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         <span style={{ fontSize: 18, fontWeight: 500 }}>{race.event_name}</span>
         <span style={{ fontSize: 13, color: C.tx2 }}>{dayLabel(race.date)} · {catLabel(raceCategory(race))}</span>
@@ -100,7 +100,7 @@ function LastRace({ item, goal, isRecord, onOpen }: { item: SeasonRace; goal: Hy
   );
 }
 
-// ── 02 Le chrono contre l'objectif ───────────────────────────────────────────
+// ── Le chrono contre l'objectif ───────────────────────────────────────────
 function ChronoChart({ items, goalS, compact }: { items: SeasonRace[]; goalS: number | null; compact: boolean }) {
   const pts = [...items].filter((x) => x.view).sort((a, b) => a.race.date.localeCompare(b.race.date));
   if (pts.length === 0) return <p style={{ margin: 0, fontSize: 13, color: C.tx3 }}>Aucune course de ce format cette saison.</p>;
@@ -162,7 +162,7 @@ function ChronoBlock({ items, goals, compact }: { items: SeasonRace[]; goals: Hy
   const goalS = goal ? objectiveFromRun(goal.division, goal.run_avg_s)?.totalS ?? null : null;
   return (
     <section aria-label="Le chrono contre l'objectif" style={{ ...SECTION, flex: "1.5 1 420px" }}>
-      <Title n="02" right={formats.length > 1 ? (
+      <Title right={formats.length > 1 ? (
         <div role="tablist" aria-label="Format" style={{ display: "flex", gap: 4, padding: 3, borderRadius: 10, background: C.s2 }}>
           {formats.map((f) => (
             <button key={f} type="button" role="tab" aria-selected={f === format} onClick={() => setPick(f)}
@@ -183,21 +183,21 @@ function ChronoBlock({ items, goals, compact }: { items: SeasonRace[]; goals: Hy
   );
 }
 
-// ── 03 Quoi travailler ───────────────────────────────────────────────────────
-function LeversBlock({ levers }: { levers: SeasonLever[] }) {
-  const shown = levers.slice(0, 5);
+// ── Quoi travailler ───────────────────────────────────────────────────────
+function LeversBlock({ levers, from = 0, to, flex }: { levers: SeasonLever[]; from?: number; to: number; flex?: string }) {
+  const shown = levers.slice(from, to);
   return (
-    <section aria-label="Quoi travailler" style={SECTION}>
+    <section aria-label={from > 0 ? "Autres leviers" : "Quoi travailler"} style={{ ...SECTION, ...(flex ? { flex } : {}) }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <Title n="03">Quoi travailler</Title>
-        <span style={{ fontSize: 12.5, color: C.tx2, lineHeight: 1.5 }}>Ce que chaque levier t'a coûté en moyenne par course cette saison. Récurrent = dans au moins 2 courses sur 3.</span>
+        <Title>{from > 0 ? "Autres leviers" : "Quoi travailler"}</Title>
+        {from === 0 && <span style={{ fontSize: 12.5, color: C.tx2, lineHeight: 1.5 }}>Temps perdu en moyenne par course cette saison.</span>}
       </div>
       {shown.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: C.tx3 }}>Aucun levier chiffré : tes courses de la saison sont dans l'objectif.</p> : (
         <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column" }}>
           {shown.map((l, i) => (
             <li key={l.key} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "12px 0", borderTop: `1px solid ${C.brd}` }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span style={{ ...MONO, width: 18, color: C.tx3, fontSize: 12 }}>{i + 1}</span>
+                <span style={{ ...MONO, width: 18, color: C.tx3, fontSize: 12 }}>{from + i + 1}</span>
                 <span style={{ flex: "1 1 auto", fontSize: 15, fontWeight: 500 }}>{l.label}</span>
                 <span style={{ ...MONO, fontSize: 16 }}>−{fmtGap(l.avgS)}</span>
               </div>
@@ -216,7 +216,7 @@ function LeversBlock({ levers }: { levers: SeasonLever[] }) {
   );
 }
 
-// ── 04 Segments × courses ────────────────────────────────────────────────────
+// ── Segments × courses ────────────────────────────────────────────────────
 const SHORT: Record<string, string> = {
   ski: "Ski", sled_push: "Push", sled_pull: "Pull", bbj: "BBJ", row: "Rame", farmers: "Farm.", lunges: "Fentes", wall_balls: "WB", roxzone_total: "Rox",
 };
@@ -238,7 +238,7 @@ function SegmentsBlock({ items, compact }: { items: SeasonRace[]; compact: boole
   return (
     <section aria-label="Segments par course" style={SECTION}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-        <Title n="04">Segments × courses</Title>
+        <Title>Segments × courses</Title>
         <span style={{ fontSize: 12, color: C.tx3 }}>écart à l'objectif de chaque course, en secondes{compact ? " · glisser pour voir la suite" : ""}</span>
       </div>
       <div style={{ overflowX: "auto" }}>
@@ -272,7 +272,7 @@ function SegmentsBlock({ items, compact }: { items: SeasonRace[]; compact: boole
   );
 }
 
-// ── 05 Et avec une meilleure stratégie ? ─────────────────────────────────────
+// ── Et avec une meilleure stratégie ? ─────────────────────────────────────
 function StrategyBlock({ item }: { item: SeasonRace }) {
   const s = item.strategy;
   if (!s) return null;
@@ -281,7 +281,7 @@ function StrategyBlock({ item }: { item: SeasonRace }) {
   return (
     <section aria-label="Et avec une meilleure stratégie" style={SECTION}>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <Title n="05">Et avec une meilleure stratégie ?</Title>
+        <Title>Et avec une meilleure stratégie ?</Title>
         <span style={{ fontSize: 12.5, color: C.tx2 }}>Dernière course : {item.race.event_name}</span>
       </div>
       {s.levers.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: C.tx3 }}>Rien à gagner de chiffrable : la course colle à son objectif.</p> : (
@@ -315,14 +315,14 @@ function StrategyBlock({ item }: { item: SeasonRace }) {
   );
 }
 
-// ── 06 Les courses de la saison ──────────────────────────────────────────────
+// ── Les courses de la saison ──────────────────────────────────────────────
 function RacesBlock({ items, compact, onOpen }: { items: SeasonRace[]; compact: boolean; onOpen: (id: string) => void }) {
   const gap = (x: SeasonRace) => x.view?.vs.total ?? null;
   const th: CSSProperties = { ...LABEL, fontWeight: 400, padding: "10px 8px", textAlign: "right" };
   const td: CSSProperties = { ...MONO, padding: "12px 8px", textAlign: "right" };
   return (
     <section aria-label="Les courses de la saison" style={{ ...SECTION, gap: compact ? 4 : 10 }}>
-      <Title n="06">Les courses de la saison</Title>
+      <Title>Les courses de la saison</Title>
       {compact ? items.map((x) => (
         <button key={x.race.id} type="button" onClick={() => onOpen(x.race.id)}
           style={{ display: "flex", flexDirection: "column", gap: 6, padding: "12px 0", border: "none", borderTop: `1px solid ${C.brd}`, background: "transparent", color: C.tx, textAlign: "left", fontFamily: "inherit", cursor: "pointer", minHeight: 48 }}>
@@ -371,7 +371,7 @@ function RacesBlock({ items, compact, onOpen }: { items: SeasonRace[]; compact: 
   );
 }
 
-// ── 07 Ton profil d'effort ───────────────────────────────────────────────────
+// ── Ton profil d'effort ───────────────────────────────────────────────────
 function EffortBlock({ items, refs, compact }: { items: SeasonRace[]; refs: RefLookup; compact: boolean }) {
   const [id, setId] = useState<string | null>(null);
   const item = items.find((x) => x.race.id === id) ?? items[0];
@@ -379,7 +379,7 @@ function EffortBlock({ items, refs, compact }: { items: SeasonRace[]; refs: RefL
   const axes = effortProfile(item.race, refs, item.view?.objective.segments ?? null);
   return (
     <section aria-label="Ton profil d'effort" style={SECTION}>
-      <Title n="07" right={items.length > 1 ? (
+      <Title right={items.length > 1 ? (
         <select value={item.race.id} onChange={(e) => setId(e.target.value)} aria-label="Course du profil d'effort"
           style={{ minHeight: 36, borderRadius: 10, border: `1px solid ${C.brdL}`, background: C.s2, color: C.tx, padding: "0 10px", fontFamily: "inherit", fontSize: 13 }}>
           {items.map((x) => <option key={x.race.id} value={x.race.id}>{x.race.event_name} · {ddmm(x.race.date)}</option>)}
@@ -387,6 +387,21 @@ function EffortBlock({ items, refs, compact }: { items: SeasonRace[]; refs: RefL
       ) : undefined}>Ton profil d'effort</Title>
       <span style={{ fontSize: 12.5, color: C.tx2, marginTop: -6 }}>{item.race.event_name} · plus loin du centre = plus rapide · anneau du milieu = la médiane</span>
       <EffortProfile axes={axes} categoryLabel={catLabel(raceCategory(item.race))} compact={compact} />
+    </section>
+  );
+}
+
+// ── Analyse détaillée (repliée par défaut) ───────────────────────────────────
+function Details({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section aria-label="Analyse détaillée" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 48, padding: "0 16px", borderRadius: 12, border: `1px solid ${C.brdL}`, background: "transparent", color: C.tx, fontFamily: "inherit", fontSize: 14, fontWeight: 500, cursor: "pointer" }}>
+        <span>Analyse détaillée</span>
+        <span aria-hidden="true" style={{ color: C.tx3, fontSize: 12, transform: open ? "rotate(180deg)" : "none" }}>▼</span>
+      </button>
+      {open && children}
     </section>
   );
 }
@@ -457,29 +472,26 @@ export default function HyroxSeasonView({ onOpenRace }: { onOpenRace: (id: strin
     );
   }
 
-  const b01 = <LastRace key="01" item={last} goal={lastGoal} isRecord={isRecord} onOpen={() => onOpenRace(last.race.id)} />;
-  const b02 = <ChronoBlock key="02" items={items} goals={seasonGoals} compact={!desktop} />;
-  const b03 = <LeversBlock key="03" levers={levers} />;
-  const b04 = <SegmentsBlock key="04" items={items} compact={!desktop} />;
-  const b05 = <StrategyBlock key="05" item={last} />;
-  const b06 = <RacesBlock key="06" items={items} compact={!desktop} onOpen={onOpenRace} />;
-  const b07 = <EffortBlock key="07" items={items} refs={refs} compact={!desktop} />;
+  // Audit A12 (29/11) : l'essentiel en haut (dernier chrono, 3 leviers), le reste replié.
+  const charted = items.filter((x) => x.view).length;
+  const lastRace = <LastRace item={last} goal={lastGoal} isRecord={isRecord} onOpen={() => onOpenRace(last.race.id)} />;
+  const leversTop = <LeversBlock levers={levers} to={3} flex={desktop ? "1 1 320px" : undefined} />;
+  const detail = (
+    <Details>
+      {levers.length > 3 && <LeversBlock levers={levers} from={3} to={8} />}
+      <StrategyBlock item={last} />
+      {charted >= 3 && <ChronoBlock items={items} goals={seasonGoals} compact={!desktop} />}
+      <SegmentsBlock items={items} compact={!desktop} />
+      {items.length > 1 && <RacesBlock items={items} compact={!desktop} onOpen={onOpenRace} />}
+      <EffortBlock items={items} refs={refs} compact={!desktop} />
+    </Details>
+  );
 
-  if (!desktop) {
-    return <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>{header}{b01}{b02}{b05}{b03}{b04}{b06}{b07}</div>;
-  }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: desktop ? 20 : 16 }}>
       {header}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "flex-start" }}>
-        <div style={{ flex: "999 1 700px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>{b01}{b02}</div>
-          {b04}
-          {b06}
-          {b07}
-        </div>
-        <div style={{ flex: "1 1 320px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>{b03}{b05}</div>
-      </div>
+      {desktop ? <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "stretch" }}>{lastRace}{leversTop}</div> : <>{lastRace}{leversTop}</>}
+      {detail}
     </div>
   );
 }

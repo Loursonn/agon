@@ -31,6 +31,9 @@ import { cn } from "@/lib/utils";
 import { localISO } from "@/lib/date";
 import { CitationFigure } from "@/features/shared/components/CitationDuJour";
 import { CoachUpdatesCard } from "@/features/coach/components/updates/CoachUpdatesCard";
+import { useWeekValidations } from "@/features/shared/hooks/useWeeklyCoachRetour";
+import { reviewedWeek, weekValidationRows } from "@/lib/weekValidation";
+import { addDays } from "@shared/domain/dates";
 
 // ── Petits éléments de la planche ─────────────────────────────────────────────
 
@@ -194,6 +197,18 @@ export default function CoachHomePage() {
     () => new Map(athletes.map((a) => [a.id, a.full_name ?? "Athlète"])),
     [athletes],
   );
+
+  // Bilan de la semaine (semaine écoulée) validé par le coach, athlète par athlète.
+  const lastWeek = reviewedWeek();
+  const { data: validations = [], isLoading: loadValidations } = useWeekValidations(athleteIds, lastWeek);
+  const weekRows = useMemo(
+    () => weekValidationRows(
+      athleteIds.map((id) => ({ id, name: athleteNameById.get(id) ?? (id === user?.id ? (profile?.full_name ?? "Moi") : "Athlète") })),
+      validations,
+    ),
+    [athleteIds, athleteNameById, validations, user, profile],
+  );
+  const validatedCount = weekRows.filter((r) => r.validatedAt).length;
 
   const firstName  = profile?.full_name?.split(" ")[0] ?? "Coach";
   const todayLabel = format(new Date(), "EEEE d MMMM", { locale: fr });
@@ -532,6 +547,44 @@ export default function CoachHomePage() {
                 </div>
               )}
             </Section>
+
+            {/* Bilan de la semaine écoulée : validé (retour fait, suite programmée) ou à valider */}
+            {athleteIds.length > 0 && (
+              <Section n={nx()} title="Bilan de la semaine">
+                <span className={cn(KICK, "-mt-1.5")}>
+                  Semaine du {format(parseISO(lastWeek), "d MMM", { locale: fr })} au {format(parseISO(addDays(lastWeek, 6)), "d MMM", { locale: fr })}
+                  {!loadValidations && <> · <span className="text-agon-tx2">{validatedCount}/{weekRows.length} validé{validatedCount > 1 ? "s" : ""}</span></>}
+                </span>
+                {loadValidations ? <Loading /> : (
+                  <div className={PANEL}>
+                    {weekRows.map((r) => (
+                      <button
+                        key={r.athleteId}
+                        type="button"
+                        onClick={() => navigate(`/coach/athletes/${r.athleteId}/suivi?view=retours&week=${lastWeek}`)}
+                        className={cn(ROW_BTN, ROW_LINE, "gap-3.5 px-4 py-[13px] text-agon-tx hover:bg-[rgba(255,255,255,0.02)]")}
+                      >
+                        {r.validatedAt ? (
+                          <span aria-hidden className="flex size-[26px] flex-none items-center justify-center rounded-[8px] bg-agon-succes">
+                            <Check size={15} strokeWidth={2.5} className="text-agon-ink" />
+                          </span>
+                        ) : (
+                          <span aria-hidden className="size-[26px] flex-none rounded-[8px] border-[1.5px] border-dashed border-agon-tx3" />
+                        )}
+                        <TwoLines
+                          title={r.name}
+                          sub={r.validatedAt
+                            ? <span className="text-agon-tx3">Validé le {format(parseISO(r.validatedAt), "d MMM", { locale: fr })}</span>
+                            : <span className="text-agon-tx3">Retour et programme à vérifier</span>}
+                        />
+                        <Pill color={r.validatedAt ? C.g : null}>{r.validatedAt ? "Validé" : "À valider"}</Pill>
+                        <Chevron />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </Section>
+            )}
           </div>
         </div>
       </div>

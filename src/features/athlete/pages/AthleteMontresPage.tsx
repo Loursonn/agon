@@ -6,11 +6,11 @@ import { ProviderCards } from "@/features/shared/components/ConnectedServicesSec
 import { ActivityFileImport } from "@/features/shared/components/ActivityFileImport";
 import { StravaExportTutorial } from "@/features/athlete/components/StravaExportTutorial";
 
-function SectionTitle({ n, children }: { n: string; children: ReactNode }) {
+function SectionTitle({ children }: { children: ReactNode }) {
   return (
     <div className="mt-2 flex flex-col gap-2.5">
       <h2 className="agon-mono m-0 flex h-5 items-center whitespace-nowrap text-[11px] font-normal uppercase tracking-[0.12em] text-agon-tx2">
-        <span className="text-agon-accent">{n} —</span>&nbsp;{children}
+        {children}
       </h2>
       <div className="h-px bg-agon-brd" />
     </div>
@@ -38,26 +38,30 @@ export default function AthleteMontresPage() {
       <div className="flex flex-col gap-3 px-4 pb-10 pt-5">
         <div className="text-[13px] text-agon-tx2">Tes activités et ta récupération arrivent seules dans Agon.</div>
 
-        <SectionTitle n="01">Mes montres</SectionTitle>
+        <SectionTitle>Mes montres</SectionTitle>
         <ProviderCards />
 
-        <SectionTitle n="02">Partage</SectionTitle>
+        <SectionTitle>Partage</SectionTitle>
         <div className={`${CARD} flex flex-col gap-2`}>
           <div className="text-[14px] font-medium">Partager avec {coach}</div>
           <div className="text-[12.5px] leading-normal text-agon-tx2">
-            Ton coach voit tes activités, ton sommeil et ta récupération. Tu peux retirer ton accord quand tu veux : la synchronisation s’arrête.
+            Activités, sommeil et récupération. Accord retirable quand tu veux.
           </div>
-          <div className="text-[12px] leading-normal text-agon-tx3">Les données Garmin ne sont jamais envoyées à une intelligence artificielle.</div>
-          <div className="text-[12px] leading-[1.7] text-agon-tx3">
-            Chaque donnée affiche sa source, par exemple <Source>Garmin Forerunner 265</Source> ou <Source>Import Strava</Source>.
-          </div>
+          <details className="group text-[12px] leading-normal text-agon-tx3">
+            <summary className="cursor-pointer list-none text-agon-tx2 underline underline-offset-2">En savoir plus</summary>
+            <div className="mt-1.5 flex flex-col gap-1.5">
+              <span>Retirer ton accord arrête la synchronisation.</span>
+              <span>Les données Garmin ne sont jamais envoyées à une intelligence artificielle.</span>
+              <span className="leading-[1.7]">Chaque donnée affiche sa source, par exemple <Source>Garmin Forerunner 265</Source> ou <Source>Import Strava</Source>.</span>
+            </div>
+          </details>
         </div>
 
-        <SectionTitle n="03">Avant ta montre</SectionTitle>
+        <SectionTitle>Avant ta montre</SectionTitle>
         <div className={CARD}>
           <div className="text-[14px] font-medium">Importer mon historique</div>
           <div className="mb-3 mt-0.5 text-[12px] text-agon-tx3">
-            Archive Strava ou export Garmin. Garmin n’envoie que les activités faites après la connexion : pour les plus anciennes, dépose ton export.
+            Tes sorties d’avant la connexion : archive Strava ou export Garmin.
           </div>
           <ActivityFileImport
             sourceChoice

@@ -38,6 +38,91 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07-bilan-semaine-valide",
+    date: "2026-12-07",
+    kind: "feature",
+    title: "Bilan de la semaine : valide chaque athlète",
+    summary:
+      "Une fois la semaine relue, le retour écrit et la suite programmée, tu valides le bilan de la semaine de l'athlète. L'accueil te montre d'un coup d'œil qui est validé et qui reste à faire.",
+    sections: [
+      {
+        title: "Dans la fiche athlète",
+        points: [
+          "Suivi › Retours, tout en bas : « Valider le bilan de la semaine » pour la semaine affichée. Le statut passe à « Validé » avec la date ; « Annuler la validation » le remet à valider.",
+          "Pas encore de retour écrit ? Une fenêtre te propose de l'écrire avant de valider, ou de valider sans retour.",
+          "L'athlète ne voit pas ce statut : c'est ton outil de suivi.",
+        ],
+      },
+      {
+        title: "Sur l'accueil",
+        points: [
+          "Nouvelle section « Bilan de la semaine », après Compétitions : chaque athlète avec son statut pour la semaine écoulée. Un clic ouvre ses Retours sur cette semaine.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-07-hyrox-allege-textes-courts",
+    date: "2026-12-07",
+    kind: "feature",
+    title: "HYROX plus léger, textes plus courts, tout en français",
+    summary:
+      "La saison HYROX de l'athlète montre l'essentiel d'abord : dernière course et les 3 points à travailler. Le reste de l'analyse se déplie d'un clic. Les textes des montres et des accords sont raccourcis, et les dates s'écrivent partout de la même façon.",
+    sections: [
+      {
+        title: "HYROX",
+        points: [
+          "Ma saison : dernier chrono et 3 leviers en haut, « Analyse détaillée » repliée en dessous. Le graphique chrono / objectif n'apparaît qu'à partir de 3 courses.",
+          "Courses : quand la dernière course est aussi le record, une seule carte au lieu de deux identiques.",
+          "Divisions et colonnes en français (Femmes open, Hommes pro, Course, Chrono…).",
+        ],
+      },
+      {
+        title: "Textes et libellés",
+        points: [
+          "Montres et données : une phrase par bloc, le détail sous « En savoir plus ». Garmin tient sur une ligne tant qu'il n'est pas ouvert.",
+          "Accords (IA, données de santé, staff) : une phrase visible, le texte complet sous « Lire le détail ». Rien ne change à ce qui a été accepté.",
+          "Menu : « Home » devient « Accueil », « Reviews » devient « Bilans ». La weekly review s'appelle « Bilan de la semaine ».",
+          "Dates au même format partout : « 20 sept. », « 20 sept. 2026 » ou « dim. 20 sept. ».",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-07-banques-en-listes",
+    date: "2026-12-07",
+    kind: "feature",
+    title: "Banques et Programmation plus lisibles",
+    summary:
+      "La banque d'exercices et la banque de tests passent en listes compactes : tu vois beaucoup plus de lignes d'un coup, sans badges répétés. Dans Programmation, les actions d'une séance sont écrites en toutes lettres.",
+    sections: [
+      {
+        title: "Banque d'exercices",
+        points: [
+          "Une ligne par exercice : nom, muscle, matériel, type et vidéo (oui / non). 50 exercices par page au lieu de 20.",
+          "Le badge « Ma création » repère tes propres exercices ; les filtres restent discrets et « Effacer les filtres » remet tout à zéro.",
+          "Un clic sur le type permet toujours de le changer, un clic sur la ligne ouvre la fiche de l'exercice.",
+        ],
+      },
+      {
+        title: "Banque de tests",
+        points: [
+          "Les tests sont rangés par catégorie dans une liste : mesures, rempli par l'athlète ou le coach, fiche rattachée. Un clic déplie le protocole.",
+          "Recherche par nom ou par mesure, et filtre par catégorie ou « Mes tests ».",
+          "Tes tests se modifient ou se suppriment depuis le menu ⋯ de la ligne. Les tests livrés avec Agon sont communs à tous les coachs : ils ne se modifient plus depuis ta banque.",
+        ],
+      },
+      {
+        title: "Programmation et Planning",
+        points: [
+          "Chaque séance affiche « Modifier » et « Planifier » ; dupliquer chez un autre athlète, archiver et supprimer sont dans le menu ⋯.",
+          "Le bandeau du cycle tient sur une ligne, et le tableau des séries par muscle passe en teintes neutres.",
+          "Planning semaine : « + Thème » n'apparaît qu'au survol d'un jour, et la charge de la semaine se résume en une ligne (clic pour le détail).",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-07-fiche-athlete-5-onglets",
     date: "2026-12-07",
     kind: "feature",

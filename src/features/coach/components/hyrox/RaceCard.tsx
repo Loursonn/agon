@@ -4,6 +4,7 @@ import { TYPE_COLOR } from "@/lib/peps";
 import { formatMmSs } from "@/lib/time";
 import { runTotal, stationsTotal, roxzoneTotal } from "@/lib/hyrox/calc";
 import type { HyroxResult } from "@/features/shared/types/hyrox";
+import { fmtDay } from "@shared/domain/dates";
 
 /** Une course HYROX en ligne de liste (planche « HYROX athlète · courses ») : téléphone. */
 export function RaceCard({
@@ -22,7 +23,6 @@ export function RaceCard({
   last?: boolean;
 }) {
   const color = race.is_official ? TYPE_COLOR.competition : TYPE_COLOR.hyrox;
-  const [y, m, d] = (race.date ?? "").split("-");
   const stat = (label: string, value: string, col: string, right?: boolean) => (
     <span style={{ display: "block", textAlign: right ? "right" : "left", minWidth: 0 }}>
       <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.10em", textTransform: "uppercase", color: C.tx3 }}>{label}</span>
@@ -56,7 +56,7 @@ export function RaceCard({
               <span style={{ ...MONO, fontSize: 11, fontWeight: 500, letterSpacing: "0.08em", textTransform: "uppercase", whiteSpace: "nowrap", flex: "none", color: C.ink, background: color, borderRadius: 999, padding: "2px 8px" }}>
                 {race.is_official ? "Compétition" : "Simulation"}
               </span>
-              <span style={{ ...MONO, fontSize: 11, color: C.tx3, whiteSpace: "nowrap" }}>{d && m && y ? `${d}/${m}/${y}` : race.date}</span>
+              <span style={{ ...MONO, fontSize: 11, color: C.tx3, whiteSpace: "nowrap" }}>{fmtDay(race.date, { year: true })}</span>
             </span>
           </span>
           <span style={{ display: "block", textAlign: "right" }}>

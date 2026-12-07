@@ -11,13 +11,13 @@ import { Avatar, ChevronRight, KICK, MONO, PageHead, PermissionsLine, SoftTag } 
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useActiveInjuries } from "@/features/shared/hooks/useMedicalEntries";
 import { useWellnessHistory } from "@/features/shared/hooks/useWellness";
-import { localIsoDay } from "@shared/domain/dates";
+import { localIsoDay, fmtDay as fmtDayFr } from "@shared/domain/dates";
 import { wellnessDrop } from "../lib/wellnessWatch";
 import { useCurrentCycle } from "@/features/coach/phone/CoachPhoneAthleteHeader";
 import { useMyStaffLinks, type MyStaffAthlete } from "../hooks/useMyStaffLinks";
 import { DOMAIN_LABEL, STAFF_DOMAINS, canRead, professionLabel } from "../lib/staffPermissions";
 
-const fmtDay = (d: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
+const fmtDay = (d: string | null) => (d ? fmtDayFr(d) : "");
 
 const CARD: CSSProperties = { background: C.s1, border: "1px solid " + C.brd, borderRadius: 14 };
 

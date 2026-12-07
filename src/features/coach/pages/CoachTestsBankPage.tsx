@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { FlaskConical, FileText, Ruler, Plus, Pencil, Trash2, ChevronDown, ChevronUp, TrendingUp, TrendingDown } from 'lucide-react';
+import { FlaskConical, Plus, Pencil, Trash2, ChevronDown, ChevronRight, TrendingUp, TrendingDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { ActionsMenu } from '@/features/coach/components/ActionsMenu';
 import { useAuth } from '@/hooks/useAuth';
-import { C, alpha, H } from "@/lib/theme";
-import { DISPLAY, KICK, MONO, SectionHead } from '@/features/shared/components/ordi/OrdiUi';
+import { C, H } from "@/lib/theme";
 import { EmptyState } from '@/features/shared/components/EmptyState';
 import { ListSkeleton } from '@/features/shared/components/skeletons';
 import {
@@ -19,7 +20,7 @@ import type {
   TestCategory,
   TestFillMode,
 } from '@/features/shared/types/tests';
-import { TEST_CATEGORY_LABEL, TEST_CATEGORY_COLOR, TEST_CATEGORY_ORDER, ARTICULATIONS, PHYSIO_METRICS, isPickableTest } from '@/features/shared/types/tests';
+import { TEST_CATEGORY_LABEL, TEST_CATEGORY_ORDER, ARTICULATIONS, PHYSIO_METRICS, isPickableTest } from '@/features/shared/types/tests';
 import type { ExtrapOp } from '@/features/shared/types/tests';
 import { BIOMETRY_TEST_KEY } from '@/api/tests';
 import { useCoachTestFiches } from '@/features/shared/hooks/tests/useTestFiches';
@@ -174,144 +175,80 @@ function VariableRow({
   );
 }
 
-// ── Carte test ────────────────────────────────────────────────────────────────
+// ── Ligne de test (liste dense) ──────────────────────────────────────────────
 
-function TestCard({
-  test, isOwned, onEdit, onDelete,
+const ROW_GRID = 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_110px_64px_32px] items-center gap-3';
+
+function TestRow({
+  test, canManage, onEdit, onDelete,
 }: {
   test: TestDefinitionWithVariables;
-  isOwned: boolean;
+  canManage: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const { profile } = useAuth();
   const { data: testFiches = {} } = useCoachTestFiches(profile?.id);
   const hasFiche = !!testFiches[test.id];
-  // Planche CoachTests : carte teintée de la couleur de la catégorie.
-  const cc = (test.category && TEST_CATEGORY_COLOR[test.category as TestCategory]) || C.ac;
+  const vars = test.test_variables;
 
   return (
-    <div style={{
-      background: alpha(cc, 0.12), borderRadius: 14, border: '1px solid ' + alpha(cc, 0.4),
-      boxShadow: `inset 3px 0 0 ${cc}`, overflow: 'hidden',
-    }}>
-      {/* Header */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px',
-        cursor: 'pointer',
-      }} onClick={() => setExpanded(e => !e)}>
-        <div style={{
-          width: 36, height: 36, boxSizing: 'border-box', borderRadius: 10, flexShrink: 0,
-          background: alpha(cc, 0.16), border: '1px solid ' + alpha(cc, 0.45),
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <FlaskConical size={16} color={cc} />
+    <div className="border-b border-agon-brd last:border-b-0">
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+        onClick={() => setExpanded(e => !e)}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); } }}
+        className={cn(ROW_GRID, 'cursor-pointer px-3.5 py-2 text-[13px] hover:bg-agon-s1', expanded && 'bg-agon-s1')}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          {expanded ? <ChevronDown size={14} className="flex-none text-agon-tx3" /> : <ChevronRight size={14} className="flex-none text-agon-tx3" />}
+          <span className="truncate text-agon-tx" title={test.name}>{test.name}</span>
         </div>
-
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 500, color: C.tx }}>
-            {test.name}
-          </div>
-          <div style={{ fontSize: 12, color: C.tx3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {test.test_variables.length} variable{test.test_variables.length > 1 ? 's' : ''}
-            {' · '}
-            {test.test_variables.map(v => v.label).join(', ')}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {hasFiche && (
-            <span style={{ ...PILL, color: C.tx2, background: C.s2, border: '1px solid ' + C.brdL, padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: 4 }} title="Fiche rattachée">
-              <FileText size={11} /> Fiche
-            </span>
-          )}
-          {test.category && (
-            <span style={{ ...PILL, color: C.ink, background: cc }}>
-              {TEST_CATEGORY_LABEL[test.category as TestCategory] ?? test.category}
-            </span>
-          )}
-          <span
-            style={test.fill_mode === 'coach'
-              ? { ...PILL, color: C.ink, background: C.o }
-              : { ...PILL, color: C.tx2, background: C.s2, border: '1px solid ' + C.brdL, padding: '2px 8px' }}
-            title={test.fill_mode === 'coach' ? 'Rempli par le coach (vidéo à envoyer)' : 'Rempli par l’athlète'}
-          >
-            {test.fill_mode === 'coach' ? 'Coach' : 'Athlète'}
-          </span>
-          {test.kind === 'preset' && (
-            <span style={{ ...PILL, color: C.ac, background: alpha(C.ac, 0.1), border: '1px solid ' + C.brd, padding: '2px 8px' }}>
-              Preset
-            </span>
-          )}
-          {isOwned && (
-            <>
-              <button onClick={e => { e.stopPropagation(); onEdit(); }} style={iconBtnStyle}>
-                <Pencil size={13} />
-              </button>
-              {confirmDelete ? (
-                <div style={{ display: 'flex', gap: 4 }} onClick={e => e.stopPropagation()}>
-                  <button onClick={onDelete} style={{
-                    ...iconBtnStyle, background: 'rgba(239,75,75,0.15)', color: C.r,
-                    padding: '4px 10px', fontSize: 11, width: 'auto', borderRadius: 6,
-                  }}>
-                    Confirmer
-                  </button>
-                  <button onClick={() => setConfirmDelete(false)} style={iconBtnStyle}>✕</button>
-                </div>
-              ) : (
-                <button onClick={e => { e.stopPropagation(); setConfirmDelete(true); }} style={iconBtnStyle}>
-                  <Trash2 size={13} />
-                </button>
-              )}
-            </>
-          )}
-          {expanded ? <ChevronUp size={15} color={C.tx3} /> : <ChevronDown size={15} color={C.tx3} />}
-        </div>
+        <span className="truncate text-agon-tx2" title={vars.map(v => v.label).join(', ')}>
+          {vars.length === 0 ? '—' : vars.map(v => v.unit ? `${v.label} (${v.unit})` : v.label).join(' · ')}
+        </span>
+        <span className="whitespace-nowrap text-agon-tx2" title={test.fill_mode === 'coach' ? 'Rempli par le coach (vidéo à envoyer)' : 'Rempli par l’athlète'}>
+          {test.fill_mode === 'coach' ? 'Coach' : 'Athlète'}
+        </span>
+        <span className="text-center text-agon-tx2">{hasFiche ? 'Oui' : <span className="text-agon-tx3">—</span>}</span>
+        {canManage ? (
+          <ActionsMenu
+            label={`Actions pour ${test.name}`}
+            items={[
+              { label: 'Modifier', icon: <Pencil size={13} />, onSelect: onEdit },
+              { label: 'Supprimer', icon: <Trash2 size={13} />, danger: true, confirmLabel: 'Confirmer la suppression', onSelect: onDelete },
+            ]}
+          />
+        ) : <span />}
       </div>
 
-      {/* Détail (expandé) */}
       {expanded && (
-        <div style={{
-          padding: '0 16px 16px', borderTop: '1px solid ' + C.brd,
-        }}>
+        <div className="px-3.5 pb-4 pl-[38px] pt-1">
           {test.description && (
-            <p style={{ fontSize: 12, color: C.tx2, lineHeight: 1.6, marginTop: 12, marginBottom: 12 }}>
-              {test.description}
-            </p>
+            <p className="mb-3 mt-1 max-w-[72ch] text-[13px] leading-relaxed text-agon-tx2">{test.description}</p>
           )}
           {test.protocol?.text && (
-            <div style={{
-              background: C.s2, borderRadius: 4, padding: '10px 14px',
-              border: '1px solid ' + C.brdL, marginBottom: 12,
-            }}>
-              <div style={{ fontSize: 9, fontWeight: 700, color: C.tx3, textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: 6 }}>
-                Protocole
-              </div>
-              <p style={{ fontSize: 12, color: C.tx2, lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>
-                {test.protocol.text}
-              </p>
+            <div className="mb-3 max-w-[72ch]">
+              <div className="mb-1 text-[12px] text-agon-tx3">Protocole</div>
+              <p className="m-0 whitespace-pre-wrap text-[13px] leading-relaxed text-agon-tx2">{test.protocol.text}</p>
             </div>
           )}
-
-          {/* Variables */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: test.description || test.protocol?.text ? 0 : 12 }}>
-            {test.test_variables.map(v => (
-              <div key={v.id} style={{
-                display: 'flex', alignItems: 'center', gap: 6,
-                padding: '5px 10px', borderRadius: 4,
-                background: C.s2, border: '1px solid ' + C.brdL,
-              }}>
-                {v.better_when === 'higher'
-                  ? <TrendingUp size={12} color={C.g} />
-                  : <TrendingDown size={12} color={C.r} />
-                }
-                <span style={{ fontSize: 12, fontWeight: 600, color: C.tx }}>{v.label}</span>
-                <span style={{ fontSize: 11, color: C.tx3 }}>{v.unit}</span>
-              </div>
-            ))}
-          </div>
+          {vars.length > 0 && (
+            <div className="mb-1 flex flex-wrap gap-x-5 gap-y-1.5">
+              {vars.map(v => (
+                <span key={v.id} className="inline-flex items-center gap-1.5 text-[12px] text-agon-tx2">
+                  {v.better_when === 'higher'
+                    ? <TrendingUp size={12} className="text-agon-tx3" aria-label="Plus haut = meilleur" />
+                    : <TrendingDown size={12} className="text-agon-tx3" aria-label="Plus bas = meilleur" />}
+                  <span className="text-agon-tx">{v.label}</span>
+                  {v.unit && <span className="text-agon-tx3">{v.unit}</span>}
+                </span>
+              ))}
+            </div>
+          )}
           <TestFicheSelect testKey={test.id} />
         </div>
       )}
@@ -321,31 +258,68 @@ function TestCard({
 
 // ── Biométrie (mensurations, photos, longueurs) ──────────────────────────────
 
-function BiometryCard() {
-  const cc = C.ame;
+function BiometryRow() {
+  const [expanded, setExpanded] = useState(false);
+  const { profile } = useAuth();
+  const { data: testFiches = {} } = useCoachTestFiches(profile?.id);
+  const hasFiche = !!testFiches[BIOMETRY_TEST_KEY];
   return (
-    <div style={{
-      background: alpha(cc, 0.12), borderRadius: 14, border: '1px solid ' + alpha(cc, 0.4),
-      boxShadow: `inset 3px 0 0 ${cc}`, padding: '14px 18px',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <div style={{
-          width: 36, height: 36, boxSizing: 'border-box', borderRadius: 10, flexShrink: 0,
-          background: alpha(cc, 0.16), border: '1px solid ' + alpha(cc, 0.45),
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <Ruler size={16} color={cc} />
+    <div className="border-b border-agon-brd last:border-b-0">
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+        onClick={() => setExpanded(e => !e)}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); } }}
+        className={cn(ROW_GRID, 'cursor-pointer px-3.5 py-2 text-[13px] hover:bg-agon-s1', expanded && 'bg-agon-s1')}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          {expanded ? <ChevronDown size={14} className="flex-none text-agon-tx3" /> : <ChevronRight size={14} className="flex-none text-agon-tx3" />}
+          <span className="truncate text-agon-tx">Biométrie</span>
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 500, color: C.tx }}>Biométrie</div>
-          <div style={{ fontSize: 12, color: C.tx3, lineHeight: 1.5 }}>
-            Classique (toujours) : poids, taille debout, tours, photos · Avancée : envergure, longueurs de cuisse, jambe et bras · MyJump : membre inférieur, hauteur de départ.
-            Les niveaux se cochent sur la biométrie planifiée.
-          </div>
-        </div>
+        <span className="truncate text-agon-tx2">Poids, taille, tours, photos · longueurs · MyJump</span>
+        <span className="whitespace-nowrap text-agon-tx2">Coach</span>
+        <span className="text-center text-agon-tx2">{hasFiche ? 'Oui' : <span className="text-agon-tx3">—</span>}</span>
+        <span />
       </div>
-      <TestFicheSelect testKey={BIOMETRY_TEST_KEY} />
+      {expanded && (
+        <div className="px-3.5 pb-4 pl-[38px] pt-1">
+          <p className="mb-2 mt-1 max-w-[72ch] text-[13px] leading-relaxed text-agon-tx2">
+            Classique (toujours) : poids, taille debout, tours, photos. Avancée : envergure, longueurs de cuisse, jambe et bras. MyJump : membre inférieur, hauteur de départ.
+            Les niveaux se cochent sur la biométrie planifiée.
+          </p>
+          <TestFicheSelect testKey={BIOMETRY_TEST_KEY} />
+        </div>
+      )}
     </div>
+  );
+}
+
+/** En-tête de colonnes, répété en tête de chaque groupe. */
+function ListHead() {
+  return (
+    <div className={cn(ROW_GRID, 'border-b border-agon-brd bg-agon-s1 px-3.5 py-2 text-[12px] text-agon-tx3')}>
+      <span className="pl-[22px]">Test</span>
+      <span>Mesures</span>
+      <span>Rempli par</span>
+      <span className="text-center">Fiche</span>
+      <span />
+    </div>
+  );
+}
+
+function Group({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  return (
+    <section className="mb-7">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <h2 className="m-0 text-[15px] font-medium text-agon-tx">{title}</h2>
+        <span className="text-[12px] text-agon-tx3">{count} test{count > 1 ? 's' : ''}</span>
+      </div>
+      <div className="overflow-hidden rounded-[10px] border border-agon-brd">
+        <ListHead />
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -531,9 +505,12 @@ function TestFormPanel({
 
 // ── Page principale ───────────────────────────────────────────────────────────
 
+type CatFilter = 'all' | TestCategory | 'mine';
+
 export default function CoachTestsBankPage() {
   const { profile } = useAuth();
   const coachId = profile?.id ?? '';
+  const isAdmin = profile?.is_admin === true;
 
   const { data: tests = [], isLoading } = useTestDefinitions(coachId);
   const createMut   = useCreateTestDefinition(coachId);
@@ -542,6 +519,12 @@ export default function CoachTestsBankPage() {
 
   const [mode, setMode] = useState<'idle' | 'create' | 'edit'>('idle');
   const [editTarget, setEditTarget] = useState<TestDefinitionWithVariables | null>(null);
+  const [cat, setCat] = useState<CatFilter>('all');
+  const [search, setSearch] = useState('');
+
+  const q = search.trim().toLowerCase();
+  const matches = (t: TestDefinitionWithVariables) =>
+    !q || t.name.toLowerCase().includes(q) || t.test_variables.some(v => v.label.toLowerCase().includes(q));
 
   const presets = tests.filter(t => t.kind === 'preset' && isPickableTest(t));
   const custom  = tests.filter(t => t.kind === 'custom');
@@ -586,49 +569,64 @@ export default function CoachTestsBankPage() {
     };
   }
 
-  // Catégories présentes, dans l'ordre de la banque (rubriques numérotées de la planche CoachTests).
-  const shownCats = TEST_CATEGORY_ORDER.filter(cat => presets.some(t => t.category === cat));
-
   function startEdit(test: TestDefinitionWithVariables) {
     setEditTarget(test);
     setMode('edit');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  return (
-    <div style={{ paddingBottom: 60 }}>
+  // Tests livrés : communs à tous les coachs, seul l'admin les modifie (décision Hugo 2026-12-07).
+  const rowFor = (t: TestDefinitionWithVariables, canManage: boolean) => (
+    mode === 'edit' && editTarget?.id === t.id ? null : (
+      <TestRow
+        key={t.id} test={t} canManage={canManage}
+        onEdit={() => startEdit(t)}
+        onDelete={() => deleteMut.mutate(t.id)}
+      />
+    )
+  );
 
-      {/* En-tête pleine largeur, teinté rose (planche CoachTests) */}
-      <div style={{ position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 24, padding: '36px 40px 28px', borderBottom: '1px solid ' + C.brd, background: alpha(C.ame, 0.12) }}>
-        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <span style={{ ...KICK, color: C.ame }}>Tests</span>
-          <h1 style={{ margin: 0, ...DISPLAY, fontWeight: 300, fontSize: 32, lineHeight: 1.1, letterSpacing: '0.06em', textTransform: 'uppercase', color: C.tx }}>Banque de tests</h1>
-          <div style={{ ...MONO, fontSize: 12, color: C.tx3, whiteSpace: 'nowrap' }}>
-            <span style={{ fontSize: 15, color: C.ame }}>{presets.length}</span> preset{presets.length > 1 ? 's' : ''} · <span style={{ fontSize: 15, color: C.ame }}>{custom.length}</span> test{custom.length > 1 ? 's' : ''} personnalisé{custom.length > 1 ? 's' : ''}
+  const shownCats = TEST_CATEGORY_ORDER.filter(c => presets.some(t => t.category === c));
+  const showPresets = cat !== 'mine';
+  const catsToShow = cat === 'all' ? shownCats : cat === 'mine' ? [] : [cat];
+  const uncategorized = presets.filter(t => !t.category && matches(t));
+  const customShown = custom.filter(t => (cat === 'all' || cat === 'mine' || t.category === cat) && matches(t));
+  const showBiometry = (cat === 'all') && (!q || 'biométrie biometrie mensurations'.includes(q));
+  const nothing = !showBiometry
+    && catsToShow.every(c => !presets.some(t => t.category === c && matches(t)))
+    && (cat !== 'all' || uncategorized.length === 0)
+    && customShown.length === 0;
+
+  const filters: { key: CatFilter; label: string }[] = [
+    { key: 'all', label: 'Tous' },
+    ...shownCats.map(c => ({ key: c as CatFilter, label: TEST_CATEGORY_LABEL[c] })),
+    { key: 'mine', label: 'Mes tests' },
+  ];
+
+  return (
+    <div className="mx-auto box-border max-w-[1040px] px-6 pb-[60px] pt-6">
+
+      {/* En-tête */}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="m-0 text-[24px] font-semibold text-agon-tx">Banque de tests</h1>
+          <div className="mt-1 text-[13px] text-agon-tx3">
+            {presets.length} test{presets.length > 1 ? 's' : ''} livré{presets.length > 1 ? 's' : ''} · {custom.length} personnalisé{custom.length > 1 ? 's' : ''}
           </div>
         </div>
         {mode === 'idle' && (
           <button
             onClick={() => setMode('create')}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 7,
-              position: 'relative', height: 40, boxSizing: 'border-box', padding: '0 18px', borderRadius: 10, border: 'none',
-              background: C.ac, color: C.ink, fontSize: 12, fontWeight: 600,
-              cursor: 'pointer', fontFamily: 'inherit',
-              transition: 'opacity 150ms ease-out',
-            }}
-            onMouseEnter={e => ((e.currentTarget as HTMLElement).style.opacity = '0.85')}
-            onMouseLeave={e => ((e.currentTarget as HTMLElement).style.opacity = '1')}
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] bg-agon-accent px-4 text-[13px] font-semibold text-agon-ink hover:opacity-90"
           >
             <Plus size={14} /> Créer un test
           </button>
         )}
       </div>
 
-      <div style={{ padding: '32px 40px 0', maxWidth: 1040, margin: '0 auto', boxSizing: 'border-box' }}>
-
       {/* Formulaire création / édition (en haut) */}
       {mode === 'create' && (
-        <div style={{ marginBottom: 28 }}>
+        <div className="mb-7">
           <TestFormPanel
             initial={EMPTY_FORM}
             onSave={handleCreate}
@@ -638,7 +636,7 @@ export default function CoachTestsBankPage() {
         </div>
       )}
       {mode === 'edit' && editTarget && (
-        <div style={{ marginBottom: 28 }}>
+        <div className="mb-7">
           <TestFormPanel
             initial={formFromTest(editTarget)}
             onSave={handleUpdate}
@@ -648,100 +646,87 @@ export default function CoachTestsBankPage() {
         </div>
       )}
 
+      {/* Filtres neutres */}
+      <div className="mb-5 flex flex-wrap items-center gap-2.5">
+        <input
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Rechercher un test ou une mesure…"
+          aria-label="Rechercher un test"
+          className="h-9 min-w-0 flex-[1_1_240px] rounded-[10px] border border-agon-brd-l bg-agon-s1 px-3.5 text-[13px] text-agon-tx outline-none"
+        />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Catégorie">
+          {filters.map(f => {
+            const on = cat === f.key;
+            return (
+              <button
+                key={f.key}
+                onClick={() => setCat(f.key)}
+                aria-pressed={on}
+                className={cn(
+                  'h-8 cursor-pointer rounded-full border px-3 text-[12px]',
+                  on ? 'border-agon-tx2 bg-agon-s2 font-medium text-agon-tx' : 'border-agon-brd-l bg-transparent text-agon-tx3 hover:text-agon-tx2',
+                )}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {isLoading ? (
         <ListSkeleton rows={5} />
       ) : (
         <>
-          {/* Biométrie : test planifiable depuis le planning, avec sa fiche */}
-          <section style={{ marginBottom: 32 }}>
-            <BiometryCard />
-          </section>
+          {showBiometry && (
+            <Group title="Biométrie" count={1}>
+              <BiometryRow />
+            </Group>
+          )}
 
-          {/* Presets groupés par catégorie */}
-          <section style={{ marginBottom: 32, display: 'flex', flexDirection: 'column', gap: 22 }}>
-            {shownCats.map((cat, idx) => {
-              const inCat = presets.filter(t => t.category === cat);
-              return (
-                <div key={cat}>
-                  <div style={{ marginBottom: 12 }}>
-                    <SectionHead n={idx + 1} title={TEST_CATEGORY_LABEL[cat]} right={`${inCat.length} test${inCat.length > 1 ? 's' : ''}`} color={TEST_CATEGORY_COLOR[cat] ?? C.ac} />
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {inCat.map(t => (
-                      mode === 'edit' && editTarget?.id === t.id ? null : (
-                        <TestCard
-                          key={t.id} test={t} isOwned
-                          onEdit={() => startEdit(t)}
-                          onDelete={() => deleteMut.mutate(t.id)}
-                        />
-                      )
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+          {showPresets && catsToShow.map(c => {
+            const inCat = presets.filter(t => t.category === c && matches(t));
+            if (inCat.length === 0) return null;
+            return (
+              <Group key={c} title={TEST_CATEGORY_LABEL[c]} count={inCat.length}>
+                {inCat.map(t => rowFor(t, isAdmin))}
+              </Group>
+            );
+          })}
 
-            {/* Presets sans catégorie (legacy) */}
-            {presets.filter(t => !t.category).length > 0 && (
-              <div>
-                <div style={{ marginBottom: 10 }}>
-                  <SectionHead n={shownCats.length + 1} title="Autres" right={`${presets.filter(t => !t.category).length} tests`} />
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {presets.filter(t => !t.category).map(t => (
-                    mode === 'edit' && editTarget?.id === t.id ? null : (
-                      <TestCard
-                        key={t.id} test={t} isOwned
-                        onEdit={() => startEdit(t)}
-                        onDelete={() => deleteMut.mutate(t.id)}
-                      />
-                    )
-                  ))}
-                </div>
-              </div>
-            )}
-          </section>
+          {cat === 'all' && uncategorized.length > 0 && (
+            <Group title="Autres" count={uncategorized.length}>
+              {uncategorized.map(t => rowFor(t, isAdmin))}
+            </Group>
+          )}
 
-          {/* Tests custom */}
-          <section>
-            <div style={{ marginBottom: 12 }}>
-              <SectionHead n={shownCats.length + (presets.some(t => !t.category) ? 2 : 1)} title="Mes tests" right={`${custom.length} test${custom.length > 1 ? 's' : ''}`} />
-            </div>
+          {(cat === 'all' || cat === 'mine' || customShown.length > 0) && (
+            customShown.length > 0 ? (
+              <Group title="Mes tests" count={customShown.length}>
+                {customShown.map(t => rowFor(t, t.created_by === coachId || isAdmin))}
+              </Group>
+            ) : (cat === 'mine' || (cat === 'all' && !q)) && custom.length === 0 && mode !== 'create' ? (
+              <section className="mb-7">
+                <h2 className="m-0 mb-2 text-[15px] font-medium text-agon-tx">Mes tests</h2>
+                <EmptyState
+                  icon={FlaskConical}
+                  title="Aucun test personnalisé"
+                  description="Crée un test avec tes propres mesures."
+                  cta={{ label: 'Créer un test', onClick: () => setMode('create') }}
+                />
+              </section>
+            ) : null
+          )}
 
-            {custom.length === 0 && mode !== 'create' ? (
-              <EmptyState
-                icon={FlaskConical}
-                title="Aucun test personnalisé"
-                description="Crée un test avec tes propres variables mesurables."
-                cta={{ label: 'Créer un test', onClick: () => setMode('create') }}
-              />
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {custom.map(t => (
-                  mode === 'edit' && editTarget?.id === t.id ? null : (
-                    <TestCard
-                      key={t.id} test={t}
-                      isOwned={t.created_by === coachId}
-                      onEdit={() => startEdit(t)}
-                      onDelete={() => deleteMut.mutate(t.id)}
-                    />
-                  )
-                ))}
-              </div>
-            )}
-          </section>
+          {nothing && !(cat === 'mine' && custom.length === 0) && (
+            <div className="py-10 text-center text-[13px] text-agon-tx3">Aucun test ne correspond.</div>
+          )}
         </>
       )}
-      </div>
     </div>
   );
 }
-
-const PILL: React.CSSProperties = {
-  ...MONO, fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase',
-  whiteSpace: 'nowrap', flex: 'none', borderRadius: 999, padding: '4px 9px', lineHeight: 1.3,
-};
-
 
 // ── Styles partagés ───────────────────────────────────────────────────────────
 

@@ -14,6 +14,7 @@ import {
 } from "@/features/shared/types/hyrox";
 import { toast } from "sonner";
 import { parseNoRepInput } from "@/lib/hyrox/noReps";
+import { fmtDay } from "@shared/domain/dates";
 
 interface Props {
   race?: HyroxResult | null;
@@ -126,7 +127,7 @@ export default function RaceFormDrawer({ race, imported, onClose }: Props) {
 
     setShowPaste(false);
     setPasteText("");
-    if (duplicate && !isEdit) toast.warning(`Cette course est déjà dans Agon (${duplicate.event_name}, ${duplicate.date}) : ouvre-la pour la modifier.`);
+    if (duplicate && !isEdit) toast.warning(`Cette course est déjà dans Agon (${duplicate.event_name}, ${fmtDay(duplicate.date, { year: true })}) : ouvre-la pour la modifier.`);
     else toast.success("Résultat importé : vérifie les champs avant d'enregistrer");
   }
 
@@ -160,7 +161,7 @@ export default function RaceFormDrawer({ race, imported, onClose }: Props) {
     if (parsedTotal == null || parsedTotal <= 0) { toast.error("Total invalide"); return; }
     if (!isEdit) {
       const dup = findDuplicateRace(races, { officialTotalS: parsedTotal, eventName: eventName.trim(), year: Number(date.slice(0, 4)) }, date);
-      if (dup) { toast.error(`Cette course est déjà dans Agon (${dup.event_name}, ${dup.date}) : ouvre-la pour la modifier.`); return; }
+      if (dup) { toast.error(`Cette course est déjà dans Agon (${dup.event_name}, ${fmtDay(dup.date, { year: true })}) : ouvre-la pour la modifier.`); return; }
     }
 
     const segFields = {} as Record<`${SegmentKey}_s`, number | null>;

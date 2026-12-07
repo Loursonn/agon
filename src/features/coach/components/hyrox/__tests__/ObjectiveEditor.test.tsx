@@ -20,7 +20,7 @@ describe("ObjectiveEditor", () => {
     goals = [];
     render(<ObjectiveEditor athleteId="a" plan={null} competitions={[comp]} races={[lastRace]} onDone={() => {}} />);
     expect((screen.getByLabelText("Run moyen") as HTMLInputElement).value).toBe("5:00");
-    expect(screen.getByText(/Proposé : 5:00 \/km \(Dernière course : HYROX Paris \(16\/09\)\)/)).toBeTruthy();
+    expect(screen.getByText(/Proposé : 5:00 \/km \(Dernière course : HYROX Paris \(16 sept\.\)\)/)).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Run moyen −5 s"));
     expect((screen.getByLabelText("Run moyen") as HTMLInputElement).value).toBe("4:55");
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer l'objectif" }));

@@ -6,6 +6,7 @@ import { useAppUpdates } from "@/features/shared/hooks/useAppUpdates";
 import { useHasStaffLinks } from "@/features/staff/hooks/useMyStaffLinks";
 import type { ReactNode } from "react";
 import { CARD, Chevron, DISPLAY, KICKER, MONO, PhoneButton, PhonePage, Section, Tag, rowLine } from "./phoneUi";
+import { fmtDay } from "@shared/domain/dates";
 
 const ic = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "square" as const };
 const ICONS: Record<string, ReactNode> = {
@@ -19,7 +20,7 @@ const ICONS: Record<string, ReactNode> = {
 };
 
 function fmtShort(iso: string) {
-  return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  return fmtDay(iso);
 }
 
 /** Partage le code coach (feuille de partage du téléphone, sinon copie). */
@@ -59,7 +60,7 @@ export default function CoachPhonePlus() {
     { label: "Fiches", to: "/coach/fiches", show: true, icon: "fiches" },
     { label: "Banque d’exercices", sub: "Lecture seule", to: "/coach/library", show: true, icon: "library" },
     { label: "Banque de tests", to: "/coach/tests", show: true, icon: "tests" },
-    { label: "Reviews de la semaine", sub: "Bilans du dimanche", to: "/coach/reviews", show: true, icon: "reviews" },
+    { label: "Bilans de la semaine", sub: "Bilans du dimanche", to: "/coach/reviews", show: true, icon: "reviews" },
     { label: "Paramètres", sub: "Compte, notifications, montres", to: "/coach/settings", show: true, icon: "settings" },
     { label: "Espace pro (staff)", to: "/staff", show: isStaffElsewhere, icon: "staff" },
     { label: "Avis athlètes", to: "/coach/avis", show: isCertified || isAdmin, icon: "other" },

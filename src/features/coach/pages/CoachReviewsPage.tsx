@@ -2,14 +2,14 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { C } from "@/lib/theme";
-import { addDays, localIsoDay } from "@shared/domain/dates";
+import { addDays, localIsoDay, fmtDay as fmtDayFr } from "@shared/domain/dates";
 import { useAuth } from "@/hooks/useAuth";
 import { useCoachWeekReviews } from "@/features/shared/hooks/useWeeklyReview";
 import { isOptedIn } from "@/features/shared/hooks/useHomeSections";
 import { LIGHT_COLOR, LIGHT_LABEL } from "@/features/shared/components/weekly-review/reviewStyle";
 import { REVIEW_STATE_LABEL, lastReviewWeek, reviewState, type ReviewState } from "@/lib/weekly-review";
 
-const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const fmtDay = (d: string) => fmtDayFr(d);
 
 const STATE_COLOR: Record<ReviewState, string> = {
   received: LIGHT_COLOR.green, draft: LIGHT_COLOR.orange, waiting: LIGHT_COLOR.orange, missed: LIGHT_COLOR.red, upcoming: "",
@@ -48,7 +48,7 @@ export default function CoachReviewsPage() {
 
   return (
     <div style={{ padding: "28px 32px", maxWidth: 1100 }}>
-      <h1 style={{ fontSize: 24, margin: 0 }}>Reviews de la semaine</h1>
+      <h1 style={{ fontSize: 24, margin: 0 }}>Bilans de la semaine</h1>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14 }}>
         <button type="button" style={btn} onClick={() => nav(-1)} aria-label="Semaine précédente"><ChevronLeft size={16} /></button>
         <div style={{ fontSize: 14, minWidth: 200, textAlign: "center" }}>Semaine du {fmtDay(week)} au {fmtDay(addDays(week, 6))}</div>
@@ -57,21 +57,21 @@ export default function CoachReviewsPage() {
       </div>
 
       {error ? (
-        <div style={{ marginTop: 20, color: C.r, fontSize: 13 }}>Reviews indisponibles : {(error as Error).message}</div>
+        <div style={{ marginTop: 20, color: C.r, fontSize: 13 }}>Bilans indisponibles : {(error as Error).message}</div>
       ) : isLoading ? (
         <div style={{ marginTop: 20, color: C.tx3, fontSize: 13 }}>Chargement…</div>
       ) : rows.length === 0 ? (
         <div style={{ marginTop: 20, color: C.tx3, fontSize: 13 }}>
           {allAthletes.length === 0
             ? "Aucun athlète."
-            : "Aucun athlète n'a la weekly review activée. Active-la dans sa fiche : Profil › Identité › Accueil de l'athlète."}
+            : "Aucun athlète n'a le bilan de la semaine activé. Active-le dans sa fiche : Profil › Identité › Accueil de l'athlète."}
         </div>
       ) : (
         <div style={{ marginTop: 18, borderRadius: 12, border: `1px solid ${C.brd}`, background: C.s1, overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr>
-                <th style={th}>Athlète</th><th style={th}>Review</th><th style={th}>Feu</th><th style={th}>Note</th>
+                <th style={th}>Athlète</th><th style={th}>Bilan</th><th style={th}>Feu</th><th style={th}>Note</th>
                 <th style={th}>Séances</th><th style={th}>Douleur</th><th style={th}>Mot au coach</th>
               </tr>
             </thead>

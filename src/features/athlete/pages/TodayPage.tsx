@@ -63,6 +63,7 @@ import { useAthleteDocs } from "@/features/shared/hooks/fiches/useDocs";
 import { openReviewWeek } from "@/lib/weekly-review";
 import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
 import { useWellnessLight } from "@/features/shared/hooks/useWellnessLight";
+import { fmtDay } from "@shared/domain/dates";
 
 
 // FreeActivityModal + SPORTS imported from @/features/athlete/components/FreeActivityModal
@@ -534,7 +535,7 @@ export default function TodayPage() {
       className="flex cursor-pointer flex-col gap-1 border-none bg-transparent p-0 text-left font-[inherit]"
     >
       <span className="text-[12px] text-agon-tx3">
-        Sur ta séance du {new Date(recentFb.date).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+        Sur ta séance du {fmtDay(recentFb.date)}
       </span>
       <span className={cn("text-[13px] italic leading-normal text-agon-tx", fbExpanded ? "whitespace-pre-wrap" : "line-clamp-2")}>
         « {recentFb.note} »

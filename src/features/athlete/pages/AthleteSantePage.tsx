@@ -6,7 +6,7 @@ import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { DayBars } from "@/features/coach/components/sante/SanteParts";
 import { useHealthWindow } from "@/features/athlete/hooks/useHealthWindow";
-import { localIsoDay, type IsoDay } from "@shared/domain/dates";
+import { localIsoDay, type IsoDay, fmtDay } from "@shared/domain/dates";
 import type { HealthDay } from "@/api/health";
 import {
   HEALTH_METRICS, baselineAt, dailyValues, fmtMinutes, fmtValue, seriesTo, stateOf, streakOf,
@@ -65,7 +65,7 @@ function viewOf(def: HealthMetricDef, days: readonly HealthDay[], day: IsoDay, n
   return { def, v: cur?.v ?? null, source: cur?.source ?? null, base, state: stateOf(cur?.v ?? null, base), series: seriesTo(values, day, n), values };
 }
 
-const fmtDayShort = (d: IsoDay, lower = false) => { const s = new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }); return lower ? s : s.charAt(0).toUpperCase() + s.slice(1); };
+const fmtDayShort = (d: IsoDay, lower = false) => { const s = fmtDay(d, { weekday: true }); return lower ? s : s.charAt(0).toUpperCase() + s.slice(1); };
 const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "—");
 
 /**

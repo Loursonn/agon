@@ -3,10 +3,14 @@ import { useAuth } from "@/hooks/useAuth";
 import {
   createBankExercise, deleteExercise, getExerciseBankPage, mergeExercises, searchMergeCandidates, updateExercise,
 } from "@/api/exercises";
-import { C, alpha } from "@/lib/theme";
+import { C } from "@/lib/theme";
 import { MTREE, getMC, mL, ALL_MIDS, normPrimary } from "@/lib/muscles";
 import { normalizeExName, normForMatch, fuzzyExMatch } from "@/lib/exercises";
 import { EX_TYPES, exTypeLabel, exTypeColor } from "@/lib/exerciseTypes";
+import { cn } from "@/lib/utils";
+
+/** Filtre neutre : actif = bord et texte clairs, jamais de couleur vive. */
+const filterCls=on=>cn("h-8 flex-none cursor-pointer rounded-full border px-3 text-[12px] outline-none",on?"border-agon-tx2 bg-agon-s2 font-medium text-agon-tx":"border-agon-brd-l bg-agon-s1 text-agon-tx3");
 import { GarminEquivalentField } from "@/features/coach/components/GarminEquivalentField";
 const parseYtId=v=>{const m=(v||'').match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);return m?m[1]:v.trim();};
 function ExerciseCreateModal({coachId,onSave,onClose}){
@@ -197,7 +201,7 @@ function ExerciseDetailModal({ex,coachId,onClose,onAdd,onDelete,onMergeClick,onR
           {(isOwner||isCertified)&&showEdit&&<GarminEquivalentField ex={ex} onSaved={onRefresh}/>}
           {ex.instructions&&<div style={{marginBottom:12}}><div style={{fontSize:10,fontWeight:700,color:C.tx3,textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:6}}>Instructions</div><div style={{fontSize:12,color:C.tx2,lineHeight:1.7,whiteSpace:'pre-wrap'}}>{ex.instructions}</div></div>}
           {ex.tips&&<div style={{marginBottom:16,padding:'10px 12px',borderRadius:4,background:C.oS,border:'1px solid '+C.o+'30'}}><div style={{fontSize:10,fontWeight:700,color:C.o,marginBottom:4}}>Conseils</div><div style={{fontSize:12,color:C.tx2,lineHeight:1.6}}>{ex.tips}</div></div>}
-          <button onClick={onAdd} style={{width:'100%',padding:'12px 0',borderRadius:6,border:'none',background:C.ac,color:'#fff',fontSize:14,fontWeight:700,cursor:'pointer',fontFamily:'inherit',marginBottom:8}}>+ Ajouter à mes exercices</button>
+          {onAdd&&<button onClick={onAdd} style={{width:'100%',padding:'12px 0',borderRadius:6,border:'none',background:C.ac,color:'#fff',fontSize:14,fontWeight:700,cursor:'pointer',fontFamily:'inherit',marginBottom:8}}>+ Ajouter à mes exercices</button>}
           {isAdmin&&!ex.is_verified&&<button onClick={promote} disabled={promoting} style={{width:'100%',padding:'9px 0',borderRadius:4,border:'1px solid '+C.g+'50',background:C.gS,color:C.g,fontSize:12,fontWeight:700,cursor:'pointer',fontFamily:'inherit',marginBottom:8}}>{promoting?'En cours...':'✓ Promouvoir en Officiel'}</button>}
           {(isOwner||isAdmin)&&<div style={{marginBottom:8}}>
             {!localYtId?(<div style={{display:'flex',gap:8,alignItems:'center'}}>
@@ -223,7 +227,7 @@ function ExerciseBank({coachId,onAddToExos}){
   const{user,profile}=useAuth();
   const myId=user?.id||coachId;
   const canQuickType=ex=>profile?.is_admin===true||profile?.is_certified_coach===true||!ex.created_by||ex.created_by===myId;
-  const PAGE=20;
+  const PAGE=50;
   const[exList,setExList]=useState([]);const[loading,setLoading]=useState(true);
   const[search,setSearch]=useState('');const[page,setPage]=useState(0);const[total,setTotal]=useState(0);
   const[fMuscles,setFMuscles]=useState([]);const[fEquip,setFEquip]=useState('');const[fDiff,setFDiff]=useState('');const[fType,setFType]=useState('');
@@ -259,86 +263,92 @@ function ExerciseBank({coachId,onAddToExos}){
       <div><h1 style={{margin:0,fontFamily:"Archivo,system-ui,sans-serif",fontStretch:"125%",textTransform:"uppercase",fontWeight:300,fontSize:28,lineHeight:1.1,letterSpacing:"0.06em",color:C.tx}}>Banque d'exercices</h1><div style={{fontFamily:"'Geist Mono',monospace",fontSize:12,color:C.tx3,marginTop:6}}><span style={{color:C.tx2}}>{total}</span> exercice{total>1?'s':''}</div></div>
       <button onClick={()=>setShowCreate(true)} style={{height:40,padding:'0 18px',borderRadius:12,border:'none',background:C.ac,color:'#0E0C0A',fontSize:14,fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>+ Créer</button>
     </div>
-    <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginBottom:fMuscles.length>0?8:16}}>
-    <input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="Rechercher un exercice..." style={{flex:'1 1 320px',minWidth:0,height:40,padding:'0 14px',borderRadius:10,border:'1px solid '+C.brdL,background:C.s1,color:C.tx,fontSize:13,fontFamily:'inherit',boxSizing:'border-box',outline:'none'}}/>
-    <div style={{display:'flex',gap:6,alignItems:'center'}}>
-      <button onClick={()=>setShowMusclePanel(v=>!v)} style={{flexShrink:0,padding:'5px 12px',borderRadius:999,border:'1px solid '+(fMuscles.length>0?C.ac:C.brdL),background:fMuscles.length>0?C.acS:C.s1,color:fMuscles.length>0?C.ac:C.tx3,fontSize:11,fontWeight:600,cursor:'pointer',fontFamily:'inherit',display:'flex',alignItems:'center',gap:5}}>
-        Muscles{fMuscles.length>0&&<span style={{background:C.ac,color:'#fff',borderRadius:4,padding:'1px 6px',fontSize:10,fontWeight:700}}>{fMuscles.length}</span>}
+    <div className="mb-3 flex flex-wrap items-center gap-2.5">
+      <input value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="Rechercher un exercice…" className="h-9 min-w-0 flex-[1_1_280px] rounded-[10px] border border-agon-brd-l bg-agon-s1 px-3.5 text-[13px] text-agon-tx outline-none"/>
+      <button onClick={()=>setShowMusclePanel(v=>!v)} className={filterCls(fMuscles.length>0)}>
+        Muscles{fMuscles.length>0&&<span className="ml-1.5 font-semibold text-agon-tx">{fMuscles.length}</span>}
       </button>
-      {[{l:'Équip.',v:fEquip,s:setFEquip,o:EQUIPS.map(e=>({value:e,label:e}))},{l:'Niveau',v:fDiff,s:setFDiff,o:['Débutant','Intermédiaire','Avancé'].map(d=>({value:d,label:d}))},{l:'Type',v:fType,s:setFType,o:EX_TYPES}].map(({l,v,s,o})=>(
-        <select key={l} value={v} onChange={e=>{s(e.target.value);setPage(0);}} style={{flexShrink:0,padding:'5px 10px',borderRadius:999,border:'1px solid '+(v?C.ac:C.brdL),background:v?C.acS:C.s1,color:v?C.ac:C.tx3,fontSize:11,fontWeight:600,cursor:'pointer',fontFamily:'inherit',outline:'none'}}>
+      {[{l:'Matériel',v:fEquip,s:setFEquip,o:EQUIPS.map(e=>({value:e,label:e}))},{l:'Niveau',v:fDiff,s:setFDiff,o:['Débutant','Intermédiaire','Avancé'].map(d=>({value:d,label:d}))},{l:'Type',v:fType,s:setFType,o:EX_TYPES}].map(({l,v,s,o})=>(
+        <select key={l} aria-label={l} value={v} onChange={e=>{s(e.target.value);setPage(0);}} className={filterCls(!!v)}>
           <option value=''>{l}</option>{o.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}
         </select>
       ))}
-      {hasFilter&&<button onClick={()=>{setFMuscles([]);setFEquip('');setFDiff('');setFType('');}} style={{flexShrink:0,padding:'5px 10px',borderRadius:4,border:'1px solid '+C.r+'50',background:C.rS,color:C.r,fontSize:11,cursor:'pointer',fontFamily:'inherit'}}>✕</button>}
+      {hasFilter&&<button onClick={()=>{setFMuscles([]);setFEquip('');setFDiff('');setFType('');setPage(0);}} className="h-8 cursor-pointer rounded-full px-2.5 text-[12px] text-agon-tx3 underline-offset-2 hover:text-agon-tx hover:underline">Effacer les filtres</button>}
     </div>
-    </div>
-    {showMusclePanel&&<div style={{background:C.s1,borderRadius:6,padding:'10px 12px',marginBottom:10,border:'1px solid '+C.brdL}}>
-      <div style={{fontSize:10,fontWeight:600,color:C.tx3,textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:8}}>Principal ou secondaire</div>
-      <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
-        {TARGETS.map(m=>{const on=fMuscles.includes(m);return(<button key={m} onClick={()=>toggleMuscle(m)} style={{padding:'4px 10px',borderRadius:6,border:'1px solid '+(on?C.ac:C.brdL),background:on?C.ac:'transparent',color:on?'#fff':C.tx2,fontSize:11,fontWeight:on?700:400,cursor:'pointer',fontFamily:'inherit'}}>{m}</button>);})}
+    {showMusclePanel&&<div className="mb-3 rounded-[10px] border border-agon-brd bg-agon-s1 px-3 py-2.5">
+      <div className="mb-2 text-[12px] text-agon-tx3">Muscle principal ou secondaire</div>
+      <div className="flex flex-wrap gap-1.5">
+        {TARGETS.map(m=>{const on=fMuscles.includes(m);return(<button key={m} onClick={()=>toggleMuscle(m)} className={cn("cursor-pointer rounded-full border px-2.5 py-1 text-[12px]",on?"border-agon-tx2 bg-agon-s2 font-medium text-agon-tx":"border-agon-brd-l bg-transparent text-agon-tx2")}>{m}</button>);})}
       </div>
     </div>}
-    {fMuscles.length>0&&<div style={{display:'flex',gap:5,flexWrap:'wrap',marginBottom:10}}>
-      {fMuscles.map(m=><span key={m} onClick={()=>toggleMuscle(m)} style={{padding:'3px 10px',borderRadius:6,background:C.acS,border:'1px solid '+C.ac+'60',color:C.ac,fontSize:11,fontWeight:600,cursor:'pointer'}}>
-        {m} ×
-      </span>)}
+    {fMuscles.length>0&&!showMusclePanel&&<div className="mb-3 flex flex-wrap gap-1.5">
+      {fMuscles.map(m=><button key={m} onClick={()=>toggleMuscle(m)} className="cursor-pointer rounded-full border border-agon-tx2 bg-agon-s2 px-2.5 py-1 text-[12px] text-agon-tx">{m} ×</button>)}
     </div>}
-    {loading?<div style={{textAlign:'center',padding:'40px 0',color:C.tx3,fontSize:13}}>Chargement...</div>:(
+    {loading?<div className="py-10 text-center text-[13px] text-agon-tx3">Chargement…</div>:exList.length===0?(
+      <div className="py-10 text-center text-[13px] text-agon-tx3">Aucun exercice ne correspond.</div>
+    ):(
       <>
-        <div style={{display:'flex',flexWrap:'wrap',gap:14,justifyContent:'flex-end',fontSize:11,color:C.tx2,marginBottom:12}}>
-          {EX_TYPES.map(t=>(
-            <span key={t.value} style={{display:'flex',alignItems:'center',gap:6,whiteSpace:'nowrap'}}>
-              <span style={{width:10,height:10,borderRadius:3,background:exTypeColor(t.value)}}/>{t.label}
-            </span>
-          ))}
-        </div>
-        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:16}}>
-          {exList.map(ex=>{const tc=exTypeColor(ex.ex_type);const thumb=ex.youtube_id?`https://img.youtube.com/vi/${ex.youtube_id}/mqdefault.jpg`:ex.image_url;return(
-            <div key={ex.id} onClick={()=>{setTypeMenu(null);setSel(ex);}} style={{background:alpha(tc,0.12),borderRadius:14,border:'1px solid '+alpha(tc,0.4),cursor:'pointer',position:'relative',display:'flex',flexDirection:'column',overflow:'visible'}}>
-              <div style={{width:'100%',height:110,background:alpha(tc,0.12),position:'relative',overflow:'hidden',borderRadius:'14px 14px 0 0',borderBottom:'1px solid '+alpha(tc,0.35)}}>
-                {thumb&&<img src={thumb} style={{width:'100%',height:'100%',objectFit:'cover',opacity:0.35}} alt={ex.name}/>}
-                {ex.youtube_id&&<span style={{position:'absolute',left:'50%',top:'50%',width:34,height:34,margin:'-17px 0 0 -17px',borderRadius:'50%',background:tc,display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,color:'#0E0C0A'}}>▶</span>}
-                <div style={{position:'absolute',left:10,right:10,top:10,display:'flex',justifyContent:'space-between',gap:6,minWidth:0}}>
-                <span style={{flexShrink:0,fontFamily:"'Geist Mono',monospace",fontSize:10.5,fontWeight:500,letterSpacing:'0.1em',textTransform:'uppercase',whiteSpace:'nowrap',color:'#0E0C0A',background:ex.is_verified?C.g:C.o,borderRadius:999,padding:'3px 9px'}}>{ex.is_verified?'Officiel':'Communauté'}</span>
-                {/* Pastille type — clic = changement rapide */}
-                <span
-                  onClick={e=>{e.stopPropagation();if(canQuickType(ex))setTypeMenu(typeMenu===ex.id?null:ex.id);}}
-                  title={canQuickType(ex)?'Cliquer pour changer le type':exTypeLabel(ex.ex_type)}
-                  style={{minWidth:0,overflow:'hidden',textOverflow:'ellipsis',fontFamily:"'Geist Mono',monospace",fontSize:10.5,fontWeight:500,letterSpacing:'0.1em',textTransform:'uppercase',whiteSpace:'nowrap',color:ex.ex_type?'#0E0C0A':C.tx3,background:ex.ex_type?tc:C.s2,border:ex.ex_type?'none':'1px solid '+C.brdL,borderRadius:999,padding:'3px 9px',cursor:canQuickType(ex)?'pointer':'default'}}
-                >{ex.ex_type?exTypeLabel(ex.ex_type):'Type ?'}</span>
-                </div>
-              </div>
-              <div style={{padding:'14px 16px 16px',display:'flex',flexDirection:'column',gap:10,flex:1,minWidth:0}}>
-                <div style={{fontSize:14,fontWeight:500,color:C.tx,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}} title={ex.name}>{ex.name}</div>
-                {ex.youtube_id&&<a href={`https://youtube.com/watch?v=${ex.youtube_id}`} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} style={{fontSize:11,color:tc,textDecoration:'none',display:'inline-flex',alignItems:'center',gap:6,alignSelf:'flex-start'}}>▶ Voir la vidéo</a>}
-                <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:'auto'}}>
-                  {ex.target&&<span style={{fontFamily:"'Geist Mono',monospace",fontSize:11,letterSpacing:'0.1em',textTransform:'uppercase',whiteSpace:'nowrap',color:tc,background:alpha(tc,0.12),border:'1px solid '+alpha(tc,0.4),borderRadius:999,padding:'3px 9px'}}>{ex.target}</span>}
-                  {ex.equipment&&<span style={{fontFamily:"'Geist Mono',monospace",fontSize:11,letterSpacing:'0.1em',textTransform:'uppercase',whiteSpace:'nowrap',color:C.tx2,background:alpha(C.tx,0.06),border:'1px solid '+C.brd,borderRadius:999,padding:'3px 9px'}}>{ex.equipment}</span>}
-                </div>
-              </div>
-              {typeMenu===ex.id&&(
-                <div onClick={e=>e.stopPropagation()} style={{position:'absolute',right:10,top:38,zIndex:60,background:C.s1,border:'1px solid '+C.brdL,borderRadius:8,overflow:'hidden',minWidth:150}}>
-                  {EX_TYPES.map(t=>{const on=ex.ex_type===t.value;return(
-                    <button key={t.value} onClick={()=>quickSetType(ex,t.value)} style={{display:'flex',alignItems:'center',gap:8,width:'100%',padding:'8px 12px',border:'none',background:on?C.s2:'transparent',color:on?exTypeColor(t.value):C.tx,fontSize:12,fontWeight:on?700:400,cursor:'pointer',fontFamily:'inherit',textAlign:'left'}}
-                      onMouseEnter={e=>(e.currentTarget.style.background=C.s2)} onMouseLeave={e=>(e.currentTarget.style.background=on?C.s2:'transparent')}>
-                      <span style={{width:8,height:8,borderRadius:'50%',background:exTypeColor(t.value),flexShrink:0}}/>
-                      {t.label}
+        <div className="overflow-x-auto rounded-[10px] border border-agon-brd">
+          <table className="w-full min-w-[640px] border-collapse text-[13px]">
+            <thead>
+              <tr className="border-b border-agon-brd bg-agon-s1 text-left text-[12px] text-agon-tx3">
+                <th className="px-3.5 py-2 font-normal">Exercice</th>
+                <th className="px-3 py-2 font-normal">Muscle</th>
+                <th className="px-3 py-2 font-normal">Matériel</th>
+                <th className="px-3 py-2 font-normal">Type</th>
+                <th className="w-[72px] px-3 py-2 text-center font-normal">Vidéo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {exList.map(ex=>{const mine=ex.created_by&&ex.created_by===myId;const muscles=[ex.target,ex.target_2].filter(Boolean).join(' · ');return(
+                <tr key={ex.id} onClick={()=>{setTypeMenu(null);setSel(ex);}} className="cursor-pointer border-b border-agon-brd last:border-b-0 hover:bg-agon-s1">
+                  <td className="max-w-[360px] px-3.5 py-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-agon-tx" title={ex.name}>{ex.name}</span>
+                      {mine&&<span className="flex-none rounded-full border border-agon-brd-l px-2 py-px text-[11px] text-agon-tx2">Ma création</span>}
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-agon-tx2">{muscles||'—'}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-agon-tx2">{ex.equipment||'—'}</td>
+                  <td className="relative whitespace-nowrap px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={e=>{e.stopPropagation();if(canQuickType(ex))setTypeMenu(typeMenu===ex.id?null:ex.id);}}
+                      title={canQuickType(ex)?'Changer le type':exTypeLabel(ex.ex_type)}
+                      className={cn("inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-agon-tx2",canQuickType(ex)?"cursor-pointer hover:bg-agon-s2":"cursor-default")}
+                    >
+                      <span aria-hidden className="h-2 w-2 flex-none rounded-full" style={{background:ex.ex_type?exTypeColor(ex.ex_type):'transparent',border:ex.ex_type?'none':'1px solid '+C.brdL}}/>
+                      {ex.ex_type?exTypeLabel(ex.ex_type):'À préciser'}
                     </button>
-                  );})}
-                </div>
-              )}
-            </div>
-          );})}
+                    {typeMenu===ex.id&&(
+                      <div onClick={e=>e.stopPropagation()} className="absolute left-3 top-full z-[60] min-w-[170px] overflow-hidden rounded-lg border border-agon-brd-l bg-agon-s1">
+                        {EX_TYPES.map(t=>{const on=ex.ex_type===t.value;return(
+                          <button key={t.value} onClick={()=>quickSetType(ex,t.value)} className={cn("flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-[12px] text-agon-tx hover:bg-agon-s2",on&&"bg-agon-s2 font-semibold")}>
+                            <span className="h-2 w-2 flex-none rounded-full" style={{background:exTypeColor(t.value)}}/>
+                            {t.label}
+                          </button>
+                        );})}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    {ex.youtube_id
+                      ?<a href={`https://youtube.com/watch?v=${ex.youtube_id}`} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} title="Voir la vidéo" className="text-agon-tx2 no-underline hover:text-agon-tx">▶ Oui</a>
+                      :<span className="text-agon-tx3">—</span>}
+                  </td>
+                </tr>
+              );})}
+            </tbody>
+          </table>
         </div>
-        {total>PAGE&&<div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:12,marginTop:16}}>
-          <button onClick={()=>setPage(p=>Math.max(0,p-1))} disabled={page===0} style={{padding:'6px 14px',borderRadius:4,border:'1px solid '+C.brdL,background:C.s1,color:page===0?C.tx3:C.tx,cursor:page===0?'default':'pointer',fontFamily:'inherit',fontSize:12}}>←</button>
-          <span style={{fontSize:12,color:C.tx3}}>{page+1} / {Math.ceil(total/PAGE)}</span>
-          <button onClick={()=>setPage(p=>p+1)} disabled={(page+1)*PAGE>=total} style={{padding:'6px 14px',borderRadius:4,border:'1px solid '+C.brdL,background:C.s1,color:(page+1)*PAGE>=total?C.tx3:C.tx,cursor:(page+1)*PAGE>=total?'default':'pointer',fontFamily:'inherit',fontSize:12}}>→</button>
+        {total>PAGE&&<div className="mt-4 flex items-center justify-center gap-3">
+          <button onClick={()=>setPage(p=>Math.max(0,p-1))} disabled={page===0} className="cursor-pointer rounded border border-agon-brd-l bg-agon-s1 px-3.5 py-1.5 text-[12px] text-agon-tx disabled:cursor-default disabled:text-agon-tx3" aria-label="Page précédente">←</button>
+          <span className="text-[12px] text-agon-tx3">{page+1} / {Math.ceil(total/PAGE)}</span>
+          <button onClick={()=>setPage(p=>p+1)} disabled={(page+1)*PAGE>=total} className="cursor-pointer rounded border border-agon-brd-l bg-agon-s1 px-3.5 py-1.5 text-[12px] text-agon-tx disabled:cursor-default disabled:text-agon-tx3" aria-label="Page suivante">→</button>
         </div>}
       </>
     )}
-    {sel&&!showMerge&&<ExerciseDetailModal ex={sel} coachId={myId} onClose={()=>setSel(null)} onAdd={()=>{onAddToExos(sel);setSel(null);}} onDelete={()=>setConfirmDel(sel.id)} onMergeClick={()=>setShowMerge(true)} onRefresh={()=>{loadEx();setSel(null);}}/>}
+    {sel&&!showMerge&&<ExerciseDetailModal ex={sel} coachId={myId} onClose={()=>setSel(null)} onAdd={onAddToExos?()=>{onAddToExos(sel);setSel(null);}:undefined} onDelete={()=>setConfirmDel(sel.id)} onMergeClick={()=>setShowMerge(true)} onRefresh={()=>{loadEx();setSel(null);}}/>}
     {sel&&showMerge&&<MergeModal source={sel} onMerge={mergeEx} onClose={()=>setShowMerge(false)}/>}
     {confirmDel&&<div style={{position:'fixed',inset:0,zIndex:320,background:'rgba(0,0,0,0.75)',display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
       <div style={{background:C.s1,borderRadius:6,padding:20,width:'100%',maxWidth:320}}>

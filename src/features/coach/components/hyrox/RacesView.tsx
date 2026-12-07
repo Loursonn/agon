@@ -18,6 +18,7 @@ import { Plus, HelpCircle, ChevronRight, TrendingUp, ClipboardPaste } from "luci
 import { MONO } from "@/features/shared/components/seance/seanceUi";
 import { RaceCard } from "./RaceCard";
 import { groupBySeason } from "@/lib/hyrox/season";
+import { fmtDay } from "@shared/domain/dates";
 
 export default function RacesView() {
   const { athleteId } = useAthleteContext();
@@ -55,6 +56,8 @@ export default function RacesView() {
   const latest = races[0] ?? null;
   const ecartRecord = record && latest && record.id !== latest.id
     ? latest.total_s - record.total_s : null;
+  // Audit C8 : quand la dernière course est le record, une seule carte.
+  const latestIsRecord = !!record && !!latest && record.id === latest.id;
 
   // Courses rangées par saison (15 août → 14 août), la plus récente d'abord.
   const seasons = useMemo(() => groupBySeason(races), [races]);
@@ -85,10 +88,10 @@ export default function RacesView() {
   return (
     <>
       {/* KPI row */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginTop: 16, marginBottom: 16 }}>
-        <KPICard label="Record" value={record ? formatMmSs(record.total_s, { hours: true }) : "—"} sub={record ? `${FORMAT_LABEL[record.format as keyof typeof FORMAT_LABEL] ?? record.format} · ${record.event_name}` : ""} />
-        <KPICard label="Courses" value={String(races.length)} sub={`${officialFinished.length} officielles`} />
-        <KPICard label="Dernier chrono" value={latest ? formatMmSs(latest.total_s, { hours: true }) : "—"} sub={ecartRecord != null ? `+${formatMmSs(ecartRecord)} vs record` : ""} />
+      <div style={{ display: "grid", gridTemplateColumns: latestIsRecord ? "2fr 1fr" : "1fr 1fr 1fr", gap: 10, marginTop: 16, marginBottom: 16 }}>
+        <KPICard label={latestIsRecord ? "Dernier chrono · record" : "Record"} value={record ? formatMmSs(record.total_s, { hours: true }) : "—"} sub={record ? `${FORMAT_LABEL[record.format as keyof typeof FORMAT_LABEL] ?? record.format} · ${record.event_name}` : ""} />
+        <KPICard label="Courses" value={String(races.length)} sub={`${officialFinished.length} officielle${officialFinished.length > 1 ? "s" : ""}`} />
+        {!latestIsRecord && <KPICard label="Dernier chrono" value={latest ? formatMmSs(latest.total_s, { hours: true }) : "—"} sub={ecartRecord != null ? `+${formatMmSs(ecartRecord)} sur le record` : ""} />}
       </div>
 
       {/* Actions */}
@@ -190,7 +193,7 @@ export default function RacesView() {
         <div className="flex flex-col gap-2.5 sm:hidden">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", height: 20, whiteSpace: "nowrap" }}>
             <h2 style={{ margin: 0, ...MONO, fontWeight: 400, fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", color: C.tx2 }}>
-              <span style={{ color: C.ac }}>01 —</span> Courses
+              Courses
             </h2>
             <span style={{ ...MONO, fontSize: 11, color: C.tx3 }}>
               {compareIds.length} cochée{compareIds.length > 1 ? "s" : ""}
@@ -224,10 +227,10 @@ export default function RacesView() {
                   <input type="checkbox" disabled style={{ visibility: "hidden", width: 14 }} />
                 </th>
                 <th style={{ padding: "8px 6px", textAlign: "left" }}>Date</th>
-                <th style={{ padding: "8px 6px", textAlign: "left" }}>Event</th>
+                <th style={{ padding: "8px 6px", textAlign: "left" }}>Course</th>
                 <th style={{ padding: "8px 6px", textAlign: "left" }}>Division</th>
-                <th style={{ padding: "8px 6px", textAlign: "right" }}>Total</th>
-                <th style={{ padding: "8px 6px", textAlign: "right" }}>Course</th>
+                <th style={{ padding: "8px 6px", textAlign: "right" }}>Chrono</th>
+                <th style={{ padding: "8px 6px", textAlign: "right" }}>Runs</th>
                 <th style={{ padding: "8px 6px", textAlign: "right" }}>Stations</th>
                 <th style={{ padding: "8px 6px", textAlign: "right" }}>Roxzone</th>
                 <th style={{ padding: "8px 6px", textAlign: "right" }}>Rang</th>
@@ -261,7 +264,7 @@ export default function RacesView() {
                         style={{ width: 14, height: 14, cursor: "pointer" }}
                       />
                     </td>
-                    <td style={{ padding: "8px 6px", color: C.tx2 }}>{r.date}</td>
+                    <td style={{ padding: "8px 6px", color: C.tx2, whiteSpace: "nowrap" }}>{fmtDay(r.date, { year: true })}</td>
                     <td style={{ padding: "8px 6px", color: C.tx, fontWeight: 600 }}>
                       {r.event_name}
                       {!r.is_official && <Badge text="Simulation" color={C.o} />}

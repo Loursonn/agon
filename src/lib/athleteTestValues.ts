@@ -1,5 +1,6 @@
 import type { AthleteTestResult, BetterWhen, TestCategory, ValueType } from "@/features/shared/types/tests";
 import { TEST_CATEGORY_COLOR, TEST_CATEGORY_LABEL, TEST_CATEGORY_ORDER } from "@/features/shared/types/tests";
+import { fmtDay } from "@shared/domain/dates";
 
 /** Groupe d'affichage des valeurs de l'athlète (maquette « Tests athlète »). */
 export type TestGroup = TestCategory | "hyrox" | "autres";
@@ -157,7 +158,5 @@ export function formatPace(secPerKm: number | null): string {
 }
 /** « 21 oct. 2026 » à partir de « YYYY-MM-DD ». */
 export function fmtTestDate(date: string, withYear = true): string {
-  const d = new Date(date.slice(0, 10) + "T12:00:00");
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("fr-FR", withYear ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" });
+  return fmtDay(date.slice(0, 10), { year: withYear });
 }

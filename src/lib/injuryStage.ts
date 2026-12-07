@@ -11,6 +11,7 @@ import {
   type MedicalEntryStatus,
   type RecoveryStage,
 } from "@/features/shared/types/medical";
+import { fmtDay } from "@shared/domain/dates";
 
 /** Étape actuelle ; sans étape enregistrée, déduite du statut. */
 export function stageOf(e: { status: MedicalEntryStatus; recovery_stage?: RecoveryStage | null }): RecoveryStage {
@@ -64,4 +65,4 @@ export function fmtStageDuration(days: number): string {
 }
 
 /** "2026-11-08" → "08/11". */
-export const fmtStageDay = (day: string): string => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+export const fmtStageDay = (day: string): string => fmtDay(day);

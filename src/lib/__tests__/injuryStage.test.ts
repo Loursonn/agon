@@ -46,6 +46,6 @@ describe("formats", () => {
     expect(fmtStageDuration(0)).toBe("aujourd'hui");
     expect(fmtStageDuration(5)).toBe("5 j");
     expect(fmtStageDuration(21)).toBe("3 sem");
-    expect(fmtStageDay("2026-11-08")).toBe("08/11");
+    expect(fmtStageDay("2026-11-08")).toBe("8 nov.");
   });
 });

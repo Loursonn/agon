@@ -4,7 +4,7 @@
  * Aucune phase du cycle n'est affichée : seulement le jour depuis le début
  * des dernières règles, comme repère.
  */
-import { localIsoDay } from "@shared/domain/dates";
+import { localIsoDay, fmtDay } from "@shared/domain/dates";
 import {
   BLEEDING_LABEL, CYCLE_TAGS, CYCLE_TAG_LABEL, cycleDayNumber, lastPeriodStart, periodEpisodes, type Bleeding, type CycleDay, type CycleTag,
 } from "@shared/domain/cycle";
@@ -20,7 +20,7 @@ const OFF = { border: "1px solid rgba(231,211,168,0.18)", background: "var(--ago
 export const EMPTY_CYCLE: CycleAnswer = { bleeding: null, symptoms: null, tags: [] };
 
 function frDay(iso: string): string {
-  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  return fmtDay(iso);
 }
 
 export function CycleWellnessCard({ athleteId, value, onChange }: {

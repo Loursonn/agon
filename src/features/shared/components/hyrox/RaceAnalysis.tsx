@@ -40,6 +40,7 @@ import type { RefLookup } from "@/lib/hyrox/calc";
 import { raceVerdict } from "@/lib/hyrox/verdict";
 import { useAuth } from "@/hooks/useAuth";
 import RaceVerdictView from "./RaceVerdictView";
+import { fmtDay } from "@shared/domain/dates";
 
 /**
  * Analyse de course HYROX (planches HyroxAnaTel et HyroxAnaCoachOrdi) :
@@ -184,7 +185,7 @@ export default function RaceAnalysis({ race, onBack, audience: forced, onEdit, o
   const target = useMemo(() => compareTarget(compareKind, compareSrc), [compareKind, compareSrc]);
 
   const division = CATEGORY_LABEL[ownCategory] ?? DIVISION_LABEL[race.division as HyroxDivision] ?? race.division;
-  const dateLabel = new Date(race.date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  const dateLabel = fmtDay(race.date, { year: true });
   const timeSource = race.is_official ? "résultat officiel" : "temps saisis";
   const total = vsObj?.total ?? null;
   const totalColor = total ? (total.state === "on" ? C.tx2 : objectiveColor(total.state)) : C.tx2;
@@ -381,7 +382,7 @@ export default function RaceAnalysis({ race, onBack, audience: forced, onEdit, o
                 <select value={versus.id} onChange={(e) => setVersusId(e.target.value)} aria-label="Course à comparer"
                   style={{ height: 40, padding: "0 10px", borderRadius: 10, border: `1px solid ${C.brdL}`, background: C.s2, color: C.tx, fontFamily: "inherit", fontSize: 13, flex: phone ? 1 : "none", minWidth: 0 }}>
                   {candidates.map((r) => (
-                    <option key={r.id} value={r.id}>{r.event_name} · {ddmm(r.date)}.{r.date.slice(2, 4)} · {CATEGORY_LABEL[raceCategory(r)]} · {fmtClock(r.total_s)}</option>
+                    <option key={r.id} value={r.id}>{r.event_name} · {fmtDay(r.date, { year: true })} · {CATEGORY_LABEL[raceCategory(r)]} · {fmtClock(r.total_s)}</option>
                   ))}
                 </select>
               </label>

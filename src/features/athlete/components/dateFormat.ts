@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { C, alpha } from "@/lib/theme";
+import { fmtDay } from "@shared/domain/dates";
 
 
 export const FIELD_BOX: CSSProperties = {
@@ -9,7 +10,6 @@ export const FIELD_BOX: CSSProperties = {
 
 /** « Dim. 22 nov. 2026 » (avec l'année) ou « Mer. 18 nov. » (sans). */
 export function fmtLongDay(iso: string, withYear: boolean): string {
-  const d = new Date(iso + "T12:00:00");
-  const s = d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+  const s = fmtDay(iso, { weekday: true, year: withYear });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

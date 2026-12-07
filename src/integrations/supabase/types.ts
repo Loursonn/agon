@@ -5758,6 +5758,8 @@ export type Database = {
           id: string
           reacted_at: string | null
           updated_at: string
+          validated_at: string | null
+          validated_by: string | null
           week_start: string
         }
         Insert: {
@@ -5769,6 +5771,8 @@ export type Database = {
           id?: string
           reacted_at?: string | null
           updated_at?: string
+          validated_at?: string | null
+          validated_by?: string | null
           week_start: string
         }
         Update: {
@@ -5780,6 +5784,8 @@ export type Database = {
           id?: string
           reacted_at?: string | null
           updated_at?: string
+          validated_at?: string | null
+          validated_by?: string | null
           week_start?: string
         }
         Relationships: [
@@ -5793,6 +5799,13 @@ export type Database = {
           {
             foreignKeyName: "weekly_retours_coach_id_fkey"
             columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_retours_validated_by_fkey"
+            columns: ["validated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -7482,6 +7495,28 @@ export type Database = {
           p_value: number
         }
         Returns: string
+      }
+      set_week_validation: {
+        Args: { p_athlete_id: string; p_validated: boolean; p_week: string }
+        Returns: {
+          athlete_id: string
+          athlete_reaction: string | null
+          coach_id: string
+          comment: string
+          created_at: string
+          id: string
+          reacted_at: string | null
+          updated_at: string
+          validated_at: string | null
+          validated_by: string | null
+          week_start: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "weekly_retours"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       set_workout_push: {
         Args: {

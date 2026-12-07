@@ -174,12 +174,17 @@ export function ActivityFileImport({
           {forCoach ? "Importer l'historique de l'athlète" : "Importer mes fichiers"}
         </div>
         <div className="mt-1 text-[11px] leading-[1.5] text-agon-tx3">
-          {forCoach ? "Dépose l'archive d'export Strava ou Garmin de l'athlète" : "Dépose l'archive de ton export Strava ou Garmin"}, ou
-          des fichiers .fit, .tcx et .gpx. Une sortie déjà présente (montre Garmin, autre fichier) est
-          complétée, jamais dupliquée : titre, description, effort ressenti et matériel s'ajoutent, et la
-          meilleure courbe est gardée. Tout est lu sur l'appareil : les fichiers ne sont pas envoyés,
-          seules les valeurs des sorties sont enregistrées. La note privée Strava n'est pas importée.
+          {forCoach ? "Archive Strava ou Garmin de l'athlète" : "Archive Strava ou Garmin"}, ou fichiers .fit, .tcx et .gpx. Jamais de doublon.
         </div>
+        <details className="mt-1 text-[11px] leading-[1.5] text-agon-tx3">
+          <summary className="cursor-pointer list-none text-agon-tx2 underline underline-offset-2">En savoir plus</summary>
+          <p className="mb-0 mt-1">
+            Une sortie déjà présente (montre Garmin, autre fichier) est complétée : titre, description,
+            effort ressenti et matériel s'ajoutent, et la meilleure courbe est gardée. Tout est lu sur
+            l'appareil : les fichiers ne sont pas envoyés, seules les valeurs des sorties sont
+            enregistrées. La note privée Strava n'est pas importée.
+          </p>
+        </details>
       </div>
 
       {sourceChoice && !forCoach && (

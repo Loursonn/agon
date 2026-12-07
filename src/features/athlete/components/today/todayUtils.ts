@@ -1,6 +1,7 @@
 import { DAYS_FR, MONTHS_FR } from "@/features/athlete/components/today/todayConstants";
 import type { SessionPreviewItem } from "@/features/shared/hooks/useWeekProgram";
 import { formatSetsReps, hasIso } from "@/lib/formatSetsReps";
+import { fmtDay } from "@shared/domain/dates";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -14,7 +15,7 @@ export function todayFr(): string {
 
 /** « 18 NOV. » : jour court d'une date ISO, pour les cartes de l'accueil. */
 export function fmtShortDay(iso: string): string {
-  return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  return fmtDay(iso);
 }
 /** Prescription courte d'un exercice de ProgSession (« 4 × 8 »). */
 export function previewDetail(it: SessionPreviewItem): string {

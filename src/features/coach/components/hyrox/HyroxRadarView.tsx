@@ -11,6 +11,7 @@ import { effortProfile } from "@/lib/hyrox/effortProfile";
 import { objectiveForRace } from "@/lib/hyrox/objective/forRace";
 import { fmtClock } from "@/lib/seance";
 import EffortProfile from "@/features/shared/components/hyrox/EffortProfile";
+import { fmtDay } from "@shared/domain/dates";
 
 /**
  * Vue coach « Radar » : le profil d'effort d'une course, le même que le bloc 07
@@ -39,7 +40,7 @@ export default function HyroxRadarView() {
         <span style={KICKER}>Profil d'effort</span>
         <select value={race.id} onChange={(e) => setId(e.target.value)} aria-label="Course"
           style={{ minHeight: 36, borderRadius: 10, border: `1px solid ${C.brdL}`, background: C.s2, color: C.tx, padding: "0 10px", fontFamily: "inherit", fontSize: 13 }}>
-          {finished.map((r) => <option key={r.id} value={r.id}>{r.event_name} · {r.date} · {fmtClock(r.total_s)}</option>)}
+          {finished.map((r) => <option key={r.id} value={r.id}>{r.event_name} · {fmtDay(r.date, { year: true })} · {fmtClock(r.total_s)}</option>)}
         </select>
       </div>
       <span style={{ fontSize: 12.5, color: C.tx2 }}>Plus loin du centre = plus rapide · anneau du milieu = la médiane</span>

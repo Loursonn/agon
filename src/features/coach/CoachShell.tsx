@@ -46,9 +46,9 @@ const AgonIcons = {
 // ── Navigation items ──────────────────────────────────────────────────────────
 
 const NAV_ITEMS = [
-  { icon: AgonIcons.stats,       label: "Home",          path: "/coach",            exact: true,  certified: false, avis: false },
+  { icon: AgonIcons.stats,       label: "Accueil",       path: "/coach",            exact: true,  certified: false, avis: false },
   { icon: AgonIcons.groupe,      label: "Athlètes",      path: "/coach/athletes",   exact: false, certified: false, avis: false },
-  { icon: AgonIcons.message,     label: "Reviews",       path: "/coach/reviews",    exact: false, certified: false, avis: false },
+  { icon: AgonIcons.message,     label: "Bilans",        path: "/coach/reviews",    exact: false, certified: false, avis: false },
   { icon: AgonIcons.barre,       label: "Banque",         path: "/coach/library",    exact: false, certified: false, avis: false },
   { icon: AgonIcons.test,        label: "Tests",          path: "/coach/tests",      exact: false, certified: false, avis: false },
   { icon: AgonIcons.fiche,       label: "Fiches",         path: "/coach/fiches",     exact: false, certified: false, avis: false },

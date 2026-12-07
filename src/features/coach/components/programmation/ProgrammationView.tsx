@@ -22,6 +22,7 @@ import { useDuplicateProgSession } from "./hooks/useDuplicateProgSession"
 import { useSessionBank, useUpdateSessionBank } from "./hooks/useSessionBank"
 import { activeProgSessions, isBankSessionHidden, isProgSessionArchived, prepareSession, setBankSessionHidden, setProgSessionArchived } from "./bankUtils"
 import { useRemoveArchivedSessionPlan } from "./hooks/useRemoveArchivedSessionPlan"
+import { ActionsMenu } from "@/features/coach/components/ActionsMenu"
 import { HiddenToggle } from "../energy/HideEnergySessionButton"
 import { usePlaceSession, useSyncRecurringSession } from "@/features/shared/hooks/usePlaceSession"
 import { useAuth } from "@/hooks/useAuth"
@@ -36,7 +37,7 @@ import { localISO } from "@/lib/date"
 /** Bouton carré 32 px de la carte séance ; actif = aplat or 12 % (remplace le violet hérité). */
 const ICON_BTN = "flex size-8 cursor-pointer items-center justify-center rounded-[8px] border border-agon-brd-l"
 const ICON_IDLE = "bg-agon-bg/[0.45] text-agon-tx3"
-const ICON_ON = "bg-agon-accent/[0.12] text-agon-accent"
+const TEXT_BTN = "flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-agon-brd-l bg-transparent px-2.5 text-[12px] text-agon-tx2 hover:text-agon-tx"
 const PANEL = "border-t border-agon-brd-l bg-agon-s2 px-3.5 py-2.5"
 const PANEL_KICK = "mb-2 text-[10px] font-bold uppercase tracking-[0.5px] text-agon-tx3"
 const CANCEL_BTN = "mt-1.5 w-full cursor-pointer rounded-[7px] border border-agon-brd-l bg-transparent py-1.5 text-[11px] text-agon-tx3"
@@ -81,7 +82,6 @@ interface SessionCardProps {
 }
 
 function SessionCard({ session, isOpen, cycleId, athleteId, onToggle, onEdit, onDelete, onArchive, onChange, dragHandleProps }: SessionCardProps) {
-  const [confirmDelete, setConfirmDelete] = useState(false)
   const [showPlace, setShowPlace] = useState(false)
   const [showDuplicate, setShowDuplicate] = useState(false)
   const [placeDate, setPlaceDate] = useState(() => new Date().toISOString().slice(0, 10))
@@ -98,9 +98,9 @@ function SessionCard({ session, isOpen, cycleId, athleteId, onToggle, onEdit, on
   return (
     <div className={cn(
       "relative mb-2.5 overflow-hidden rounded-[14px] border [transition:border-color_150ms]",
-      isOpen ? "border-agon-accent/60 bg-agon-accent/[0.12]" : "border-agon-brd bg-agon-s1",
+      isOpen ? "border-agon-brd-l bg-agon-s1" : "border-agon-brd bg-agon-s1",
     )}>
-      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", isOpen ? "bg-agon-accent" : "bg-agon-accent/50")} />
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", isOpen ? "bg-agon-tx2" : "bg-agon-brd-l")} />
       {/* Card header (planche CoachProgrammation : 64 px) */}
       <div
         className="flex min-h-16 cursor-pointer items-center gap-3 pl-[19px] pr-4"
@@ -128,14 +128,14 @@ function SessionCard({ session, isOpen, cycleId, athleteId, onToggle, onEdit, on
             {DOW[session.day_of_week]}
           </div>
         ) : session.recurrence === 'once' ? (
-          <div className="shrink-0 rounded-[6px] bg-agon-s2 px-2 py-[3px] text-[10px] font-bold text-agon-tx3">
+          <div className="shrink-0 rounded-[6px] bg-agon-s2 px-2 py-[3px] text-[11px] font-semibold text-agon-tx3">
             Ponct.
           </div>
         ) : null}
 
         {/* Short badge — hidden when no code defined */}
         {session.short && session.short !== "?" && (
-          <div className="agon-mono flex h-6 shrink-0 items-center rounded-[6px] bg-agon-accent px-2 text-[11px] font-medium tracking-[0.06em] text-agon-ink">
+          <div className="agon-mono flex h-6 shrink-0 items-center rounded-[6px] border border-agon-brd-l px-2 text-[11px] font-medium tracking-[0.06em] text-agon-tx2">
             {session.short}
           </div>
         )}
@@ -151,49 +151,29 @@ function SessionCard({ session, isOpen, cycleId, athleteId, onToggle, onEdit, on
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="flex shrink-0 gap-1" onClick={e => e.stopPropagation()}>
+        {/* Actions : deux en clair, le reste dans le menu ⋯ (audit C6) */}
+        <div className="flex shrink-0 items-center gap-1.5" onClick={e => e.stopPropagation()}>
           <button
+            type="button"
             onClick={onEdit}
-            className={cn(ICON_BTN, ICON_IDLE)}
-          ><Pencil size={12} /></button>
+            className={TEXT_BTN}
+          ><Pencil size={12} /> Modifier</button>
 
           <button
+            type="button"
             onClick={() => { setShowPlace(p => !p); setShowDuplicate(false) }}
-            title="Placer dans le planning"
-            className={cn(ICON_BTN, "text-[12px]", showPlace ? ICON_ON : ICON_IDLE)}
-          ><CalendarPlus size={12} /></button>
+            aria-expanded={showPlace}
+            className={cn(TEXT_BTN, showPlace && "border-agon-tx2 bg-agon-s2 text-agon-tx")}
+          ><CalendarPlus size={12} /> Planifier</button>
 
-          <button
-            onClick={() => { setShowDuplicate(p => !p); setShowPlace(false) }}
-            title="Dupliquer chez un autre athlète"
-            className={cn(ICON_BTN, showDuplicate ? ICON_ON : ICON_IDLE)}
-          ><Copy size={12} /></button>
-
-          <button
-            onClick={onArchive}
-            title="Archiver"
-            aria-label={`Archiver ${session.name || "la séance"}`}
-            className={cn(ICON_BTN, ICON_IDLE)}
-          ><Archive size={12} /></button>
-
-          {confirmDelete ? (
-            <>
-              <button
-                onClick={onDelete}
-                className={cn(DANGER_BTN, "rounded-[7px] px-2.5 py-1")}
-              >Supprimer</button>
-              <button
-                onClick={() => setConfirmDelete(false)}
-                className={cn(ICON_BTN, ICON_IDLE)}
-              ><X size={12} /></button>
-            </>
-          ) : (
-            <button
-              onClick={() => setConfirmDelete(true)}
-              className="flex size-8 cursor-pointer items-center justify-center rounded-[8px] border border-agon-erreur/55 bg-agon-erreur/[0.12] text-agon-erreur"
-            ><X size={12} /></button>
-          )}
+          <ActionsMenu
+            label={`Autres actions pour ${session.name || "la séance"}`}
+            items={[
+              { label: "Dupliquer chez un autre athlète", icon: <Copy size={13} />, onSelect: () => { setShowDuplicate(true); setShowPlace(false) } },
+              { label: "Archiver", icon: <Archive size={13} />, onSelect: onArchive },
+              { label: "Supprimer", icon: <Trash2 size={13} />, danger: true, confirmLabel: "Confirmer la suppression", onSelect: onDelete },
+            ]}
+          />
         </div>
 
         {/* Expand chevron */}

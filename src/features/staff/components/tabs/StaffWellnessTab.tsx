@@ -4,6 +4,7 @@ import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useWellnessHistory } from "@/features/shared/hooks/useWellness";
 import { WELLNESS_ITEMS, WELLNESS_ITEM_LABEL, WELLNESS_ITEM_SHORT, wellnessEntries, wellnessScore } from "@shared/domain/wellness";
 import { empty, tabTitle } from "./staffTabStyles";
+import { fmtDay } from "@shared/domain/dates";
 
 /**
  * Bien-être (domaine `wellness`) — 21 derniers relevés, lecture seule.
@@ -40,7 +41,7 @@ export function StaffWellnessTab() {
               return (
                 <tr key={e.day} style={{ borderTop: "1px solid " + C.brd }}>
                   <td style={{ padding: "6px 8px", color: C.tx2, whiteSpace: "nowrap" }}>
-                    {new Date(e.day + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}
+                    {fmtDay(e.day, { weekday: true })}
                   </td>
                   <td style={{ padding: "6px 8px", textAlign: "right", color: getReco(score).c, fontWeight: 700 }}>{score ?? "—"}</td>
                   {WELLNESS_ITEMS.map((k) => (

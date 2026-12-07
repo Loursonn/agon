@@ -22,6 +22,7 @@ import { addDays, isIsoDay, localIsoDay } from "@shared/domain/dates";
 import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
 import { plannedKmText } from "@shared/domain/plannedRunKm";
 import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
+import { WeekValidationCard } from "@/features/coach/components/retours/WeekValidationCard";
 import { CARD, Chevron, KICKER, MONO, PhoneButton, PhonePage, Section, Tag, fmtDec, rowLine } from "./phoneUi";
 
 const DOW = ["L", "M", "M", "J", "V", "S", "D"];
@@ -255,6 +256,8 @@ export default function CoachPhoneRetours() {
               </div>
             )}
           </Section>
+          {/* Bilan de la semaine validé (côté coach) : tout en bas */}
+          <WeekValidationCard athleteId={athleteId} weekStart={monday} retour={retour} draft={editing ? draft : ""} athleteFirstName={first} />
           <div style={{ fontSize: 11.5, color: C.tx3, textAlign: "center" }}>Détail des séances, vue mois et nutrition : sur ordinateur.</div>
         </>
       )}

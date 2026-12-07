@@ -6,6 +6,7 @@ import type { HyroxResult } from "@/features/shared/types/hyrox";
 import type { RaceImport } from "@/lib/hyrox/resultImport";
 import { useRaceImport } from "@/features/shared/hooks/hyrox/useRaceImport";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
+import { fmtDay } from "@shared/domain/dates";
 
 interface Props {
   onClose: () => void;
@@ -109,7 +110,7 @@ export default function PasteResultSheet({ onClose, onReady }: Props) {
         {duplicate ? (
           <div role="alert" style={{ marginTop: 12, padding: "12px", borderRadius: 10, border: "1px solid " + C.o, background: C.o + "14" }}>
             <div style={{ fontSize: 13, color: C.tx, lineHeight: 1.5, marginBottom: 10 }}>
-              Cette course est déjà dans Agon : <strong>{duplicate.race.event_name}</strong> du {duplicate.race.date},{" "}
+              Cette course est déjà dans Agon : <strong>{duplicate.race.event_name}</strong> du {fmtDay(duplicate.race.date, { year: true })},{" "}
               {formatMmSs(duplicate.race.total_s, { hours: true })}.
             </div>
             <div style={{ display: "flex", gap: 8 }}>

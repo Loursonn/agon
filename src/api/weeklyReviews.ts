@@ -86,7 +86,7 @@ export function toReview(r: Row): WeeklyReview {
 export async function getWeeklyReview(athleteId: string, weekStart: IsoDay): Promise<WeeklyReview | null> {
   const row = unwrap(
     await db().from("weekly_reviews").select(COLS).eq("athlete_id", athleteId).eq("week_start", weekStart).maybeSingle(),
-    "Lecture de la weekly review impossible",
+    "Lecture du bilan de la semaine impossible",
   );
   return row ? toReview(row as Row) : null;
 }
@@ -96,7 +96,7 @@ export async function listWeeklyReviews(athleteId: string, limit = 26): Promise<
   const rows = unwrapRows(
     await db().from("weekly_reviews").select(COLS).eq("athlete_id", athleteId)
       .order("week_start", { ascending: false }).limit(limit),
-    "Lecture des weekly reviews impossible",
+    "Lecture des bilans de la semaine impossible",
   );
   return (rows as Row[]).map(toReview);
 }
@@ -106,7 +106,7 @@ export async function listReviewsForWeek(athleteIds: readonly string[], weekStar
   if (athleteIds.length === 0) return [];
   const rows = unwrapRows(
     await db().from("weekly_reviews").select(COLS).in("athlete_id", [...athleteIds]).eq("week_start", weekStart),
-    "Lecture des weekly reviews impossible",
+    "Lecture des bilans de la semaine impossible",
   );
   return (rows as Row[]).map(toReview);
 }
@@ -125,9 +125,9 @@ export async function saveWeeklyReview(
       ...(submit ? { p_auto: submit.auto as unknown as Json } : {}),
       ...(submit?.light ? { p_light: submit.light } : {}),
     }),
-    submit ? "Envoi de la weekly review impossible" : "Brouillon non enregistré",
+    submit ? "Envoi du bilan de la semaine impossible" : "Brouillon non enregistré",
   );
-  if (!row) throw new Error("Weekly review non enregistrée");
+  if (!row) throw new Error("Bilan de la semaine non enregistré");
   return toReview(row as unknown as Row);
 }
 

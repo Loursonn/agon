@@ -320,6 +320,8 @@ export async function listStaffWeeklyRetours(athleteId: string): Promise<StaffWe
     await db().from("weekly_retours")
       .select("id, week_start, comment, athlete_reaction")
       .eq("athlete_id", athleteId)
+      // Semaine validée sans retour écrit : ligne au commentaire vide, rien à lire.
+      .neq("comment", "")
       .order("week_start", { ascending: false })
       .limit(20),
     "Lecture des retours impossible",

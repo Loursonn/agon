@@ -27,7 +27,7 @@ import { useCommandPalette } from "../context/CommandPaletteContext";
 // ── Nav items ─────────────────────────────────────────────────────────────────
 
 const NAV = [
-  { label: "Home",       path: "/coach",          Icon: Home,         shortcut: "H" },
+  { label: "Accueil",    path: "/coach",          Icon: Home,         shortcut: "H" },
   { label: "Athlètes",   path: "/coach/athletes", Icon: Users,        shortcut: "A" },
   { label: "Banque",     path: "/coach/library",  Icon: BookOpen,     shortcut: "B" },
   { label: "Tests",      path: "/coach/tests",    Icon: FlaskConical, shortcut: "T" },

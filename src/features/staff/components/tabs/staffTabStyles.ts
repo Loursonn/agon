@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { C } from "@/lib/theme";
 import { KICKER, MONO } from "@/features/shared/components/seance/seanceUi";
+import { fmtDay } from "@shared/domain/dates";
 
 /** Titre de section : sur-titre mono en capitales (planche CoachOrdiBStaffFiche, « Suivi »). */
 export const tabTitle: CSSProperties = {
@@ -15,7 +16,5 @@ export const meta: CSSProperties = { ...MONO, fontSize: 11, color: C.tx3, letter
 export const empty: CSSProperties = { fontSize: 13, color: C.tx3 };
 
 export function fmtDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso.length === 10 ? iso + "T12:00:00" : iso);
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+  return fmtDay(iso, { year: true });
 }

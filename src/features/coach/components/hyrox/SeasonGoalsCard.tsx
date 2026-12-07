@@ -45,7 +45,7 @@ export default function SeasonGoalsCard({ athleteId, defaultCategory }: { athlet
   return (
     <section aria-label="Objectif de saison" style={{ ...CARD, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <span style={KICKER}><span style={{ color: C.ac }}>01 —</span> Objectif de saison</span>
+        <span style={KICKER}>Objectif de saison</span>
         <select value={seasonKey} onChange={(e) => setSeasonKey(e.target.value)} aria-label="Saison" style={{ ...INPUT, height: 32 }}>
           {seasons.map((s) => <option key={s.key} value={s.key}>{s.label}{s.key === current.key ? " (en cours)" : ""}</option>)}
         </select>

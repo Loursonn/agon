@@ -9,6 +9,7 @@ import type { HyroxResult } from "@/features/shared/types/hyrox";
 import { raceCategory } from "../categories";
 import { runFromCS } from "../tests/chrono";
 import { raceRunAvg } from "./model";
+import { fmtDay } from "@shared/domain/dates";
 
 export type RunSource = "plan" | "saison" | "derniere_course" | "tests";
 
@@ -19,7 +20,7 @@ export interface RunProposal {
   label: string;
 }
 
-const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+const ddmm = (d: string) => fmtDay(d);
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
 
 /** Sexe et niveau du moteur de tests pour une catégorie de course (duo mixte : allure de la femme). */

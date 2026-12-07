@@ -14,11 +14,12 @@ import { FormeCurve } from "./FormeCurve";
 import { Segment } from "./Segment";
 import { SleepZoomContent, TrendDetail, WellnessZoomContent } from "./TrendDetails";
 import { WeightSheet } from "./WeightSheet";
+import { fmtDay as fmtDayFr } from "@shared/domain/dates";
 
 const PERIODS = [{ key: 7, label: "7 j" }, { key: 30, label: "30 j" }, { key: 90, label: "3 mois" }] as const;
 
 const fmt = (v: number | null, digits = 0) => (v === null ? "—" : v.toFixed(digits).replace(".", ","));
-const fmtDay = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const fmtDay = (iso: string) => fmtDayFr(iso);
 const CARD = "rounded-[14px] border border-agon-brd bg-agon-s1";
 
 function Title({ children }: { children: ReactNode }) {

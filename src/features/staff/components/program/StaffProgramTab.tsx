@@ -24,6 +24,7 @@ import { canWrite } from "../../lib/staffPermissions";
 import { StaffDayCard } from "./StaffDayCard";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { ScheduleFicheDialog } from "./ScheduleFicheDialog";
+import { fmtDayRange } from "@shared/domain/dates";
 
 type View = "week" | "month";
 const iso = (d: Date) => format(d, "yyyy-MM-dd");
@@ -75,7 +76,7 @@ export function StaffProgramTab({ link }: { link: MyStaffAthlete }) {
 
   const step = (dir: 1 | -1) => setAnchor((a) => (view === "week" ? addWeeks(a, dir) : addMonths(a, dir)));
   const title = view === "week"
-    ? `${format(start, "d MMM", { locale: fr })} → ${format(end, "d MMM yyyy", { locale: fr })}`
+    ? fmtDayRange(start, end, { year: true })
     : format(anchor, "MMMM yyyy", { locale: fr });
 
   const seg = (on: boolean): React.CSSProperties => ({

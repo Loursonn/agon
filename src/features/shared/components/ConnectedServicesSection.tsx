@@ -23,6 +23,7 @@ import {
   type ProviderConnection,
   type ProviderName,
 } from "@/features/shared/hooks/useProviderConnections";
+import { fmtDay } from "@shared/domain/dates";
 
 /**
  * Connexion des montres (page « Montres et données »).
@@ -113,8 +114,7 @@ function outcomesFor(provider: ProviderName): Record<string, Outcome> {
   };
 }
 
-const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+const fmtDate = (iso: string) => fmtDay(iso, { year: true });
 
 /*
   Les quatre états de `provider_status`, et rien d'autre. La version précédente
@@ -190,10 +190,16 @@ export function ProviderCards() {
   const garmin = connectionFor(connections, "garmin");
   const coros = connectionFor(connections, "coros");
   // Montre connectée en premier (planche : Garmin connectée, COROS à connecter).
-  const order = coros?.status === "active" && garmin?.status !== "active" ? (["coros", "garmin"] as const) : (["garmin", "coros"] as const);
+  const order = (coros?.status === "active" && garmin?.status !== "active") || (!GARMIN_ENABLED && !garmin) ? (["coros", "garmin"] as const) : (["garmin", "coros"] as const);
   return (
     <div className="flex flex-col gap-2.5">
-      {order.map((p) => (
+      {order.map((p) => p === "garmin" && !GARMIN_ENABLED && !garmin ? (
+        // Garmin pas encore ouvert : une ligne (audit A13).
+        <div key={p} className="flex items-center gap-2.5 rounded-[14px] border border-agon-brd bg-agon-s1 px-3.5 py-2.5 opacity-70">
+          <span className="flex-1 text-[14px] font-medium">Garmin</span>
+          <span className="text-[11.5px] text-agon-tx3">Bientôt · importe tes fichiers plus bas</span>
+        </div>
+      ) : (
         <div key={p} className={CARD}>
           <div className="mb-2.5 flex items-center gap-2.5">
             <span className="flex h-9 w-9 flex-none items-center justify-center rounded-[10px] border border-agon-brd bg-agon-s2 font-data text-[10.5px] text-agon-tx2">
@@ -237,8 +243,7 @@ function RegionPicker({
         ))}
       </select>
       <div className={cn("mt-1.5", HINT)}>
-        Celle où tu as créé ton compte COROS. En cas d'erreur, l'autorisation échoue sans
-        conséquence et tu peux recommencer.
+        Celle où tu as créé ton compte. En cas d'erreur, tu peux recommencer.
       </div>
     </div>
   );
@@ -368,9 +373,7 @@ function CorosRow({ connection }: { connection: ProviderConnection | undefined }
               {sync.isPending ? "Synchronisation…" : "Synchroniser maintenant"}
             </button>
             <div className={HINT}>
-              La synchronisation a lieu automatiquement chaque nuit. COROS limite le nombre de
-              fichiers téléchargeables par jour : un historique long se remplit donc sur plusieurs
-              jours, par tranches.
+              Synchronisation automatique chaque nuit. Un long historique arrive en plusieurs jours.
             </div>
           </>
         ) : (
@@ -399,8 +402,7 @@ function CorosRow({ connection }: { connection: ProviderConnection | undefined }
     <div className="flex flex-col gap-3">
       <RowTitle>COROS</RowTitle>
       <div className="text-[11px] leading-normal text-agon-tx3">
-        Récupère automatiquement tes activités, ta fréquence cardiaque, ton sommeil et tes
-        indicateurs de récupération, et les partage avec ton coach.
+        Tes activités, ton sommeil et ta récupération, partagés avec ton coach.
       </div>
 
       <RegionPicker region={region} onChange={setRegion} />
@@ -486,8 +488,7 @@ function DisconnectBlock({ provider }: { provider: ProviderName }) {
           Déconnecter mon compte {nom}
         </button>
         <div className={HINT}>
-          L'accès est révoqué chez {nom}, et les données que {nom} a envoyées à Agon sont
-          supprimées. Les fichiers que tu as importés toi-même restent.
+          Supprime les données reçues de {nom}. Tes fichiers importés restent.
         </div>
       </>
     );
@@ -583,7 +584,7 @@ function WorkoutPushBlock({ connection }: { connection: ProviderConnection }) {
       </div>
       <div className="text-[11px] leading-normal text-agon-tx3">
         {on
-          ? "Les séances programmées par ton coach pour les 7 prochains jours arrivent dans ton calendrier Garmin Connect, puis sur ta montre à la synchronisation. Une séance modifiée ou supprimée est mise à jour."
+          ? "Tes séances des 7 prochains jours arrivent sur ta montre, et restent à jour."
           : "Tes séances ne sont pas envoyées sur ta montre."}
       </div>
       {on && sent.length > 0 && (
@@ -655,23 +656,15 @@ function GarminRow({ connection }: { connection: ProviderConnection | undefined 
           <div className="text-[11px] text-agon-tx3">Bientôt disponible</div>
         </div>
         <div className="mt-1 text-[11px] leading-normal text-agon-tx3">
-          En attente de validation du programme développeur Garmin. En attendant, l'import de
-          fichiers ci-dessous récupère le même contenu.
+          En attendant, importe tes fichiers plus bas.
         </div>
-        <button
-          disabled
-          className={cn(BTN, "mt-2.5 w-full cursor-not-allowed border border-agon-brd bg-agon-s2 py-2.5 text-agon-tx3")}
-        >
-          Connecter mon compte Garmin
-        </button>
       </div>
     );
   }
 
   const historique = (
     <div className={HINT}>
-      Garmin n'envoie que les activités enregistrées après la connexion, sans historique. Pour tes
-      sorties plus anciennes, utilise l'import de fichiers ci-dessous.
+      Sans historique : pour tes anciennes sorties, importe tes fichiers plus bas.
     </div>
   );
 
@@ -724,9 +717,8 @@ function GarminRow({ connection }: { connection: ProviderConnection | undefined 
     <div className="flex flex-col gap-3">
       <RowTitle>Garmin</RowTitle>
       <div className="text-[11px] leading-normal text-agon-tx3">
-        Récupère automatiquement tes activités, ta fréquence cardiaque, ton sommeil et tes
-        indicateurs de récupération, et les partage avec ton coach. Les données Garmin ne sont
-        jamais envoyées à un service d'intelligence artificielle.
+        Tes activités, ton sommeil et ta récupération, partagés avec ton coach. Jamais envoyés à
+        une intelligence artificielle.
       </div>
       {historique}
 

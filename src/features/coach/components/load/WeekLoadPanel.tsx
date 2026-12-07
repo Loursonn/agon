@@ -5,7 +5,8 @@
  * charge aiguë / chronique et leur ratio (affiché seulement, D13).
  * Une mesure absente s'affiche « — ».
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { ratioZone, LOAD_PARAMS, type WeekLoad } from "@shared/domain/trainingLoad";
@@ -113,12 +114,17 @@ function RatioGauge({ ratio }: { ratio: number | null }) {
   );
 }
 
-export function WeekLoadPanel({ athleteId, weekStart }: { athleteId: string; weekStart: string }) {
+/**
+ * Une ligne compacte (séances, course, charge, ratio) ; le détail en cartes se
+ * déplie au clic (audit C7 : 5 grandes cartes à zéro quand rien n'est fait).
+ */
+export function WeekLoadPanel({ athleteId, weekStart, defaultOpen = false }: { athleteId: string; weekStart: string; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const { data, isLoading, isError } = useLoadWeeks(athleteId, weekStart, 6);
   const weekEnd = addDays(weekStart, 6);
   const planned = usePlannedRunKm(athleteId, weekStart, weekEnd);
   const plannedText = plannedKmText(planned.between(weekStart, weekEnd));
-  if (isLoading) return <div className="h-[180px] rounded-[12px] border border-agon-brd bg-agon-s1" />;
+  if (isLoading) return <div className="h-11 rounded-[10px] border border-agon-brd bg-agon-s1" />;
   if (isError || !data) return <div className="text-[12px] text-agon-tx3">Charge de la semaine : lecture impossible.</div>;
   const w = data.weeks[data.weeks.length - 1];
   const sessionsDone = w.sessions.filter((s) => s.done !== null).length;
@@ -134,10 +140,24 @@ export function WeekLoadPanel({ athleteId, weekStart }: { athleteId: string; wee
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <Kicker>Charge de la semaine en cours</Kicker>
-        <span className="text-[11.5px] text-agon-tx3">Points YOXX : 1 pt = 1 min en zone 1</span>
-      </div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 rounded-[10px] border border-agon-brd bg-agon-s1 px-3.5 py-2.5 text-left text-[13px]"
+      >
+        <span className="flex items-center gap-1.5 font-medium text-agon-tx">
+          {open ? <ChevronDown size={14} className="text-agon-tx3" /> : <ChevronRight size={14} className="text-agon-tx3" />}
+          Charge de la semaine en cours
+        </span>
+        <span className="text-agon-tx2">Séances <span className="agon-mono text-agon-tx">{sessionsDone}{sessionsPlanned ? ` / ${sessionsPlanned}` : ""}</span></span>
+        <span className="text-agon-tx2">Course <span className="agon-mono text-agon-tx">{w.km.total > 0 ? `${dec(w.km.total, 1)} km` : DASH}</span></span>
+        <span className="text-agon-tx2">Charge <span className="agon-mono text-agon-tx">{w.done > 0 ? `${int(w.done)} pts` : DASH}</span>{w.planned ? <span className="text-agon-tx3"> · prévu {int(w.planned)}</span> : null}</span>
+        <span className="text-agon-tx2">Ratio <span className={cn("agon-mono", ratioTone)}>{dec(w.ratio)}</span></span>
+        <span className="ml-auto text-[12px] text-agon-tx3">{open ? "Masquer le détail" : "Détail"}</span>
+      </button>
+      {open && <>
+      <div className="text-[12px] text-agon-tx3">Points YOXX : 1 pt = 1 min en zone 1</div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5">
         <Card tone="gold">
           <Kicker>Séances</Kicker>
@@ -195,6 +215,7 @@ export function WeekLoadPanel({ athleteId, weekStart }: { athleteId: string; wee
           <div className="text-[11px] text-agon-tx3">Contexte seulement : le ratio ne déclenche aucune alerte.</div>
         </Card>
       </div>
+      </>}
     </div>
   );
 }

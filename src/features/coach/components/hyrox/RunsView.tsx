@@ -11,6 +11,7 @@ import {
   BarChart, Bar, CartesianGrid,
 } from "recharts";
 import { raceCategory } from "@/lib/hyrox/categories";
+import { fmtDay } from "@shared/domain/dates";
 
 export default function RunsView() {
   const { athleteId } = useAthleteContext();
@@ -72,7 +73,7 @@ export default function RunsView() {
         style={{ padding: "6px 10px", borderRadius: 4, border: "1px solid " + C.brdL, background: C.s2, color: C.tx, fontSize: 12, fontFamily: "inherit", marginBottom: 12 }}
       >
         {officialRaces.map((r, i) => (
-          <option key={r.id} value={i}>{r.event_name} — {r.date} — {formatMmSs(r.total_s, { hours: true })}</option>
+          <option key={r.id} value={i}>{r.event_name} — {fmtDay(r.date, { year: true })} — {formatMmSs(r.total_s, { hours: true })}</option>
         ))}
       </select>
 
@@ -122,7 +123,7 @@ export default function RunsView() {
           <thead>
             <tr style={{ borderBottom: "1px solid " + C.brd, color: C.tx3, fontSize: 10 }}>
               <th style={{ padding: "6px 8px", textAlign: "left" }}>Run</th>
-              <th style={{ padding: "6px 8px", textAlign: "right" }}>Split</th>
+              <th style={{ padding: "6px 8px", textAlign: "right" }}>Temps</th>
               <th style={{ padding: "6px 8px", textAlign: "right" }}>Réf.</th>
               <th style={{ padding: "6px 8px", textAlign: "left" }}>Après</th>
             </tr>
