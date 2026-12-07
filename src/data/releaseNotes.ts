@@ -38,6 +38,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07-faux-hors-ligne",
+    date: "2026-12-07",
+    kind: "fix",
+    title: "Fini le bandeau « Hors ligne » quand Internet marche",
+    summary:
+      "Sur certains ordinateurs, l'espace coach affichait « Hors ligne : modifications désactivées » alors que la connexion fonctionnait. Agon vérifie maintenant auprès du serveur : si la connexion passe, le bandeau disparaît tout seul en quelques secondes et tu peux de nouveau modifier.",
+    sections: [],
+  },
+  {
     id: "2026-12-07-retours-apercu-seance",
     date: "2026-12-07",
     kind: "feature",

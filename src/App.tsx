@@ -1,5 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
 import { MutationCache, onlineManager, QueryClient } from "@tanstack/react-query";
+import { makeProbe, startConnectivityCheck } from "@/lib/offline/connectivity";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner, toast as sonnerToast } from "sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -190,6 +191,21 @@ const queryClient = new QueryClient({
 // React Query v5 se croit en ligne au démarrage et n'écoute ensuite que les
 // événements online/offline : une app ouverte sans réseau ne le saurait pas.
 if (typeof navigator !== "undefined" && navigator.onLine === false) onlineManager.setOnline(false);
+// Le navigateur peut se croire hors ligne à tort (VPN, réveil de veille) :
+// on vérifie auprès du serveur et on repasse en ligne s'il répond.
+if (typeof window !== "undefined") {
+  startConnectivityCheck({
+    isOnline: () => onlineManager.isOnline(),
+    setOnline: (o) => onlineManager.setOnline(o),
+    subscribe: (cb) => onlineManager.subscribe(cb),
+    probe: makeProbe(import.meta.env.VITE_SUPABASE_URL),
+    onReturn: (cb) => {
+      window.addEventListener("focus", cb);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) cb(); });
+    },
+    setInterval: (cb, ms) => window.setInterval(cb, ms),
+  });
+}
 
 const offlinePersistence = startOfflinePersistence(queryClient);
 startWriteQueue(queryClient);
