@@ -18,6 +18,7 @@ import { ROLE_COLOR, ROLE_LABEL_FR } from "@/features/coach/components/energy/en
 import { formatS, formatTarget } from "@/lib/energy/formatTarget";
 import type { WeeklyRetourData, WellnessDay, EnergyStepLog, FreeActivityDetail } from "@/features/shared/types/retours.types";
 import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
+import { useSeancePreview } from "@/features/coach/components/seance/SeancePreview";
 
 type DayWorkout = WeeklyRetourData["workouts"][number];
 type DayEnergy  = WeeklyRetourData["energy_sessions"][number];
@@ -468,14 +469,16 @@ function TestRow({ test }: { test: DayTest }) {
 function FreeActivityRow({ activity, athleteId }: { activity: FreeActivityDetail; athleteId?: string }) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  // Activité de montre : la séance complète (FC, allure, tours) plutôt qu'un dépliant.
+  const preview = useSeancePreview();
+  // Activité de montre : la séance complète (FC, allure, tours) plutôt qu'un dépliant, en aperçu centré dans les Retours.
   const seance = activity.activityId && athleteId ? `/coach/athletes/${athleteId}/seance/${activity.activityId}` : null;
+  const openSeance = () => { if (!activity.activityId) return; if (preview) preview(activity.activityId); else if (seance) navigate(seance); };
   const hasDetail = !seance && (activity.duration != null || activity.intensity != null || !!activity.note);
 
   return (
     <div className={cardShell(statusColors("done"), BAR.free)}>
       <div
-        onClick={() => (seance ? navigate(seance) : hasDetail && setOpen((v) => !v))}
+        onClick={() => (seance ? openSeance() : hasDetail && setOpen((v) => !v))}
         title={seance ? "Ouvrir la séance (FC, allure, tours)" : undefined}
         className={cn(ROW_HEAD, seance || hasDetail ? "cursor-pointer" : "cursor-default")}
       >

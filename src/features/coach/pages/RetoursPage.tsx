@@ -45,6 +45,7 @@ import { useCycleAttention } from "@/features/shared/hooks/useFemaleHealth";
 import { CycleAttentionNote } from "@/features/shared/components/CycleAttentionNote";
 import { FemaleAlertsCard } from "@/features/coach/components/retours/CoachCyclePanel";
 import { WorkoutsDetailView } from "../components/retours/WorkoutsDetailView";
+import { SeancePreviewProvider } from "../components/seance/SeancePreview";
 import { TestsDetailView } from "../components/retours/TestsDetailView";
 import { CompetitionsDetailView } from "../components/retours/CompetitionsDetailView";
 import { NutritionDetailView } from "../components/retours/NutritionDetailView";
@@ -72,7 +73,17 @@ function detailFromParam(raw: string | null): DetailView {
   return DETAIL_VIEWS.includes(raw as (typeof DETAIL_VIEWS)[number]) ? (raw as DetailView) : null;
 }
 
+/** Les séances réalisées s'ouvrent en aperçu centré : le coach reste sur ses Retours. */
 export default function RetoursPage() {
+  const { athleteId } = useParams<{ athleteId: string }>();
+  return (
+    <SeancePreviewProvider athleteId={athleteId}>
+      <RetoursPageContent />
+    </SeancePreviewProvider>
+  );
+}
+
+function RetoursPageContent() {
   const { athleteId } = useParams<{ athleteId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const { goals, freeSessions, athleteProfile } = useAthleteContext();
