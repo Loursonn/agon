@@ -38,6 +38,40 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07-banques-en-listes",
+    date: "2026-12-07",
+    kind: "feature",
+    title: "Banques et Programmation plus lisibles",
+    summary:
+      "La banque d'exercices et la banque de tests passent en listes compactes : tu vois beaucoup plus de lignes d'un coup, sans badges répétés. Dans Programmation, les actions d'une séance sont écrites en toutes lettres.",
+    sections: [
+      {
+        title: "Banque d'exercices",
+        points: [
+          "Une ligne par exercice : nom, muscle, matériel, type et vidéo (oui / non). 50 exercices par page au lieu de 20.",
+          "Le badge « Ma création » repère tes propres exercices ; les filtres restent discrets et « Effacer les filtres » remet tout à zéro.",
+          "Un clic sur le type permet toujours de le changer, un clic sur la ligne ouvre la fiche de l'exercice.",
+        ],
+      },
+      {
+        title: "Banque de tests",
+        points: [
+          "Les tests sont rangés par catégorie dans une liste : mesures, rempli par l'athlète ou le coach, fiche rattachée. Un clic déplie le protocole.",
+          "Recherche par nom ou par mesure, et filtre par catégorie ou « Mes tests ».",
+          "Tes tests se modifient ou se suppriment depuis le menu ⋯ de la ligne. Les tests livrés avec Agon sont communs à tous les coachs : ils ne se modifient plus depuis ta banque.",
+        ],
+      },
+      {
+        title: "Programmation et Planning",
+        points: [
+          "Chaque séance affiche « Modifier » et « Planifier » ; dupliquer chez un autre athlète, archiver et supprimer sont dans le menu ⋯.",
+          "Le bandeau du cycle tient sur une ligne, et le tableau des séries par muscle passe en teintes neutres.",
+          "Planning semaine : « + Thème » n'apparaît qu'au survol d'un jour, et la charge de la semaine se résume en une ligne (clic pour le détail).",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-07-fiche-athlete-5-onglets",
     date: "2026-12-07",
     kind: "feature",

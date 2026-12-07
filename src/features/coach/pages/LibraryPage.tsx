@@ -48,11 +48,12 @@ const PRIMARY_BTN = "cursor-pointer whitespace-nowrap rounded bg-agon-or-vif px-
 const SKELETON_CARD = "overflow-hidden rounded-[6px] border border-agon-brd bg-agon-s1";
 const BAR = "rounded bg-agon-s2";
 
-/** Segment d'un filtre ; `onText` = couleur du texte actif. */
-function segment(on: boolean, onText: string) {
+/** Segment d'un filtre (neutre). */
+function segment(on: boolean) {
   return cn(
     "cursor-pointer rounded-[6px] px-3 py-[5px] text-[12px] [transition:all_120ms]",
-    on ? cn("bg-agon-accent font-semibold", onText) : "bg-transparent font-normal text-agon-tx3",
+    // Filtres neutres (audit C5) : l'or reste réservé à l'action principale.
+    on ? "bg-agon-bg font-semibold text-agon-tx shadow-[inset_0_0_0_1px_var(--agon-brd-l)]" : "bg-transparent font-normal text-agon-tx3",
   );
 }
 
@@ -60,7 +61,7 @@ function segment(on: boolean, onText: string) {
 function pill(on: boolean) {
   return cn(
     "box-border h-8 cursor-pointer rounded-full border px-3.5 text-[12px]",
-    on ? "border-agon-accent bg-agon-accent/[0.14] font-medium text-agon-accent"
+    on ? "border-agon-tx2 bg-agon-s2 font-medium text-agon-tx"
       : "border-agon-brd-l bg-transparent font-normal text-agon-tx2",
   );
 }
@@ -147,7 +148,7 @@ function EnergyTab() {
             <button
               key={t.value}
               onClick={() => setFilterTab(t.value)}
-              className={segment(filterTab === t.value, "text-agon-ink")}
+              className={segment(filterTab === t.value)}
             >
               {t.label}
             </button>
@@ -326,7 +327,7 @@ function MethodsTab({ coachId }: { coachId: string }) {
         {/* Scope */}
         <div className={SEGMENTS}>
           {SCOPE_OPTIONS.map((t) => (
-            <button key={t.value} onClick={() => setScopeFilter(t.value)} className={segment(scopeFilter === t.value, "text-agon-tx")}>
+            <button key={t.value} onClick={() => setScopeFilter(t.value)} className={segment(scopeFilter === t.value)}>
               {t.label}
             </button>
           ))}
@@ -347,7 +348,7 @@ function MethodsTab({ coachId }: { coachId: string }) {
         {/* Official / custom */}
         <div className={SEGMENTS}>
           {(["all", "official", "custom"] as const).map((v) => (
-            <button key={v} onClick={() => setOfficialFilter(v)} className={segment(officialFilter === v, "text-agon-tx")}>
+            <button key={v} onClick={() => setOfficialFilter(v)} className={segment(officialFilter === v)}>
               {v === "all" ? "Toutes" : v === "official" ? "Officielles" : "Custom"}
             </button>
           ))}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { cn } from "@/lib/utils"
-import { getMC, mL, MTREE } from "@/lib/muscles"
+import { mL, MTREE } from "@/lib/muscles"
 import { formatSets, rollUpToGroups, SECONDARY_FACTOR, type WeekVolume } from "@/lib/muscleVolume"
 import { localISO } from "@/lib/date"
 
@@ -85,29 +85,28 @@ export function MuscleVolumePanel({ weeks, byWeek, isLoading, showDone = false, 
           <table className="w-full border-separate border-spacing-[3px] text-[12px]">
             <thead>
               <tr>
-                <th className={cn(STICKY, "p-0 pb-1 pr-1.5 text-left text-[10px] font-semibold text-agon-tx3")}>Muscle</th>
+                <th className={cn(STICKY, "p-0 pb-1 pr-1.5 text-left text-[11px] font-semibold text-agon-tx3")}>Muscle</th>
                 {weeks.map((w, i) => (
                   <th
                     key={w}
                     title={`Semaine du ${weekLabel(w)}`}
                     className={cn(
-                      "p-0 px-0.5 pb-1 text-center text-[10px] font-semibold",
+                      "p-0 px-0.5 pb-1 text-center text-[11px] font-semibold",
                       showDone ? "min-w-[54px]" : "min-w-10",
                       w === currentWeek ? "text-agon-coach" : "text-agon-tx3",
                     )}
                   >
                     S{i + 1}
-                    <div className="text-[9px] font-normal opacity-80">{weekLabel(w)}</div>
+                    <div className="text-[11px] font-normal opacity-80">{weekLabel(w)}</div>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {rows.ids.map((id) => {
-                const color = getMC(id)
                 return (
                   <tr key={id}>
-                    <td className={cn(STICKY, "whitespace-nowrap p-0 pr-1.5 font-semibold")} style={{ color }}>
+                    <td className={cn(STICKY, "whitespace-nowrap p-0 pr-1.5 font-medium text-agon-tx")}>
                       {mL(id)}
                     </td>
                     {rows.perWeek.map((wv, i) => {
@@ -123,7 +122,7 @@ export function MuscleVolumePanel({ weeks, byWeek, isLoading, showDone = false, 
                             planned ? "text-agon-tx" : "bg-agon-s2 text-agon-tx3",
                             weeks[i] === currentWeek && "outline outline-1 outline-agon-coach/[0.376]",
                           )}
-                          style={planned ? { background: color + Math.round(18 + heat * 70).toString(16).padStart(2, "0") } : undefined}
+                          style={planned ? { background: `color-mix(in srgb, var(--agon-tx) ${Math.round(6 + heat * 22)}%, transparent)` } : undefined}
                         >
                           {planned ? (showDone ? `${formatSets(cell.done)}/${formatSets(planned)}` : formatSets(planned)) : "·"}
                         </td>

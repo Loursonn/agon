@@ -112,7 +112,7 @@ export function DroppableDay({
         const accent = isCompDay ? C.r : tc?.bg ?? null;
         return (
           <DayThemeMenu athleteId={athleteId} coachId={coachId} date={date} theme={dayTheme} onMoreOptions={onClick}>
-          <div title="Thème du jour" style={{
+          <div title="Thème du jour" className="group" style={{
             position: "relative", overflow: "hidden", flexShrink: 0, padding: "12px 10px 10px", borderRadius: 12,
             border: "1px solid " + (today ? alpha(C.ac, 0.45) : C.brd), background: C.s1,
             display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, minWidth: 0,
@@ -131,9 +131,10 @@ export function DroppableDay({
                 minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
               }}>{dayThemeChipLabel(dayTheme)}</span>
             )}
+            {/* « + Thème » seulement au survol ou au focus (audit C7) */}
             {!tc && (
-              <span style={{
-                ...MONO, fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: C.tx3,
+              <span className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" style={{
+                fontSize: 11, color: C.tx3,
                 minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
               }}>
                 + Thème

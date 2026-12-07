@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { weekLoad } from "@shared/domain/trainingLoad";
 
 const weeks = [
@@ -31,23 +31,32 @@ import { WeekLoadPanel } from "../WeekLoadPanel";
 
 describe("WeekLoadPanel", () => {
   it("affiche charge, prévu, km, zones, ratio et le signal RIR manquant", () => {
-    render(<WeekLoadPanel athleteId="ath" weekStart="2026-11-09" />);
+    render(<WeekLoadPanel athleteId="ath" weekStart="2026-11-09" defaultOpen />);
     expect(screen.getByText("Charge de la semaine en cours")).toBeTruthy();
     expect(screen.getAllByText("207").length).toBeGreaterThan(0);
-    expect(screen.getByText(/prévu 210/)).toBeTruthy();
+    expect(screen.getAllByText(/prévu 210/).length).toBeGreaterThan(0);
     expect(screen.getByText("15,0")).toBeTruthy();
     expect(screen.getByText(/Z1 73 %/)).toBeTruthy();
     expect(screen.getByText("207 / 461")).toBeTruthy();
-    expect(screen.getByText("0,45")).toBeTruthy();
+    expect(screen.getAllByText("0,45").length).toBeGreaterThan(0);
     expect(screen.getByText(/1 séance de muscu sans RIR/)).toBeTruthy();
     expect(screen.getByText(/Simulation HYROX \(125 pts, 60 %\)/)).toBeTruthy();
   });
 
   it("affiche les km prévus à côté du volume réalisé", () => {
     planned.summary = { km: 32, sessions: 4, missing: 1 };
-    render(<WeekLoadPanel athleteId="ath" weekStart="2026-11-09" />);
+    render(<WeekLoadPanel athleteId="ath" weekStart="2026-11-09" defaultOpen />);
     expect(screen.getByText("/ 32 km prévus")).toBeTruthy();
     expect(screen.getByText("dont 1 séance sans allure")).toBeTruthy();
     planned.summary = { km: null, sessions: 0, missing: 0 };
+  });
+
+  it("replié par défaut : une ligne de résumé, le détail au clic", () => {
+    render(<WeekLoadPanel athleteId="ath" weekStart="2026-11-09" />);
+    expect(screen.getByText("Charge de la semaine en cours")).toBeTruthy();
+    expect(screen.getByText("207 pts")).toBeTruthy();
+    expect(screen.queryByText("207 / 461")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Charge de la semaine en cours/ }));
+    expect(screen.getByText("207 / 461")).toBeTruthy();
   });
 });
