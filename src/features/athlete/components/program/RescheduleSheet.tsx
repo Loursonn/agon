@@ -4,13 +4,14 @@ import { tipPlacement } from "@/lib/onboarding";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { fmtDay as fmtDayFr } from "@shared/domain/dates";
 const DOW_LETTER = ["L", "M", "M", "J", "V", "S", "D"];
 
 const TX2 = C.tx2;
 const TX3 = C.pierre;
 
 const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const fmtDay = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+const fmtDay = (iso: string) => fmtDayFr(iso, { weekday: true });
 
 /**
  * Options d'une séance (planche « Programme — déplacer une séance ») :

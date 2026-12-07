@@ -25,7 +25,7 @@ export type HomeSectionKey = (typeof HOME_SECTIONS)[number]["key"];
  * « +clé » (présent = activé), pour ne pas ajouter de colonne.
  */
 export const HOME_OPT_IN_SECTIONS = [
-  { key: "weekly_review", label: "Weekly review" },
+  { key: "weekly_review", label: "Bilan de la semaine" },
 ] as const;
 
 export type HomeOptInKey = (typeof HOME_OPT_IN_SECTIONS)[number]["key"];

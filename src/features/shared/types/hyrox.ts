@@ -117,11 +117,11 @@ export interface HyroxAlert {
 // ── Constants ────────────────────────────────────────────────────────────────
 
 export const DIVISION_LABEL: Record<HyroxDivision, string> = {
-  women: 'Women', women_pro: 'Women Pro', men: 'Men', men_pro: 'Men Pro',
+  women: 'Femmes open', women_pro: 'Femmes pro', men: 'Hommes open', men_pro: 'Hommes pro',
   doubles_women: 'Doubles femmes', doubles_men: 'Doubles hommes', doubles_mixed: 'Doubles mixte',
-  doubles_women_pro: 'Doubles femmes Pro', doubles_men_pro: 'Doubles hommes Pro',
+  doubles_women_pro: 'Doubles femmes pro', doubles_men_pro: 'Doubles hommes pro',
   relay_women: 'Relais femmes', relay_men: 'Relais hommes', relay_mixed: 'Relais mixte',
-  adaptive: 'Adaptive',
+  adaptive: 'Adaptée',
 };
 
 export const FORMAT_LABEL: Record<HyroxFormat, string> = {

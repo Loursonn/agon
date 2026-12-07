@@ -2,6 +2,7 @@
 import type { CSSProperties } from "react";
 import { C } from "@/lib/theme";
 import { fmtTime, fr, type GridRow, type HyroxTestAnalysisRow } from "@/lib/hyrox/tests";
+import { fmtDay } from "@shared/domain/dates";
 
 export const NOTE_LABELS = ["à construire", "en dessous", "moyen Open", "haut d'Open", "niveau Pro"] as const;
 export const NOTE_COLORS = [C.r, C.o, C.y, C.g, C.b] as const;
@@ -79,10 +80,7 @@ export function displayEntry(x: number, valueType: string): string {
   return String(x).replace(".", ",");
 }
 
-export const fmtDate = (iso: string) => {
-  const [y, m, d] = iso.slice(0, 10).split("-");
-  return `${d}/${m}/${y}`;
-};
+export const fmtDate = (iso: string) => fmtDay(iso.slice(0, 10), { year: true });
 
 export const todayIso = () => {
   const d = new Date();

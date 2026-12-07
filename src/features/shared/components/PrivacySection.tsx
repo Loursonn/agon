@@ -13,6 +13,7 @@ import {
 } from "@/features/shared/hooks/useConsent";
 import { useDataExport } from "@/features/shared/hooks/useDataExport";
 import { useDeleteAccount } from "@/features/shared/hooks/useDeleteAccount";
+import { fmtDay } from "@shared/domain/dates";
 
 /**
  * Panneau « Confidentialité & données » du profil.
@@ -26,8 +27,7 @@ import { useDeleteAccount } from "@/features/shared/hooks/useDeleteAccount";
 
 const OPTIONAL_PURPOSES: ConsentPurpose[] = ["ai_programming", "staff_sharing", "garmin_sync", "coros_sync"];
 
-const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+const fmtDate = (iso: string) => fmtDay(iso, { year: true });
 
 /**
  * `coach` : version des Paramètres coach (planche CoachOrdiBParametres) — carte ouverte
@@ -109,9 +109,8 @@ export function PrivacySection({ coach = false }: { coach?: boolean } = {}) {
                     Traitement de tes données de santé
                   </div>
                   <div className="text-[11px] leading-normal text-agon-tx2">
-                    Accord donné le {fmtDate(core.decidedAt)}. C'est la base de fonctionnement
-                    d'Agon : le retirer revient à ne plus pouvoir utiliser l'application. Pour cela,
-                    utilise la suppression de compte ci-dessous — elle efface aussi tes données.
+                    Accord donné le {fmtDate(core.decidedAt)}. Indispensable au service : pour le
+                    retirer, supprime ton compte plus bas (tes données sont effacées).
                   </div>
                 </div>
               )}
@@ -151,7 +150,13 @@ export function PrivacySection({ coach = false }: { coach?: boolean } = {}) {
                       </button>
                       <div className="min-w-0">
                         <div className="text-[12px] leading-[1.45] text-agon-tx">{CONSENT_COPY[p].label}</div>
-                        <div className="mt-[3px] text-[11px] leading-[1.45] text-agon-tx3">{CONSENT_COPY[p].detail}</div>
+                        <div className="mt-[3px] text-[11px] leading-[1.45] text-agon-tx3">{CONSENT_COPY[p].summary}</div>
+                        {CONSENT_COPY[p].detail !== CONSENT_COPY[p].summary && (
+                          <details className="mt-1 text-[11px] leading-[1.45] text-agon-tx3">
+                            <summary className="cursor-pointer list-none text-agon-tx2 underline underline-offset-2">Lire le détail</summary>
+                            <p className="mb-0 mt-1">{CONSENT_COPY[p].detail}</p>
+                          </details>
+                        )}
                       </div>
                     </div>
                   );

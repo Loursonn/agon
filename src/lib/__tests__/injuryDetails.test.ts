@@ -80,9 +80,9 @@ describe("jours d'arrêt", () => {
 
 describe("date de retour", () => {
   it("formate sans dériver avec le fuseau", () => {
-    expect(fmtInjuryDate("2026-03-12")).toBe("12 mar 2026");
-    expect(fmtInjuryDate("2026-01-01")).toBe("1 jan 2026");
-    expect(fmtInjuryDate("2026-12-31")).toBe("31 déc 2026");
+    expect(fmtInjuryDate("2026-03-12")).toBe("12 mars 2026");
+    expect(fmtInjuryDate("2026-01-01")).toBe("1 janv. 2026");
+    expect(fmtInjuryDate("2026-12-31")).toBe("31 déc. 2026");
   });
 
   it("ignore ce qui n'est pas une date", () => {
@@ -118,7 +118,7 @@ describe("détail affiché", () => {
     ]);
     expect(facts.map((f) => f.v)).toEqual([
       "4/10 — douleur modérée", "Arrêt partiel", "Récidive", "Geste répété",
-      "Entraînement", "2 jours d'arrêt", "12 mar 2026",
+      "Entraînement", "2 jours d'arrêt", "12 mars 2026",
     ]);
   });
 

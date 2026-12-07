@@ -10,6 +10,7 @@ import {
 import { competitionDayLabel } from "@/types/planning";
 import { fmtClock } from "@/lib/seance";
 import { EMPTY_SESSION_PAIN, sessionPainPayload, type SessionPainAnswer } from "@/lib/sessionPain";
+import { fmtDay } from "@shared/domain/dates";
 
 export interface CompetitionSessionData {
   id: string;
@@ -82,7 +83,7 @@ export function CompetitionSessionSheet({ competition, onClose }: { competition:
     );
   };
 
-  const day = new Date(competition.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  const day = fmtDay(competition.date, { weekday: true });
 
   return (
     <>

@@ -16,13 +16,13 @@ describe("run moyen proposé", () => {
   });
 
   it("sinon la dernière course de la catégorie (run moyen réalisé)", () => {
-    expect(proposeRun(base)).toEqual({ runAvgS: 300, source: "derniere_course", label: "Dernière course : HYROX Paris (16/09)" });
+    expect(proposeRun(base)).toEqual({ runAvgS: 300, source: "derniere_course", label: "Dernière course : HYROX Paris (16 sept.)" });
     expect(proposeRun({ ...base, category: "women" })).toBeNull();
   });
 
   it("ou le bilan de tests validé, s'il est plus récent ; jamais un brouillon ni une date postérieure", () => {
     const pace = runFromCS(13, 180, { sex: "H", category: "Open" }).pace_s_per_km;
-    expect(proposeRun({ ...base, analyses: [test("2026-10-01")] })).toMatchObject({ source: "tests", runAvgS: pace, label: "Bilan de tests du 01/10" });
+    expect(proposeRun({ ...base, analyses: [test("2026-10-01")] })).toMatchObject({ source: "tests", runAvgS: pace, label: "Bilan de tests du 1 oct." });
     expect(proposeRun({ ...base, analyses: [test("2026-09-01")] })?.source).toBe("derniere_course");
     expect(proposeRun({ ...base, analyses: [test("2026-10-01", 13, null)] })?.source).toBe("derniere_course");
     expect(proposeRun({ ...base, day: "2026-09-01", analyses: [test("2026-10-01")] })).toBeNull();

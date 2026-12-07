@@ -38,6 +38,33 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07-hyrox-allege-textes-courts",
+    date: "2026-12-07",
+    kind: "feature",
+    title: "HYROX plus léger, textes plus courts, tout en français",
+    summary:
+      "La saison HYROX de l'athlète montre l'essentiel d'abord : dernière course et les 3 points à travailler. Le reste de l'analyse se déplie d'un clic. Les textes des montres et des accords sont raccourcis, et les dates s'écrivent partout de la même façon.",
+    sections: [
+      {
+        title: "HYROX",
+        points: [
+          "Ma saison : dernier chrono et 3 leviers en haut, « Analyse détaillée » repliée en dessous. Le graphique chrono / objectif n'apparaît qu'à partir de 3 courses.",
+          "Courses : quand la dernière course est aussi le record, une seule carte au lieu de deux identiques.",
+          "Divisions et colonnes en français (Femmes open, Hommes pro, Course, Chrono…).",
+        ],
+      },
+      {
+        title: "Textes et libellés",
+        points: [
+          "Montres et données : une phrase par bloc, le détail sous « En savoir plus ». Garmin tient sur une ligne tant qu'il n'est pas ouvert.",
+          "Accords (IA, données de santé, staff) : une phrase visible, le texte complet sous « Lire le détail ». Rien ne change à ce qui a été accepté.",
+          "Menu : « Home » devient « Accueil », « Reviews » devient « Bilans ». La weekly review s'appelle « Bilan de la semaine ».",
+          "Dates au même format partout : « 20 sept. », « 20 sept. 2026 » ou « dim. 20 sept. ».",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-07-banques-en-listes",
     date: "2026-12-07",
     kind: "feature",

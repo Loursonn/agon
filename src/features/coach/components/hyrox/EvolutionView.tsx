@@ -107,7 +107,7 @@ export default function EvolutionView({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      <Section n="01" title="Chrono et projection" />
+      <Section title="Chrono et projection" />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 14 }}>
         <div style={{ ...CARD, padding: "16px 18px", gridColumn: "span 2", minWidth: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
@@ -122,13 +122,13 @@ export default function EvolutionView({ onBack }: { onBack: () => void }) {
         <ProjectionCard projection={projection} next={next} today={today} levers={levers} />
       </div>
 
-      <Section n="02" title="Où passe le temps" />
+      <Section title="Où passe le temps" />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14, alignItems: "start" }}>
         <EvolutionTimeSplit races={races} levelOf={levelOf} />
         <EfficiencyCard races={races} />
       </div>
 
-      <Section n="03" title="Écart à l'objectif par station" right={races.map(raceShortName).join(" · ")} />
+      <Section title="Écart à l'objectif par station" right={races.map(raceShortName).join(" · ")} />
       <EvolutionHeatmap races={races} rows={gaps} />
       <Sources>
         écart en secondes à l'objectif de chaque course (plan, sinon run du jour) · vert = en avance, orange = en retard · solo, duo et relais : chacun contre son objectif · courses : {races.map((r) => `${raceShortName(r)} ${ddmm(r.date)}`).join(" → ")}
@@ -146,10 +146,10 @@ function Dot({ color }: { color: string }) {
   return <span aria-hidden style={{ display: "inline-block", width: 7, height: 7, borderRadius: 4, background: color, marginRight: 3 }} />;
 }
 
-function Section({ n, title, right }: { n: string; title: string; right?: string }) {
+function Section({ title, right }: { title: string; right?: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, borderBottom: `1px solid ${C.brd}`, paddingBottom: 8, marginBottom: -4 }}>
-      <span style={KICKER}><span style={{ color: C.ac }}>{n} —</span> {title}</span>
+      <span style={KICKER}>{title}</span>
       {right && <span style={{ fontSize: 12, color: C.tx3 }}>{right}</span>}
     </div>
   );

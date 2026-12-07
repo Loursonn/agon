@@ -11,6 +11,7 @@ import { CompetitionWatchPanel } from "@/features/shared/components/competition/
 import {
   COMPETITION_SESSION_TYPES, competitionSessionFilled, competitionSessionSummary, competitionSessionToFill,
 } from "@/lib/competitionSession";
+import { fmtDay } from "@shared/domain/dates";
 
 export interface CompetitionDayCardData {
   id: string;
@@ -205,7 +206,7 @@ export function CompetitionDayCard({
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 9, fontWeight: 700, color: C.r, textTransform: "uppercase", letterSpacing: "0.5px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {competitionDayLabel(competition.type)}
-            {showDate && " · " + new Date(competition.date + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+            {showDate && " · " + fmtDay(competition.date)}
           </div>
           <div title={competition.name} style={{ fontSize: 14, fontWeight: 800, color: C.tx, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {competition.name}

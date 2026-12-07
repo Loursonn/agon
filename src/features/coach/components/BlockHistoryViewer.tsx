@@ -4,6 +4,7 @@ import { getBig3 } from "@/lib/calculations";
 import { MiniChart } from "@/components/athlete/StatsCharts";
 import { get1rmByWeek } from "@/lib/calculations";
 import type { ArchivedBlock } from "@/features/shared/types/athlete";
+import { fmtDay } from "@shared/domain/dates";
 
 interface Props {
   blockHistory: ArchivedBlock[];
@@ -33,7 +34,7 @@ export default function BlockHistoryViewer({ blockHistory, onClose, onDelete }: 
           const tw = block.blockConfig?.totalWeeks || 6;
           const totalTarget = (block.goals?.sessionsPerWeek || 6) * tw;
           const adherence = totalTarget ? Math.round((totalDone / totalTarget) * 100) : 0;
-          const date = block.archivedAt ? new Date(block.archivedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
+          const date = block.archivedAt ? fmtDay(block.archivedAt, { year: true }) : "";
           const big3 = getBig3(block.exos || {});
           return (
             <div key={(block as { id?: string }).id || i} style={{ background: C.s1, borderRadius: 6, padding: 16, border: "1px solid " + C.brd }}>

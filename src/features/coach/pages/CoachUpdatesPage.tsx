@@ -11,14 +11,15 @@ import { useAuth } from "@/hooks/useAuth";
 import { useAppUpdates, useAppUpdateStats, useMarkAppUpdateSeen } from "@/features/shared/hooks/useAppUpdates";
 import { ReleaseNoteContent } from "../components/updates/ReleaseNoteContent";
 import { ReleaseNoteKindBadge } from "../components/updates/ReleaseNoteKindBadge";
+import { fmtDay } from "@shared/domain/dates";
 
 /** Date courte : « 9 nov. » (mention « Vue le »). */
 function fmtShort(iso: string) {
-  return new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  return fmtDay(iso);
 }
 
 function fmtDate(iso: string) {
-  return new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  return fmtDay(iso, { year: true });
 }
 
 export default function CoachUpdatesPage() {

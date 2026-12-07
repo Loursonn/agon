@@ -6,13 +6,14 @@ import {
   useCreateCoachApiKey,
   useRevokeCoachApiKey,
 } from "@/features/coach/hooks/useCoachApiKeys";
+import { fmtDay } from "@shared/domain/dates";
 
 const API_BASE_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/coach-api`;
 
 const fmt = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "jamais";
+  iso ? fmtDay(iso, { year: true }) : "jamais";
 
-const fmtShort = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const fmtShort = (iso: string) => fmtDay(iso);
 
 const label: React.CSSProperties = {
   fontSize: 11, fontWeight: 600, color: C.tx3, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 10,

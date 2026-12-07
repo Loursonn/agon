@@ -7,13 +7,13 @@ import { useAthleteCoaches } from "@/features/shared/hooks/useCoCoach";
 import { useZoneBoundsAt, useZoneModels } from "@/features/shared/hooks/useZoneModels";
 import { useActiveReferences } from "@/features/shared/hooks/useReferences";
 import { useRestingHr } from "@/features/athlete/hooks/useRestingHr";
-import { localIsoDay } from "@shared/domain/dates";
+import { localIsoDay, fmtDay } from "@shared/domain/dates";
 import { activeModelAt } from "@shared/domain/hrZones";
 import { zoneColor } from "@/lib/seance";
 import { zoneBarScale, zoneRows } from "@/lib/athleteZones";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 
-const fmtShort = (d: string) => new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const fmtShort = (d: string) => fmtDay(d.slice(0, 10));
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 const CARD = "rounded-xl border border-agon-brd bg-agon-s1";
 

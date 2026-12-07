@@ -1,11 +1,11 @@
 import { cn } from "@/lib/utils";
-import { addDays, localIsoDay } from "@shared/domain/dates";
+import { addDays, localIsoDay, fmtDay as fmtDayFr } from "@shared/domain/dates";
 import { useWeeklyReview, useWeeklyReviews } from "@/features/shared/hooks/useWeeklyReview";
 import { lastReviewWeek, reviewState, REVIEW_STATE_LABEL } from "@/lib/weekly-review";
 import { ReviewAnswersView, ReviewSection, ReviewSummaryCard } from "./ReviewParts";
 import { REVIEW_CARD_CLASS } from "./reviewStyle";
 
-const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const fmtDay = (d: string) => fmtDayFr(d);
 
 /** Les 12 dernières semaines, la review envoyée en couleur (coach et staff : les brouillons ne sont pas lus). */
 export function ReviewWeekPicker({ athleteId, week, onPick }: { athleteId: string; week: string; onPick: (w: string) => void }) {
@@ -40,9 +40,9 @@ export function ReviewReadOnly({ athleteId, week }: { athleteId: string; week: s
   const today = localIsoDay();
   const { data: review, isLoading, error } = useWeeklyReview(athleteId, week);
   if (isLoading) return <div className="text-[13px] text-agon-tx3">Chargement…</div>;
-  if (error) return <div className="text-[13px] text-agon-erreur">Review indisponible : {(error as Error).message}</div>;
+  if (error) return <div className="text-[13px] text-agon-erreur">Bilan indisponible : {(error as Error).message}</div>;
   if (!review || review.status !== "submitted") {
-    return <div className={cn(REVIEW_CARD_CLASS, "text-[13.5px] text-agon-tx2")}>{REVIEW_STATE_LABEL[reviewState(week, today, null)]} : pas de review envoyée pour cette semaine.</div>;
+    return <div className={cn(REVIEW_CARD_CLASS, "text-[13.5px] text-agon-tx2")}>{REVIEW_STATE_LABEL[reviewState(week, today, null)]} : pas de bilan envoyé pour cette semaine.</div>;
   }
   return (
     <div className="flex flex-col gap-3.5">

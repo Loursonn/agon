@@ -23,6 +23,7 @@ import {
   type TrainingImpact,
 } from "@/features/shared/types/medical";
 import { painWord } from "./painZones";
+import { fmtDay, isIsoDay } from "@shared/domain/dates";
 
 /**
  * Sous-ensemble d'un `MedicalEntry` suffisant pour juger et résumer. Les champs
@@ -81,14 +82,10 @@ export function daysOffReading(days: number | null | undefined): string | null {
   return `${n} jour${n > 1 ? "s" : ""} d'arrêt`;
 }
 
-const MONTHS_FR = ["jan", "fév", "mar", "avr", "mai", "jun", "jul", "aoû", "sep", "oct", "nov", "déc"];
-
-/** Date ISO en « 12 mar 2026 », sans passer par `Date` donc sans dérive de fuseau. */
+/** Date ISO en « 12 mars 2026 » (format unique de l'app) ; null si ce n'est pas un jour valide. */
 export function fmtInjuryDate(iso: string | null | undefined): string | null {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
-  const [y, m, d] = iso.split("-").map(Number);
-  const month = MONTHS_FR[m - 1];
-  return month ? `${d} ${month} ${y}` : null;
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso) || !isIsoDay(iso)) return null;
+  return fmtDay(iso, { year: true });
 }
 
 // ── Affichage ────────────────────────────────────────────────────────────────

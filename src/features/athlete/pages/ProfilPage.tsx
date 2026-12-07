@@ -17,6 +17,7 @@ import { SeenRetours } from "@/features/athlete/components/profile/SeenRetours";
 import { AthleteStaffPanel } from "@/features/staff/components/AthleteStaffPanel";
 import { CoCoachPanel } from "@/features/shared/components/CoCoachPanel";
 import type { ReactNode } from "react";
+import { fmtDay } from "@shared/domain/dates";
 
 function ageFromBirth(birth: string | null | undefined): number | null {
   if (!birth) return null;
@@ -118,7 +119,7 @@ export default function ProfilPage() {
             </div>
             <div className="relative z-[1] grid grid-cols-[1fr_1fr] gap-2">
               {[
-                { l: "Date de naissance", v: displayProfile?.birth_date ? new Date(displayProfile.birth_date + "T12:00:00").toLocaleDateString("fr-FR") : "—" },
+                { l: "Date de naissance", v: fmtDay(displayProfile?.birth_date, { year: true }) },
                 { l: "Âge", v: ageFromBirth(displayProfile?.birth_date) != null ? `${ageFromBirth(displayProfile?.birth_date)} ans` : displayProfile?.age ? `${displayProfile.age} ans` : "—" },
                 { l: "Taille", v: displayProfile?.height_cm ? `${displayProfile.height_cm} cm` : "—" },
                 { l: "Genre", v: displayProfile?.gender === "male" ? "Homme" : displayProfile?.gender === "female" ? "Femme" : "—" },

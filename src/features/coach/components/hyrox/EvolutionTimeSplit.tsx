@@ -6,14 +6,15 @@ import { raceShortName, timeSplit } from "@/lib/hyrox/raceEvolution";
 import { compromisedFromTimes } from "@/lib/hyrox/raceWatch";
 import type { RunLookup } from "@/lib/hyrox/runPacing";
 import { formatMmSs } from "@/lib/time";
+import { fmtDay } from "@shared/domain/dates";
 
 const BOX = { background: C.s1, borderRadius: 14, border: "1px solid " + C.brd, padding: "14px 16px", marginBottom: 16 } as const;
 const ROX_THRESHOLD = 7;
 const pctTxt = (p: number | null) => (p == null ? "—" : `${String(p).replace(".", ",")} %`);
-const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+const ddmm = (d: string) => fmtDay(d);
 
 /**
- * « 02 — Où passe le temps » (planche HyroxAnaCoachEvolution) : part course /
+ * « Où passe le temps » (planche HyroxAnaCoachEvolution) : part course /
  * stations / Roxzone de chaque course, puis la course compromise : écart
  * entre le plus rapide et le plus lent des runs 2 à 7 (le run 1 ne se compare
  * pas), face à l'écart habituel du niveau. Calculé sur les seuls temps.

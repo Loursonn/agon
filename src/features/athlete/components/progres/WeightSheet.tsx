@@ -6,9 +6,10 @@ import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { WeightChart } from "@/components/athlete/StatsCharts";
 import { listWeighIns } from "@/lib/weighIns";
 import { parseNumberFr } from "@/lib/testEntry";
+import { fmtDay } from "@shared/domain/dates";
 
 const kgText = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
-const dayText = (iso: string) => new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const dayText = (iso: string) => fmtDay(iso);
 
 /** Le poids, à un seul endroit : pesée du jour, courbe, dernières pesées et objectif. */
 export function WeightSheet({ onClose }: { onClose: () => void }) {

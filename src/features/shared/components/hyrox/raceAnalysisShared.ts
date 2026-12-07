@@ -5,6 +5,7 @@ import { DASH, fmtClock } from "@/lib/seance";
 import { fmtPace } from "@/lib/hyrox/raceDebrief";
 import type { RaceObjective } from "@/lib/hyrox/objective/model";
 import type { CascadeStep } from "@/lib/hyrox/objective/levers";
+import { fmtDay } from "@shared/domain/dates";
 
 /** Constantes et formats communs de l'analyse de course HYROX. */
 
@@ -39,7 +40,8 @@ export function fmtGap(s: number): string {
 }
 
 /** « 14/09 » depuis « 2026-09-14 ». */
-export const ddmm = (date: string): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+/** Jour court d'une course (« 20 sept. »), au format unique de l'app. */
+export const ddmm = (date: string): string => fmtDay(date);
 
 /** « 1 min 47 s », « 46 s ». */
 export function fmtDuration(s: number): string {

@@ -26,11 +26,12 @@ import {
 import { estimateOneRm, recordRefOf as effectiveRmRef } from "@shared/domain/performance";
 import { useSyncHistoricalPRs } from "@/features/shared/hooks/useSyncHistoricalPRs";
 import type { Exercise } from "@/features/shared/types/athlete";
+import { fmtDay } from "@shared/domain/dates";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatDate(d: string) {
-  return new Date(d).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+  return fmtDay(d, { year: true });
 }
 
 /** Champ de saisie (taille et marges ajustables par classes en plus). */

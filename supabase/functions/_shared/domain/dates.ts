@@ -62,3 +62,49 @@ export function byIsoDay<T>(map: Record<string, T> | null | undefined): Record<I
   }
   return out;
 }
+
+// ── Affichage ────────────────────────────────────────────────────────────────
+// Un seul format de date dans l'app (audit T7, 29/11/2026) : « 20 sept. »,
+// « 20 sept. 2026 », « dim. 20 sept. ». En minuscules, abréviations de
+// l'Intl fr-FR, sans `Date` locale (aucune dérive de fuseau).
+
+const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const WEEKDAYS_SHORT = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+
+export type DayFormat = { year?: boolean; weekday?: boolean };
+
+/**
+ * Jour ou horodatage → jour local "YYYY-MM-DD". Un horodatage complet
+ * ("2026-11-23T23:30:00Z") est ramené au jour de l'appareil, comme l'heure
+ * affichée à côté.
+ */
+function displayDay(value: string | Date | null | undefined): IsoDay | null {
+  if (value == null || value === "") return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : localIsoDay(value);
+  const day = toIsoDay(value);
+  if (day) return day;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : localIsoDay(d);
+}
+
+/** « 20 sept. », « 20 sept. 2026 » (year), « dim. 20 sept. » (weekday). Absent ou illisible → « — ». */
+export function fmtDay(value: string | Date | null | undefined, opts: DayFormat = {}): string {
+  const day = displayDay(value);
+  if (!day) return "—";
+  const [y, m, d] = day.split("-").map(Number);
+  let s = `${d} ${MONTHS_SHORT[m - 1]}`;
+  if (opts.year) s += ` ${y}`;
+  if (opts.weekday) s = `${WEEKDAYS_SHORT[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${s}`;
+  return s;
+}
+
+/** « 23 → 29 nov. », « 30 nov. → 6 déc. », avec l'année à la fin si demandée (ou à chaque bout si elle change). */
+export function fmtDayRange(start: string | Date | null | undefined, end: string | Date | null | undefined, opts: { year?: boolean } = {}): string {
+  const a = displayDay(start);
+  const b = displayDay(end);
+  if (!a || !b) return a ? fmtDay(a, opts) : b ? fmtDay(b, opts) : "—";
+  const sameYear = a.slice(0, 4) === b.slice(0, 4);
+  if (!sameYear) return `${fmtDay(a, { year: true })} → ${fmtDay(b, { year: true })}`;
+  const head = a.slice(0, 7) === b.slice(0, 7) ? String(Number(a.slice(8))) : fmtDay(a);
+  return `${head} → ${fmtDay(b, opts)}`;
+}

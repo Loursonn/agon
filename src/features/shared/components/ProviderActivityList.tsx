@@ -18,6 +18,7 @@ import {
 import { useRunningVolume, type RunMatch } from "@/features/shared/hooks/useRunningVolume";
 import { useGearTotals } from "@/features/shared/hooks/useGearTotals";
 import { RemoveActivityButton } from "@/features/shared/components/RemoveActivityButton";
+import { fmtDay } from "@shared/domain/dates";
 
 /**
  * Sorties remontées par une montre ou importées depuis un fichier.
@@ -178,11 +179,7 @@ function Ligne({
             Départ{" "}
             {new Date(a.startedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
             {" · "}
-            {new Date(a.startedAt).toLocaleDateString("fr-FR", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-            })}
+            {fmtDay(a.startedAt, { year: true })}
           </div>
 
           {a.description && (

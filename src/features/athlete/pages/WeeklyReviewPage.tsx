@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { localIsoDay, addDays, isIsoDay } from "@shared/domain/dates";
+import { localIsoDay, addDays, isIsoDay, fmtDay as fmtDayFr } from "@shared/domain/dates";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { useHomeHiddenSections } from "@/features/shared/hooks/useHomeSections";
@@ -35,7 +35,7 @@ import {
   type StuckCause,
 } from "@/lib/weekly-review";
 
-const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
+const fmtDay = (d: string) => fmtDayFr(d);
 const weekLabel = (w: string) => `Semaine du ${fmtDay(w)} au ${fmtDay(addDays(w, 6))}`;
 
 /** Équivalent en classes de REVIEW_CARD (weekly-review/reviewStyle.ts). */
@@ -70,7 +70,7 @@ function Scale({ value, min, max, onChange, label }: { value: number | null | un
 }
 
 const fmtShortDay = (d: string) =>
-  new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  fmtDayFr(d, { weekday: true });
 
 /** Rappel des douleurs saisies dans la semaine (wellness, blessures), pour que l'athlète se souvienne de ce qu'il avait. */
 function PainReminder({ reports }: { reports: readonly PainReport[] }) {
@@ -108,8 +108,8 @@ export default function WeeklyReviewPage() {
   if (!isEnabled("weekly_review")) {
     return (
       <div className="mx-auto max-w-[520px]">
-        <AthletePageHeader title="Ta weekly review" titleSize={22} />
-        <p className="px-4 text-[14px] text-agon-tx2">Ton coach n'a pas activé la weekly review pour toi.</p>
+        <AthletePageHeader title="Bilan de la semaine" titleSize={22} />
+        <p className="px-4 text-[14px] text-agon-tx2">Ton coach n'a pas activé le bilan de la semaine pour toi.</p>
       </div>
     );
   }
@@ -188,13 +188,13 @@ function WeeklyReviewForm() {
     save.mutate(
       { answers: cleanAnswers(answers, { painRequired: needPain }), submit: { auto: summary, light } },
       {
-        onSuccess: () => toast.success("Review envoyée à ton coach"),
+        onSuccess: () => toast.success("Bilan envoyé à ton coach"),
         onError: (e) => toast.error((e as Error).message),
       },
     );
   };
 
-  const header = <AthletePageHeader title="Ta weekly review" titleSize={22} />;
+  const header = <AthletePageHeader title="Bilan de la semaine" titleSize={22} />;
   const wrap = (body: ReactNode) => (
     <div className="mx-auto max-w-[520px]">
       {header}
@@ -233,7 +233,7 @@ function WeeklyReviewForm() {
   if (!open) {
     return wrap(
       <div className={cn(REVIEW_CARD, "text-[14px] text-agon-tx2")}>
-        {today > addDays(week, 7) ? "Cette weekly review n'a pas été faite." : "Cette weekly review s'ouvre le dimanche."}
+        {today > addDays(week, 7) ? "Ce bilan n'a pas été fait." : "Ce bilan s'ouvre le dimanche."}
       </div>,
     );
   }

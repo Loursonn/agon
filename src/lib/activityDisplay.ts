@@ -1,4 +1,5 @@
 import { formatMmSs } from "@/lib/time";
+import { fmtDay } from "@shared/domain/dates";
 
 /**
  * Mise en forme des sorties venues d'une montre ou d'un fichier importé.
@@ -142,9 +143,8 @@ export function formatActivityDate(localDate: string): string {
     en heure locale recule d'un jour pour tout le fuseau occidental. Le bogue ne
     se voit pas depuis Paris en été et se voit tous les jours depuis Montréal.
   */
-  const d = new Date(`${localDate}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return localDate;
-  return d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+  const s = fmtDay(localDate, { weekday: true });
+  return s === "—" ? localDate : s;
 }
 
 /** Provenance d'une donnée : d'où vient chaque source, et comment la nommer. */

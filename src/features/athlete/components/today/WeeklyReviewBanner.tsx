@@ -28,7 +28,7 @@ export function WeeklyReviewBanner({ athleteId }: { athleteId: string | null | u
       }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 600 }}>
-          {review ? "Termine ta weekly review" : "Ta weekly review t'attend"}
+          {review ? "Termine ton bilan de la semaine" : "Ton bilan de la semaine t'attend"}
         </div>
         <div style={{ fontSize: 12.5, color: C.tx2, marginTop: 2 }}>
           {monday ? "Dernier jour : elle se ferme ce soir." : "Ton bilan de la semaine, en 5 minutes."}

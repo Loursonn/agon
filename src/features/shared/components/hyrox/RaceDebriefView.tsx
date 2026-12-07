@@ -70,10 +70,10 @@ function ItemRow({ item, color, compact }: { item: DebriefItem; color: string; c
   );
 }
 
-function Section({ n, title, color, children }: { n?: string; title: string; color: string; children: ReactNode }) {
+function Section({ title, color, children }: { title: string; color: string; children: ReactNode }) {
   return (
     <section aria-label={title} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <h3 style={{ ...KICKER, margin: 0, color, fontWeight: 400 }}>{n ? `${n} — ` : ""}{title}</h3>
+      <h3 style={{ ...KICKER, margin: 0, color, fontWeight: 400 }}>{title}</h3>
       {children}
     </section>
   );
@@ -187,10 +187,10 @@ export default function RaceDebriefView({ debrief, strip, levers, possibleS, lay
         <RaceStrip segments={strip} />
         {noRepsLine && <div style={{ marginTop: 8 }}>{noRepsLine}</div>}
       </Section>
-      <Section n="01" title="Ce qui a marché" color={C.g}>{good}</Section>
-      <Section n="02" title={you} color={C.o}>{bad}</Section>
-      <Section n="03" title="Où gagner du temps" color={C.ac}><div style={{ ...CARD, padding: 16 }}>{gainsBlock}</div></Section>
-      {debrief.since.length > 0 && <Section n="04" title={sinceTitle} color={C.ac}><Since debrief={debrief} /></Section>}
+      <Section title="Ce qui a marché" color={C.g}>{good}</Section>
+      <Section title={you} color={C.o}>{bad}</Section>
+      <Section title="Où gagner du temps" color={C.ac}><div style={{ ...CARD, padding: 16 }}>{gainsBlock}</div></Section>
+      {debrief.since.length > 0 && <Section title={sinceTitle} color={C.ac}><Since debrief={debrief} /></Section>}
     </div>
   );
 }

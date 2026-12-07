@@ -5,6 +5,7 @@
 import type { CSSProperties } from "react";
 import { C } from "@/lib/theme";
 import { MONO } from "@/features/shared/components/seance/seanceUi";
+import { fmtDay } from "@shared/domain/dates";
 
 export const ORDI_CARD: CSSProperties = {
   background: C.s1,
@@ -55,8 +56,5 @@ export function btnStyle(kind: BtnKind = "ghost", size: "sm" | "md" | "lg" = "md
 
 /** Date courte « 28 oct. 2026 ». */
 export function frDate(iso: string | null | undefined, withYear = true): string {
-  if (!iso) return "—";
-  const d = new Date(iso.length === 10 ? iso + "T12:00:00" : iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });
+  return fmtDay(iso, { year: withYear });
 }

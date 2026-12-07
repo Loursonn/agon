@@ -5,7 +5,7 @@ import { MONO } from "@/features/shared/components/seance/seanceUi";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { zoneColor } from "@/lib/seance";
-import { localIsoDay } from "@shared/domain/dates";
+import { localIsoDay, fmtDay as fmtDayFr } from "@shared/domain/dates";
 import { activeModelAt, sevenZoneBounds, validBounds, zoneNames } from "@shared/domain/hrZones";
 import {
   useApplyZoneModelToPast, useDecideZoneModel, useSaveZoneModel, useZoneModels, type ZoneModelRow,
@@ -16,7 +16,7 @@ import { modelLabel, modelZoneCount } from "@/features/shared/components/zones/z
 
 type Choice = 3 | 5 | 7;
 
-const fmtDay = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+const fmtDay = (d: string) => fmtDayFr(d, { year: true });
 const STATUS_LABEL: Record<ZoneModelRow["status"], string> = {
   active: "Appliqué", proposed: "Proposé", rejected: "Refusé", replaced: "Remplacé",
 };

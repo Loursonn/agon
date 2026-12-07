@@ -85,12 +85,12 @@ export default function RaceCourseTab(props: {
       {cmp && <RaceCompareBar value={cmp.kind} onChange={cmp.onChange} options={cmp.options} alerts={cmp.alerts} />}
       {coach ? (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: -4 }}>
-          <span style={{ ...KICKER, color: C.tx2 }}><span style={{ color: C.ac }}>01 —</span> Frise de course · {nSeg} segments à l'échelle du temps</span>
+          <span style={{ ...KICKER, color: C.tx2 }}>Frise de course · {nSeg} segments à l'échelle du temps</span>
           <span style={{ fontSize: 12, color: C.tx3 }}>survoler un segment pour le détail</span>
         </div>
       ) : (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: -4 }}>
-          <span style={{ ...KICKER, color: C.tx2, whiteSpace: "nowrap" }}><span style={{ color: C.ac }}>01 —</span> Le film de ta course</span>
+          <span style={{ ...KICKER, color: C.tx2, whiteSpace: "nowrap" }}>Le film de ta course</span>
           {attribution && <span style={{ ...MONO, fontSize: 10.5, color: C.tx3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{attribution}</span>}
         </div>
       )}
@@ -142,7 +142,7 @@ export default function RaceCourseTab(props: {
 
       {!coach && props.findings.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <span style={KICKER}>02 — {props.findings.length} constat{props.findings.length > 1 ? "s" : ""}</span>
+          <span style={KICKER}>{props.findings.length} constat{props.findings.length > 1 ? "s" : ""}</span>
           {props.findings.map((f, i) => (
             <div key={i} style={{ ...CARD, padding: "12px 14px", display: "flex", gap: 14, alignItems: "baseline" }}>
               <span style={{ ...MONO, fontSize: 26, color: findingColor(f.unit), minWidth: 70 }}>{f.value}<span style={{ fontSize: 11, color: C.tx3 }}> {f.unit}</span></span>
