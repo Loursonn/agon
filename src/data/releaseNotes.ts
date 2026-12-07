@@ -38,6 +38,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-07-retours-apercu-seance",
+    date: "2026-12-07",
+    kind: "feature",
+    title: "Retours : la séance réalisée s'ouvre par-dessus la page",
+    summary:
+      "Dans l'onglet Retours, un clic sur une séance faite avec la montre (course, vélo, activité libre…) l'ouvre au centre de l'écran. Tu la fermes et tu retrouves ta semaine exactement où tu l'avais laissée.",
+    sections: [
+      {
+        title: "Onglet Retours",
+        points: [
+          "La séance (chiffres clés, zones, tours, retour de l'athlète) s'affiche dans une fenêtre centrée, sans changer de page.",
+          "Pour fermer : le bouton « Fermer » en haut, la touche Échap ou un clic à côté de la fenêtre.",
+          "« Voir le prévu » et « Modifier la séance » restent disponibles dans la fenêtre.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-01-accueil-progres-athlete",
     date: "2026-12-01",
     kind: "feature",

@@ -39,7 +39,8 @@ export interface SeanceViewProps {
   role: "athlete" | "coach";
   /** Prénom de l'athlète (« Retour de Léa »), côté coach. */
   athleteFirstName?: string | null;
-  back: { to: string; label: string };
+  /** `onClose` : affichée en aperçu centré (Retours coach), le retour devient « Fermer ». */
+  back: { to: string; label: string; onClose?: () => void };
   /** Saisie du test « Seuils ventilatoires (FC) ». */
   thresholdsLink: string;
   /** Coach : « Voir le prévu » / « Modifier la séance » de la séance prévue rattachée. */
@@ -79,7 +80,9 @@ export function SeanceView({ athleteId, activityId, role, athleteFirstName, back
   const fallbackEnergy = useEnergyAssignment(athleteId, detail && !detail.link ? plannedEnergyId : null).data ?? null;
 
   const [phoneView, setPhoneView] = useState<"main" | "tours">("main");
-  useEffect(() => { window.scrollTo(0, 0); }, [phoneView]);
+  // En aperçu (`back.onClose`), la page derrière garde sa position.
+  const inPreview = !!back.onClose;
+  useEffect(() => { if (!inPreview) window.scrollTo(0, 0); }, [phoneView, inPreview]);
   const [activeLap, setActiveLap] = useState<number | null>(null);
   const [zoomLap, setZoomLap] = useState<number | null>(null);
   const [openLap, setOpenLap] = useState<number | null>(null);

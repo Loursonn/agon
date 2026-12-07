@@ -1,4 +1,4 @@
-import { ChevronLeft, Watch } from "lucide-react";
+import { ChevronLeft, Watch, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { C, alpha } from "@/lib/theme";
 import { fmtHour, fmtStart, sportBadge, sportFamily } from "@/lib/seance";
@@ -9,7 +9,8 @@ interface Props {
   detail: ActivityDetail;
   title: string;
   subtitle: string | null;
-  back: { to: string; label: string; current: string };
+  /** `onClose` : aperçu par-dessus une page (Retours) — « Fermer » au lieu du lien retour. */
+  back: { to: string; label: string; current: string; onClose?: () => void };
   compact: boolean;
 }
 
@@ -50,10 +51,17 @@ export function SeanceHeader({ detail, title, subtitle, back, compact }: Props) 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: compact ? 10 : 14 }}>
       <nav style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: C.tx3 }}>
-        <Link to={back.to} style={{ display: "inline-flex", alignItems: "center", gap: 4, color: C.tx3, textDecoration: "none" }}>
-          <ChevronLeft size={16} strokeWidth={1.5} />
-          {back.label}
-        </Link>
+        {back.onClose ? (
+          <button type="button" onClick={back.onClose} style={{ display: "inline-flex", alignItems: "center", gap: 4, color: C.tx3, background: "none", border: "none", padding: 0, font: "inherit", cursor: "pointer" }}>
+            <X size={16} strokeWidth={1.5} />
+            {back.label}
+          </button>
+        ) : (
+          <Link to={back.to} style={{ display: "inline-flex", alignItems: "center", gap: 4, color: C.tx3, textDecoration: "none" }}>
+            <ChevronLeft size={16} strokeWidth={1.5} />
+            {back.label}
+          </Link>
+        )}
         {compact ? <span>· {back.current}</span> : (<><span>›</span><span style={{ color: C.tx2 }}>{back.current}</span></>)}
       </nav>
 
