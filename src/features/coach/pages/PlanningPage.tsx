@@ -7,6 +7,7 @@ import { CompetitionFormModal } from "@/features/coach/components/planning/Compe
 
 // Views
 import { CalendarMonthView } from "@/features/coach/components/planning/CalendarMonthView";
+import { SeancePreviewProvider } from "@/features/coach/components/seance/SeancePreview";
 // Vues secondaires (frise, synthèse, compétitions) : chargées à l'ouverture.
 // La frise et la synthèse tirent Recharts (~100 kB compressés), inutiles pour
 // la vue semaine / mois affichée par défaut.
@@ -52,6 +53,8 @@ export default function PlanningPage() {
         )}
 
         {(view === "month" || view === "week") && (
+          // Séance liée à une activité de montre : aperçu centré, comme dans les Retours.
+          <SeancePreviewProvider athleteId={athleteId}>
           <CalendarMonthView
             key={view}
             layout={view}
@@ -67,6 +70,7 @@ export default function PlanningPage() {
             wellnessHistory={wellnessHistory}
             nutritionLog={nutritionLog}
           />
+          </SeancePreviewProvider>
         )}
         {view === "month" && athleteId && (
           <div className="mt-5">

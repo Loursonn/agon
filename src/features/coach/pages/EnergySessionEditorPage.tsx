@@ -187,10 +187,37 @@ function ImportSessionModal({ onImport, onClose }: {
   );
 }
 
+/** Séance telle qu'éditée, sans athlète ni date (voir `buildBase`). */
+export interface EnergySessionPayload {
+  name: string; session_kind: SessionKind; custom_kind: string | null; modality: string | null;
+  notes: string | null; structure_type: StructureType; intervals: EnergyStep[];
+  schema: FieldSchema | null; images: SessionImage[] | null; fiches: FicheAttachment[] | null;
+  sport_id: string | null; quality_id: string | null; format: SessionFormat;
+  classique_structure: { blocks: SessionBlock[] } | null; created_by: string | null;
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function EnergySessionEditorPage() {
   const { athleteId, sessionId } = useParams<{ athleteId?: string; sessionId?: string }>();
+  return <EnergySessionEditor athleteId={athleteId} sessionId={sessionId} />;
+}
+
+/**
+ * Éditeur dans une fenêtre (aperçu du Planning) : la portée se choisit en
+ * enregistrant, l'enregistrement est fait par la fenêtre.
+ */
+export interface EnergyEditorEmbed {
+  /** Pied de la fenêtre (choix de portée) ; reçoit de quoi construire la séance. */
+  footer: (build: () => EnergySessionPayload) => ReactNode;
+  onCancel: () => void;
+}
+
+export function EnergySessionEditor({ athleteId, sessionId, embedded }: {
+  athleteId?: string;
+  sessionId?: string;
+  embedded?: EnergyEditorEmbed;
+}) {
   const [searchParams] = useSearchParams();
   const { user, athletes } = useAuth();
   const navigate = useNavigate();
@@ -398,9 +425,10 @@ export default function EnergySessionEditorPage() {
     }
   }
 
-  async function handleSave() {
+  /** La séance telle qu'éditée (sans athlète ni date). */
+  function buildBase(): EnergySessionPayload {
     const effectiveKind: SessionKind = sessionKind;
-    const base = {
+    return {
       name: name.trim() || "Séance sans titre",
       session_kind: effectiveKind,
       custom_kind: sessionKind === "specifique"
@@ -422,7 +450,10 @@ export default function EnergySessionEditorPage() {
         : null,
       created_by: user?.id ?? null,
     };
+  }
 
+  async function handleSave() {
+    const base = buildBase();
     const forAthlete = !!athleteId && !bankOnly;
     const payload = { ...base, ...(forAthlete ? { athlete_id: athleteId } : {}) };
     type CreateInput = Parameters<typeof createMutation.mutateAsync>[0];
@@ -447,7 +478,9 @@ export default function EnergySessionEditorPage() {
   }
 
   function navigateBack() {
-    if (athleteId) {
+    if (embedded) {
+      embedded.onCancel();
+    } else if (athleteId) {
       navigate(`/coach/athletes/${athleteId}/programmation`);
     } else if (sessionKind === "specifique") {
       navigate("/coach/library");
@@ -465,9 +498,11 @@ export default function EnergySessionEditorPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col gap-5 bg-agon-bg px-4 pb-10 pt-4 lg:px-10 lg:pb-12 lg:pt-6">
+    <div className={embedded
+      ? "flex flex-col gap-5 bg-agon-bg px-5 pt-4"
+      : "flex min-h-screen flex-col gap-5 bg-agon-bg px-4 pb-10 pt-4 lg:px-10 lg:pb-12 lg:pt-6"}>
       {/* ── Fil d'Ariane (planche CoachOrdiAEditeurEnergie) ── */}
-      <div className="flex items-center gap-2 text-[13px]">
+      {!embedded && <div className="flex items-center gap-2 text-[13px]">
         <button
           onClick={navigateBack}
           className="cursor-pointer bg-transparent p-0 text-[13px] text-agon-tx3"
@@ -476,7 +511,7 @@ export default function EnergySessionEditorPage() {
         </button>
         <span className="text-agon-tx3">›</span>
         <span className="text-agon-tx2">{isEdit ? "Modifier la séance" : isSpecifique ? "Nouvelle séance spécifique" : "Nouvelle séance d’énergie"}</span>
-      </div>
+      </div>}
 
       {/* ── Carte titre : type, nom, sport, actions ── */}
       <div className={cn(ORDI_CARD_CLS, "relative flex flex-wrap items-center gap-3.5 overflow-hidden py-[18px] pl-[26px] pr-[22px]")}>
@@ -675,9 +710,9 @@ export default function EnergySessionEditorPage() {
 
         {/* ── 03 Enregistrer ── */}
         <aside className="static top-4 flex flex-col gap-3 lg:sticky">
-          <SectionHead n={3} title="Enregistrer" />
+          <SectionHead n={3} title={embedded ? "Consigne" : "Enregistrer"} />
           <div className={cn(ORDI_CARD_CLS, "flex flex-col gap-3.5 p-4")}>
-            {athleteId && (
+            {athleteId && !embedded && (
               <div className="flex flex-col gap-2.5">
                 <span className="text-[12px] text-agon-tx3">Enregistrer pour</span>
                 <SaveOption on={!bankOnly} onSelect={() => setBankOnly(false)}>
@@ -720,6 +755,7 @@ export default function EnergySessionEditorPage() {
                 className="box-border w-full resize-y rounded-[10px] border border-agon-brd-l bg-agon-bg px-[11px] py-[9px] text-[13px] leading-[1.5] text-agon-tx outline-none"
               />
             </label>
+            {!embedded && <>
             <button
               onClick={() => void handleSave()}
               disabled={isSaving}
@@ -736,6 +772,7 @@ export default function EnergySessionEditorPage() {
             >
               Annuler
             </button>
+            </>}
           </div>
 
           {/* Schema drawing */}
@@ -846,6 +883,11 @@ export default function EnergySessionEditorPage() {
 
         </aside>
       </div>
+
+      {/* ── Fenêtre du Planning : choix de portée en pied, toujours visible ── */}
+      {embedded && (
+        <div className="sticky bottom-0 z-[2] -mx-5 mt-auto">{embedded.footer(buildBase)}</div>
+      )}
 
       {/* ── Import modal ── */}
       {showTextImport && isSpecifique && (

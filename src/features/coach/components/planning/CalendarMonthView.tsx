@@ -20,6 +20,8 @@ import { isPickableTest } from "@/features/shared/types/tests";
 import { useDayThemesRange } from "@/features/shared/hooks/useDayThemes";
 import { indexDayThemesByDate } from "@/lib/dayTheme";
 import { DayDetailsDrawer } from "./DayDetailsDrawer";
+import { PlanningSessionPreview } from "./PlanningSessionPreview";
+import { opensInPreview } from "@/lib/sessionEditScope";
 import { groupScheduleByDate, useDocSchedule } from "@/features/shared/hooks/fiches/useDocSchedule";
 import { FicheViewerHost } from "@/features/shared/components/fiches/FicheViewerHost";
 import { QuickAddDialog } from "./QuickAddDialog";
@@ -75,6 +77,7 @@ export function CalendarMonthView({
   const [weekStart, setWeekStart]       = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const [drawerDay, setDrawerDay]       = useState<Date | null>(null);
   const [drawerInitialEvent, setDrawerInitialEvent] = useState<CalEvent | null>(null);
+  const [previewEvent, setPreviewEvent] = useState<CalEvent | null>(null);
   const [quickAddDay, setQuickAddDay]   = useState<Date | null>(null);
   const [pendingBioDate, setPendingBioDate] = useState<string | null>(null);
   const [activeDragId, setActiveDragId]     = useState<string | null>(null);
@@ -231,8 +234,10 @@ export function CalendarMonthView({
   const openLinked = useOpenLinkedActivity(athleteId, "Planning");
   const handleEventClick = useCallback((day: Date, event: CalEvent) => {
     if (openLinked(event, { cards: watchByDate.get(format(day, "yyyy-MM-dd")) })) return;
+    // Séance (muscu, énergie, HYROX) : aperçu centré, sans le panneau du jour.
+    if (opensInPreview(event)) { setPreviewEvent(event); return; }
     setDrawerDay(day);
-    setDrawerInitialEvent(event);
+    setDrawerInitialEvent(event.type === "free_activity" ? event : null);
   }, [openLinked, watchByDate]);
 
   // Sensors : require 8px of movement before drag starts (prevent accidental drags)
@@ -602,6 +607,15 @@ export function CalendarMonthView({
 
       {/* Fiche ouverte depuis une case (fiches posées sur un jour) */}
       <FicheViewerHost athleteId={athleteId} viewOnly />
+
+      {previewEvent && (
+        <PlanningSessionPreview
+          event={previewEvent}
+          athleteId={athleteId}
+          coachId={coachId}
+          onClose={() => setPreviewEvent(null)}
+        />
+      )}
 
       {/* Day details drawer */}
       <DayDetailsDrawer

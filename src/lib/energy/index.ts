@@ -238,9 +238,11 @@ export const ROLE_FALLBACK_PCT: Record<string, number> = {
 };
 
 export function targetToIntensityPct(
-  target: EnergyTarget,
+  target: EnergyTarget | null | undefined,
   refs?: Record<string, number>,
 ): number | null {
+  // Étape sans cible (exercice d'une séance spécifique) : pas d'intensité.
+  if (!target) return null;
   switch (target.kind) {
     case 'hr_zone': {
       const map: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 20, 2: 40, 3: 60, 4: 80, 5: 100 };

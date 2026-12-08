@@ -885,6 +885,36 @@ export async function listSessionOccurrenceLogs(
 }
 
 /**
+ * Séances (non annulées) d'une séance-type avant `before`, et si chacune a
+ * déjà sa propre version du jour (`coachOverride`). Sert à figer les séances
+ * passées avant de changer le modèle (« cette séance et les suivantes »).
+ */
+export async function listSessionLogsBefore(
+  athleteId: string,
+  sessionId: string,
+  before: IsoDay,
+): Promise<{ id: string; scheduled_date: IsoDay; hasOverride: boolean }[]> {
+  // Colonne JSON lue seule (pas toute la saisie) ; chaîne non littérale : le
+  // typage de supabase-js ne sait pas analyser `->` (TS2589).
+  const cols: string = "id, scheduled_date, override:athlete_modifications->coachOverride";
+  const rows = unwrapRows<RawRow>(
+    (await db().from("workout_logs")
+      .select(cols)
+      .eq("athlete_id", athleteId)
+      .eq("session_id", sessionId)
+      .neq("status", "skipped")
+      .lt("scheduled_date", before)
+      .order("scheduled_date")) as never,
+    "Lecture des séances précédentes impossible",
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    scheduled_date: String(r.scheduled_date).slice(0, 10),
+    hasOverride: r.override != null,
+  }));
+}
+
+/**
  * Pose une séance prévue sur chacune des dates données (séance récurrente du
  * coach). Une séance déjà présente ce jour-là n'est pas touchée.
  */

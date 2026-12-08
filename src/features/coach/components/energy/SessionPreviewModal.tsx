@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ShareIconButton } from "@/features/shared/components/share/SessionShareSheet";
 import { X, Zap } from "lucide-react";
 import { C, H } from "@/lib/theme";
@@ -247,10 +247,14 @@ interface SessionPreviewModalProps {
   onUnvalidate?: () => void;
   /** Athlète : « Partager ma séance » (story). */
   onShare?: () => void;
+  /** Fenêtre centrée (coach, ordinateur) au lieu du tiroir du bas. */
+  centered?: boolean;
+  /** Bloc affiché en tête du contenu (statut de la séance programmée…). */
+  extra?: ReactNode;
   onClose: () => void;
 }
 
-export function SessionPreviewModal({ session, athleteId, onEdit, onStart, startLabel, onCancel, onValidate, onUnvalidate, onShare, onClose }: SessionPreviewModalProps) {
+export function SessionPreviewModal({ session, athleteId, onEdit, onStart, startLabel, onCancel, onValidate, onUnvalidate, onShare, centered, extra, onClose }: SessionPreviewModalProps) {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const kc = KIND_COLOR[session.session_kind] ?? H.gris;
   const rootGroup = buildRootGroup(session);
@@ -263,7 +267,15 @@ export function SessionPreviewModal({ session, athleteId, onEdit, onStart, start
     <>
       <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,0.65)" }} />
       <div
-        style={{
+        role="dialog"
+        aria-label={session.name}
+        style={centered ? {
+          position: "fixed", top: "50%", left: "50%", zIndex: 61, transform: "translate(-50%, -50%)",
+          overflowWrap: "anywhere",
+          width: 760, maxWidth: "96vw", maxHeight: "90vh",
+          background: C.s1, borderRadius: 6, border: "1px solid " + C.brd,
+          display: "flex", flexDirection: "column", overflow: "hidden", paddingTop: 8,
+        } : {
           position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 61,
           overflowWrap: "anywhere",
           maxHeight: "92vh",
@@ -273,12 +285,14 @@ export function SessionPreviewModal({ session, athleteId, onEdit, onStart, start
           animation: "slideUp 200ms ease-out",
         }}
       >
-        <style>{`@keyframes slideUp { from { transform: translateY(100%) } to { transform: translateY(0) } }`}</style>
+        {!centered && <style>{`@keyframes slideUp { from { transform: translateY(100%) } to { transform: translateY(0) } }`}</style>}
 
         {/* Drag handle */}
-        <div style={{ display: "flex", justifyContent: "center", padding: "10px 0 0" }}>
-          <div style={{ width: 36, height: 4, borderRadius: 2, background: C.brdL }} />
-        </div>
+        {!centered && (
+          <div style={{ display: "flex", justifyContent: "center", padding: "10px 0 0" }}>
+            <div style={{ width: 36, height: 4, borderRadius: 2, background: C.brdL }} />
+          </div>
+        )}
 
         {/* Header */}
         <div style={{ padding: "10px 18px 12px", display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
@@ -307,6 +321,7 @@ export function SessionPreviewModal({ session, athleteId, onEdit, onStart, start
 
         {/* Scrollable body — single column: chart then steps */}
         <div style={{ flex: 1, overflowY: "auto", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+          {extra && <div style={{ padding: "0 18px 12px" }}>{extra}</div>}
           {/* Chart (WOD format only) */}
           {!isClassique && (
             <div style={{ padding: "0 18px 12px" }}>
@@ -381,7 +396,7 @@ export function SessionPreviewModal({ session, athleteId, onEdit, onStart, start
           )}
           {onEdit && (
             <button onClick={onEdit} style={{ padding: "9px 16px", borderRadius: 4, border: "none", background: C.acV, color: C.ink, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
-              Modifier
+              {centered ? "Modifier la séance" : "Modifier"}
             </button>
           )}
           {onStart && (

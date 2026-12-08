@@ -213,10 +213,21 @@ export async function updateEnergyAssignment(id: string, patch: EnergyAssignment
 }
 
 /** Séance énergie réalisée, commencée (un bloc fait) ou notée : on n'y touche pas. */
-function energyTouched(cur: EnergyAssignment): boolean {
+export function energyTouched(cur: Pick<EnergyAssignment, "status" | "block_logs" | "rpe_score">): boolean {
   const logs = (cur.block_logs ?? null) as Record<string, { done?: boolean }> | null;
   const started = !!logs && Object.values(logs).some((b) => b?.done);
   return cur.status === "completed" || started || cur.rpe_score != null;
+}
+
+/** Toutes les séances programmées (visibles) qui utilisent cette séance de la bibliothèque. */
+export async function listSessionAssignments(sessionId: string): Promise<EnergyAssignment[]> {
+  const rows = unwrapRows<RawRow>(
+    (await db().from("energy_session_assignments")
+      .select("id, athlete_id, energy_session_id, scheduled_date, status, block_logs, rpe_score")
+      .eq("energy_session_id", sessionId)) as never,
+    "Lecture des séances programmées impossible",
+  );
+  return rows.map(toEnergyAssignment);
 }
 
 /** L'athlète passe une séance énergie en repos (`skipped`). Refusé si elle a une saisie. */
