@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { applyDraft, type Db, parseUndo, UndoConflict, undoSteps } from "../coachApiApply";
 import { type ProgSessionShape, validateDraft, type DraftOp } from "../coachApiOps";
 
+import { energySport } from "../garminTraining/translate";
 import { fakeDb, type Row } from "./fakeDb";
 
 const A = "athlete-1";
@@ -146,5 +147,50 @@ describe("programme et objectifs — annulation", () => {
     expect(res.goals).toEqual({ sessionsPerWeek: 4, sleepTarget: 8 });
     await undoSteps(db, A, COACH, res.undo);
     expect(tables.app_data.filter((r) => r.key === "asp:goals")).toEqual([]);
+  });
+});
+
+describe("séance énergétique — sport (modality)", () => {
+  function energyOps(extra: Record<string, unknown>) {
+    let k = 0;
+    return validateDraft({
+      kind: "semaine", title: "Vélo", ops: [
+        { op: "create_energy_session", ref: "v", name: "Sweet spot", session_kind: "seuil", ...extra, intervals: [
+          { type: "interval", role: "work", duration: { kind: "time", value: 1200 } },
+        ] },
+        { op: "place_energy_session", date: "2026-11-04", ref: "v" },
+      ],
+    }, { prog: progRow().value as ProgSessionShape[], newId: () => `m-${++k}`, today: TODAY, energy: new Map() });
+  }
+
+  it.each([
+    ["velo", "CYCLING"],
+    ["natation", "LAP_SWIMMING"],
+    ["rameur", "CARDIO_TRAINING"],
+    ["autre", "CARDIO_TRAINING"],
+    ["course", "RUNNING"],
+  ] as const)("%s : enregistré tel quel, et la montre reçoit %s", async (modality, garmin) => {
+    const r = energyOps({ modality });
+    if (!r.ok) throw new Error(r.error);
+    const { db, tables } = fakeDb(initial());
+    await applyDraft({ db, athleteId: A, coachId: COACH, kind: "semaine", ops: r.value.ops });
+    const row = tables.energy_sessions[0];
+    expect(row).toMatchObject({ name: "Sweet spot", modality });
+    expect(energySport(row as { session_kind: string; modality: string | null })).toBe(garmin);
+  });
+
+  it("sans sport : rien d'écrit (course par défaut, comme avant)", async () => {
+    const r = energyOps({});
+    if (!r.ok) throw new Error(r.error);
+    const { db, tables } = fakeDb(initial());
+    await applyDraft({ db, athleteId: A, coachId: COACH, kind: "semaine", ops: r.value.ops });
+    expect(tables.energy_sessions[0].modality).toBeNull();
+    expect(energySport(tables.energy_sessions[0] as { session_kind: string; modality: string | null })).toBe("RUNNING");
+  });
+
+  it("refuse un sport inconnu en nommant les valeurs admises", () => {
+    const r = energyOps({ modality: "bike" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/modality.*course, velo, natation, rameur, autre/);
   });
 });

@@ -283,6 +283,8 @@ async function runWeek(db: Db, athleteId: string, coachId: string, ops: WeekOp[]
         id: energy.id,
         name: energy.name,
         session_kind: energy.session_kind,
+        // Brouillons d'avant le champ : pas de sport = course (montre en course).
+        modality: energy.modality ?? null,
         structure_type: energy.structure_type,
         notes: energy.notes,
         intervals: energy.intervals,

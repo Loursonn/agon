@@ -526,7 +526,7 @@ async function getEnergyBank(admin: SupabaseClient, caller: Caller, url: URL) {
   if (q && (q.length < 2 || q.length > 60)) return fail(400, "recherche_invalide", "q : entre 2 et 60 caractères");
   let query = admin
     .from("energy_sessions")
-    .select("id, name, session_kind, total_duration_s, total_distance_m")
+    .select("id, name, session_kind, modality, total_duration_s, total_distance_m")
     .is("archived_at", null)
     .is("athlete_id", null)
     .or(`is_public.eq.true,created_by.eq.${caller.coachId}`)
@@ -540,6 +540,7 @@ async function getEnergyBank(admin: SupabaseClient, caller: Caller, url: URL) {
       id: e.id,
       nom: e.name,
       type: e.session_kind,
+      sport: e.modality ?? "course",
       duree_min: e.total_duration_s ? Math.round(Number(e.total_duration_s) / 60) : null,
       distance_km: e.total_distance_m ? Math.round(Number(e.total_distance_m) / 10) / 100 : null,
     })),

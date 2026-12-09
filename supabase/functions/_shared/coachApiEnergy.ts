@@ -19,6 +19,15 @@ export type EnergyKind = typeof ENERGY_KINDS[number];
 export const ENERGY_ROLES = ["warmup", "work", "recovery", "rest", "cooldown", "open"] as const;
 type Role = typeof ENERGY_ROLES[number];
 
+/**
+ * Sport de la séance (`energy_sessions.modality`) : décide du mode de la
+ * montre (vélo → cyclisme, natation → piscine, rameur / autre → cardio).
+ * Mêmes valeurs que l'éditeur (`ENERGY_SPORTS`, `src/lib/energy/sports.ts`)
+ * et que la contrainte `energy_sessions_modality_check`. Absent : course.
+ */
+export const ENERGY_SPORTS = ["course", "velo", "natation", "rameur", "autre"] as const;
+export type EnergySport = typeof ENERGY_SPORTS[number];
+
 /** Clés d'équipement de l'éditeur (`EQUIPMENT_WORDS` de l'import YOXX). */
 export const ENERGY_EQUIPMENT = ["course", "rameur", "skierg", "bikeerg", "velo", "elliptique", "corde", "autre"] as const;
 
@@ -82,6 +91,8 @@ export interface EnergySessionShape {
   id: string;
   name: string;
   session_kind: EnergyKind;
+  /** Sport ; `null` (non précisé) = course, comme dans l'éditeur. */
+  modality: EnergySport | null;
   structure_type: "continu" | "fractionne";
   notes: string | null;
   intervals: EnergyStepShape[];
@@ -236,6 +247,9 @@ export function parseEnergySession(raw: Obj, path: string, newId: () => string):
     id: newId(),
     name: reqText(raw.name, ENERGY_LIMITS.name, `${path}.name`),
     session_kind: oneOf(raw.session_kind, ENERGY_KINDS, `${path}.session_kind`),
+    modality: raw.modality === undefined || raw.modality === null
+      ? null
+      : oneOf(raw.modality, ENERGY_SPORTS, `${path}.modality`),
     structure_type: raw.structure_type === undefined
       ? (hasGroup ? "fractionne" : "continu")
       : oneOf(raw.structure_type, ["continu", "fractionne"] as const, `${path}.structure_type`),

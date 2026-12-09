@@ -272,7 +272,7 @@ ce qui est déjà prévu, l'assistant lit `GET /summary` sur la semaine à venir
 | `create_exercise` | comme en programme : un exercice ajouté à la banque, avec sa vidéo, avant les séances qui l'utilisent |
 | `create_session` | `ref`, `name`, `short?`, `blocs: [{ name, category?, instructions?, exercices: [exercice] }]` |
 | `place_session` | `date`, et `session_id` (séance du programme) **ou** `ref` (séance créée plus haut) |
-| `create_energy_session` | `ref`, `name`, `session_kind`, `structure_type?`, `notes?`, `intervals` |
+| `create_energy_session` | `ref`, `name`, `session_kind`, `modality?`, `structure_type?`, `notes?`, `intervals` |
 | `place_energy_session` | `date`, et `energy_session_id` (de ta banque) **ou** `ref` |
 | `set_day_theme` | `date`, `label?` (40 car.), `intensity?`, `dominante?`, `color?` (`#rrggbb`), `note?` |
 
@@ -284,7 +284,10 @@ ce qui est déjà prévu, l'assistant lit `GET /summary` sur la semaine à venir
   `Mixte` (défaut) ou `Cardio`.
 - Une séance énergétique créée est propre à l'athlète (elle n'entre pas dans
   ta banque). `session_kind` : `vo2`, `tempo`, `seuil`, `footing`, `fartlek`,
-  `autre`. Les séances spécifiques (exercices, format classique) se
+  `autre`. `modality` : le sport, qui décide du mode de la montre — `course`
+  (défaut si absent), `velo`, `natation`, `rameur`, `autre` (mêmes valeurs que
+  l'éditeur). Une séance vélo sans `modality` part en course sur la montre.
+  Les séances spécifiques (exercices, format classique) se
   construisent dans Agon.
 - `intensity` : `hard`, `moyen`, `easy`, `recup_active`, `repos`.
   `dominante` : `force`, `puissance_vitesse`, `volume`, `aerobie`, `seuil`,

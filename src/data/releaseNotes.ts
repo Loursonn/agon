@@ -38,6 +38,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-10-sport-seance-energie",
+    date: "2026-12-10",
+    kind: "fix",
+    title: "Séances d'énergie : le sport choisi est gardé",
+    summary: "Une séance vélo, natation ou rameur reste dans son sport, jusqu'à la montre.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Planning : après « Appliquer sur cette séance uniquement », la séance rouverte affiche bien le sport choisi. Avant, elle montrait encore l'ancien sport, et l'enregistrer à nouveau remettait la course.",
+          "Assistant IA : il peut préciser le sport d'une séance d'énergie qu'il te propose (vélo, natation, rameur, autre cardio). Le sport apparaît dans l'aperçu de la proposition, et la séance part sur la montre dans le bon mode. Pense à redonner le mode d'emploi ci-dessous à ton assistant.",
+        ],
+      },
+    ],
+    resources: [
+      {
+        label: "Mode d'emploi pour ton assistant IA",
+        description: "À donner à Claude Code sur ton ordinateur, avec ta clé. Claude dans le navigateur (claude.ai) ne peut pas appeler l'API.",
+        text: COACH_API_PROMPT,
+        filename: COACH_API_PROMPT_FILENAME,
+      },
+    ],
+  },
+  {
     id: "2026-12-09-garmin-tours-seance-prevue",
     date: "2026-12-09",
     kind: "fix",

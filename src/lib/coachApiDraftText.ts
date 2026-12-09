@@ -15,6 +15,7 @@ import type { EnergyDurationShape, EnergyIntervalShape, EnergyStepShape } from "
 import type { EnergyTarget } from "@/types/energy";
 import { formatS, formatTarget } from "@/lib/energy/formatTarget";
 import { DAY_THEME_DOMINANTE_LABEL, DAY_THEME_INTENSITY_LABEL } from "@/lib/dayTheme";
+import { ENERGY_SPORTS } from "@/lib/energy/sports";
 
 const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 
@@ -73,6 +74,12 @@ const ROLE_LABEL: Record<string, string> = {
   cooldown: "Retour au calme",
   open: "Libre",
 };
+
+/** Sport d'une séance énergétique proposée, s'il n'est pas la course (montre en course par défaut). */
+export function energySportLabel(modality: string | null | undefined): string | null {
+  if (!modality || modality === "course") return null;
+  return ENERGY_SPORTS.find((s) => s.value === modality)?.label ?? modality;
+}
 
 export const ENERGY_KIND_LABEL: Record<string, string> = {
   vo2: "VO₂max / VMA",
@@ -178,8 +185,11 @@ export function describeOp(op: DraftOp, names: Names): string {
       return `Créer la séance ${op.session.name} (${op.session.blocs.reduce((n, b) => n + b.exercices.length, 0)} exercices)`;
     case "place_session":
       return `Placer ${names.session(op.session_id)} le ${op.date}`;
-    case "create_energy_session":
-      return `Créer la séance énergétique ${op.energy.name} (${ENERGY_KIND_LABEL[op.energy.session_kind] ?? op.energy.session_kind})`;
+    case "create_energy_session": {
+      const kind = ENERGY_KIND_LABEL[op.energy.session_kind] ?? op.energy.session_kind;
+      const sport = energySportLabel(op.energy.modality);
+      return `Créer la séance énergétique ${op.energy.name} (${sport ? `${sport}, ` : ""}${kind})`;
+    }
     case "place_energy_session":
       return `Placer ${op.name} le ${op.date}`;
     case "set_day_theme":
