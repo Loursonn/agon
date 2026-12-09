@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { localIsoDay } from "@shared/domain/dates";
 import { getAthleteBankExercises } from "@/api/exercises";
 import { C, BT, BLOC_COLORS } from "@/lib/theme";
 import { RIR_OPTS, rL, rC, parseReps, e1rm, roundHalf, generateRows, clusterReps, fmtMR, BLOC_METHODS, fuzzyExMatch, MDEF } from "@/lib/exercises";
@@ -211,7 +212,7 @@ function LogView({exos,sets,updSets,completedSessions,completeSession,uncomplete
         </div>
       </button>);})}</div>);})()}
     {(()=>{const next=sessions.find(s=>!(completedSessions[wk]||[]).includes(s.id)&&(exos[s.id]||[]).length>0);if(!next)return weekPct>=100?<div style={{padding:"14px",borderRadius:6,background:C.gS,border:"1px solid "+C.g+"40",color:C.g,fontSize:13,fontWeight:700,textAlign:"center"}}>Semaine {wk} complete !</div>:null;if(viewOnly)return null;return(<button onClick={()=>{setSelectedSess(next);setStep(1);}} style={{width:"100%",padding:"14px 0",borderRadius:6,border:"none",background:C.ac,color:"#fff",fontSize:14,fontWeight:800,cursor:"pointer",fontFamily:"inherit",letterSpacing:"-0.3px"}}>Commencer {next.short} - {next.name} ›</button>);})()}
-    {!viewOnly&&freeSessions.filter(f=>f.date===new Date().toISOString().slice(0,10)).map(f=>(<button key={f.id} onClick={()=>{setSelectedFree(f);setStep(2);}} style={{width:"100%",padding:"12px 14px",borderRadius:6,border:"1px solid "+(f.completed?C.g+"40":C.brdL),background:C.s1,cursor:"pointer",fontFamily:"inherit",textAlign:"left",marginTop:6,display:"flex",alignItems:"center",gap:10}}><div style={{width:38,height:38,borderRadius:4,background:f.completed?C.gS:C.acS,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:C.ac}}>Libre</div><div style={{flex:1}}><div style={{fontSize:13,fontWeight:700,color:f.completed?C.g:C.tx}}>{f.name}</div><div style={{fontSize:10,color:C.tx3}}>{f.exercises.length} exo{f.completed?" · Terminée":""}</div></div>{f.completed&&<span style={{color:C.g,fontSize:14}}>✓</span>}</button>))}
+    {!viewOnly&&freeSessions.filter(f=>f.date===localIsoDay()).map(f=>(<button key={f.id} onClick={()=>{setSelectedFree(f);setStep(2);}} style={{width:"100%",padding:"12px 14px",borderRadius:6,border:"1px solid "+(f.completed?C.g+"40":C.brdL),background:C.s1,cursor:"pointer",fontFamily:"inherit",textAlign:"left",marginTop:6,display:"flex",alignItems:"center",gap:10}}><div style={{width:38,height:38,borderRadius:4,background:f.completed?C.gS:C.acS,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:C.ac}}>Libre</div><div style={{flex:1}}><div style={{fontSize:13,fontWeight:700,color:f.completed?C.g:C.tx}}>{f.name}</div><div style={{fontSize:10,color:C.tx3}}>{f.exercises.length} exo{f.completed?" · Terminée":""}</div></div>{f.completed&&<span style={{color:C.g,fontSize:14}}>✓</span>}</button>))}
     {(()=>{
       const extras=weekSchedule?.extras||{};
       // Calculer la plage de dates de la semaine sélectionnée
@@ -230,7 +231,7 @@ function LogView({exos,sets,updSets,completedSessions,completeSession,uncomplete
         }
         // Sans startDate : afficher les 7 derniers jours
         const cutoff=new Date();cutoff.setDate(cutoff.getDate()-6);
-        const cutStr=cutoff.toISOString().slice(0,10);
+        const cutStr=localIsoDay(cutoff);
         const allEntries=[];
         for(const[dateKey,acts] of Object.entries(extras)){
           const d=dateKey.slice(0,4)+"-"+dateKey.slice(4,6)+"-"+dateKey.slice(6,8);
@@ -259,7 +260,7 @@ function LogView({exos,sets,updSets,completedSessions,completeSession,uncomplete
         })}
       </>);
     })()}
-    {!viewOnly&&<button onClick={()=>{const id="free_"+Date.now();const fs={id,name:"Séance libre",date:new Date().toISOString().slice(0,10),completed:false,duration:null,note:"",exercises:[]};setFreeSessions(prev=>[...prev,fs]);setSelectedFree(fs);setStep(2);}} style={{width:"100%",padding:"12px 0",borderRadius:6,border:"1px dashed "+C.brdL,background:"transparent",color:C.tx3,fontSize:13,cursor:"pointer",fontFamily:"inherit",marginTop:8}}>+ Séance libre</button>}
+    {!viewOnly&&<button onClick={()=>{const id="free_"+Date.now();const fs={id,name:"Séance libre",date:localIsoDay(),completed:false,duration:null,note:"",exercises:[]};setFreeSessions(prev=>[...prev,fs]);setSelectedFree(fs);setStep(2);}} style={{width:"100%",padding:"12px 0",borderRadius:6,border:"1px dashed "+C.brdL,background:"transparent",color:C.tx3,fontSize:13,cursor:"pointer",fontFamily:"inherit",marginTop:8}}>+ Séance libre</button>}
   </div>
   {lsActiveSess&&<div style={{position:"fixed",bottom:80,left:"50%",transform:"translateX(-50%)",zIndex:300,maxWidth:360,width:"calc(100% - 32px)"}}>
     <button onClick={()=>{const s=sessions.find(x=>x.id===lsActiveSess.sid);if(s){setSelectedSess(s);setWk(lsActiveSess.wk);setStep(1);}}} style={{width:"100%",padding:"12px 16px",borderRadius:6,border:"none",background:C.ac,color:"#fff",fontSize:13,fontWeight:800,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",gap:10,justifyContent:"center"}}>
