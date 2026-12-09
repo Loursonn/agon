@@ -108,9 +108,10 @@ export function formatDuration(durationS: number | null | undefined): string {
     return "—";
   }
 
-  const total = Math.round(durationS);
-  const h = Math.floor(total / 3600);
-  const min = Math.round((total % 3600) / 60);
+  // Arrondi à la minute d'abord : 7170 s → « 2 h 00 » et non « 1 h 60 ».
+  const totalMin = Math.round(durationS / 60);
+  const h = Math.floor(totalMin / 60);
+  const min = totalMin % 60;
 
   if (h === 0) return `${min} min`;
   // Les minutes restent sur deux chiffres : « 1 h 05 » et non « 1 h 5 », qui se

@@ -16,8 +16,9 @@ const fmtKm = (km: number) => km.toLocaleString("fr-FR", { maximumFractionDigits
 
 function fmtPace(sPerKm: number | null): string | null {
   if (!sPerKm || !Number.isFinite(sPerKm) || sPerKm <= 0) return null;
-  const m = Math.floor(sPerKm / 60);
-  const s = Math.round(sPerKm % 60);
+  const t = Math.round(sPerKm);
+  const m = Math.floor(t / 60);
+  const s = t % 60;
   return `${m}'${String(s).padStart(2, "0")}/km`;
 }
 
