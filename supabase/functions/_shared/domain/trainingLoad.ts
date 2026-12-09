@@ -260,7 +260,8 @@ export function plannedYoxxMinutes(steps: readonly PlanStepForLoad[] | null | un
       if (s.type === "group") {
         const rep = Math.max(1, Math.round(s.repeat ?? 1));
         visit(s.children ?? [], times * rep);
-        if (s.rest_between) visit([s.rest_between], times * rep);
+        // Récup ENTRE les répétitions : rep − 1 fois (comme plannedRunKm et energyRun).
+        if (s.rest_between && rep > 1) visit([s.rest_between], times * (rep - 1));
         continue;
       }
       const zone = plannedZone(s, ctx);
@@ -322,17 +323,26 @@ function zoneOfSpeed(kmh: number | null, ctx: PlanContext): 1 | 2 | 3 | null {
   return kmh <= ctx.s1Kmh ? 1 : kmh <= ctx.csKmh ? 2 : 3;
 }
 
+/** Milieu des bornes > 0 ; une seule borne valable → elle ; aucune → NaN. */
+function midOfPositive(min: unknown, max: unknown): number {
+  const a = Number(min), b = Number(max);
+  const okA = Number.isFinite(a) && a > 0, okB = Number.isFinite(b) && b > 0;
+  if (okA && okB) return (a + b) / 2;
+  if (okA) return a;
+  if (okB) return b;
+  return NaN;
+}
+
 /** Vitesse visée (km/h) d'une cible d'allure, `null` si inconnue. */
 export function targetSpeedKmh(t: NonNullable<PlanStepForLoad["target"]>, ctx: PlanContext): number | null {
   if (t.kind === "pace") {
-    const a = Number(t.min_s_per_unit), b = Number(t.max_s_per_unit);
-    const sPerKm = Number.isFinite(a) && Number.isFinite(b) ? (a + b) / 2 : Number.isFinite(a) ? a : NaN;
+    // Une borne vide est stockée à 0 par l'éditeur : elle ne compte pas.
+    const sPerKm = midOfPositive(t.min_s_per_unit, t.max_s_per_unit);
     return Number.isFinite(sPerKm) && sPerKm > 0 ? 3600 / sPerKm : null;
   }
   if (t.kind === "pace_test_pct") {
     const ref = ctx.speedRefs[String(t.test_metric)] ?? (t.test_metric === "VC" ? ctx.csKmh : null);
-    const a = Number(t.min), b = Number(t.max);
-    const pct = Number.isFinite(a) && Number.isFinite(b) ? (a + b) / 2 : Number.isFinite(a) ? a : NaN;
+    const pct = midOfPositive(t.min, t.max);
     return ref && Number.isFinite(pct) ? (ref * pct) / 100 : null;
   }
   return null;
