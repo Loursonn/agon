@@ -17,6 +17,8 @@ import { addDays, localIsoDay } from "@shared/domain/dates";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { CARD, Chevron, MONO, PhonePage, fmtDec, rowLine } from "./phoneUi";
 import { CoachPhoneSessionSheet } from "./CoachPhoneSessionSheet";
+import { PhoneLinkActivitySheet } from "./PhoneLinkActivity";
+import type { LinkablePlanned } from "@/features/coach/components/retours/LinkActivityDialog";
 import { isDone, labelOf, typeOf, usePhoneEventActions } from "./usePhoneEventActions";
 import { useCurrentCycle } from "./CoachPhoneAthleteHeader";
 import { CompetitionActions, type CompetitionActionTarget } from "@/features/shared/components/CompetitionActions";
@@ -105,6 +107,7 @@ export default function CoachPhonePlanning() {
   const nSessions = weekSessions.length;
   const nDone = weekSessions.filter((e) => statusOf(e) === "done").length;
   const openLinked = useOpenLinkedActivity(athleteId, "Planning");
+  const [linking, setLinking] = useState<LinkablePlanned | null>(null);
   const createTest = useCreateTestSession();
 
   const weekTitle = cycle && cycleWeek ? `Semaine ${cycleWeek}` : offset === 0 ? "Cette semaine" : `Semaine du ${Number(monday.slice(8))}`;
@@ -196,11 +199,18 @@ export default function CoachPhonePlanning() {
           weekMonday={monday}
           busyDays={busyDays}
           today={today}
-          actions={actionsFor(selected)}
+          actions={{
+            ...actionsFor(selected),
+            ...((selected.type === "workout" || selected.type === "energy") && statusOf(selected) === "missed"
+              ? { onLink: () => { setLinking({ kind: selected.type as "workout" | "energy", id: selected.id, date: selected.date, label: selected.title }); close(); } }
+              : {}),
+          }}
           pending={pending}
           onClose={close}
         />
       )}
+
+      {linking && <PhoneLinkActivitySheet athleteId={athleteId} planned={linking} onClose={() => setLinking(null)} />}
 
       {compSel && (
         <CompetitionSheet

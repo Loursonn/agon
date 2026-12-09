@@ -23,6 +23,10 @@ import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
 import { plannedKmText } from "@shared/domain/plannedRunKm";
 import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
 import { WeekValidationCard } from "@/features/coach/components/retours/WeekValidationCard";
+import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
+import { planLinkIndex, retoursWatchRun } from "@/lib/manualPlanLink";
+import type { LinkablePlanned } from "@/features/coach/components/retours/LinkActivityDialog";
+import { PhoneLinkActivitySheet, PhoneLinkButton } from "./PhoneLinkActivity";
 import { CARD, Chevron, KICKER, MONO, PhoneButton, PhonePage, Section, Tag, fmtDec, rowLine } from "./phoneUi";
 
 const DOW = ["L", "M", "M", "J", "V", "S", "D"];
@@ -64,6 +68,11 @@ export default function CoachPhoneRetours() {
   const { km } = summaryBetween(monday, sunday);
   const planned = usePlannedRunKm(athleteId, monday, sunday);
   const plannedText = plannedKmText(planned.between(monday, sunday));
+  // Liens séance ↔ activité de montre (même règle que les Retours sur ordinateur) :
+  // le lien en base d'abord, sinon le rapprochement course du navigateur.
+  const { data: planVsDone } = usePlannedVsDone(athleteId, monday, sunday);
+  const planIndex = planVsDone ? planLinkIndex(planVsDone) : null;
+  const [linking, setLinking] = useState<LinkablePlanned | null>(null);
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -71,9 +80,19 @@ export default function CoachPhoneRetours() {
 
   // ── Chiffres ───────────────────────────────────────────────────────────────
   const sessions = [
-    ...(week?.workouts ?? []).map((w) => ({ date: w.scheduled_date, st: sessionDisplayStatus({ status: w.status, date: w.scheduled_date }, today), status: w.status, rpe: w.rpe_score, color: TYPE_COLOR.muscu })),
-    ...(week?.energy_sessions ?? []).map((e) => ({ date: e.date, st: sessionDisplayStatus({ ...e, watch_run: matchByPlanned.get(e.id) ?? null }, today), status: e.status, rpe: e.rpe_score, color: TYPE_COLOR.energie })),
+    ...(week?.workouts ?? []).map((w) => ({
+      kind: "workout" as const, id: w.id, label: w.session_name, date: w.scheduled_date,
+      st: sessionDisplayStatus({ status: w.status, date: w.scheduled_date, watch_run: retoursWatchRun("workout", w.id, null, planIndex) }, today),
+      linked: planIndex?.linked.has(`workout:${w.id}`) ?? false, status: w.status, rpe: w.rpe_score, color: TYPE_COLOR.muscu,
+    })),
+    ...(week?.energy_sessions ?? []).map((e) => ({
+      kind: "energy" as const, id: e.id, label: e.session_label, date: e.date,
+      st: sessionDisplayStatus({ ...e, watch_run: retoursWatchRun("energy", e.id, matchByPlanned.get(e.id), planIndex) }, today),
+      linked: planIndex?.linked.has(`energy:${e.id}`) ?? false, status: e.status, rpe: e.rpe_score, color: TYPE_COLOR.energie,
+    })),
   ].filter((s) => s.st !== "cancelled");
+  // Séances manquées (Lier) ou rattachées en base à une activité (Délier).
+  const linkable = sessions.filter((s) => s.st === "missed" || s.linked).sort((a, b) => a.date.localeCompare(b.date));
   const done = sessions.filter((s) => s.st === "done").length;
   const rpes = sessions.map((s) => s.rpe).filter((r): r is number => r != null);
   const rpeAvg = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
@@ -157,7 +176,28 @@ export default function CoachPhoneRetours() {
             ))}
           </div>
 
-          <Section n={1} title="Modifications de l’athlète" count={weekMods.length || undefined}>
+          {linkable.length > 0 && (
+            <Section n={1} title="Activités de montre" count={linkable.length}>
+              <div style={{ ...CARD, padding: "2px 14px" }}>
+                {linkable.map((s, i) => (
+                  <div key={`${s.kind}-${s.id}`} data-testid="phone-link-row" style={{ padding: "10px 0", boxShadow: rowLine(i), display: "flex", alignItems: "center", gap: 10 }}>
+                    <span aria-hidden style={{ width: 4, alignSelf: "stretch", flex: "none", borderRadius: 2, background: s.color }} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.label}</div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3 }}>
+                        <span style={{ fontSize: 12, color: C.tx3 }}>{new Date(s.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</span>
+                        <SessionStatusBadge status={s.st} size="sm" />
+                      </div>
+                    </div>
+                    <PhoneLinkButton linked={s.linked} onClick={() => setLinking({ kind: s.kind, id: s.id, date: s.date, label: s.label })} />
+                  </div>
+                ))}
+              </div>
+              <div style={{ fontSize: 11.5, color: C.tx3 }}>Séance manquée mais faite avec la montre : lie l’activité, la séance passe « Faite ».</div>
+            </Section>
+          )}
+
+          <Section n={linkable.length > 0 ? 2 : 1} title="Modifications de l’athlète" count={weekMods.length || undefined}>
             {weekMods.length === 0 ? (
               <div style={{ ...CARD, padding: "12px 14px", fontSize: 13, color: C.tx3 }}>Aucune modification cette semaine.</div>
             ) : (
@@ -188,7 +228,7 @@ export default function CoachPhoneRetours() {
             )}
           </Section>
 
-          <Section n={2} title="Ton retour de la semaine">
+          <Section n={linkable.length > 0 ? 3 : 2} title="Ton retour de la semaine">
             <div style={{ ...CARD, padding: 14, display: "flex", flexDirection: "column", gap: 10, borderColor: retour?.comment || editing ? alpha(C.ac, 0.33) : C.brd }}>
               {editing ? (
                 <>
@@ -231,7 +271,7 @@ export default function CoachPhoneRetours() {
             )}
           </Section>
 
-          <Section n={3} title="Blessures" count={active.length || undefined}>
+          <Section n={linkable.length > 0 ? 4 : 3} title="Blessures" count={active.length || undefined}>
             {injuries.length === 0 ? (
               <div style={{ ...CARD, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: C.tx2 }}>
                 <span aria-hidden style={{ width: 8, height: 8, borderRadius: "50%", background: C.g }} />Aucune blessure
@@ -258,6 +298,7 @@ export default function CoachPhoneRetours() {
           </Section>
           {/* Bilan de la semaine validé (côté coach) : tout en bas */}
           <WeekValidationCard athleteId={athleteId} weekStart={monday} retour={retour} draft={editing ? draft : ""} athleteFirstName={first} />
+          {linking && <PhoneLinkActivitySheet athleteId={athleteId} planned={linking} onClose={() => setLinking(null)} />}
           <div style={{ fontSize: 11.5, color: C.tx3, textAlign: "center" }}>Détail des séances, vue mois et nutrition : sur ordinateur.</div>
         </>
       )}

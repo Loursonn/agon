@@ -23,6 +23,8 @@ export interface SheetActions {
   onRemove?: () => void;
   onOpen?: () => void;
   openLabel?: string;
+  /** Séance manquée : lier une activité de montre (même feuille que les Retours). */
+  onLink?: () => void;
 }
 
 /**
@@ -62,6 +64,7 @@ export function CoachPhoneSessionSheet({
 
   const rows = [
     actions.onOpen ? { l: actions.openLabel ?? "Voir la séance", f: actions.onOpen, c: C.tx, ch: true } : null,
+    actions.onLink ? { l: "Lier une activité de montre", f: actions.onLink, c: C.tx, ch: true } : null,
     actions.onEdit ? { l: "Modifier la séance", f: actions.onEdit, c: C.tx, ch: true } : null,
     !session.locked && actions.onRest ? { l: "Passer en repos", f: actions.onRest, c: C.tx2, ch: false } : null,
     actions.onRemove ? { l: "Retirer du planning", f: actions.onRemove, c: C.r, ch: false } : null,

@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-10-lier-activite-telephone",
+    date: "2026-12-10",
+    kind: "feature",
+    title: "Sur téléphone aussi : lier une activité de montre à une séance manquée",
+    summary: "Depuis ton téléphone, tu peux maintenant rattacher une activité de montre à une séance restée « Manquée », ou défaire un mauvais rattachement, comme sur ordinateur.",
+    sections: [
+      {
+        title: "Où le trouver",
+        points: [
+          "Suivi › Retours : la nouvelle partie « Activités de montre » liste les séances manquées de la semaine (bouton « Lier ») et celles déjà rattachées (bouton « Délier »).",
+          "Planning : touche une séance manquée, puis « Lier une activité de montre ».",
+          "Tu choisis l'activité de la semaine qui correspond : la séance passe « Faite » partout. Une activité déjà proposée pour une autre séance est signalée.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-10-sport-seance-energie",
     date: "2026-12-10",
     kind: "fix",
