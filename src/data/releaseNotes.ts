@@ -38,6 +38,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-09-garmin-tours-seance-prevue",
+    date: "2026-12-09",
+    kind: "fix",
+    title: "Garmin : les tours de la montre correspondent à ta séance",
+    summary: "Une séance envoyée sur une montre Garmin fait maintenant exactement les tours que tu as prévus, et Agon les relie bien à tes blocs.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Répétitions avec une récup « entre » (ex. 10 × 400 m, récup 200 m) : la montre ne fait plus de récup après la dernière répétition. Avant, ce tour en trop empêchait Agon de nommer les tours d'après ta séance.",
+          "Séance spécifique en format classique : « 3 × 45 s » donne 3 tours sur la montre, un par série.",
+          "Si l'athlète laisse tourner sa montre quelques secondes après la fin de la séance, ce petit tour en plus ne bloque plus le rapprochement avec la séance prévue.",
+          "Les séances déjà envoyées sont renvoyées corrigées à la prochaine synchronisation.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-09-app-athlete-plus-lisible",
     date: "2026-12-09",
     kind: "feature",

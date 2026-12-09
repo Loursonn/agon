@@ -211,6 +211,9 @@ const fromBlock = (b: ExpectedBlock) => ({
   loadKg: b.loadKg,
 });
 
+/** Tour de fin toléré après la dernière étape d'une séance guidée (s). */
+export const TRAILING_LAP_MAX_S = 120;
+
 /** Blocs comptés pour le nommage : avec les repos, sinon sans (l'athlète ne « lape » pas toujours le repos). */
 function countMatch(n: number, blocks: ExpectedBlock[]): ExpectedBlock[] | null {
   if (blocks.length === n) return blocks;
@@ -246,6 +249,17 @@ export function lapsForActivity(
   if (match) {
     return {
       laps: watchLaps.map((l, i) => ({ ...plain(l), ...fromBlock(match[i]), status: "proposed" })),
+      named: true,
+      proposalAvailable: false,
+    };
+  }
+  // Séance guidée terminée sur la montre : elle enregistre encore jusqu'à
+  // l'arrêt, ce qui fait un court tour de plus, laissé sans nom.
+  const last = watchLaps[watchLaps.length - 1];
+  const tail = last && last.endS - last.startS <= TRAILING_LAP_MAX_S ? countMatch(watchLaps.length - 1, [...blocks]) : null;
+  if (tail && tail.length > 0) {
+    return {
+      laps: watchLaps.map((l, i) => (i < tail.length ? { ...plain(l), ...fromBlock(tail[i]), status: "proposed" } : plain(l))),
       named: true,
       proposalAvailable: false,
     };

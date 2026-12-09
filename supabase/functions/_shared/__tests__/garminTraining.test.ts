@@ -107,25 +107,26 @@ describe("séance d'endurance", () => {
     ],
   });
 
-  it("échauffement, répétition × 10 (effort + récup), retour au calme au bouton Tour", () => {
+  it("échauffement, 9 × (effort + récup) puis dernier effort sans récup, retour au calme au bouton Tour", () => {
     const r = translateEnergySession(session, ctx);
     if (!r.ok) throw new Error(r.reason);
     const steps = r.workout.segments[0].steps;
     expect(r.workout.sport).toBe("RUNNING");
-    expect(steps).toHaveLength(3);
+    expect(steps).toHaveLength(4);
     expect(ws(steps[0])).toMatchObject({ intensity: "WARMUP", durationType: "TIME", durationValue: 900, targetType: "HEART_RATE", targetValueLow: 130, targetValueHigh: 144 });
     const rep = rs(steps[1]);
-    expect(rep).toMatchObject({ type: "WorkoutRepeatStep", repeatValue: 10, repeatType: "REPEAT_UNTIL_STEPS_CMPLT" });
+    expect(rep).toMatchObject({ type: "WorkoutRepeatStep", repeatValue: 9, repeatType: "REPEAT_UNTIL_STEPS_CMPLT", skipLastRestStep: false });
     expect(ws(rep.steps[0])).toMatchObject({ intensity: "INTERVAL", durationType: "DISTANCE", durationValue: 400, durationValueType: "METER", targetType: "PACE" });
     expect(ws(rep.steps[1])).toMatchObject({ intensity: "RECOVERY", durationType: "TIME", durationValue: 60 });
-    expect(ws(steps[2])).toMatchObject({ intensity: "COOLDOWN", durationType: "OPEN" });
+    expect(ws(steps[2])).toMatchObject({ intensity: "INTERVAL", durationType: "DISTANCE", durationValue: 400 });
+    expect(ws(steps[3])).toMatchObject({ intensity: "COOLDOWN", durationType: "OPEN" });
   });
 
   it("numérotation continue, répétitions comprises", () => {
     const r = translateEnergySession(session, ctx);
     if (!r.ok) throw new Error(r.reason);
     const steps = r.workout.segments[0].steps;
-    expect(steps.map((s) => s.stepOrder)).toEqual([1, 2, 5]);
+    expect(steps.map((s) => s.stepOrder)).toEqual([1, 2, 5, 6]);
     expect(rs(steps[1]).steps.map((s) => s.stepOrder)).toEqual([3, 4]);
   });
 
@@ -209,7 +210,7 @@ describe("spécifique / HYROX : format course sur tapis", () => {
     expect(ws(rep.steps[2])).toMatchObject({ durationType: "OPEN", description: "Sled push · 50 m" });
   });
 
-  it("format classique : un item = une étape au bouton Tour, titre du bloc en tête", () => {
+  it("format classique : un tour par série au bouton Tour, titre du bloc en tête", () => {
     const r = translateEnergySession(
       energy({
         session_kind: "specifique",
@@ -221,10 +222,12 @@ describe("spécifique / HYROX : format course sur tapis", () => {
       ctx,
     );
     if (!r.ok) throw new Error(r.reason);
-    const steps = r.workout.segments[0].steps.map(ws);
+    const steps = r.workout.segments[0].steps;
     expect(steps).toHaveLength(2);
-    expect(steps[0].description).toBe("Gainage — Planche · 3 × 45 s · récup 30 s");
-    expect(steps[1]).toMatchObject({ durationType: "OPEN", description: "Side plank · 3 × 30 s" });
+    expect(rs(steps[0]).repeatValue).toBe(3);
+    expect(ws(rs(steps[0]).steps[0]).description).toBe("Gainage — Planche · 3 × 45 s · récup 30 s");
+    expect(rs(steps[1])).toMatchObject({ repeatValue: 3 });
+    expect(ws(rs(steps[1]).steps[0])).toMatchObject({ durationType: "OPEN", description: "Side plank · 3 × 30 s" });
   });
 });
 

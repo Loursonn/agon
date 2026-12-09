@@ -14,6 +14,7 @@
  * description d'étape, 1 024 pour la séance.
  */
 import { convertTarget } from "./targets.ts";
+import { parsePrescription } from "../domain/hyroxLaps.ts";
 import type {
   AgonDuration,
   AgonEnergySession,
@@ -107,13 +108,19 @@ function step(partial: Partial<GarminWorkoutStep> & Pick<GarminWorkoutStep, "int
   };
 }
 
-function repeat(times: number, steps: GarminStep[], sport: GarminSport): GarminRepeatStep {
+/**
+ * Répétition Garmin. `skipLastRestStep` toujours faux : la séance prévue joue
+ * chaque répétition en entier (récup comprise) ; la récup « entre » les
+ * répétitions est gérée à part (`groupSteps`), sinon la montre ajoute ou
+ * retire un tour par rapport à la séance prévue.
+ */
+function repeat(times: number, steps: GarminStep[]): GarminRepeatStep {
   return {
     type: "WorkoutRepeatStep",
     stepOrder: 0,
     repeatType: "REPEAT_UNTIL_STEPS_CMPLT",
     repeatValue: times,
-    skipLastRestStep: sport === "LAP_SWIMMING",
+    skipLastRestStep: false,
     steps,
   };
 }
@@ -259,20 +266,30 @@ function hasGroup(steps: AgonEnergyStep[]): boolean {
  * Un groupe sans sous-groupe devient une répétition Garmin. Un groupe qui en
  * contient est déroulé (la répétition reste au niveau le plus fin), pour ne
  * pas dépendre de répétitions imbriquées que toutes les montres ne lisent pas.
+ *
+ * Une étape Garmin jouée = un tour sur la montre, et Agon rapproche les tours
+ * des blocs prévus au nombre près (`flattenPlannedSession`). La récup « entre »
+ * les répétitions n'est donc jouée que N − 1 fois, comme dans la séance
+ * prévue : (N − 1) × (effort + récup), puis le dernier effort seul.
  */
 function groupSteps(g: AgonGroup, sport: GarminSport, ctx: AthleteTrainingContext): GarminStep[] {
   const times = Math.max(1, Math.round(g.repeat || 1));
   const body = g.children.flatMap((c) => energySteps(c, sport, ctx));
-  if (g.rest_between) body.push(intervalStep(g.rest_between, sport, ctx));
   const note = join([g.instructions, g.departure_every_s ? `Départ toutes les ${fmtDuration(g.departure_every_s)}` : null]);
   if (note && body[0] && body[0].type === "WorkoutStep") {
     body[0] = { ...body[0], description: clip(join([note, body[0].description]), MAX_STEP_DESC) };
   }
   if (times === 1) return body;
-  if (!hasGroup(g.children)) return [repeat(times, body, sport)];
-  const out: GarminStep[] = [];
-  for (let i = 0; i < times; i++) out.push(...body);
-  return out;
+  const rest = g.rest_between ? intervalStep(g.rest_between, sport, ctx) : null;
+  const withRest = rest ? [...body, rest] : body;
+  if (hasGroup(g.children)) {
+    const out: GarminStep[] = [];
+    for (let i = 0; i < times; i++) out.push(...(i < times - 1 ? withRest : body));
+    return out;
+  }
+  if (!rest) return [repeat(times, body)];
+  const head = times - 1 === 1 ? withRest : [repeat(times - 1, withRest)];
+  return [...head, ...body];
 }
 
 function energySteps(s: AgonEnergyStep, sport: GarminSport, ctx: AthleteTrainingContext): GarminStep[] {
@@ -287,16 +304,23 @@ function classiqueBlockSteps(b: AgonSpecificBlock, sport: GarminSport, ctx: Athl
   if (b.kind === "wod") {
     steps = b.steps.flatMap((s) => energySteps(s, sport, ctx));
   } else {
-    steps = b.items.map((it) =>
-      step({
+    // « 3 × 45 s » : 3 tours attendus (`flattenPlannedSession`) → 3 étapes au bouton Tour.
+    steps = b.items.map((it): GarminStep => {
+      const s = step({
         intensity: "ACTIVE",
         durationType: "OPEN",
         description: join([it.name, it.prescription, it.rest ? `récup ${it.rest}` : null, it.notes]),
-      }),
-    );
+      });
+      const times = parsePrescription(it.prescription).repeat;
+      return times > 1 ? repeat(times, [s]) : s;
+    });
   }
-  if (title && steps[0] && steps[0].type === "WorkoutStep") {
-    steps[0] = { ...steps[0], description: clip(join([title, steps[0].description], " — "), MAX_STEP_DESC) };
+  const first = steps[0];
+  if (title && first?.type === "WorkoutStep") {
+    steps[0] = { ...first, description: clip(join([title, first.description], " — "), MAX_STEP_DESC) };
+  } else if (title && first?.type === "WorkoutRepeatStep" && first.steps[0]?.type === "WorkoutStep") {
+    const inner = first.steps[0];
+    steps[0] = { ...first, steps: [{ ...inner, description: clip(join([title, inner.description], " — "), MAX_STEP_DESC) }, ...first.steps.slice(1)] };
   }
   return steps;
 }
@@ -387,7 +411,7 @@ function blocSteps(bloc: ResolvedStrengthBloc): GarminStep[] {
     ];
     const uniform = structured.every((e) => e.sets.length === rounds && e.sets.every((s) => sameSet(s, e.sets[0])));
     if (uniform && rounds > 1) {
-      out.push(repeat(rounds, roundSteps(0), "STRENGTH_TRAINING"));
+      out.push(repeat(rounds, roundSteps(0)));
     } else {
       for (let i = 0; i < rounds; i++) out.push(...roundSteps(i));
     }
