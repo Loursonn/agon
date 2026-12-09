@@ -1,32 +1,8 @@
 import { useState } from "react";
-import { C } from "@/lib/theme";
+import { RpePicker } from "@/features/athlete/components/session/RpePicker";
 import { cn } from "@/lib/utils";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useUpsertWorkoutRpe } from "@/features/shared/hooks/useUpsertWorkoutRpe";
-
-const FOSTER: Record<number, string> = {
-  1: "Repos total",
-  2: "Très facile",
-  3: "Facile",
-  4: "Assez difficile",
-  5: "Difficile",
-  6: "Difficile+",
-  7: "Difficile++",
-  8: "Très difficile",
-  9: "Très difficile+",
-  10: "Maximal",
-};
-
-function rpeColor(v: number) {
-  if (v <= 4) return C.g;
-  if (v <= 7) return C.o;
-  return C.r;
-}
-function rpeBg(v: number) {
-  if (v <= 4) return C.gS;
-  if (v <= 7) return C.oS;
-  return C.rS;
-}
 
 interface RpeSheetProps {
   sessionId: string;
@@ -71,35 +47,8 @@ export function RpeSheet({ sessionId, scheduledDate, onClose }: RpeSheetProps) {
           Évalue ton effort global (échelle Foster 1-10)
         </div>
 
-        {/* Number grid */}
-        <div className="mb-4 grid grid-cols-5 gap-2">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => {
-            const isSelected = selected === v;
-            return (
-              <button
-                key={v}
-                onClick={() => setSelected(v)}
-                className={cn(
-                  "cursor-pointer rounded-[6px] border py-3.5 font-[inherit] text-[18px] font-extrabold transition-all [transition-duration:120ms]",
-                  !isSelected && "border-agon-brd-l bg-agon-s2 text-agon-tx2",
-                )}
-                style={isSelected ? { borderColor: rpeColor(v) + "80", background: rpeBg(v), color: rpeColor(v) } : undefined}
-              >
-                {v}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Foster label */}
-        <div
-          className={cn(
-            "mb-7 min-h-7 rounded-[4px] px-3 py-1 text-center text-[13px] font-semibold transition-all duration-150",
-            selected == null && "bg-transparent text-agon-tx3",
-          )}
-          style={selected != null ? { color: rpeColor(selected), background: rpeBg(selected) } : undefined}
-        >
-          {selected != null ? `${selected}/10 — ${FOSTER[selected]}` : "Sélectionne une valeur"}
+        <div className="mb-7">
+          <RpePicker value={selected} onChange={setSelected} />
         </div>
 
         {/* Actions */}

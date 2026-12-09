@@ -1,8 +1,9 @@
+import { RpePicker } from "@/features/athlete/components/session/RpePicker";
+import { rpeColor } from "@/lib/rpeScale";
 import { ACCENT } from "@/features/athlete/components/workout-detail/workoutDetailConstants";
-import { C, H } from "@/lib/theme";
+import { C } from "@/lib/theme";
 import { WORKOUT_GONE_MESSAGE } from "@/features/shared/hooks/useUpsertWorkoutRpe";
 import { applyOptimisticWorkout } from "@/lib/optimisticWorkout";
-import { hexToRgba } from "@/features/athlete/components/workout-detail/workoutDetailUtils";
 import { invalidateWorkouts, isWorkoutNotFound } from "@/api/workouts";
 import { notifyQueued, submitWrite } from "@/lib/offline/writes";
 import { toast } from "sonner";
@@ -68,19 +69,6 @@ export function RpeSheetForLog({
     else onClose();
   }
 
-  const RPE_ITEMS: Array<{ v: number; label: string; color: string }> = [
-    { v: 1,  label: "Très léger",  color: H.vert },
-    { v: 2,  label: "Léger",       color: H.vertMenthe },
-    { v: 3,  label: "Facile",      color: H.citron },
-    { v: 4,  label: "Modéré",      color: H.jaune },
-    { v: 5,  label: "Rythme",      color: H.ambre },
-    { v: 6,  label: "Intense",     color: C.o },
-    { v: 7,  label: "Dur",         color: H.orange },
-    { v: 8,  label: "Très dur",    color: H.rougeVif },
-    { v: 9,  label: "Quasi max",   color: H.rougeFonce },
-    { v: 10, label: "Maximum",     color: H.bordeaux },
-  ];
-
   return (
     <div
       style={{
@@ -127,43 +115,8 @@ export function RpeSheetForLog({
         >
           Effort global perçu ? (RPE)
         </div>
-        {/* 2 rows of 5 */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(5, 1fr)",
-            gap: 6,
-            marginBottom: 16,
-          }}
-        >
-          {RPE_ITEMS.map(({ v, label, color }) => {
-            const selected = rpe === v;
-            return (
-              <button
-                key={v}
-                onClick={() => setRpe(v)}
-                style={{
-                  height: 56,
-                  borderRadius: 4,
-                  border: `2px solid ${selected ? color : hexToRgba(color, 0.35)}`,
-                  background: selected ? hexToRgba(color, 0.22) : hexToRgba(color, 0.07),
-                  color: selected ? color : C.tx2,
-                  cursor: "pointer",
-                  fontFamily: "inherit",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 1,
-                  transition: "all 120ms",
-                  padding: "3px 2px",
-                }}
-              >
-                <span style={{ fontSize: 16, fontWeight: 900, lineHeight: 1, color: selected ? color : C.tx }}>{v}</span>
-                <span style={{ fontSize: 8, fontWeight: 600, lineHeight: 1.2, color: selected ? color : C.tx3, textAlign: "center" as const }}>{label}</span>
-              </button>
-            );
-          })}
+        <div style={{ marginBottom: 16 }}>
+          <RpePicker value={rpe} onChange={setRpe} />
         </div>
         <div style={{ marginBottom: 20 }}>
           <SessionPainQuestion value={pain} onChange={setPain} />
@@ -194,7 +147,7 @@ export function RpeSheetForLog({
               padding: "12px 0",
               borderRadius: 6,
               border: "none",
-              background: rpe != null ? (RPE_ITEMS.find(r => r.v === rpe)?.color ?? ACCENT) : canSave ? ACCENT : C.s2,
+              background: rpe != null ? rpeColor(rpe) : canSave ? ACCENT : C.s2,
               color: canSave ? C.tx : C.tx3,
               fontSize: 13,
               fontWeight: 700,

@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { RpePicker } from "@/features/athlete/components/session/RpePicker";
 import { SessionPainQuestion } from "@/features/athlete/components/session/SessionPainQuestion";
 import { EMPTY_SESSION_PAIN, type SessionPainAnswer } from "@/lib/sessionPain";
 
@@ -44,20 +45,7 @@ export default function SessionEndForm({ onSubmit, isPending }: Props) {
       {/* RPE */}
       <div className="mb-4">
         <label className={LABEL}>RPE global (1-10)</label>
-        <div className="flex flex-wrap gap-[5px]">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => (
-            <button
-              key={v}
-              onClick={() => setRpe(v)}
-              className={cn(
-                "min-w-[30px] flex-1 cursor-pointer rounded-[4px] border py-[9px] text-[13px] font-bold",
-                rpe === v ? "border-agon-erreur bg-agon-erreur/[0.15] text-agon-erreur" : IDLE,
-              )}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
+        <RpePicker value={rpe} onChange={setRpe} />
       </div>
 
       {/* Respected */}
