@@ -212,10 +212,12 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
                       <div className="mb-1.5 text-[11px] text-agon-tx3">Coucher → lever · {isPeriod ? `${periodList.length} nuits` : "7 nuits"}</div>
                       <SleepTunnel nights={dNights} color={C.ac} avgBed={isPeriod ? dStats.bed : null} avgWake={isPeriod ? dStats.wake : null} />
                     </div>
-                    <div className="mt-2.5">
-                      <div className="mb-1.5 text-[11px] text-agon-tx3">Qualité du sommeil · /5</div>
-                      <DayBars pts={dNights.map((n) => ({ day: n.day, v: n.quality }))} color={C.ac} max={5} h={30} />
-                    </div>
+                    {!coachView && (
+                      <div className="mt-2.5">
+                        <div className="mb-1.5 text-[11px] text-agon-tx3">Qualité du sommeil · /5</div>
+                        <DayBars pts={dNights.map((n) => ({ day: n.day, v: n.quality }))} color={C.ac} max={5} h={30} />
+                      </div>
+                    )}
                   </>
                 );
               })()}
@@ -303,7 +305,8 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
                 <div className="mt-2"><Spark pts={sleep.series} base={sleep.base} /></div>
               )}
             </button>
-            <div className={cn("grid gap-2", isDesktop ? "grid-cols-4" : "grid-cols-[1fr_1fr]")}>
+            {/* Vue coach : seulement le sommeil ici ; VFC, FC de repos, Body Battery et stress sont dans la courbe Wellness. */}
+            {!coachView && <div className={cn("grid gap-2", isDesktop ? "grid-cols-4" : "grid-cols-[1fr_1fr]")}>
               {rest.map((m) => {
                 const missing = m.v == null && !m.series.some((p) => p.v != null);
                 return (
@@ -330,13 +333,8 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
                   </button>
                 );
               })}
-            </div>
-            <div className="text-[11.5px] text-agon-tx3">▒ {coachView ? "sa" : "ta"} moyenne · courbes sur {n} jours · touche une mesure</div>
-            {coachView && (
-              <div className="text-[11.5px] leading-normal text-agon-tx3">
-                Body Battery, score de sommeil et stress sont des scores Garmin : affichés pour information, Agon ne s’en sert dans aucun calcul.
-              </div>
-            )}
+            </div>}
+            {!coachView && <div className="text-[11.5px] text-agon-tx3">▒ ta moyenne · courbes sur {n} jours · touche une mesure</div>}
           </>
         )}
       </>
@@ -347,10 +345,9 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
       <div className="flex w-full flex-col gap-3 pb-10">
         {top}
         {coachTabs}
-        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start gap-6">
-          <div className="flex min-w-0 flex-col gap-3">{montreTitle}{montre}</div>
-          <div className="flex min-w-0 flex-col gap-3">{bottomNode}</div>
-        </div>
+        {montreTitle}
+        {montre}
+        {bottomNode}
       </div>
     );
   }
