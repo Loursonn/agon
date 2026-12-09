@@ -2868,7 +2868,7 @@ Demande d'Hugo (15/11) : « lorsqu'un athlète a une compétition, il faut la me
 - Muscu, énergie, HYROX et l'ancienne page de saisie utilisent le même sélecteur (`RpePicker`) : 10 cases teintées, un mot sous la note.
 - Jeu de mots unique : **échelle de Foster** (choix de Hugo). Les mots de la muscu (« Modéré », « Rythme »…) disparaissent. La note enregistrée et l'endroit où elle est enregistrée ne changent pas.
 - Couleurs déclarées une fois dans `src/lib/rpeScale.ts`, sur le vert, l'orange et le rouge des feux : RPE 1-4 vert, 5-7 orange, 8-10 rouge (choix de Hugo) ; Forme 1-5 en sens inverse (1-2 rouge, 3 orange, 4-5 vert). Les trois règles qui cohabitaient côté coach sont remplacées.
-- HYROX : sans note choisie, le formulaire enregistre toujours 5 (comportement inchangé).
+- HYROX : corrigé le 10/12, sans note choisie on n'enregistre plus de RPE (avant : 5 inventé), et « Séance respectée » n'est écrit que si l'athlète a répondu.
 
 ## 2026-12-10 — Tours : ajuster la séance prévue au Planning, rattacher un tour fait à un tour prévu
 

@@ -11,14 +11,14 @@ describe("SessionEndForm (HYROX) avec le sélecteur de RPE commun", () => {
     fireEvent.click(screen.getByRole("radio", { name: /^7 — / }));
     expect(screen.getByText("7/10 — Difficile++")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Terminer la séance" }));
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ rpe: 7, respected: true, comment: "" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ rpe: 7, respected: null, comment: "" }));
   });
 
-  it("sans note choisie, enregistre toujours 5 (comportement d'avant)", () => {
+  it("sans note ni réponse, n'invente rien : RPE et « respectée » restent vides", () => {
     const onSubmit = vi.fn();
     render(<SessionEndForm onSubmit={onSubmit} />);
     fireEvent.click(screen.getByRole("button", { name: "Terminer la séance" }));
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ rpe: 5 }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ rpe: null, respected: null }));
   });
 
   it("affiche les 10 notes", () => {

@@ -10,8 +10,10 @@ import { SessionPainQuestion } from "@/features/athlete/components/session/Sessi
 import { EMPTY_SESSION_PAIN, type SessionPainAnswer } from "@/lib/sessionPain";
 
 export interface SessionEndData {
-  rpe: number;
-  respected: boolean;
+  /** null : l'athlète n'a pas donné de note (jamais de 5 inventé). */
+  rpe: number | null;
+  /** null : question laissée sans réponse. */
+  respected: boolean | null;
   comment: string;
   pain: SessionPainAnswer;
 }
@@ -33,8 +35,8 @@ export default function SessionEndForm({ onSubmit, isPending }: Props) {
 
   function handleSubmit() {
     onSubmit({
-      rpe: rpe ?? 5,
-      respected: respected ?? true,
+      rpe,
+      respected,
       comment: comment.trim(),
       pain,
     });
