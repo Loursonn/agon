@@ -38,6 +38,25 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-09-app-athlete-plus-lisible",
+    date: "2026-12-09",
+    kind: "feature",
+    title: "App athlète : la séance du jour plus lisible",
+    summary: "Tes athlètes voient d'un coup d'œil ce qu'ils ont à faire, et notent leur effort de la même façon partout.",
+    sections: [
+      {
+        title: "Ce qui change chez l'athlète",
+        points: [
+          "Accueil : toutes les séances du jour sont ouvertes, même quand il y en a deux.",
+          "Chaque carte de séance montre l'intensité du jour que tu as posée (Easy, Moyen, Hard…), et la durée prévue pour l'énergie.",
+          "Séance d'énergie : tes consignes sont ouvertes, en haut, sans clic.",
+          "Séance de musculation : la pastille « Musculation » apparaît au-dessus du nom, comme pour l'énergie.",
+          "Note d'effort (RPE) : le même sélecteur en muscu, énergie et HYROX, du vert au rouge, avec l'échelle de Foster. Les couleurs de RPE sont aussi les mêmes chez toi.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-07-lier-activite-seance-manquee",
     date: "2026-12-07",
     kind: "feature",
