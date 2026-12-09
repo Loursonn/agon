@@ -38,6 +38,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-10-telephone-ajout-jour-occupe",
+    date: "2026-12-10",
+    kind: "fix",
+    title: "Téléphone : ajouter une séance un jour qui en a déjà une",
+    summary: "Dans le planning d'un athlète sur téléphone, tu peux de nouveau ajouter une séance un jour où une autre est déjà prévue, comme sur ordinateur.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Le bouton « + Ajouter » n'apparaissait que sur les jours vides. Il est maintenant aussi sous les séances d'un jour à venir : plusieurs séances par jour sont possibles.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-10-lier-activite-telephone",
     date: "2026-12-10",
     kind: "feature",

@@ -188,6 +188,13 @@ export default function CoachPhonePlanning() {
                   </button>
                 );
               })}
+              {/* Plusieurs séances par jour, comme sur ordinateur : l'ajout reste possible sur un jour déjà occupé. */}
+              {list.length > 0 && d >= today && (
+                <button type="button" aria-label={`Ajouter une séance le ${new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" })}`} onClick={() => setAddDay(d)} style={{
+                  display: "flex", alignItems: "center", justifyContent: "center", gap: 8, height: 44, borderRadius: 12,
+                  border: `1px dashed ${C.brdL}`, color: C.tx2, fontSize: 13, background: "transparent", fontFamily: "inherit", cursor: "pointer",
+                }}>+ Ajouter</button>
+              )}
             </div>
           </div>
         );
