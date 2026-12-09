@@ -14,7 +14,7 @@ import {
 } from "@/features/shared/types/hyrox";
 import { toast } from "sonner";
 import { parseNoRepInput } from "@/lib/hyrox/noReps";
-import { fmtDay } from "@shared/domain/dates";
+import { fmtDay, localIsoDay } from "@shared/domain/dates";
 
 interface Props {
   race?: HyroxResult | null;
@@ -41,7 +41,7 @@ export default function RaceFormDrawer({ race, imported, onClose }: Props) {
   const impDivision = imp && !(imp.divisionGuessed && race) ? imp.division : null;
 
   // Form state
-  const [date, setDate] = useState(imp?.date ?? race?.date ?? (imp ? "" : new Date().toISOString().slice(0, 10)));
+  const [date, setDate] = useState(imp?.date ?? race?.date ?? (imp ? "" : localIsoDay()));
   const [eventName, setEventName] = useState(imp?.eventName ?? race?.event_name ?? "");
   const [venue, setVenue] = useState(imp?.venue ?? race?.venue ?? "");
   const [format, setFormat] = useState<HyroxFormat>(imp?.format ?? race?.format as HyroxFormat ?? "solo");

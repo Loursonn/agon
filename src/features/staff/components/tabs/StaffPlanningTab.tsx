@@ -1,6 +1,7 @@
 import { C } from "@/lib/theme";
 import { useStaffPlanning, type StaffPlanItem } from "../../hooks/useStaffAthleteData";
 import { empty, fmtDate, row, tabTitle } from "./staffTabStyles";
+import { localIsoDay } from "@shared/domain/dates";
 
 const KIND: Record<StaffPlanItem["kind"], { l: string; c: string }> = {
   saison: { l: "Saison", c: C.tx2 },
@@ -12,7 +13,7 @@ const KIND: Record<StaffPlanItem["kind"], { l: string; c: string }> = {
 /** Planification (domaine `planification`) — lecture seule. */
 export function StaffPlanningTab({ athleteId }: { athleteId: string }) {
   const { data = [], isLoading } = useStaffPlanning(athleteId, true);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDay();
   const upcoming = data.filter((i) => i.kind === "competition" && i.start >= today).sort((a, b) => a.start.localeCompare(b.start));
   const current = data.filter((i) => i.kind !== "competition" && i.start <= today && (!i.end || i.end >= today));
 

@@ -84,7 +84,7 @@ interface SessionCardProps {
 function SessionCard({ session, isOpen, cycleId, athleteId, onToggle, onEdit, onDelete, onArchive, onChange, dragHandleProps }: SessionCardProps) {
   const [showPlace, setShowPlace] = useState(false)
   const [showDuplicate, setShowDuplicate] = useState(false)
-  const [placeDate, setPlaceDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [placeDate, setPlaceDate] = useState(() => localIsoDay())
   const { user, profile, athletes, canCoachSelf } = useAuth()
   const placeSession = usePlaceSession()
   const duplicateSession = useDuplicateProgSession()
@@ -303,6 +303,7 @@ function SessionCard({ session, isOpen, cycleId, athleteId, onToggle, onEdit, on
 
 /** Même contrat que `SessionCardProps` : le tri n'ajoute aucune prop. */
 type SortableSessionCardProps = SessionCardProps;
+import { localIsoDay } from "@shared/domain/dates";
 
 function SortableSessionCard(props: SortableSessionCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: props.session.id })
