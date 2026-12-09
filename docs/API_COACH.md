@@ -52,7 +52,15 @@ objectifs, données de montre autorisées. Jamais le texte libre écrit par
 l'athlète sur ses séances, ses tests, ses compétitions ou ses blessures ;
 seul le titre de ses événements de calendrier passe, et le texte de
 consentement le lui dit.
-Les données Garmin ne sont jamais transmises à une IA.
+Les données Garmin ne sont jamais transmises à une IA (COROS non plus, par
+précaution). `/summary` le dit à l'assistant : `montre.sources_exclues`
+(`["coros", "garmin"]`) et `montre.sources_exclues_note`, pour qu'une liste
+`montre.activites` vide ne soit pas lue comme « aucune sortie ». Seuls les
+noms des sources sont transmis : ni nombre, ni date d'activité.
+
+Les records (`records`) sont datés du jour de la séance où ils ont été battus,
+même si l'athlète la valide le lendemain (avant le 10/12/2026, ils prenaient
+le jour de la validation).
 
 **Détails santé** (bloc `details_sante` de `/summary`) : seulement pour un
 athlète qui a accepté le texte IA du 15 novembre 2026. Sans cet accord, le bloc
@@ -338,6 +346,8 @@ semaine (mêmes règles), plus :
 | `remove_placement` | `session_id`, `date` |
 | `remove_energy_placement` | `energy_session_id`, `date` |
 | `remove_day_theme` | `date` |
+| `stop_recurrence` | `session_id` — séance hebdomadaire du programme |
+| `archive_session` | `session_id` |
 | `create_competition` | `name`, `date`, `type?` (`competition`, `match`, `stage`, `off`, `autre`), `priority?` (`A`, `B`, `C`), `location?` |
 | `update_competition` / `delete_competition` | `id` (+ champs à changer) |
 | `create_test` | `title`, `date`, `type?` (`musculation`, `endurance`, `vitesse`, `puissance`, `souplesse`, `autre`), `description?` |
@@ -357,6 +367,13 @@ semaine (mêmes règles), plus :
   séances prévues ; une séance faite, en cours ou manquée reste chez
   l'athlète (sans semaine). `remove_placement` marque la séance « sautée »
   (elle ne réapparaît pas). Un test passé ne se modifie ni ne se supprime.
+- `stop_recurrence` rend la séance ponctuelle (sans jour fixe) ;
+  `archive_session` l'archive comme le bouton « Archiver » du programme
+  (`archived_at`, `archivee: true` dans `/program`). Les deux retirent ses
+  séances prévues **à partir de demain** avec les règles de
+  `deletePlannedWorkouts` : jamais une séance validée, commencée, notée ou
+  liée à une activité de montre. L'annulation recrée les séances retirées et
+  remet la récurrence ou désarchive, sauf si le coach a changé ce champ depuis.
 - Les opérations s'appliquent dans l'ordre : créer avant de citer une `ref`.
 
 #### Fiches et habitudes

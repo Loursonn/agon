@@ -236,6 +236,10 @@ export function describeOp(op: DraftOp, names: Names): string {
       return `Retirer la séance énergétique du ${op.date}`;
     case "remove_day_theme":
       return `Retirer le thème du ${op.date}`;
+    case "stop_recurrence":
+      return `Arrêter la récurrence de ${names.session(op.session_id)} : ses séances prévues à partir de demain sont retirées, les séances faites restent`;
+    case "archive_session":
+      return `Archiver ${names.session(op.session_id)} : ses séances prévues à partir de demain sont retirées, les séances faites restent`;
     case "create_competition": {
       const r = op.row;
       return `Ajouter ${COMPETITION_LABEL[r.type] ?? r.type} ${r.name} le ${r.date} (priorité ${r.priority}${r.location ? `, ${r.location}` : ""})`;

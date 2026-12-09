@@ -357,3 +357,78 @@ describe("plan — sûreté", () => {
     expect(tables.competitions.find((c) => c.id === "KX")?.athlete_id).toBe(A);
   });
 });
+
+describe("plan — arrêter une récurrence, archiver une séance", () => {
+  /** s1 hebdo : faite le 02/11, prévue le 09/11, commencée le 16/11, notée le 23/11, liée à une montre le 30/11, prévue le 07/12. */
+  function withFuture(): Record<string, Row[]> {
+    const t = world();
+    const log = (id: string, date: string, extra: Row = {}) => ({
+      id, athlete_id: A, coach_id: COACH, session_id: "s1", session_name: "Bas du corps", scheduled_date: date, status: "planned", microcycle_id: null, created_at: "t", ...extra,
+    });
+    t.workout_logs.push(
+      log("L3", "2026-11-16", { athlete_modifications: { sessionSets: {} } }),
+      log("L4", "2026-11-23", { rpe_score: 6 }),
+      log("L5", "2026-11-30"),
+      log("L6", "2026-12-07"),
+      log("L0", TODAY),
+    );
+    t.activity_plan_links = [{ id: "AL1", planned_kind: "workout", planned_id: "L5", status: "auto" }];
+    return t;
+  }
+  const prog = (tables: Record<string, Row[]>) =>
+    (tables.app_data.find((r) => r.key === "asp:prog")!.value as ProgSessionShape[]).find((s) => s.id === "s1")!;
+
+  it("arrêter : ponctuelle sans jour, le prévu à partir de demain part, le reste demeure ; l'annulation remet tout", async () => {
+    const t = withFuture();
+    const { before, after, tables } = await roundTrip(ok([{ op: "stop_recurrence", session_id: "s1" }], t), t);
+    const s = (after.app_data.find((r) => r.key === "asp:prog")!.value as ProgSessionShape[]).find((x) => x.id === "s1")!;
+    expect(s.recurrence).toBe("once");
+    expect(s.day_of_week).toBeUndefined();
+    // Partent : L2 et L6 (prévues, sans trace). Restent : faite, commencée,
+    // notée, liée à une montre, et celle d'aujourd'hui.
+    expect(after.workout_logs.map((l) => l.id).sort()).toEqual(["L0", "L1", "L3", "L4", "L5"]);
+    expect(snap(tables)).toEqual(before);
+  });
+
+  it("archiver : archived_at posé, même retrait ; l'annulation remet tout", async () => {
+    const t = withFuture();
+    const { before, after, tables } = await roundTrip(ok([{ op: "archive_session", session_id: "s1" }], t), t);
+    const s = (after.app_data.find((r) => r.key === "asp:prog")!.value as ProgSessionShape[]).find((x) => x.id === "s1")!;
+    expect(s.archived_at).toEqual(expect.any(String));
+    expect(s.recurrence).toBe("weekly");
+    expect(after.workout_logs.map((l) => l.id).sort()).toEqual(["L0", "L1", "L3", "L4", "L5"]);
+    expect(snap(tables)).toEqual(before);
+  });
+
+  it("annuler ne défait pas ce que le coach a changé depuis", async () => {
+    const { db, tables } = fakeDb(withFuture());
+    const res = await applyDraft({ db, athleteId: A, coachId: COACH, kind: "plan", ops: ok([{ op: "stop_recurrence", session_id: "s1" }]), today: TODAY });
+    // Le coach redonne un jour à la séance, toujours ponctuelle.
+    prog(tables).day_of_week = 3;
+    await undoSteps(db, A, COACH, parseUndo(JSON.parse(JSON.stringify(res.undo))));
+    expect(prog(tables)).toMatchObject({ recurrence: "weekly", day_of_week: 3 });
+  });
+
+  it("refusé : séance absente, ponctuelle, déjà archivée, ou citée deux fois", () => {
+    expect(err([{ op: "stop_recurrence", session_id: "zz" }])).toMatch(/introuvable/);
+    expect(err([{ op: "stop_recurrence", session_id: "s2" }])).toMatch(/pas hebdomadaire/);
+    expect(err([{ op: "archive_session", session_id: "s1" }, { op: "stop_recurrence", session_id: "s1" }])).toMatch(/déjà arrêtée ou archivée/);
+    expect(err([{ op: "stop_recurrence", session_id: "s1" }, { op: "remove_placement", session_id: "s1", date: "2026-11-09" }])).toMatch(/déjà retirée/);
+    expect(err([{ op: "stop_recurrence", session_id: "s1" }, { op: "schedule_session_in_cycle", session_id: "s1", cycle_id: "c1" }])).toMatch(/arrêtée ou archivée/);
+    expect(err([{ op: "archive_session", session_id: "s1", date: "2026-11-09" }])).toMatch(/date/);
+  });
+
+  it("une séance ponctuelle s'archive", () => {
+    expect(ok([{ op: "archive_session", session_id: "s2" }])).toEqual([{ op: "archive_session", session_id: "s2", session_name: "Ponctuelle" }]);
+  });
+
+  it("refus à l'application si la séance a été archivée entre-temps : rien ne change", async () => {
+    const t = withFuture();
+    const ops = ok([{ op: "archive_session", session_id: "s1" }], t);
+    const { db, tables } = fakeDb(t);
+    prog(tables).archived_at = "2026-11-01T00:00:00Z";
+    const before = snap(structuredClone(tables));
+    await expect(applyDraft({ db, athleteId: A, coachId: COACH, kind: "plan", ops, today: TODAY })).rejects.toThrow(/déjà archivée/);
+    expect(snap(tables)).toEqual(before);
+  });
+});

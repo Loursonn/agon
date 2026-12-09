@@ -127,6 +127,8 @@ export function readProgram(prog: unknown, nextOccurrence: Map<string, number>) 
     short: label(s.short, 8),
     day_of_week: typeof s.day_of_week === "number" ? s.day_of_week : null,
     recurrence: s.recurrence === "once" ? "once" : "weekly",
+    // Archivée par le coach : hors du calendrier, à ne pas replacer.
+    archivee: !!s.archived_at,
     prochaine_occurrence: nextOccurrence.get(s.id) ?? 1,
     blocs: (s.blocs ?? []).map((b) => ({
       id: b.id,
@@ -174,6 +176,13 @@ export interface SummaryInput {
   prs: Array<{ date: string; exercise_ref: string; kg: number }>;
   activities: Array<Record<string, unknown>>;
   dailies: Array<Record<string, unknown>>;
+  /**
+   * Sources de montre jamais transmises à l'IA (`data_source_policies.ai_allowed
+   * = false` : Garmin par décision du 27/10/2026, COROS par précaution). Leurs
+   * activités n'arrivent pas dans `activities` : l'assistant doit le savoir
+   * pour ne pas conclure « aucune sortie ». Les noms seulement, aucun compte.
+   */
+  excludedSources?: string[];
   /** Compétitions à partir du début de la période (`competitions`). */
   competitions?: Array<{ id?: string; date: string; name: string | null; type: string | null; priority: string | null; location: string | null }>;
   /** Tests planifiés (`test_sessions`). */
@@ -254,6 +263,23 @@ function testValues(raw: unknown): Record<string, number> | null {
     if (key && n !== null) out[key] = n;
   }
   return Object.keys(out).length ? out : null;
+}
+
+const SOURCE_NAMES: Record<string, string> = { garmin: "Garmin", coros: "COROS", file_import: "fichiers importés", manual: "saisie manuelle" };
+
+/**
+ * `montre.sources_exclues` : ce que l'assistant ne verra jamais, et pourquoi
+ * une liste vide ne veut pas dire « pas de sortie ». Rien n'est lu dans les
+ * tables de ces sources : ni nombre, ni date.
+ */
+function montreExclusions(sources: string[] | undefined) {
+  const list = [...new Set((sources ?? []).map((s) => label(s, 20)).filter((s): s is string => !!s))].sort();
+  if (list.length === 0) return {};
+  const names = list.map((s) => SOURCE_NAMES[s] ?? s).join(" et ");
+  return {
+    sources_exclues: list,
+    sources_exclues_note: `Les activités et journées ${names} ne sont jamais transmises à l'IA. Une liste vide ne veut pas dire que l'athlète ne s'est pas entraîné : le coach voit ces sorties dans Agon (Retours).`,
+  };
 }
 
 export function buildSummary(input: SummaryInput) {
@@ -396,6 +422,7 @@ export function buildSummary(input: SummaryInput) {
           charge: num(d.training_load, 0, 10000),
           source: label(d.source, 20),
         })),
+      ...montreExclusions(input.excludedSources),
     },
     ...(input.healthDetails ? { details_sante: buildHealthDetails(wellness, input.healthDetails, from, to) } : {}),
   };

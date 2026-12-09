@@ -398,7 +398,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
 
   await logAccess(admin, caller, "GET /athletes/:id/summary", athlete.id);
 
-  const [{ values }, health, details, logs, prs, acts, days, themes, energy, comps, tests, life, injuries] = await Promise.all([
+  const [{ values }, health, details, logs, prs, acts, days, themes, energy, comps, tests, life, injuries, excluded] = await Promise.all([
     appData(admin, athlete.id, ["asp:goals", "asp:prog"]),
     // Wellness (archives comprises), pesées, objectif de poids : tables santé.
     readSummaryHealth(admin, athlete.id, from, to),
@@ -450,8 +450,12 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
       .select(INJURY_EXPORT_COLUMNS)
       .eq("athlete_id", athlete.id).eq("kind", "blessure")
       .order("date", { ascending: false }).limit(200),
+    // Noms des sources exclues de l'IA (4 lignes de règles, aucune donnée
+    // d'athlète) : pour que l'assistant ne lise pas une liste vide comme
+    // « aucune sortie ».
+    admin.from("data_source_policies").select("source").eq("ai_allowed", false),
   ]);
-  for (const r of [logs, prs, acts, days, themes, energy, comps, tests, life, injuries]) if (r.error) throw new Error(r.error.message);
+  for (const r of [logs, prs, acts, days, themes, energy, comps, tests, life, injuries, excluded]) if (r.error) throw new Error(r.error.message);
 
   return json(buildSummary({
     athlete,
@@ -465,6 +469,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     prs: prs.data ?? [],
     activities: acts.data ?? [],
     dailies: days.data ?? [],
+    excludedSources: (excluded.data ?? []).map((r) => String(r.source)),
     dayThemes: themes.data ?? [],
     energyLogs: (energy.data ?? []) as unknown as SummaryInput["energyLogs"],
     competitions: comps.data ?? [],

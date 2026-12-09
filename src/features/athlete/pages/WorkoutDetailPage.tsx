@@ -34,11 +34,10 @@ import { TypePill } from "@/features/athlete/components/today/TypePill";
 import { blocLetter, prescriptionLine } from "@/lib/todayPreview";
 import { classifyWriteError } from "@/lib/offline/writeQueue";
 import { clearDraft, loadDraft, workoutDraftKey } from "@/lib/localDraft";
-import { collectRecordSets, newRecordsMessage } from "@/lib/offline/sessionRecords";
+import { collectRecordSets, newRecordsMessage, recordDayFor } from "@/lib/offline/sessionRecords";
 import { computeRecordsFromSession, invalidateRecords, resolveRecordRef } from "@/api/records";
 import { invalidateWorkouts, isWorkoutNotFound, reopenWorkout as reopenWorkoutLog } from "@/api/workouts";
 import { isAllIso, isIsoAt } from "@/lib/formatSetsReps";
-import { localIsoDay } from "@shared/domain/dates";
 import { parseKm } from "@/features/shared/components/runDistance";
 import { toast } from "sonner";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
@@ -748,10 +747,10 @@ export default function WorkoutDetailPage() {
   // (`recordSets` dans la saisie), records calculés par la file à l'envoi
   // (`writes.ts`), même si l'écran n'est plus ouvert.
   const recordNewRecords = useCallback(
-    async (aid: string, recordSets: RecordSet[]) => {
+    async (aid: string, recordSets: RecordSet[], recordDay: string) => {
       if (recordSets.length === 0) return;
       try {
-        const found = await computeRecordsFromSession(aid, recordSets);
+        const found = await computeRecordsFromSession(aid, recordSets, { date: recordDay });
         if (found.length > 0) {
           void invalidateRecords(qc, aid);
           toast.success(newRecordsMessage(found));
@@ -775,10 +774,11 @@ export default function WorkoutDetailPage() {
       const mods = allSetsToMods(sets, localMods);
       const km = parseKm(runKm);
       const recordSets = collectRecordSets(mods.sessionSets ?? {}, recordRefByEx);
+      const recordDay = recordDayFor(workout.scheduledDate);
       const res = await submitWrite("workout.complete", {
-        athleteId: athleteId ?? "", logId: id, mods, runKm: km, recordSets, recordDay: localIsoDay(),
+        athleteId: athleteId ?? "", logId: id, mods, runKm: km, recordSets, recordDay,
       });
-      return { queued: res.status === "queued", mods, km, recordSets };
+      return { queued: res.status === "queued", mods, km, recordSets, recordDay };
     },
     onSuccess: (r) => {
       if (!r || !id) return;
@@ -808,7 +808,7 @@ export default function WorkoutDetailPage() {
       }
       void invalidateWorkouts(qc, { athleteId, logId: id });
       toast.success("Séance complétée ! ");
-      if (athleteId) void recordNewRecords(athleteId, r.recordSets);
+      if (athleteId) void recordNewRecords(athleteId, r.recordSets, r.recordDay);
     },
     onError: (err: unknown) => {
       if (isWorkoutNotFound(err)) {

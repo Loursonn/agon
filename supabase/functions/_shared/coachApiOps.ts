@@ -130,6 +130,8 @@ export interface ProgSessionShape {
   multi_semaine: boolean;
   nb_semaines?: number;
   blocs: BlocShape[];
+  /** Archivée par le coach (ISO) : hors de la liste et du calendrier. */
+  archived_at?: string;
 }
 
 export interface GoalsShape {

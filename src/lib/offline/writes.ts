@@ -70,7 +70,7 @@ export interface WriteArgs {
     draftLogId?: string;
     /** Séries faites rattachées à un record, préparées à la validation (records calculés à l'envoi). */
     recordSets?: RecordSet[];
-    /** Jour de la validation (date des records), pas celui de l'envoi. */
+    /** Jour des records : celui de la séance (`recordDayFor`), pas celui de l'envoi. */
     recordDay?: IsoDay;
   };
   "workout.rpe": { athleteId: string; logId: string; rpe: number | null };

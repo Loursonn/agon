@@ -38,6 +38,48 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-11-assistant-arreter-archiver-seance",
+    date: "2026-12-11",
+    kind: "feature",
+    title: "Assistant IA : arrêter une séance récurrente ou l'archiver",
+    summary: "Ton assistant IA peut maintenant arrêter une séance qui revient chaque semaine, ou archiver une séance du programme d'un athlète, au lieu de te laisser le faire à la main.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "« Arrête le FullBody 1 du lundi » : la séance ne revient plus chaque semaine, et ses séances prévues à partir de demain quittent le calendrier.",
+          "« Archive les vieilles séances » : comme le bouton « Archiver » du programme. Les séances faites, commencées, notées ou liées à une activité de montre restent toujours.",
+          "Comme toute proposition de l'assistant, tu la valides, et tu peux l'annuler : les séances retirées reviennent.",
+          "Télécharge le nouveau mode d'emploi ci-dessous et redonne-le à ton assistant.",
+        ],
+      },
+    ],
+    resources: [
+      {
+        label: "Mode d'emploi pour ton assistant IA",
+        description: "À donner à Claude Code sur ton ordinateur, avec ta clé. Claude dans le navigateur (claude.ai) ne peut pas appeler l'API.",
+        text: COACH_API_PROMPT,
+        filename: COACH_API_PROMPT_FILENAME,
+      },
+    ],
+  },
+  {
+    id: "2026-12-11-records-jour-seance-assistant-montre",
+    date: "2026-12-11",
+    kind: "fix",
+    title: "Records datés du bon jour, et l'assistant ne croit plus qu'il n'y a pas eu de sortie",
+    summary: "Un record battu pendant une séance validée le lendemain prenait la date du lendemain. Et ton assistant IA pouvait conclure « aucune sortie » alors que l'athlète courait avec une montre Garmin.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Les nouveaux records sont datés du jour de la séance, même quand l'athlète la valide le lendemain matin. Les records déjà enregistrés gardent leur date.",
+          "Assistant IA : les sorties Garmin et COROS ne lui sont toujours pas transmises, mais il est maintenant prévenu qu'elles existent ailleurs. Il te renvoie vers Retours au lieu de dire que l'athlète ne s'est pas entraîné.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-10-tours-ajuster-et-rattacher",
     date: "2026-12-10",
     kind: "feature",

@@ -6,6 +6,20 @@
  * est `computeRecordsFromSession` (`src/api/records.ts`).
  */
 import type { RecordCandidate, RecordSet } from "@shared/domain/performance";
+import { type IsoDay, isIsoDay, localIsoDay, toIsoDay } from "@shared/domain/dates";
+
+/**
+ * Jour des records d'une séance : celui de la séance, pas celui du clic
+ * « Terminer ». Une séance du 01/12 validée le 02/12 au matin (ou après
+ * minuit) donnait des records datés du 02/12, décalés d'un jour dans les
+ * Retours et l'API coach. Séance sans date, ou prévue plus tard (faite en
+ * avance) : aujourd'hui, jamais un record dans le futur.
+ */
+export function recordDayFor(scheduledDate: string | null | undefined, today: IsoDay = localIsoDay()): IsoDay {
+  const day = toIsoDay(scheduledDate);
+  if (!day || !isIsoDay(day) || day > today) return today;
+  return day;
+}
 
 interface DoneSet {
   done?: boolean;
