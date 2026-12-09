@@ -9,6 +9,7 @@ import { Segmented } from "@/features/shared/components/ordi/OrdiUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
 import { SANTE_WELLNESS_DAYS } from "./DeclaredWellness";
 import { SanteKicker } from "./SanteParts";
+import type { SantePeriod } from "@/lib/santePeriod";
 
 const OPTIONS: Array<{ value: FeltKey; label: string }> = [
   { value: "sommeil", label: "Sommeil" },
@@ -27,25 +28,26 @@ const MEASURED_NAME: Record<FeltKey, string> = {
  * du wellness (× 20) contre la mesure de la montre, jour par jour. Mesures
  * Garmin affichées telles quelles, sans calcul.
  */
-export function FeltMeasuredChart({ athleteId, n }: { athleteId: string; n: number }) {
+export function FeltMeasuredChart({ athleteId, n, period = "28" }: { athleteId: string; n: number; period?: SantePeriod }) {
+  const len = period === "7" ? 7 : 28;
   const day = localIsoDay();
   const [key, setKey] = useState<FeltKey>("sommeil");
   const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -SANTE_WELLNESS_DAYS), includeArchived: false });
   const { data: health = [] } = useHealthWindow(athleteId, day);
-  const data = useMemo(() => feltMeasuredSeries(health, wh, key, day, 28), [health, wh, key, day]);
+  const data = useMemo(() => feltMeasuredSeries(health, wh, key, day, len), [health, wh, key, day, len]);
   const def = FELT_MEASURED.find((d) => d.key === key)!;
   const feltName = `${def.label} ressenti (× 20)`;
   const empty = !data.some((p) => p.felt != null || p.measured != null);
 
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 14 }}>
-      <SanteKicker n={n}>Ressenti et mesuré · 28 jours</SanteKicker>
+      <SanteKicker n={n}>Ressenti et mesuré · {len} jours</SanteKicker>
       <div style={{ borderRadius: 14, background: C.s1, border: `1px solid ${C.brd}`, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ overflowX: "auto" }}>
           <Segmented<FeltKey> value={key} options={OPTIONS} onChange={setKey} width={150} ariaLabel="Mesure comparée" />
         </div>
         {empty ? (
-          <div style={{ fontSize: 13, color: C.tx3 }}>Pas de ressenti ni de mesure sur les 28 derniers jours.</div>
+          <div style={{ fontSize: 13, color: C.tx3 }}>Pas de ressenti ni de mesure sur les {len} derniers jours.</div>
         ) : (
           <div style={{ height: 180 }}>
             <ResponsiveContainer width="100%" height="100%">

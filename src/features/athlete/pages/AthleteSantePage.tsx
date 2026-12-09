@@ -4,9 +4,11 @@ import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
-import { DayBars } from "@/features/coach/components/sante/SanteParts";
+import { DayBars, PeriodTabs, SleepTunnel } from "@/features/coach/components/sante/SanteParts";
 import { useHealthWindow } from "@/features/athlete/hooks/useHealthWindow";
-import { localIsoDay, type IsoDay, fmtDay } from "@shared/domain/dates";
+import { useWellnessHistory } from "@/features/shared/hooks/useWellness";
+import { addDays, localIsoDay, type IsoDay, fmtDay } from "@shared/domain/dates";
+import { declaredNights, lastDays, nightStats, nightToClock, periodDays, watchNights, type SantePeriod } from "@/lib/santePeriod";
 import type { HealthDay } from "@/api/health";
 import {
   HEALTH_METRICS, baselineAt, dailyValues, fmtMinutes, fmtValue, seriesTo, stateOf, streakOf,
@@ -22,7 +24,7 @@ const STATE: Record<"low" | "high" | "normal", { label: string; pill: string; do
   low: { label: "↓ Bas", pill: "bg-agon-alerte/[0.14] text-agon-alerte", dot: "bg-agon-alerte" },
   high: { label: "↑ Haut", pill: "bg-agon-alerte/[0.14] text-agon-alerte", dot: "bg-agon-alerte" },
 };
-type Span = "day" | "7" | "28";
+type Span = SantePeriod;
 
 function StatePill({ state }: { state: HealthState }) {
   if (!state) return null;
@@ -79,7 +81,7 @@ const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("fr-F
  *   et suivie du wellness déclaré et des courbes ressenti / mesuré (`bottom`).
  *   Moyennes « 28 j » explicites et score de sommeil des 7 nuits en barres.
  */
-export default function AthleteSantePage({ coachView, top, montreTitle, bottom }: { coachView?: { firstName: string }; top?: ReactNode; montreTitle?: ReactNode; bottom?: ReactNode } = {}) {
+export default function AthleteSantePage({ coachView, top, montreTitle, bottom }: { coachView?: { firstName: string }; top?: ReactNode; montreTitle?: ReactNode; bottom?: ReactNode | ((span: SantePeriod) => ReactNode) } = {}) {
   const isDesktop = useIsDesktop();
   const { athleteId } = useAthleteContext();
   const day = localIsoDay();
@@ -95,16 +97,33 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
   const sleepScores = useMemo(() => dailyValues(days, (d) => d.sleepScore), [days]);
   const sleepScoreMean = baselineAt(sleepScores, day)?.mean ?? null;
   const sleepScore7 = seriesTo(sleepScores, day, 7);
+  // Période 7 / 28 j : nuits de la montre, ou déclarées dans le wellness sans montre.
+  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -35), includeArchived: false });
+  const periodList = useMemo(() => lastDays(day, span === "day" ? 7 : periodDays(span)), [day, span]);
+  const nights = useMemo(() => watchNights(days, periodList), [days, periodList]);
+  const nStats = useMemo(() => nightStats(nights), [nights]);
+  const dNights = useMemo(() => declaredNights(wh, periodList), [wh, periodList]);
+  const dStats = useMemo(() => nightStats(dNights), [dNights]);
+  const periodPhases = useMemo(() => {
+    const inPeriod = days.filter((d) => periodList.includes(d.day));
+    const avg = (pick: (d: HealthDay) => number | null) => {
+      const xs = dailyValues(inPeriod, pick);
+      return xs.size ? [...xs.values()].reduce((a, x) => a + x.v, 0) / xs.size : null;
+    };
+    return { deep: avg((d) => d.sleepDeepMin), light: avg((d) => d.sleepLightMin), rem: avg((d) => d.sleepRemMin), awake: avg((d) => d.sleepAwakeMin), score: avg((d) => d.sleepScore) };
+  }, [days, periodList]);
+  const isPeriod = span !== "day";
+  const bottomNode = typeof bottom === "function" ? bottom(span) : bottom;
+  const periodLabel = span === "28" ? "28 j" : "7 j";
 
-  const tabs = (
-    <div className="flex rounded-[11px] bg-agon-s2 p-[3px] text-[12px]" role="tablist">
-      {([["day", "Jour"], ["7", "7 j"], ["28", "28 j"]] as const).map(([k, l]) => (
-        <button key={k} type="button" role="tab" aria-selected={span === k} onClick={() => setSpan(k)}
-          className={cn("h-[30px] flex-1 cursor-pointer rounded-[8px] border font-[inherit] text-[12px]", span === k ? "border-agon-brd-l bg-agon-s1 text-agon-tx" : "border-transparent bg-transparent text-agon-tx3")}
-        >{l}</button>
-      ))}
+  const tabs = <PeriodTabs value={span} onChange={setSpan} />;
+  // Vue coach : une seule bascule pour toute la page (montre, wellness, alimentation).
+  const coachTabs = coachView ? (
+    <div className="flex items-center gap-3">
+      <span className="text-[12.5px] text-agon-tx3">Période</span>
+      <div className="w-full max-w-[320px]">{tabs}</div>
     </div>
-  );
+  ) : null;
 
   if (opened) {
     const s28 = seriesTo(opened.values, day, 28);
@@ -155,28 +174,80 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
           <span>{fmtDayShort(day, !!coachView)}</span>
           {source && <span className="agon-mono text-[11px] text-agon-tx3">{source}</span>}
         </div>
-        {tabs}
+        {!coachView && tabs}
         {isLoading ? null : !days.length ? (
-          <div className={cn(CARD_BASE, "p-4 text-[13px] leading-normal text-agon-tx2")}>
-            Aucune donnée de montre pour l’instant. {coachView ? `${coachView.firstName} n’a pas relié de montre : sommeil, VFC et FC de repos arriveront ici chaque matin une fois sa montre reliée.` : "Relie ta montre dans Profil › Montres et données : sommeil, VFC et FC de repos arriveront ici chaque matin."}
-          </div>
+          <>
+            <div className={cn(CARD_BASE, "p-3.5")}>
+              <div className="flex items-center gap-2">
+                <span className="flex-1 text-[13px] text-agon-tx2">Sommeil déclaré{isPeriod ? ` · moyenne ${periodLabel}` : ""}</span>
+                <span className="text-[11px] text-agon-tx3">saisi dans le wellness</span>
+              </div>
+              {(() => {
+                const e = wh[day] ?? null;
+                const todayNight = dNights[dNights.length - 1];
+                const dur = isPeriod ? dStats.durMin : todayNight?.durMin ?? null;
+                const q = isPeriod ? dStats.quality : e?.items.sommeil ?? null;
+                const bed = isPeriod ? dStats.bed : todayNight?.bed ?? null;
+                const wake = isPeriod ? dStats.wake : todayNight?.wake ?? null;
+                if (!isPeriod && !e) return <div className="mt-1.5 text-[12.5px] text-agon-tx3">{coachView ? `${coachView.firstName} n’a pas encore rempli son wellness aujourd’hui.` : "Remplis ton wellness pour voir ta nuit ici."}</div>;
+                return (
+                  <>
+                    <div className="mt-1.5 flex items-end gap-3">
+                      <div className="flex-1">
+                        <div className="agon-mono text-[30px] leading-[1.1]">{fmtMinutes(dur)}</div>
+                        <div className="mt-1 text-[11.5px] text-agon-tx3">
+                          {isPeriod ? "coucher moy. " : "coucher "}{bed == null ? "—" : nightToClock(bed)} → {isPeriod ? "lever moy. " : "lever "}{wake == null ? "—" : nightToClock(wake)}
+                          {isPeriod && dStats.bedSpread != null ? ` · régularité ± ${Math.round(dStats.bedSpread)} min` : ""}
+                          {isPeriod ? ` · ${dStats.count}/${periodList.length} nuits saisies` : e?.sleep.interrupted ? " · nuit interrompue" : ""}
+                        </div>
+                      </div>
+                      {q != null && (
+                        <div className="text-right">
+                          <div><span className="agon-mono text-[22px]">{isPeriod ? q.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : q}</span><span className="agon-mono text-[11px] text-agon-tx3">/5</span></div>
+                          <div className="text-[11px] text-agon-tx3">qualité{isPeriod ? " moy." : ""}</div>
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-3">
+                      <div className="mb-1.5 text-[11px] text-agon-tx3">Coucher → lever · {isPeriod ? `${periodList.length} nuits` : "7 nuits"}</div>
+                      <SleepTunnel nights={dNights} color={C.ac} avgBed={isPeriod ? dStats.bed : null} avgWake={isPeriod ? dStats.wake : null} />
+                    </div>
+                    <div className="mt-2.5">
+                      <div className="mb-1.5 text-[11px] text-agon-tx3">Qualité du sommeil · /5</div>
+                      <DayBars pts={dNights.map((n) => ({ day: n.day, v: n.quality }))} color={C.ac} max={5} h={30} />
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+            <div className="text-[12px] leading-normal text-agon-tx3">
+              Pas de montre reliée : seul le sommeil déclaré dans le wellness est affiché. {coachView ? `Phases, VFC et FC de repos arriveront ici quand ${coachView.firstName} reliera sa montre.` : "Relie ta montre dans Profil › Montres et données pour avoir les phases, la VFC et la FC de repos."}
+            </div>
+          </>
         ) : (
           <>
             <button type="button" onClick={() => setOpen("sleep")} className={cn(CARD_BASE, "cursor-pointer p-3.5 text-left font-[inherit] text-agon-tx")}>
               <div className="flex items-center gap-2">
-                <span className="flex-1 text-[13px] text-agon-tx2">Sommeil</span>
-                <StatePill state={sleep.state} />
+                <span className="flex-1 text-[13px] text-agon-tx2">Sommeil{isPeriod ? ` · moyenne ${periodLabel}` : ""}</span>
+                {!isPeriod && <StatePill state={sleep.state} />}
               </div>
               <div className="mt-1.5 flex items-end gap-3">
                 <div className="flex-1">
-                  <div className="agon-mono text-[30px] leading-[1.1]">{fmtMinutes(sleep.v)}</div>
+                  <div className="agon-mono text-[30px] leading-[1.1]">{fmtMinutes(isPeriod ? nStats.durMin : sleep.v)}</div>
                   <div className="mt-1 text-[11.5px] text-agon-tx3">
-                    {coachView
+                    {isPeriod
+                      ? `coucher moy. ${nStats.bed == null ? "—" : nightToClock(nStats.bed)} → lever moy. ${nStats.wake == null ? "—" : nightToClock(nStats.wake)}${nStats.bedSpread != null ? ` · régularité ± ${Math.round(nStats.bedSpread)} min` : ""} · ${nights.filter((x) => x.durMin != null).length}/${periodList.length} nuits mesurées`
+                      : coachView
                       ? `${sleep.base ? `Moy. 28 j : ${fmtMinutes(sleep.base.mean)}` : "Moy. 28 j : —"}${sleepScoreMean != null ? ` · score ${Math.round(sleepScoreMean)}` : ""} · coucher ${hm(today?.sleepStartAt ?? null)} → lever ${hm(today?.sleepEndAt ?? null)}`
                       : <>{hm(today?.sleepStartAt ?? null)} → {hm(today?.sleepEndAt ?? null)}{sleep.base ? ` · moy. ${fmtMinutes(sleep.base.mean)}` : ""}</>}
                   </div>
                 </div>
-                {today?.sleepScore != null && (
+                {isPeriod ? periodPhases.score != null && (
+                  <div className="text-right">
+                    <div><span className="agon-mono text-[22px]">{Math.round(periodPhases.score)}</span><span className="agon-mono text-[11px] text-agon-tx3">/100</span></div>
+                    <div className="text-[11px] text-agon-tx3">score moy. {source ?? ""}</div>
+                  </div>
+                ) : today?.sleepScore != null && (
                   <div className="text-right">
                     <div><span className="agon-mono text-[22px]">{Math.round(today.sleepScore)}</span><span className="agon-mono text-[11px] text-agon-tx3">/100</span></div>
                     <div className="text-[11px] text-agon-tx3">score {today.attribution}</div>
@@ -185,10 +256,10 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
               </div>
               {(() => {
                 const phases = [
-                  { k: "Profond", v: today?.sleepDeepMin ?? null, c: C.bP },
-                  { k: "Léger", v: today?.sleepLightMin ?? null, c: C.b },
-                  { k: "Paradoxal", v: today?.sleepRemMin ?? null, c: C.ame },
-                  { k: "Éveil", v: today?.sleepAwakeMin ?? null, c: C.tx3 },
+                  { k: "Profond", v: isPeriod ? periodPhases.deep : today?.sleepDeepMin ?? null, c: C.bP },
+                  { k: "Léger", v: isPeriod ? periodPhases.light : today?.sleepLightMin ?? null, c: C.b },
+                  { k: "Paradoxal", v: isPeriod ? periodPhases.rem : today?.sleepRemMin ?? null, c: C.ame },
+                  { k: "Éveil", v: isPeriod ? periodPhases.awake : today?.sleepAwakeMin ?? null, c: C.tx3 },
                 ];
                 const total = phases.reduce((a, p) => a + (p.v ?? 0), 0);
                 return (
@@ -210,7 +281,20 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
                   </>
                 );
               })()}
-              {coachView && sleepScore7.some((p) => p.v != null) ? (
+              {isPeriod ? (
+                <div className="mt-3 flex flex-col gap-2.5">
+                  <div>
+                    <div className="mb-1.5 text-[11px] text-agon-tx3">Coucher → lever · {periodList.length} nuits</div>
+                    <SleepTunnel nights={nights} avgBed={nStats.bed} avgWake={nStats.wake} />
+                  </div>
+                  {sleepScores.size > 0 && (
+                    <div>
+                      <div className="mb-1.5 text-[11px] text-agon-tx3">Score de sommeil · {periodList.length} nuits</div>
+                      <DayBars pts={seriesTo(sleepScores, day, periodList.length)} h={30} />
+                    </div>
+                  )}
+                </div>
+              ) : coachView && sleepScore7.some((p) => p.v != null) ? (
                 <div className="mt-2.5">
                   <div className="mb-1.5 text-[11px] text-agon-tx3">Score de sommeil · 7 nuits</div>
                   <DayBars pts={sleepScore7} />
@@ -262,9 +346,10 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
     return (
       <div className="flex w-full flex-col gap-3 pb-10">
         {top}
+        {coachTabs}
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start gap-6">
           <div className="flex min-w-0 flex-col gap-3">{montreTitle}{montre}</div>
-          <div className="flex min-w-0 flex-col gap-3">{bottom}</div>
+          <div className="flex min-w-0 flex-col gap-3">{bottomNode}</div>
         </div>
       </div>
     );
@@ -275,9 +360,10 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
       {!coachView && <AthletePageHeader title="Santé" titleSize={24} />}
       <div className={cn("flex flex-col gap-3", coachView ? "pb-10" : "px-4 pb-10 pt-4")}>
         {top}
+        {coachTabs}
         {montreTitle}
         {montre}
-        {bottom}
+        {bottomNode}
       </div>
     </div>
   );
