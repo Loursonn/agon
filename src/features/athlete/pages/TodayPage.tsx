@@ -344,7 +344,7 @@ export default function TodayPage() {
                 </div>
               ) : (
                 <>
-                  {pendingWorkouts.map((w, wi) => (
+                  {pendingWorkouts.map((w) => (
                     <TodaySessionCard
                       key={w.session.id}
                       color={TYPE_COLOR.muscu}
@@ -352,7 +352,7 @@ export default function TodayPage() {
                       title={w.session.name}
                       pattern
                       items={w.items}
-                      defaultOpen={wi === 0 && pendingWorkouts.length + pendingEnergy.length === 1}
+                      defaultOpen
                       extra={w.workoutLogId ? <TodayWorkoutFiches workoutLogId={w.workoutLogId} athleteId={athleteId} /> : undefined}
                       badge={<WatchPushBadge athleteId={athleteId} kind="strength" sourceId={w.workoutLogId} />}
                       share={w.workoutLogId ? <ShareSessionButton target={{ kind: "workout", id: w.workoutLogId }} size={36} /> : undefined}
