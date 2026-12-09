@@ -1,3 +1,4 @@
+import { rpeColor } from "@/lib/rpeScale";
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { C, alpha } from "@/lib/theme";
@@ -12,7 +13,6 @@ interface Props {
   saving?: boolean;
 }
 
-const rpeColor = (v: number) => (v >= 8 ? C.r : v >= 6 ? C.o : C.g);
 
 /** Retour de l'athlète sur la séance prévue rattachée (RPE + commentaire). */
 export function SeanceFeedbackCard({ title, rpe, comment, onSave, saving = false }: Props) {

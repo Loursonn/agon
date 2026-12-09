@@ -1,6 +1,7 @@
+import { rpeBg, rpeColor } from "@/lib/rpeScale";
 import type { BlockLogs } from "@/types/energy";
 import { C } from "@/lib/theme";
-import { type EnergyDraft, getWorkIntervals, rpeBg, rpeColor } from "@/features/athlete/components/today/todayEnergyUtils";
+import { type EnergyDraft, getWorkIntervals } from "@/features/athlete/components/today/todayEnergyUtils";
 import { FOSTER_LABELS } from "@/features/athlete/components/today/todayConstants";
 import { type RunDistanceValue, initialRunDistance, runDistancePayload } from "@/features/shared/components/runDistance";
 import { SessionPreviewModal } from "@/features/coach/components/energy/SessionPreviewModal";

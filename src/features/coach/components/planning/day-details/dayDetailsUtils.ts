@@ -4,8 +4,7 @@ import { resolveExerciceParams } from "@/lib/sessionOccurrence";
 import { formatSetsReps } from "@/lib/formatSetsReps";
 import { ADDED_BY_ATHLETE_LABEL, type AddedExercise } from "@/lib/addedExercises";
 
-export function rpeColor(v: number) { return v <= 4 ? C.g : v <= 7 ? C.o : C.r; }
-export function rpeBg(v: number)    { return v <= 4 ? C.gS : v <= 7 ? C.oS : C.rS; }
+export { rpeColor, rpeBg } from "@/lib/rpeScale";
 
 export type SessionSetLog = { done: boolean; skipped?: boolean; kg?: number | null; reps?: number; rir?: number | null; note?: string };
 
