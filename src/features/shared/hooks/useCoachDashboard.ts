@@ -59,7 +59,7 @@ export function useCoachDashboard() {
   // ── 1. Today's workout_logs ─────────────────────────────────────────────────
   const logsQ = useQuery({
     queryKey: coachKeys.dashboardToday(user?.id ?? "", today),
-    queryFn: () => listWorkoutLogs({ athleteIds, from: today, to: today, withMods: false }),
+    queryFn: () => listWorkoutLogs({ athleteIds, from: today, to: today, withMods: false, excludeStatuses: ["skipped"] }),
     enabled: !!user && athleteIds.length > 0,
     ...COMMON,
   });
