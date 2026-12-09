@@ -2,6 +2,7 @@ import { C } from "@/lib/theme";
 import { useAthleteDocComments } from "@/features/shared/hooks/fiches/useDocComments";
 import { useStaffWeeklyRetours } from "../../hooks/useStaffAthleteData";
 import { empty, fmtDate, meta, row, tabTitle } from "./staffTabStyles";
+import { RETOUR_REACTIONS } from "@/features/shared/hooks/useWeeklyCoachRetour";
 
 /**
  * Commentaires (domaine `commentaires`) : retours hebdo du coach (lecture) et
@@ -19,7 +20,7 @@ export function StaffCommentsTab({ athleteId }: { athleteId: string }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {retours.map((r) => (
               <div key={r.id} style={row}>
-                <div style={{ ...meta, marginBottom: 6 }}>Semaine du {fmtDate(r.week_start)}{r.athlete_reaction ? ` · ${r.athlete_reaction}` : ""}</div>
+                <div style={{ ...meta, marginBottom: 6 }}>Semaine du {fmtDate(r.week_start)}{r.athlete_reaction ? ` · ${RETOUR_REACTIONS.find((x) => x.key === r.athlete_reaction)?.label ?? r.athlete_reaction}` : ""}</div>
                 <div style={{ fontSize: 13.5, color: C.tx, lineHeight: 1.55, whiteSpace: "pre-wrap" }}>{r.comment}</div>
               </div>
             ))}
