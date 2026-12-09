@@ -1,3 +1,4 @@
+import { confirmDeleteEvent } from "@/features/coach/components/planning/calendar/calendarUtils";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { C } from "@/lib/theme";
@@ -130,6 +131,7 @@ export function EventCard({
           <button
             onClick={(ev) => {
               ev.stopPropagation();
+              if (!confirmDeleteEvent(event)) return;
               del({
                 id:          event.id,
                 type:        event.type,
