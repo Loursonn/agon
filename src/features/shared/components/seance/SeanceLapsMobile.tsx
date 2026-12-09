@@ -8,6 +8,7 @@ import type { DetailLap, DetailLapWithMetrics } from "@/lib/activityDetail";
 import { ZonePill } from "./SeanceChart";
 import { StationIcon } from "./StationIcon";
 import { MONO, pillStyle } from "./seanceUi";
+import { PlannedSelect } from "./PlannedSelect";
 
 interface Props {
   laps: readonly DetailLapWithMetrics[];
@@ -19,12 +20,14 @@ interface Props {
   open: number | null;
   onOpen: (i: number | null) => void;
   onPatch?: (i: number, patch: Partial<Pick<DetailLap, "reps" | "distanceOverrideM" | "loadKg" | "comment">>) => void;
+  /** Rattache le tour ouvert à un tour prévu (et recale la suite). */
+  onAssign?: (i: number, ref: string | null) => void;
   /** Vélo : vitesse (km/h) au lieu de l'allure. */
   speed?: boolean;
 }
 
 /** Tours au téléphone : lignes compactes qui s'ouvrent pour le détail (et la correction HYROX). */
-export function SeanceLapsMobile({ laps, names, kinds, blocks, hyrox, zonesN, open, onOpen, onPatch, speed = false }: Props) {
+export function SeanceLapsMobile({ laps, names, kinds, blocks, hyrox, zonesN, open, onOpen, onPatch, onAssign, speed = false }: Props) {
   return (
     <div style={{ borderRadius: 14, background: C.s1, border: `1px solid ${C.brd}`, overflow: "hidden" }}>
       {laps.map((l, i) => {
@@ -79,6 +82,12 @@ export function SeanceLapsMobile({ laps, names, kinds, blocks, hyrox, zonesN, op
               <div style={{ fontSize: 12, color: C.tx2, padding: "0 0 10px 26px", marginTop: -4 }}>« {l.comment} »</div>
             )}
 
+            {on && onAssign && !!blocks?.length && (
+              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 0 10px 26px" }}>
+                <span style={{ flex: 1, fontSize: 12, color: C.tx2 }}>Tour prévu</span>
+                <PlannedSelect blocks={blocks} value={l.plannedBlockRef} label={`Tour prévu du tour ${i + 1}`} display={b ? b.name : DASH} onChange={(ref) => onAssign(i, ref)} width={190} />
+              </div>
+            )}
             {on && !hyrox && (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, padding: "2px 0 12px 26px" }}>
                 <Fig k={speed ? "Vitesse max" : "Allure max"} v={fmtPaceOrSpeed(m.maxPaceSPerKm, speed)} />

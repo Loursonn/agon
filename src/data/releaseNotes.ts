@@ -38,6 +38,32 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-10-tours-ajuster-et-rattacher",
+    date: "2026-12-10",
+    kind: "feature",
+    title: "Tours : ajuste la séance prévue sur place, corrige les tours de la montre en un clic",
+    summary: "Depuis le Planning, tu changes les répétitions, l'effort ou la récup d'une séance sans ouvrir tout l'éditeur. Et quand la montre a mal découpé, tu dis quel tour correspond à quel tour prévu.",
+    sections: [
+      {
+        title: "Ajuster les tours depuis le Planning",
+        points: [
+          "Clique sur une séance d'énergie ou HYROX à venir, puis « Ajuster les tours » : les blocs s'ouvrent dans une petite fenêtre (répétitions, effort, récup entre les répétitions, ajouter, dupliquer, déplacer).",
+          "Séance HYROX en stations : la prescription et la récup se tapent directement, et chaque station se duplique, monte, descend ou se supprime.",
+          "Comme pour « Modifier la séance », tu choisis en enregistrant : cette séance seulement, ou celle-ci et les suivantes. « Éditeur complet » reste là pour le reste (nom, fiches, schéma).",
+        ],
+      },
+      {
+        title: "Tour fait ↔ tour prévu",
+        points: [
+          "Dans le tableau des tours d'une séance de montre, la case « Prévu » est un menu : choisis le tour prévu qui correspond.",
+          "Les tours suivants se recalent tout seuls dans l'ordre : un tour en trop ou oublié par la montre se corrige en un seul choix.",
+          "Les séances de course et de vélo liées à une séance prévue ont maintenant aussi cette colonne « Prévu ». Au téléphone, ouvre un tour pour la trouver.",
+          "Ton athlète peut faire la même correction de son côté.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-10-telephone-ajout-jour-occupe",
     date: "2026-12-10",
     kind: "fix",

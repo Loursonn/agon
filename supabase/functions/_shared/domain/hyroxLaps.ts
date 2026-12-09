@@ -424,3 +424,66 @@ export function proposeLaps(stream: ActivityStream, blocks: readonly ExpectedBlo
   }
   return laps;
 }
+
+// ── Correction à la main : tour fait ↔ tour prévu ────────────────────────────
+
+/** Champs d'un tour touchés par le rattachement à un tour prévu. */
+export interface AssignableLap {
+  name: string | null;
+  exerciseId: string | null;
+  plannedBlockRef: string | null;
+  distanceOverrideM: number | null;
+  reps: number | null;
+  loadKg: number | null;
+  status: "proposed" | "validated";
+  needsReview: boolean;
+}
+
+/**
+ * Rattache le tour `index` au tour prévu `ref` (`null` : « aucun »).
+ *
+ * Décision d'Hugo (10/12) : « recaler la suite ». Les tours suivants prennent
+ * les tours prévus suivants, dans l'ordre (la montre a ajouté ou sauté un
+ * tour) ; au-delà du dernier tour prévu, ils restent sans tour prévu. Les
+ * repos ne sont comptés dans la suite que si le tour choisi est un repos, ou
+ * s'il reste alors plus juste de les compter (autant de tours que de blocs).
+ * « Aucun » ne touche que ce tour. Les tours d'avant ne bougent jamais.
+ * Le commentaire, les bornes et les valeurs corrigées hors tour prévu restent.
+ */
+export function assignPlannedBlock<T extends AssignableLap>(
+  laps: readonly T[],
+  index: number,
+  ref: string | null,
+  blocks: readonly ExpectedBlock[],
+): T[] {
+  if (index < 0 || index >= laps.length) return [...laps];
+  const clear = (l: T): T => ({
+    ...l, name: null, exerciseId: null, plannedBlockRef: null, distanceOverrideM: null, reps: null, loadKg: null,
+    status: "validated", needsReview: false,
+  });
+  const apply = (l: T, b: ExpectedBlock): T => ({ ...l, ...fromBlock(b), status: "validated", needsReview: false });
+  const at = ref === null ? -1 : blocks.findIndex((b) => b.ref === ref);
+  if (at < 0) return laps.map((l, i) => (i === index ? clear(l) : l));
+
+  const chosen = blocks[at];
+  const after = laps.length - index - 1;
+  const full = blocks.slice(at + 1);
+  const noRest = full.filter((b) => b.kind !== "rest");
+  const next = chosen.kind === "rest" || Math.abs(full.length - after) < Math.abs(noRest.length - after) ? full : noRest;
+  return laps.map((l, i) => {
+    if (i < index) return l;
+    if (i === index) return apply(l, chosen);
+    const b = next[i - index - 1];
+    return b ? apply(l, b) : clear(l);
+  });
+}
+
+/** Libellé d'un tour prévu dans un menu : « 3 · Course 400 m », « 5 · Sled push 50 m ». */
+export function plannedOptionLabel(blocks: readonly ExpectedBlock[], b: ExpectedBlock): string {
+  const n = blocks.indexOf(b) + 1;
+  const extra = b.durationS && !b.distanceM && !b.reps
+    ? ` ${b.durationS % 60 === 0 ? `${b.durationS / 60}'` : `${Math.floor(b.durationS / 60)}'${String(b.durationS % 60).padStart(2, "0")}`}`
+    : b.reps && !/\d/.test(b.name) ? ` ×${b.reps}`
+    : b.distanceM && !/\d/.test(b.name) ? ` ${distanceLabel(b.distanceM)}` : "";
+  return `${n} · ${b.name}${extra}`;
+}

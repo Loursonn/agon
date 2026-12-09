@@ -1,13 +1,15 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Lock, Plus, Trash2 } from "lucide-react";
 import { C, alpha } from "@/lib/theme";
-import { fmtClock, fmtInt, fmtKm, fmtPaceOrSpeed, SERIES_COLORS, zoneColor } from "@/lib/seance";
+import { fmtClock, fmtInt, fmtKm, fmtPaceOrSpeed, plannedLabel, SERIES_COLORS, zoneColor } from "@/lib/seance";
+import type { ExpectedBlock } from "@shared/domain/hyroxLaps";
 import type { DetailLapWithMetrics } from "@/lib/activityDetail";
 import { cellEditFromText, isManualLap, LAP_PHASES, phaseLabel, type CellEdit, type LapPhase, type TableField } from "@/lib/lapEdits";
 import type { LapMetrics } from "@shared/domain/lapMetrics";
 import { ZonePill } from "./SeanceChart";
 import { LapCellInput } from "./LapCellInput";
 import { MONO, PHASE_COLOR } from "./seanceUi";
+import { PlannedSelect } from "./PlannedSelect";
 
 /** Mode « Modifier tours » : toutes les cases s'écrivent, sauf la FC (données de la montre). */
 export interface LapsTableEdit {
@@ -28,6 +30,8 @@ interface Props {
   /** Vélo : vitesse (km/h) au lieu de l'allure. */
   speed?: boolean;
   edit?: LapsTableEdit;
+  /** Séance prévue liée : colonne « Prévu », menu pour rattacher un tour à un tour prévu (hors mode « Modifier tours »). */
+  planned?: { blocks: readonly ExpectedBlock[]; onAssign?: (i: number, ref: string | null) => void };
 }
 
 const COLS = "40px minmax(120px,1.6fr) repeat(10, minmax(54px, 1fr)) 96px 52px";
@@ -50,10 +54,13 @@ export function PhasePill({ phase, short = true }: { phase: LapPhase | null | un
 }
 
 /** Tableau des tours (ordinateur) : une ligne par tour, cliquable (zoom du graphique) ; modifiable en mode « Modifier tours ». */
-export function SeanceLapsTable({ laps, names, total, zonesN, active, onSelect, speed = false, edit }: Props) {
+export function SeanceLapsTable({ laps, names, total, zonesN, active, onSelect, speed = false, edit, planned }: Props) {
   const editing = !!edit;
-  const HEAD = head(speed, editing);
-  const cols = editing ? COLS_EDIT : COLS;
+  const plan = !editing && planned?.blocks.length ? planned : null;
+  const base = head(speed, editing);
+  const HEAD = plan ? [...base.slice(0, 2), "Prévu", ...base.slice(2)] : base;
+  const shift = plan ? 1 : 0;
+  const cols = editing ? COLS_EDIT : plan ? COLS.replace(") repeat", ") 104px repeat") : COLS;
   const pace = (v: number | null | undefined) => fmtPaceOrSpeed(v, speed);
   const cell: CSSProperties = { ...MONO, fontSize: 12.5, textAlign: "right", whiteSpace: "nowrap" };
   const hrColor = (m: LapMetrics) => (m.meanZone ? zoneColor(m.meanZone, zonesN) : C.tx);
@@ -75,7 +82,7 @@ export function SeanceLapsTable({ laps, names, total, zonesN, active, onSelect, 
     <div style={{ border: `1px solid ${C.brd}`, borderRadius: 12, overflow: "hidden", background: C.s1 }} role="table">
       <div style={{ display: "grid", gridTemplateColumns: cols, gap: 8, padding: "10px 14px", borderBottom: `1px solid ${C.brd}` }} role="row">
         {HEAD.map((h, i) => (
-          <span key={i} style={{ ...MONO, fontSize: 10.5, letterSpacing: "0.1em", textTransform: "uppercase", color: C.tx3, textAlign: i < 2 ? "left" : i >= 12 ? "center" : "right" }}>
+          <span key={i} style={{ ...MONO, fontSize: 10.5, letterSpacing: "0.1em", textTransform: "uppercase", color: C.tx3, textAlign: i < 2 + shift ? "left" : i >= 12 + shift ? "center" : "right" }}>
             {h}
           </span>
         ))}
@@ -111,6 +118,14 @@ export function SeanceLapsTable({ laps, names, total, zonesN, active, onSelect, 
                 {man && <span style={{ fontSize: 10.5, color: C.tx3 }}>Tapé à la main</span>}
               </span>
             )}
+            {plan && (() => {
+              const b = l.plannedBlockRef ? plan.blocks.find((x) => x.ref === l.plannedBlockRef) ?? null : null;
+              return plan.onAssign ? (
+                <PlannedSelect blocks={plan.blocks} value={l.plannedBlockRef} label={`Tour prévu du tour ${i + 1}`} display={plannedLabel(b)} onChange={(ref) => plan.onAssign!(i, ref)} />
+              ) : (
+                <span style={{ ...MONO, fontSize: 12.5, color: C.tx2 }}>{plannedLabel(b)}</span>
+              );
+            })()}
             {editing ? (
               <>
                 <LapCellInput label={`Temps du tour ${i + 1}`} value={fmtClock(m.durationS)} disabled={!edit.canSetDuration(i)} onCommit={(t) => commit(i, "duration", t)} />
@@ -160,6 +175,7 @@ export function SeanceLapsTable({ laps, names, total, zonesN, active, onSelect, 
         <div style={{ display: "grid", gridTemplateColumns: cols, gap: 8, alignItems: "center", padding: "0 14px", minHeight: 44, borderTop: `1px solid ${C.brdL}`, background: alpha(C.tx, 0.02) }} role="row">
           <span />
           <span style={{ fontSize: 13, fontWeight: 600 }}>Total</span>
+          {plan && <span />}
           <span style={{ ...cell, fontWeight: 600 }}>{fmtClock(total.durationS)}</span>
           <span style={cell}>{total.distanceM != null ? `${fmtKm(total.distanceM, 2)} km` : "—"}</span>
           <span style={{ ...cell, color: SERIES_COLORS.pace }}>{pace(total.avgPaceSPerKm)}</span>

@@ -10,11 +10,12 @@ import { EnergyDetailView } from "./EnergyDetailView";
  * statut de la séance programmée puis son contenu. `onEdit` : bouton
  * « Modifier la séance » (séance à venir).
  */
-export function EnergyEventPreview({ event, athleteId, onClose, onEdit }: {
+export function EnergyEventPreview({ event, athleteId, onClose, onEdit, onQuickEdit }: {
   event: CalEvent;
   athleteId: string;
   onClose: () => void;
   onEdit?: () => void;
+  onQuickEdit?: () => void;
 }) {
   const sessionId = event.energySessionId ?? (event.raw?.energy_session_id as string | undefined);
   const { data: session, isLoading } = useEnergySession(sessionId);
@@ -48,6 +49,7 @@ export function EnergyEventPreview({ event, athleteId, onClose, onEdit }: {
       centered
       extra={<EnergyDetailView event={event} />}
       onEdit={onEdit}
+      onQuickEdit={onQuickEdit}
       onClose={onClose}
     />
   );
