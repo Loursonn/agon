@@ -29,7 +29,8 @@ import { WatchPushButton } from "@/features/athlete/components/today/WatchPushBu
 import { WORKOUT_GONE_MESSAGE } from "@/features/shared/hooks/useUpsertWorkoutRpe";
 import { type WorkoutExerciceData, useWorkoutSession } from "@/features/shared/hooks/useWorkoutSession";
 import { applyOptimisticWorkout, draftAlreadyOnServer } from "@/lib/optimisticWorkout";
-import { blocColor } from "@/lib/peps";
+import { TYPE_COLOR, TYPE_LABEL, blocColor } from "@/lib/peps";
+import { TypePill } from "@/features/athlete/components/today/TypePill";
 import { blocLetter, prescriptionLine } from "@/lib/todayPreview";
 import { classifyWriteError } from "@/lib/offline/writeQueue";
 import { clearDraft, loadDraft, workoutDraftKey } from "@/lib/localDraft";
@@ -1017,7 +1018,11 @@ export default function WorkoutDetailPage() {
             ←
           </button>
 
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {/* Type et couleur de sport, comme l'en-tête énergie (audit ERGON A5). */}
+            <div style={{ display: "flex", marginBottom: 4 }}>
+              <TypePill color={TYPE_COLOR.muscu}>{TYPE_LABEL.muscu}</TypePill>
+            </div>
             <div style={{ fontSize: 16, fontWeight: 800, color: C.tx }}>
               {workout.sessionName}
             </div>
