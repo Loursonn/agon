@@ -21,8 +21,10 @@ import { getPreviousLoggedWorkout, workoutKeys } from "@/api/workouts";
 import { useAthleteContext } from "../context/AthleteContext";
 import type { AthleteModifications, SessionSetLog } from "../types/athlete";
 
-function formatSet(s: SessionSetLog | undefined): string {
-  if (!s) return "—";
+export function formatSet(s: SessionSetLog | undefined): string {
+  // Série non cochée ou passée : les chiffres sont la prescription pré-remplie,
+  // pas une performance. « Préc. » ne les montre pas.
+  if (!s || s.done === false || s.skipped) return "—";
   const kg = s.kg != null ? String(s.kg).replace(".", ",") : null;
   const reps = s.reps != null ? String(s.reps) : null;
   if (kg && reps) return `${kg}×${reps}`;
