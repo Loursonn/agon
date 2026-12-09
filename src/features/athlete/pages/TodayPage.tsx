@@ -18,7 +18,8 @@ import { EnergyPreviewOverlay } from "@/features/athlete/components/today/Energy
 import { EventFormPage } from "@/features/athlete/components/EventFormPage";
 import { FreeActivityModal } from "@/features/athlete/components/FreeActivityModal";
 import type { FreeSession } from "@/features/shared/types/athlete";
-import { TYPE_COLOR, TYPE_LABEL } from "@/lib/peps";
+import { TYPE_COLOR, TYPE_LABEL, dayIntensity } from "@/lib/peps";
+import { formatDuration } from "@/lib/activityDisplay";
 import { MensurationsDrawer } from "@/features/athlete/components/MensurationsDrawer";
 import { type NutritionDailyLog, type NutritionStrategy, evaluateNutritionDay } from "@/lib/nutrition";
 import { NewBadge, SectionLink, TodayRow, TodaySection } from "@/features/athlete/components/today/TodaySection";
@@ -308,6 +309,12 @@ export default function TodayPage() {
   const shownTests = show("test") ? todayTests : [];
   // Jour avec seulement un test ou une compétition : leur carte suffit, pas de « Repos ».
   const onlyOther = totalToday === 0 && (shownTests.length > 0 || todayComps.length > 0);
+  // Intensité du jour (bandeau de la semaine) reprise sur chaque carte de séance.
+  const todayIntensity = dayIntensity(todayTheme);
+  const energyDuration = (ev: UnifiedCalendarEvent): string | undefined => {
+    const s = (ev.raw.energy_sessions as { total_duration_s?: number | null } | null | undefined)?.total_duration_s;
+    return s != null && s > 0 ? formatDuration(s) : undefined;
+  };
 
   const todayBlock = (
     <div data-tip="seance" className="contents">
@@ -344,7 +351,7 @@ export default function TodayPage() {
                 </div>
               ) : (
                 <>
-                  {pendingWorkouts.map((w, wi) => (
+                  {pendingWorkouts.map((w) => (
                     <TodaySessionCard
                       key={w.session.id}
                       color={TYPE_COLOR.muscu}
@@ -352,7 +359,8 @@ export default function TodayPage() {
                       title={w.session.name}
                       pattern
                       items={w.items}
-                      defaultOpen={wi === 0 && pendingWorkouts.length + pendingEnergy.length === 1}
+                      defaultOpen
+                      intensity={todayIntensity}
                       extra={w.workoutLogId ? <TodayWorkoutFiches workoutLogId={w.workoutLogId} athleteId={athleteId} /> : undefined}
                       badge={<WatchPushBadge athleteId={athleteId} kind="strength" sourceId={w.workoutLogId} />}
                       share={w.workoutLogId ? <ShareSessionButton target={{ kind: "workout", id: w.workoutLogId }} size={36} /> : undefined}
@@ -371,6 +379,8 @@ export default function TodayPage() {
                         typeLabel={EKL[ev.sessionKind ?? ""] ?? TYPE_LABEL.energie}
                         title={ev.title}
                         onDetail={open}
+                        duration={energyDuration(ev)}
+                        intensity={todayIntensity}
                         badge={<WatchPushBadge athleteId={athleteId} kind="energy" sourceId={ev.id} />}
                         share={<ShareSessionButton target={{ kind: "energy", id: ev.id }} size={36} />}
                       />

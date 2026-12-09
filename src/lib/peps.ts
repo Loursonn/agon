@@ -1,5 +1,5 @@
 import { token } from "@/lib/theme";
-import { isDayThemeEmpty, isDayThemeIntensity, safeThemeColor, type DayThemeLike } from "@/lib/dayTheme";
+import { DAY_THEME_INTENSITY_LABEL, isDayThemeEmpty, isDayThemeIntensity, safeThemeColor, type DayThemeLike } from "@/lib/dayTheme";
 
 /**
  * Direction « peps » (canvas Agon, validée le 12/11) : une couleur fixe par
@@ -59,6 +59,17 @@ export function dayTint(theme: DayThemeLike | null | undefined): string | null {
   if (!theme || isDayThemeEmpty(theme)) return null;
   if (isDayThemeIntensity(theme.intensity)) return INTENSITY_COLOR[theme.intensity];
   return safeThemeColor(theme.color);
+}
+
+/**
+ * Intensité du jour à afficher sur une carte de séance (accueil athlète) :
+ * même libellé et même couleur que la légende du bandeau de la semaine.
+ * null si le coach n'a pas posé d'intensité ce jour-là.
+ */
+export function dayIntensity(theme: DayThemeLike | null | undefined): { label: string; color: string } | null {
+  if (!theme || !isDayThemeIntensity(theme.intensity)) return null;
+  const k = theme.intensity;
+  return { label: k === "recup_active" ? "Récup" : DAY_THEME_INTENSITY_LABEL[k], color: INTENSITY_COLOR[k] };
 }
 
 /** Dominantes de tests : HYROX rose, Biométrie bleu (12/11). */

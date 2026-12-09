@@ -38,6 +38,43 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-09-garmin-tours-seance-prevue",
+    date: "2026-12-09",
+    kind: "fix",
+    title: "Garmin : les tours de la montre correspondent à ta séance",
+    summary: "Une séance envoyée sur une montre Garmin fait maintenant exactement les tours que tu as prévus, et Agon les relie bien à tes blocs.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Répétitions avec une récup « entre » (ex. 10 × 400 m, récup 200 m) : la montre ne fait plus de récup après la dernière répétition. Avant, ce tour en trop empêchait Agon de nommer les tours d'après ta séance.",
+          "Séance spécifique en format classique : « 3 × 45 s » donne 3 tours sur la montre, un par série.",
+          "Si l'athlète laisse tourner sa montre quelques secondes après la fin de la séance, ce petit tour en plus ne bloque plus le rapprochement avec la séance prévue.",
+          "Les séances déjà envoyées sont renvoyées corrigées à la prochaine synchronisation.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-09-app-athlete-plus-lisible",
+    date: "2026-12-09",
+    kind: "feature",
+    title: "App athlète : la séance du jour plus lisible",
+    summary: "Tes athlètes voient d'un coup d'œil ce qu'ils ont à faire, et notent leur effort de la même façon partout.",
+    sections: [
+      {
+        title: "Ce qui change chez l'athlète",
+        points: [
+          "Accueil : toutes les séances du jour sont ouvertes, même quand il y en a deux.",
+          "Chaque carte de séance montre l'intensité du jour que tu as posée (Easy, Moyen, Hard…), et la durée prévue pour l'énergie.",
+          "Séance d'énergie : tes consignes sont ouvertes, en haut, sans clic.",
+          "Séance de musculation : la pastille « Musculation » apparaît au-dessus du nom, comme pour l'énergie.",
+          "Note d'effort (RPE) : le même sélecteur en muscu, énergie et HYROX, du vert au rouge, avec l'échelle de Foster. Les couleurs de RPE sont aussi les mêmes chez toi.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-07-lier-activite-seance-manquee",
     date: "2026-12-07",
     kind: "feature",

@@ -8,6 +8,7 @@
  * couleurs calculées (alerte, wellness, priorité) restent en ligne.
  * Breakpoints : marges et tuiles se resserrent sous `md` / `sm`, colonnes à partir de `lg`.
  */
+import { rpeColor } from "@/lib/rpeScale";
 import { useMemo, type ReactNode } from "react";
 import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
@@ -143,9 +144,6 @@ const Chevron = () => <ChevronRight size={16} strokeWidth={1.5} className="flex-
 // ── Séance du jour ────────────────────────────────────────────────────────────
 
 
-function rpeColor(rpe: number) {
-  return rpe >= 8 ? C.rouge : rpe >= 7 ? C.o : rpe >= 5 ? C.ac : C.g;
-}
 
 /** Case de la séance : pleine (cochée) une fois commencée, en contour tant qu'elle est planifiée. */
 function SessionBox({ status }: { status: SessionStatus }) {

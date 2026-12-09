@@ -37,7 +37,8 @@ export function EnergyReadView({
   const bars = useMemo(() => profileBars(steps, refs), [steps, refs]);
   const totalS = session.total_duration_s ?? blocks.reduce((a, b) => a + b.durationS, 0);
   const consignes = [session.notes?.trim(), ...blocks.flatMap((b) => b.instructions)].filter((x): x is string => !!x);
-  const [open, setOpen] = useState(false);
+  // Consignes du coach ouvertes par défaut, en haut de la séance (audit ERGON A4).
+  const [open, setOpen] = useState(true);
   const energie = TYPE_COLOR.energie;
 
   return (
@@ -65,6 +66,22 @@ export function EnergyReadView({
           <div style={{ ...MONO, fontSize: 16 }}>{sessionLine(totalS, session.total_distance_m)}</div>
         </div>
 
+        {consignes.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} style={{
+              display: "flex", alignItems: "center", gap: 8, background: "transparent", border: 0, padding: "6px 0",
+              color: C.tx2, fontSize: 13, cursor: "pointer", fontFamily: "inherit", textAlign: "left",
+            }}>
+              <FileText size={16} color={C.ac} aria-hidden />
+              Consignes du coach ({consignes.length})
+              <ChevronDown size={14} style={{ transform: open ? "rotate(180deg)" : undefined }} aria-hidden />
+            </button>
+            {open && consignes.map((c, i) => (
+              <div key={i} style={{ background: C.s1, border: `1px solid ${C.brd}`, borderRadius: 14, padding: "12px 14px", fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{c}</div>
+            ))}
+          </div>
+        )}
+
         {bars.length > 0 && (
           <div aria-hidden style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 46, flex: "none" }}>
             {bars.map((b, i) => (
@@ -82,22 +99,6 @@ export function EnergyReadView({
           ))}
           {blocks.length === 0 && <div style={{ color: C.tx2, fontSize: 13 }}>Pas de bloc détaillé : suis les consignes du coach.</div>}
         </div>
-
-        {consignes.length > 0 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} style={{
-              display: "flex", alignItems: "center", gap: 8, background: "transparent", border: 0, padding: "6px 0",
-              color: C.tx2, fontSize: 13, cursor: "pointer", fontFamily: "inherit", textAlign: "left",
-            }}>
-              <FileText size={16} color={C.ac} aria-hidden />
-              Consignes du coach ({consignes.length})
-              <ChevronDown size={14} style={{ transform: open ? "rotate(180deg)" : undefined }} aria-hidden />
-            </button>
-            {open && consignes.map((c, i) => (
-              <div key={i} style={{ background: C.s1, border: `1px solid ${C.brd}`, borderRadius: 14, padding: "12px 14px", fontSize: 14, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{c}</div>
-            ))}
-          </div>
-        )}
 
         <button type="button" onClick={onDetail} style={{
           alignSelf: "flex-start", background: "transparent", border: 0, padding: 0, color: C.ac, fontSize: 13, cursor: "pointer", fontFamily: "inherit",

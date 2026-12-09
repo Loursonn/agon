@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { C, H, alpha } from "@/lib/theme";
+import { formeColor } from "@/lib/rpeScale";
 import { DISPLAY, MONO } from "@/features/shared/components/seance/seanceUi";
 
 /** Forme 1 → 5 de la maquette « Séance · fin » : rouge → vert. */
-const FORME_COLORS = [C.rouge, H.orangeVif, C.ac, H.vertPomme, C.g];
+const FORME_COLORS = [1, 2, 3, 4, 5].map(formeColor);
 const FORME_LABELS = ["Très dure", "Dure", "Correcte", "Bonne", "Excellente"];
 
 function SectionHead({ n, title }: { n: string; title: string }) {

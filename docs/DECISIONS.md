@@ -2862,3 +2862,10 @@ Demande d'Hugo (15/11) : « lorsqu'un athlète a une compétition, il faut la me
 - **Onglet Nutrition (Hugo)** : stratégie posée par le coach ou repas déjà saisis (`showNutritionTab`).
 - **Lectures (Hugo)** : allègement côté app seulement, sans migration. La RPC groupée reste une tâche de la roadmap.
 - Aperçu du coach : mêmes onglets, sans actions personnelles et sans appel à l'IA.
+
+## 2026-12-09 — Un seul sélecteur de RPE et une seule règle de couleur (audit ERGON, A9-A10)
+
+- Muscu, énergie, HYROX et l'ancienne page de saisie utilisent le même sélecteur (`RpePicker`) : 10 cases teintées, un mot sous la note.
+- Jeu de mots unique : **échelle de Foster** (choix de Hugo). Les mots de la muscu (« Modéré », « Rythme »…) disparaissent. La note enregistrée et l'endroit où elle est enregistrée ne changent pas.
+- Couleurs déclarées une fois dans `src/lib/rpeScale.ts`, sur le vert, l'orange et le rouge des feux : RPE 1-4 vert, 5-7 orange, 8-10 rouge (choix de Hugo) ; Forme 1-5 en sens inverse (1-2 rouge, 3 orange, 4-5 vert). Les trois règles qui cohabitaient côté coach sont remplacées.
+- HYROX : sans note choisie, le formulaire enregistre toujours 5 (comportement inchangé).

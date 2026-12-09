@@ -1,7 +1,7 @@
+import { RpePicker } from "@/features/athlete/components/session/RpePicker";
 import type { BlockLogs } from "@/types/energy";
 import { C } from "@/lib/theme";
-import { type EnergyDraft, getWorkIntervals, rpeBg, rpeColor } from "@/features/athlete/components/today/todayEnergyUtils";
-import { FOSTER_LABELS } from "@/features/athlete/components/today/todayConstants";
+import { type EnergyDraft, getWorkIntervals } from "@/features/athlete/components/today/todayEnergyUtils";
 import { type RunDistanceValue, initialRunDistance, runDistancePayload } from "@/features/shared/components/runDistance";
 import { SessionPreviewModal } from "@/features/coach/components/energy/SessionPreviewModal";
 import type { UnifiedCalendarEvent } from "@/features/shared/hooks/useUnifiedCalendar";
@@ -248,24 +248,8 @@ export function EnergyPreviewOverlay({
           <div style={{ width: 36, height: 4, borderRadius: 2, background: C.brdL, margin: "0 auto 20px" }} />
           <div style={{ fontSize: 16, fontWeight: 800, color: C.tx, marginBottom: 4 }}>Comment s'est passée la séance ?</div>
           <div style={{ fontSize: 12, color: C.tx3, marginBottom: 24 }}>Évalue ton effort global (échelle Foster 1-10)</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8, marginBottom: 16 }}>
-            {[1,2,3,4,5,6,7,8,9,10].map(v => (
-              <button key={v} onClick={() => setRpeSelected(v)} style={{
-                padding: "14px 0", borderRadius: 6,
-                border: "1px solid " + (rpeSelected === v ? rpeColor(v) + "80" : C.brdL),
-                background: rpeSelected === v ? rpeBg(v) : C.s2,
-                color: rpeSelected === v ? rpeColor(v) : C.tx2,
-                fontSize: 18, fontWeight: 800, cursor: "pointer", fontFamily: "inherit",
-              }}>{v}</button>
-            ))}
-          </div>
-          <div style={{
-            minHeight: 28, textAlign: "center", marginBottom: 20, fontSize: 13, fontWeight: 600,
-            color: rpeSelected != null ? rpeColor(rpeSelected) : C.tx3,
-            background: rpeSelected != null ? rpeBg(rpeSelected) : "transparent",
-            borderRadius: 4, padding: "4px 12px",
-          }}>
-            {rpeSelected != null ? `${rpeSelected}/10 — ${FOSTER_LABELS[rpeSelected]}` : "Sélectionne une valeur"}
+          <div style={{ marginBottom: 20 }}>
+            <RpePicker value={rpeSelected} onChange={setRpeSelected} />
           </div>
           <div style={{ marginBottom: 24 }}>
             <SessionPainQuestion value={pain} onChange={setPain} />

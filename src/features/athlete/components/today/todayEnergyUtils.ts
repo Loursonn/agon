@@ -1,5 +1,4 @@
 import type { BlockLogs, EnergyInterval, EnergyStep } from "@/types/energy";
-import { C } from "@/lib/theme";
 import type { RunDistanceValue } from "@/features/shared/components/runDistance";
 
 // ── Energy preview overlay ────────────────────────────────────────────────────
@@ -27,8 +26,6 @@ export function fmtIv(iv: EnergyInterval): string {
   }
   return iv.notes || "Bloc effort";
 }
-export function rpeColor(v: number) { return v <= 4 ? C.g : v <= 7 ? C.o : C.r; }
-export function rpeBg(v: number)    { return v <= 4 ? C.gS : v <= 7 ? C.oS : C.rS; }
 export interface EnergyDraft {
   phase: "preview" | "log" | "rpe";
   localBlocks: BlockLogs;
