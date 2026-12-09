@@ -329,6 +329,8 @@ function EnergyAthleteView({ athleteId }: { athleteId: string }) {
 
   const visible = [...assignments]
     .filter(a => (a.scheduled_date ?? "") >= cutoffStr)
+    // Séance annulée par le coach (ou par un soin) : ni affichée ni validable.
+    .filter(a => a.status !== "skipped" && a.status !== "cancelled")
     .sort((a, b) => (a.scheduled_date ?? "").localeCompare(b.scheduled_date ?? ""));
 
   if (isLoading) {
