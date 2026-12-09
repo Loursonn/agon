@@ -5,8 +5,8 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import AthleteSantePage from "@/features/athlete/pages/AthleteSantePage";
-import { DeclaredWellness } from "@/features/coach/components/sante/DeclaredWellness";
-import { FeltMeasuredChart } from "@/features/coach/components/sante/FeltMeasuredChart";
+import { NutritionPeriod } from "@/features/coach/components/sante/NutritionPeriod";
+import { WellnessTrend } from "@/features/coach/components/sante/WellnessTrend";
 import { SanteKicker } from "@/features/coach/components/sante/SanteParts";
 import { FeltVsMeasured } from "@/features/coach/components/FeltVsMeasured";
 import { CoachWellnessPanel } from "@/features/coach/components/retours/CoachWellnessPanel";
@@ -316,13 +316,13 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
               <FeltVsMeasured athleteId={athleteId} firstName={firstName} />
             </section>
           }
-          montreTitle={<SanteKicker n={2} style={{ marginTop: 14 }}>Mesures de la montre</SanteKicker>}
-          bottom={
+          montreTitle={<SanteKicker n={2} style={{ marginTop: 14 }}>Sommeil</SanteKicker>}
+          bottom={(period) => (
             <>
-              <DeclaredWellness athleteId={athleteId} firstName={firstName} n={3} onOpenWellness={() => navigate(`/coach/athletes/${athleteId}/suivi?view=wellness`)} />
-              <FeltMeasuredChart athleteId={athleteId} n={4} />
+              <WellnessTrend athleteId={athleteId} firstName={firstName} n={3} period={period} />
+              <NutritionPeriod athleteId={athleteId} firstName={firstName} n={4} period={period} bmr={bmr} />
             </>
-          }
+          )}
         />
       </div>
     );
