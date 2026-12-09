@@ -47,3 +47,13 @@ describe("dayTint", () => {
     expect(dayTint(null)).toBeNull();
   });
 });
+
+describe("dayIntensity", () => {
+  it("donne le libellé et la couleur du bandeau, ou rien sans intensité", async () => {
+    const { dayIntensity, INTENSITY_COLOR } = await import("@/lib/peps");
+    expect(dayIntensity({ intensity: "hard" })).toEqual({ label: "Hard", color: INTENSITY_COLOR.hard });
+    expect(dayIntensity({ intensity: "recup_active" })).toEqual({ label: "Récup", color: INTENSITY_COLOR.recup_active });
+    expect(dayIntensity({ label: "Jambes", color: "#123456" })).toBeNull();
+    expect(dayIntensity(null)).toBeNull();
+  });
+});

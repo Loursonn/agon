@@ -25,6 +25,8 @@ export function TodaySessionCard({
   badge,
   pattern = false,
   share,
+  duration,
+  intensity,
 }: {
   color: string;
   typeLabel: string;
@@ -45,6 +47,10 @@ export function TodaySessionCard({
   pattern?: boolean;
   /** Icône « Partager ma séance » dans l'en-tête. */
   share?: ReactNode;
+  /** Durée prévue (« 52 min »), séances énergie seulement : la muscu n'en a pas. */
+  duration?: string;
+  /** Intensité du jour posée par le coach, couleurs du bandeau de la semaine. */
+  intensity?: { label: string; color: string } | null;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const hasPreview = !!items && items.length > 0;
@@ -68,6 +74,13 @@ export function TodaySessionCard({
           <div className="flex items-center gap-2">
             <TypePill color={color}>{typeLabel}</TypePill>
             {time && <span className="agon-mono text-[11px] tracking-[0.08em] text-agon-tx2">{time}</span>}
+            {duration && <span className="agon-mono text-[11px] text-agon-tx2">{duration}</span>}
+            {intensity && (
+              <span className="agon-mono flex items-center gap-[5px] text-[11px]" style={{ color: intensity.color }}>
+                <span aria-hidden className="size-2 rounded-[2px]" style={{ background: intensity.color }} />
+                {intensity.label}
+              </span>
+            )}
             {badge}
           </div>
           <div className="agon-display text-[14px] font-medium leading-[1.3] tracking-[0.06em] text-agon-tx [overflow-wrap:anywhere]">{title}</div>
