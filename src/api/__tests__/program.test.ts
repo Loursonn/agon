@@ -240,6 +240,8 @@ describe("api/program — cycles et jour d'une séance", () => {
         w("prevue", {}),
         w("athlete", { rescheduled_by_athlete: true }),
         w("faite", { status: "completed" }),
+        w("commencee", { started_at: "2026-11-10T08:00:00Z" }),
+        w("notee", { rpe_score: 6 }),
         w("autre", { session_id: "s2" }),
       ],
     });
@@ -248,8 +250,8 @@ describe("api/program — cycles et jour d'une séance", () => {
     expect(await rescheduleSessionDay({ athleteId: "a", sessionId: "s1", newDay: 3, today: "2026-11-08" }))
       .toEqual({ moved: 1, failed: 0, keptByAthlete: 1 });
     const date = (id: string) => tables.workout_logs.find((r) => r.id === id)!.scheduled_date;
-    expect([date("passee"), date("prevue"), date("athlete"), date("faite"), date("autre")])
-      .toEqual(["2026-11-03", "2026-11-12", "2026-11-10", "2026-11-10", "2026-11-10"]);
+    expect([date("passee"), date("prevue"), date("athlete"), date("faite"), date("commencee"), date("notee"), date("autre")])
+      .toEqual(["2026-11-03", "2026-11-12", "2026-11-10", "2026-11-10", "2026-11-10", "2026-11-10", "2026-11-10"]);
     expect(await rescheduleSessionDay({ athleteId: "a", sessionId: "rien", newDay: 1, today: "2026-11-08" })).toBeNull();
   });
 

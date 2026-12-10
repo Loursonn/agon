@@ -246,16 +246,24 @@ export async function rescheduleSessionDay(p: {
   const logs = unwrapRows(
     await db()
       .from("workout_logs")
-      .select("id, status, rescheduled_by_athlete, microcycle_id, microcycles(start_date)")
+      .select("id, status, rescheduled_by_athlete, started_at, completed_at, rpe_score, notes, microcycle_id, microcycles(start_date)")
       .eq("athlete_id", p.athleteId)
       .eq("session_id", p.sessionId)
       .gte("scheduled_date", p.today ?? localIsoDay()),
     "Séances à venir non chargées",
-  ) as unknown as { id: string; status: string; rescheduled_by_athlete: boolean | null; microcycles: { start_date: string } | null }[];
+  ) as unknown as {
+    id: string; status: string; rescheduled_by_athlete: boolean | null;
+    started_at: string | null; completed_at: string | null; rpe_score: number | null; notes: string | null;
+    microcycles: { start_date: string } | null;
+  }[];
   if (logs.length === 0) return null;
+  // Séance commencée ou notée (même encore « prévue ») : elle reste à sa date,
+  // comme pour un déplacement à la main (moveWorkoutByCoach).
+  const touched = (l: (typeof logs)[number]) =>
+    !!l.started_at || !!l.completed_at || l.rpe_score != null || (l.notes ?? "").trim() !== "";
 
   const { updates, keptByAthlete } = planDayChange(
-    logs.map((l) => ({
+    logs.filter((l) => !touched(l)).map((l) => ({
       id: l.id,
       status: l.status,
       rescheduled_by_athlete: !!l.rescheduled_by_athlete,
