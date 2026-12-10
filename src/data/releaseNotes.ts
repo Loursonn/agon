@@ -38,6 +38,44 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-10-corrections-check-general",
+    date: "2026-12-10",
+    kind: "fix",
+    title: "Une série de corrections dans toute l'app",
+    summary: "Suppressions protégées, dates justes après minuit, chiffres sans « 60 » et plusieurs affichages remis d'aplomb.",
+    sections: [
+      {
+        title: "Côté coach",
+        points: [
+          "Planning : supprimer une séance déjà faite, commencée ou notée demande maintenant une confirmation (avant, un clic sur ✕ effaçait tout).",
+          "Planning : reposer le même jour une séance que tu venais de supprimer fonctionne (avant : « Erreur lors de l'ajout »).",
+          "Programmation : changer le jour d'une séance récurrente ne déplace plus une séance que l'athlète a commencée ou notée.",
+          "Retours : en revenant sur une semaine déjà vue, ton commentaire hebdo s'affiche bien (avant la case restait vide, et l'enregistrer l'effaçait).",
+          "Accueil : « Tests à venir · cette semaine » ne compte plus que les 7 prochains jours, et une séance supprimée aujourd'hui n'apparaît plus cochée.",
+          "Les dates proposées par défaut (placer une séance, saisir un test ou un record) ne donnent plus la veille entre minuit et 1 h.",
+        ],
+      },
+      {
+        title: "Côté athlète",
+        points: [
+          "HYROX : terminer sans choisir de note n'enregistre plus un RPE de 5 inventé, et un bloc WOD n'est marqué fait que si son minuteur a été lancé.",
+          "Muscu : « Préc. » ne montre plus la prescription d'une série que l'athlète n'avait pas faite la dernière fois.",
+          "Accueil : un test rempli passe à « fait » tout de suite, sans recharger l'app.",
+          "Une séance énergie annulée n'apparaît plus dans la saisie, et une séance libre créée après minuit est datée du bon jour.",
+          "Programme : « Déplacer » propose les jours de la semaine de la séance, même en regardant la semaine prochaine.",
+        ],
+      },
+      {
+        title: "Chiffres",
+        points: [
+          "Plus de « 0:60 », « 3'60/km » ni « 1 h 60 » : les durées et allures s'arrondissent correctement.",
+          "Allure prévue avec une seule borne : la vitesse, les km prévus et la charge ne sont plus doublés.",
+          "Charge prévue d'un fractionné : la récup entre les répétitions n'est plus comptée une fois de trop.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-11-assistant-arreter-archiver-seance",
     date: "2026-12-11",
     kind: "feature",
