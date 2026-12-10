@@ -26,6 +26,16 @@ export function localMonday(): string {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 }
 
+/** Lundi (YYYY-MM-DD) de la semaine d'un jour ; jamais avant `floorMonday`
+ *  (une séance passée se déplace depuis la semaine en cours). */
+export function mondayOfDay(day: string, floorMonday: string): string {
+  const d = new Date(day + "T12:00:00");
+  if (Number.isNaN(d.getTime())) return floorMonday;
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const mon = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  return mon < floorMonday ? floorMonday : mon;
+}
+
 export function weekLabel(offset: number): string {
   if (offset === 0)  return "Cette semaine";
   if (offset === 1)  return "Semaine prochaine";

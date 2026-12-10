@@ -24,7 +24,7 @@ import { type WeekSession, useActivePlan } from "@/features/shared/hooks/useActi
 import { WorkoutPreviewDrawer } from "@/features/athlete/components/program/WorkoutPreviewDrawer";
 import { cn } from "@/lib/utils";
 import { groupScheduleByDate, useDocSchedule } from "@/features/shared/hooks/fiches/useDocSchedule";
-import { haptic, isMissedWeekSession, localMonday, weekLabel, weekRangeLabel } from "@/features/athlete/components/program/programUtils";
+import { haptic, isMissedWeekSession, localMonday, mondayOfDay, weekLabel, weekRangeLabel } from "@/features/athlete/components/program/programUtils";
 import { indexDayThemesByDate } from "@/lib/dayTheme";
 import { invalidateEnergy, moveEnergyAssignment, reopenEnergyAssignment, restEnergyAssignment } from "@/api/energy";
 import { invalidateSessionStatus } from "@/features/shared/hooks/invalidateSessionStatus";
@@ -363,7 +363,8 @@ export function ProgramSessionsView() {
           sessionName={rescheduleTarget.sessionName}
           scheduledDate={rescheduleTarget.scheduledDate}
           today={today}
-          weekMondayISO={weekMondayISO}
+          // Semaine de la séance (vue « semaine prochaine » comprise), pas seulement la semaine en cours.
+          weekMondayISO={mondayOfDay(rescheduleTarget.scheduledDate, weekMondayISO)}
           typeColor={rescheduleTarget.kind === "workout" ? TYPE_COLOR.muscu : rescheduleTarget.sessionKind === "specifique" ? TYPE_COLOR.hyrox : TYPE_COLOR.energie}
           typeLabel={rescheduleTarget.kind === "workout" ? TYPE_LABEL.muscu : rescheduleTarget.sessionKind === "specifique" ? TYPE_LABEL.hyrox : TYPE_LABEL.energie}
           missed={isMissedWeekSession(rescheduleTarget, today)}
