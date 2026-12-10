@@ -26,9 +26,11 @@ import {
   readKey,
   RELINKS,
   type RelinkTable,
+  type ProgSessionFields,
   type Row,
   type RowTable,
   type UndoStep,
+  writeKey,
 } from "./coachApiDb.ts";
 import { addDays, buildWeeks, type PlanOp } from "./coachApiPlan.ts";
 import type { ProgSessionShape } from "./coachApiOps.ts";
@@ -310,6 +312,10 @@ export async function applyPlanOp(
       journal.push({ t: "updated", table: "workout_logs", rows: [{ id: log.id, status: "planned" }] });
       return;
     }
+    case "stop_recurrence":
+    case "archive_session":
+      return stopSession(db, athleteId, op, journal, today);
+
     case "remove_energy_placement": {
       const rows = check<Row[]>(
         await db.from("energy_session_assignments").select(cols("energy_session_assignments"))
@@ -378,6 +384,109 @@ export async function applyPlanOp(
       throw new Error(`opération non appliquée : ${(never as { op: string }).op}`);
     }
   }
+}
+
+// ──────────────────── Arrêter ou archiver une séance ─────────────────────────
+
+const fieldsOf = (s: ProgSessionShape): ProgSessionFields => ({
+  recurrence: s.recurrence,
+  day_of_week: typeof s.day_of_week === "number" ? s.day_of_week : null,
+  archived_at: s.archived_at ?? null,
+});
+
+function withFields(s: ProgSessionShape, f: ProgSessionFields): ProgSessionShape {
+  const out: ProgSessionShape = { ...s, recurrence: f.recurrence };
+  if (f.day_of_week === null) delete out.day_of_week;
+  else out.day_of_week = f.day_of_week;
+  if (f.archived_at === null) delete out.archived_at;
+  else out.archived_at = f.archived_at;
+  return out;
+}
+
+/**
+ * Arrêter la récurrence (la séance devient ponctuelle, sans jour fixe) ou
+ * archiver (comme « Archiver » dans le programme de l'app) : la séance
+ * reste dans `asp:prog`, ses séances prévues à partir de demain partent.
+ */
+async function stopSession(
+  db: Db,
+  athleteId: string,
+  op: Extract<PlanOp, { op: "stop_recurrence" | "archive_session" }>,
+  journal: Journal,
+  today: string,
+): Promise<void> {
+  const prog = await readKey(db, athleteId, "asp:prog");
+  const list = (Array.isArray(prog) ? prog : []) as ProgSessionShape[];
+  const session = list.find((s) => s.id === op.session_id);
+  if (!session) throw new ApplyConflict(`la séance « ${op.session_name} » n'existe plus dans le programme`);
+  if (session.archived_at) throw new ApplyConflict(`la séance « ${session.name} » est déjà archivée`);
+  if (op.op === "stop_recurrence" && session.recurrence !== "weekly") {
+    throw new ApplyConflict(`la séance « ${session.name} » n'est plus hebdomadaire`);
+  }
+  const before = fieldsOf(session);
+  const after: ProgSessionFields = op.op === "stop_recurrence"
+    ? { recurrence: "once", day_of_week: null, archived_at: null }
+    : { ...before, archived_at: new Date().toISOString() };
+  await writeKey(db, athleteId, "asp:prog", list.map((s) => (s.id === session.id ? withFields(s, after) : s)));
+  journal.push({ t: "prog_session_fields", session_id: session.id, before, after });
+  await removeFuturePlanned(db, athleteId, session.id, today, journal);
+}
+
+/**
+ * Séances prévues d'une séance du programme après `today` : supprimées,
+ * mêmes règles que `deletePlannedWorkouts` (src/api/workouts.ts). Jamais une
+ * séance validée, commencée (`athlete_modifications`), notée (`rpe_score`) ou
+ * liée à une activité de montre (`activity_plan_links`, lu directement : la
+ * RPC `linked_planned_ids` n'est ouverte qu'aux utilisateurs connectés).
+ */
+async function removeFuturePlanned(db: Db, athleteId: string, sessionId: string, today: string, journal: Journal) {
+  const candidates = check<Row[]>(
+    await db.from("workout_logs").select(cols("workout_logs"))
+      .eq("athlete_id", athleteId).eq("session_id", sessionId).gt("scheduled_date", today)
+      .neq("status", "completed").is("athlete_modifications", null).is("rpe_score", null),
+    "workout_logs",
+  );
+  if (candidates.length === 0) return;
+  const linked = new Set(check<Row[]>(
+    await db.from("activity_plan_links").select("planned_id")
+      .eq("planned_kind", "workout").in("planned_id", ids(candidates)).neq("status", "rejected"),
+    "activity_plan_links",
+  ).map((r) => r.planned_id as string));
+  const free = candidates.filter((r) => !linked.has(r.id as string));
+  if (free.length === 0) return;
+  // Mêmes conditions à la suppression : une séance commencée entre-temps reste.
+  const gone = new Set(ids(check<Row[]>(
+    await db.from("workout_logs").delete()
+      .eq("athlete_id", athleteId).in("id", ids(free))
+      .neq("status", "completed").is("athlete_modifications", null).is("rpe_score", null)
+      .select("id"),
+    "workout_logs",
+  )));
+  const deleted = free.filter((r) => gone.has(r.id as string));
+  if (deleted.length > 0) journal.push({ t: "deleted", table: "workout_logs", rows: deleted });
+}
+
+/** Annule `prog_session_fields` : chaque champ revient s'il n'a pas bougé depuis. */
+export async function undoProgSessionFields(
+  db: Db,
+  athleteId: string,
+  s: Extract<UndoStep, { t: "prog_session_fields" }>,
+): Promise<void> {
+  const prog = await readKey(db, athleteId, "asp:prog");
+  const list = (Array.isArray(prog) ? prog : []) as ProgSessionShape[];
+  const session = list.find((x) => x.id === s.session_id);
+  if (!session) return;
+  const now = fieldsOf(session);
+  const next = { ...now };
+  let changed = false;
+  for (const k of ["recurrence", "day_of_week", "archived_at"] as const) {
+    if (now[k] === s.after[k] && now[k] !== s.before[k]) {
+      (next as Record<string, unknown>)[k] = s.before[k];
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  await writeKey(db, athleteId, "asp:prog", list.map((x) => (x.id === session.id ? withFields(x, next) : x)));
 }
 
 // ─────────────────────────────── Annulation ─────────────────────────────────

@@ -2868,4 +2868,13 @@ Demande d'Hugo (15/11) : « lorsqu'un athlète a une compétition, il faut la me
 - Muscu, énergie, HYROX et l'ancienne page de saisie utilisent le même sélecteur (`RpePicker`) : 10 cases teintées, un mot sous la note.
 - Jeu de mots unique : **échelle de Foster** (choix de Hugo). Les mots de la muscu (« Modéré », « Rythme »…) disparaissent. La note enregistrée et l'endroit où elle est enregistrée ne changent pas.
 - Couleurs déclarées une fois dans `src/lib/rpeScale.ts`, sur le vert, l'orange et le rouge des feux : RPE 1-4 vert, 5-7 orange, 8-10 rouge (choix de Hugo) ; Forme 1-5 en sens inverse (1-2 rouge, 3 orange, 4-5 vert). Les trois règles qui cohabitaient côté coach sont remplacées.
-- HYROX : sans note choisie, le formulaire enregistre toujours 5 (comportement inchangé).
+- HYROX : corrigé le 10/12, sans note choisie on n'enregistre plus de RPE (avant : 5 inventé), et « Séance respectée » n'est écrit que si l'athlète a répondu.
+
+## 2026-12-10 — Tours : ajuster la séance prévue au Planning, rattacher un tour fait à un tour prévu
+
+Décisions d'Hugo (questions du 10/12), sans migration :
+- **Où corriger tour fait ↔ tour prévu** : la case « Prévu » du tableau des tours devient un menu (tableau HYROX, tableau énergie qui gagne une colonne « Prévu » quand une séance prévue est liée, et au téléphone dans le tour ouvert). Hors mode « Modifier les tours ». Stockage existant : `activity_laps.planned_block_ref`, écrit par `save_activity_laps` (liste entière + version).
+- **Qui** : coach et athlète, mêmes droits que pour modifier les tours (16/11).
+- **Suite** : choisir un tour prévu recale les tours suivants dans l'ordre (`assignPlannedBlock`, `_shared/domain/hyroxLaps.ts`). Les repos entrent dans la suite si le tour choisi est un repos, ou si le compte tombe plus juste avec eux. Au-delà du dernier tour prévu : aucun tour prévu. « Aucun » ne touche que ce tour. Nom, exercice, distance / reps / charge prévues sont repris du tour prévu ; le commentaire reste.
+- **Édition des tours prévus** : sur place depuis l'aperçu du Planning, bouton « Ajuster les tours » (`EnergyQuickEditModal`) : cartes énergie (répétitions, effort, récup entre, ajouter, dupliquer, déplacer) ; blocs HYROX classiques : prescription et récup tapées, dupliquer, monter / descendre, supprimer. Même portée et même enregistrement que « Modifier la séance » (`useApplyEnergyEdit`) ; le reste de la séance repart tel quel (`payloadFromSession`).
+- Non fait (éditeur complet) : récup « entre » dans `IntervalBuilder`, Dupliquer dans `ClassiqueBuilder`.

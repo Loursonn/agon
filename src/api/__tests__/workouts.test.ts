@@ -460,3 +460,47 @@ describe("renommer une séance depuis le Planning", () => {
     });
   });
 });
+
+describe("planWorkout sans id : séance supprimée puis remise le même jour", () => {
+  const input = { athleteId: "a", coachId: "c", sessionId: "S1", sessionName: "Lower A", date: "2026-12-09" };
+  // La base simulée ne connaît pas l'index unique (athlète, séance, date) : on le simule.
+  const withUnique = (db: ReturnType<typeof fakeDb>["db"], tables: Record<string, Row[]>) => ({
+    ...db,
+    from(table: string) {
+      const q = db.from(table) as unknown as Record<string, (...a: unknown[]) => unknown>;
+      if (table !== "workout_logs") return q;
+      return new Proxy(q, {
+        get(target, prop) {
+          if (prop !== "insert") return target[prop as string];
+          return (payload: Row) => {
+            const clash = tables.workout_logs.some((r) =>
+              r.athlete_id === payload.athlete_id && r.session_id === payload.session_id && r.scheduled_date === payload.scheduled_date);
+            if (!clash) return target.insert(payload);
+            const err = { data: null, error: { message: "duplicate key value violates unique constraint", code: "23505" } };
+            return { select: () => ({ single: async () => err }) };
+          };
+        },
+      });
+    },
+  });
+
+  it("remet « prévue » la séance supprimée au lieu d'échouer", async () => {
+    const { db, tables } = fakeDb({
+      workout_logs: [{ id: "w1", athlete_id: "a", session_id: "S1", scheduled_date: "2026-12-09", status: "skipped" }],
+    });
+    setDbForTests(withUnique(db, tables) as never);
+    const got = await planWorkout(input);
+    expect(got.id).toBe("w1");
+    expect(tables.workout_logs).toHaveLength(1);
+    expect(tables.workout_logs[0].status).toBe("planned");
+  });
+
+  it("séance déjà faite ce jour-là : refus, rien n'est modifié", async () => {
+    const { db, tables } = fakeDb({
+      workout_logs: [{ id: "w1", athlete_id: "a", session_id: "S1", scheduled_date: "2026-12-09", status: "completed" }],
+    });
+    setDbForTests(withUnique(db, tables) as never);
+    await expect(planWorkout(input)).rejects.toThrow(/Ajout de la séance impossible/);
+    expect(tables.workout_logs[0].status).toBe("completed");
+  });
+});

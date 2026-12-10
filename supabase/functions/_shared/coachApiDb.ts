@@ -99,6 +99,13 @@ export const RELINKS = {
 export type RelinkTable = keyof typeof RELINKS;
 
 /** Une étape du journal : ce qu'il faut faire pour revenir en arrière. */
+/** Champs d'une séance du programme suivis par `prog_session_fields` ; `null` = absent. */
+export interface ProgSessionFields {
+  recurrence: "weekly" | "once";
+  day_of_week: number | null;
+  archived_at: string | null;
+}
+
 export type UndoStep =
   /** Une clé `app_data` remplacée : valeur d'avant, empreinte d'après. */
   | { t: "app_data"; key: "asp:prog" | "asp:goals"; before: unknown; after_hash: string }
@@ -127,6 +134,12 @@ export type UndoStep =
   | { t: "fiche_link"; target: "prog" | "energy"; session_id: string; attachment_id: string; fresh?: boolean }
   /** Rattachements retirés d'une séance, avec leur place : à remettre. */
   | { t: "fiche_unlink"; target: "prog" | "energy"; session_id: string; items: { index: number; attachment: Row }[] }
+  /**
+   * Champs d'une séance du programme changés (récurrence arrêtée, archivée) :
+   * valeurs d'avant et d'après. L'annulation ne remet un champ que s'il a
+   * toujours la valeur posée : un changement du coach depuis reste.
+   */
+  | { t: "prog_session_fields"; session_id: string; before: ProgSessionFields; after: ProgSessionFields }
   /** Fiche de la banque rangée dans les fiches de l'athlète : à remettre en banque. */
   | { t: "fiche_perso"; doc_id: string }
   /**

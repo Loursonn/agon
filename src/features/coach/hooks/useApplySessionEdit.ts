@@ -157,12 +157,15 @@ export function useApplyEnergyEdit(athleteId: string) {
       return copy.id;
     },
     onSuccess: (sessionId, p) => {
-      void invalidateEnergy(qc, athleteId);
+      // Tout le cache énergie, séances ouvertes comprises (clé par coach, pas par
+      // athlète) : sinon l'éditeur rouvert relit l'ancienne version (sport compris)
+      // et le prochain enregistrement la réécrit.
+      void invalidateEnergy(qc, null);
       void syncEnergySessionAthletes(sessionId, qc);
       toast.success(p.scope === "one" ? "Séance modifiée pour ce jour" : "Séance modifiée pour ce jour et les suivantes");
     },
     onError: () => {
-      void invalidateEnergy(qc, athleteId);
+      void invalidateEnergy(qc, null);
       toast.error("Modification non enregistrée, réessaie");
     },
   });

@@ -12,6 +12,7 @@ import { usePendingCoachTests, useFillCoachTestSession } from '@/features/shared
 import { useTestDefinitions } from '@/features/shared/hooks/tests/useTestDefinitions';
 import type { TestDefinitionWithVariables, AthleteTestResult } from '@/features/shared/types/tests';
 import { TEST_CATEGORY_COLOR, TEST_CATEGORY_LABEL, TEST_CATEGORY_ORDER, isPickableTest, type TestCategory } from '@/features/shared/types/tests';
+import { localIsoDay } from "@shared/domain/dates";
 
 // ── Données par catégorie (évolution métrique, triée + colorée) ────────────────
 
@@ -250,7 +251,7 @@ function AddResultForm({
   const saving = createMut.isPending || updateMut.isPending;
 
   const [selectedTestId, setSelectedTestId] = useState(editResult?.test_definition_id ?? '');
-  const [date, setDate] = useState(editResult?.performed_at ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(editResult?.performed_at ?? localIsoDay());
   const [notes, setNotes] = useState(editResult?.notes ?? '');
   const [values, setValues] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};

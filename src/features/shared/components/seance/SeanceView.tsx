@@ -4,6 +4,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { C, alpha } from "@/lib/theme";
 import { sportLabel } from "@/lib/activityDisplay";
 import { proposeDetailLaps, recomputeLaps, type DetailLap, type DetailLapWithMetrics } from "@/lib/activityDetail";
+import { assignPlannedBlock } from "@shared/domain/hyroxLaps";
 import {
   cutLapAt, displayLapNames, fmtDayLong, lapIndexAt, lapKind, mergeWithNext, moveBoundary, setLapBounds,
   sportFamily, summarizeBlocks,
@@ -174,6 +175,14 @@ export function SeanceView({ athleteId, activityId, role, athleteFirstName, back
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => persist(next), 700);
   };
+
+  // Tour fait ↔ tour prévu (décision d'Hugo, 10/12) : coach et athlète, la suite se recale, enregistré tout de suite.
+  const assignLap = blocks?.length ? (i: number, ref: string | null) => {
+    const next = assignPlannedBlock(baseLaps, i, ref, blocks);
+    setOverride(next);
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    persist(next);
+  } : undefined;
 
   const startEdit = () => {
     setDraft(baseLaps.map((l) => ({ ...l })));
@@ -374,6 +383,7 @@ export function SeanceView({ athleteId, activityId, role, athleteFirstName, back
             open={openLap}
             onOpen={(i) => { setOpenLap(i); setActiveLap(i); setZoomLap(i); }}
             onPatch={hyrox ? patchLap : undefined}
+            onAssign={assignLap}
           />
           {!hyrox && <div style={{ fontSize: 11.5, color: C.tx3 }}>Touche un tour pour l’ouvrir. Le graphique de la séance zoome alors sur ce tour.</div>}
           {coachEditMark}
@@ -509,11 +519,13 @@ export function SeanceView({ athleteId, activityId, role, athleteFirstName, back
                     active={editing ? selected : activeLap}
                     onSelect={(i) => (editing ? setSelected(i) : (setActiveLap(i), setZoomLap(i)))}
                     onPatch={editing ? undefined : patchLap}
+                    onAssign={editing ? undefined : assignLap}
                     canComment={role === "athlete"}
                   />
                 ) : (
                   <SeanceLapsTable
                     laps={lapsM} names={names} total={total} zonesN={zonesN} speed={bike}
+                    planned={blocks?.length ? { blocks, onAssign: assignLap } : undefined}
                     active={editing ? selected : activeLap}
                     onSelect={(i) => (editing ? setSelected(i) : (setActiveLap(i), setZoomLap(i)))}
                     edit={editing ? {

@@ -11,7 +11,7 @@ import {
   completeWorkout, invalidateWorkouts, listWorkoutLogs, planWorkout, reopenWorkout, setWorkoutNote,
 } from "@/api/workouts";
 import { parseWellnessEntry, toLegacyEntry, type WellnessEntry } from "@shared/domain/wellness";
-import { toCompactDay } from "@shared/domain/dates";
+import { toCompactDay, localIsoDay } from "@shared/domain/dates";
 import { setHabitDone } from "@/api/habits";
 import { recordWeightMilestone } from "@/api/profile";
 import { toast } from "sonner";
@@ -177,7 +177,7 @@ export function useAthleteLogic(d: LogicDeps) {
     (newBc as BlockConfig).objective = opts.objective || "";
     (newBc as BlockConfig).totalWeeks = opts.totalWeeks || 6;
     (newBc as BlockConfig).deloadWeek = opts.deloadWeek || 0;
-    (newBc as BlockConfig).startDate = new Date().toISOString().slice(0, 10);
+    (newBc as BlockConfig).startDate = localIsoDay();
     setBlockConfig(newBc as BlockConfig);
     setGoals(g => ({ ...g, sessionsPerWeek: opts.sessPerWeek || g.sessionsPerWeek }));
     setSets({});

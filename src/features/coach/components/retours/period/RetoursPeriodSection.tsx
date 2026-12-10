@@ -9,6 +9,7 @@ import { useMuscleVolume } from "@/features/coach/components/programmation/hooks
 import { rollUpToGroups } from "@/lib/muscleVolume";
 import { getMC, mL, MTREE } from "@/lib/muscles";
 import { addDaysIso, exerciseTrends, testsInPeriod, weekStats, weeksBetween, type PeriodData, type WeekStats } from "@/lib/retoursPeriod";
+import { localIsoDay } from "@shared/domain/dates";
 
 const CARD = "rounded-[14px] border border-agon-brd bg-agon-s1 p-4";
 const KICK = "agon-mono text-[10.5px] uppercase tracking-[0.14em] text-agon-tx3";
@@ -60,7 +61,7 @@ export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, sh
   const weeks = useMemo(() => weeksBetween(from, to), [from, to]);
   const stats = useMemo(() => weekStats(weeks, data, runSummary), [weeks, data, runSummary]);
   const { byWeek } = useMuscleVolume(athleteId, weeks[0], addDaysIso(weeks[weeks.length - 1], 6));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDay();
   const isFuture = (m: string) => m > today;
 
   // Groupes musculaires les plus travaillés sur la période (6 au plus).

@@ -272,6 +272,8 @@ export default function CoachShell() {
   // Compte professionnel uniquement : pas d'espace coach.
   const isPhone = useIsPhone();
   if (profile?.role === "staff") return <Navigate to="/staff" replace />;
+  // Compte athlète (lien ancien, /coach tapé à la main) : pas d'espace coach.
+  if (profile?.role === "athlete" && !profile.is_admin) return <Navigate to="/athlete" replace />;
   // Téléphone : app coach à part (barre du bas, en-têtes des planches « Coach tél. »).
   if (isPhone) return <CoachPhoneShell />;
   return (

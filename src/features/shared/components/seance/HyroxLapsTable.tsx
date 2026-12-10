@@ -7,6 +7,7 @@ import { blockOf, doneValue, groupTotals, rhythmOf } from "@/lib/seanceHyrox";
 import { ZonePill } from "./SeanceChart";
 import { StationIcon } from "./StationIcon";
 import { MONO, pillStyle } from "./seanceUi";
+import { PlannedSelect } from "./PlannedSelect";
 
 interface Props {
   laps: readonly DetailLapWithMetrics[];
@@ -20,13 +21,15 @@ interface Props {
   onPatch?: (i: number, patch: Partial<Pick<DetailLap, "reps" | "distanceOverrideM" | "loadKg" | "comment">>) => void;
   /** Athlète : la bulle d'un tour permet d'écrire son commentaire (coach : lecture). */
   canComment?: boolean;
+  /** Rattache le tour à un tour prévu (et recale la suite). */
+  onAssign?: (i: number, ref: string | null) => void;
 }
 
-const COLS = "36px minmax(150px,1.8fr) 70px 86px 86px 60px minmax(80px,1fr) 60px 60px 48px 30px";
+const COLS = "36px minmax(150px,1.8fr) 92px 86px 86px 60px minmax(80px,1fr) 60px 60px 48px 30px";
 const HEAD = ["N°", "Nom", "Prévu", "Réalisé", "Charge", "Temps", "Allure / rythme", "FC moy.", "FC max", "Zone", ""];
 
 /** Tableau des tours HYROX (ordinateur) : prévu, réalisé et charge corrigeables, total de la séance. */
-export function HyroxLapsTable({ laps, names, kinds, blocks, zonesN, active, onSelect, onPatch, canComment = false }: Props) {
+export function HyroxLapsTable({ laps, names, kinds, blocks, zonesN, active, onSelect, onPatch, canComment = false, onAssign }: Props) {
   const cell: CSSProperties = { ...MONO, fontSize: 12.5, whiteSpace: "nowrap" };
   const [openComment, setOpenComment] = useState<number | null>(null);
   const [commentDraft, setCommentDraft] = useState("");
@@ -74,7 +77,11 @@ export function HyroxLapsTable({ laps, names, kinds, blocks, zonesN, active, onS
               </span>
               {review && <span style={pillStyle(C.ac)}>À vérifier</span>}
             </span>
-            <span style={{ ...cell, color: C.tx2 }}>{plannedLabel(b)}</span>
+            {onAssign && blocks?.length ? (
+              <PlannedSelect blocks={blocks} value={l.plannedBlockRef} label={`Tour prévu du tour ${i + 1}`} display={plannedLabel(b)} onChange={(ref) => onAssign(i, ref)} />
+            ) : (
+              <span style={{ ...cell, color: C.tx2 }}>{plannedLabel(b)}</span>
+            )}
             <span onClick={(e) => done.field && e.stopPropagation()}>
               {done.field && onPatch ? (
                 <NumberField value={done.value} unit={done.unit} warn={differs} onCommit={(v) => onPatch(i, { [done.field!]: v })} />

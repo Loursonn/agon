@@ -31,3 +31,14 @@ export const dayCollisionDetection: CollisionDetection = (args) => {
   const byPointer = pointerWithin(args);
   return byPointer.length > 0 ? byPointer : closestCenter(args);
 };
+
+/** Séance déjà faite, commencée ou notée : sa suppression efface ce que l'athlète a saisi. */
+export function eventHasAthleteData(event: Pick<CalEvent, "status" | "rpe" | "partial" | "raw">): boolean {
+  return event.status === "completed" || event.raw?.completed === true || event.partial === true || event.rpe != null;
+}
+
+/** Demande confirmation avant de supprimer une séance faite ou commencée ; true = on peut supprimer. */
+export function confirmDeleteEvent(event: Pick<CalEvent, "status" | "rpe" | "partial" | "raw" | "title">): boolean {
+  if (!eventHasAthleteData(event)) return true;
+  return window.confirm(`« ${event.title} » a déjà été faite ou commencée par l'athlète. La supprimer efface définitivement ce qu'il a saisi. Supprimer quand même ?`);
+}

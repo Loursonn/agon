@@ -82,25 +82,29 @@ export function formatTarget(target: EnergyTarget): string {
 
 /** Formate des secondes par km en "M'SS" (ex: 260 → "4'20") */
 function _fmtPace(secondsPerKm: number): string {
-  const mins = Math.floor(secondsPerKm / 60);
-  const secs = Math.round(secondsPerKm % 60);
+  // Arrondi d'abord : 239,6 s → 4'00 et non 3'60.
+  const t = Math.round(secondsPerKm);
+  const mins = Math.floor(t / 60);
+  const secs = t % 60;
   return `${mins}'${String(secs).padStart(2, "0")}`;
 }
 
 /** Formate des secondes en MM:SS */
 export function formatS(totalSecs: number): string {
-  const h = Math.floor(totalSecs / 3600);
-  const m = Math.floor((totalSecs % 3600) / 60);
-  const s = Math.round(totalSecs % 60);
+  const t = Math.round(totalSecs);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = t % 60;
   if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 /** Formate des secondes en HH:MM:SS */
 export function formatSLong(totalSecs: number): string {
-  const h = Math.floor(totalSecs / 3600);
-  const m = Math.floor((totalSecs % 3600) / 60);
-  const s = Math.round(totalSecs % 60);
+  const t = Math.round(totalSecs);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = t % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 

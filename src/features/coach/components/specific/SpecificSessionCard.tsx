@@ -16,6 +16,7 @@ import { useAssignEnergySession } from "@/features/shared/hooks/useEnergyAssignm
 import { useAuth } from "@/hooks/useAuth";
 import { formatSLong } from "@/lib/energy/formatTarget";
 import { expandIntervals, computeTotals } from "@/lib/energy";
+import { localIsoDay } from "@shared/domain/dates";
 
 /** Couleur par défaut d'un sport sans couleur (donnée : reste en style). */
 const SPORT_FALLBACK = C.o;
@@ -61,7 +62,7 @@ export default function SpecificSessionCard({ session, sport, quality, canEdit, 
   const [showAssign, setShowAssign] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [assignAthleteId, setAssignAthleteId] = useState("");
-  const [assignDate, setAssignDate] = useState(new Date().toISOString().slice(0, 10));
+  const [assignDate, setAssignDate] = useState(localIsoDay());
   const [hovered, setHovered] = useState(false);
 
   const isClassique = session.format === "classique";

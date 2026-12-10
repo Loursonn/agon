@@ -134,6 +134,17 @@ describe("prévu", () => {
     expect(m).toEqual([0, 20, 8]);
   });
 
+  it("récup entre les répétitions : comptée rep − 1 fois", () => {
+    const m = plannedYoxxMinutes(
+      [{ type: "group", repeat: 10, children: [
+        { type: "interval", role: "work", duration: { kind: "time", value: 60 }, target: { kind: "hr_zone", zone: 3 } },
+      ], rest_between: { type: "interval", role: "recovery", duration: { kind: "time", value: 120 }, target: { kind: "none" } } }],
+      ctx,
+    );
+    // 10 efforts de 1' ; 9 récups de 2' entre eux = 18' (pas 20').
+    expect(m?.[0]).toBeCloseTo(18, 6);
+  });
+
   it("aucune durée chiffrable : null", () => {
     expect(plannedYoxxMinutes([{ type: "interval", role: "work", duration: { kind: "lap_button" } }], ctx)).toBeNull();
     expect(plannedYoxxMinutes([], ctx)).toBeNull();

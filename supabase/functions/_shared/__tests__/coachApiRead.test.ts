@@ -64,6 +64,30 @@ function input(over: Partial<SummaryInput> = {}): SummaryInput {
   };
 }
 
+describe("buildSummary : montre", () => {
+  it("sources exclues de l'IA nommées, pour qu'une liste vide ne se lise pas « aucune sortie »", () => {
+    const s = buildSummary(input({
+      excludedSources: ["garmin", "coros"],
+      activities: [{ local_date: "2026-10-03", sport: "running", duration_s: 1800, distance_m: 5000, source: "file_import" }],
+    }));
+    expect(s.montre.activites).toHaveLength(1);
+    expect(s.montre.activites[0].source).toBe("file_import");
+    expect(s.montre.sources_exclues).toEqual(["coros", "garmin"]);
+    expect(s.montre.sources_exclues_note).toMatch(/COROS et Garmin/);
+    expect(s.montre.sources_exclues_note).toMatch(/ne veut pas dire/);
+  });
+
+  it("rien d'exclu : pas de champ", () => {
+    const s = buildSummary(input({ excludedSources: [] }));
+    expect(s.montre).not.toHaveProperty("sources_exclues");
+  });
+
+  it("records : la date stockée sort telle quelle, sans décalage de fuseau", () => {
+    const s = buildSummary(input({ prs: [{ date: "2026-10-01", exercise_ref: "Squat", kg: 110 }] }));
+    expect(s.records).toEqual([{ date: "2026-10-01", exercice: "Squat", kg: 110 }]);
+  });
+});
+
 describe("buildSummary", () => {
   it("n'expose aucun texte libre écrit par l'athlète", () => {
     const json = JSON.stringify(buildSummary(input()));

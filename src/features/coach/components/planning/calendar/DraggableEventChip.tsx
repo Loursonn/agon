@@ -1,3 +1,4 @@
+import { confirmDeleteEvent } from "@/features/coach/components/planning/calendar/calendarUtils";
 import { useState } from "react";
 import { X as XIcon } from "lucide-react";
 import { DragOverlay, useDraggable } from "@dnd-kit/core";
@@ -55,6 +56,7 @@ export function DraggableEventChip({
         <button
           onClick={(e) => {
             e.stopPropagation();
+            if (!confirmDeleteEvent(event)) return;
             del({
               id:          event.id,
               type:        event.type,

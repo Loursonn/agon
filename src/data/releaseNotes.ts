@@ -38,6 +38,168 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-10-corrections-check-general",
+    date: "2026-12-10",
+    kind: "fix",
+    title: "Une série de corrections dans toute l'app",
+    summary: "Suppressions protégées, dates justes après minuit, chiffres sans « 60 » et plusieurs affichages remis d'aplomb.",
+    sections: [
+      {
+        title: "Côté coach",
+        points: [
+          "Planning : supprimer une séance déjà faite, commencée ou notée demande maintenant une confirmation (avant, un clic sur ✕ effaçait tout).",
+          "Planning : reposer le même jour une séance que tu venais de supprimer fonctionne (avant : « Erreur lors de l'ajout »).",
+          "Programmation : changer le jour d'une séance récurrente ne déplace plus une séance que l'athlète a commencée ou notée.",
+          "Retours : en revenant sur une semaine déjà vue, ton commentaire hebdo s'affiche bien (avant la case restait vide, et l'enregistrer l'effaçait).",
+          "Accueil : « Tests à venir · cette semaine » ne compte plus que les 7 prochains jours, et une séance supprimée aujourd'hui n'apparaît plus cochée.",
+          "Les dates proposées par défaut (placer une séance, saisir un test ou un record) ne donnent plus la veille entre minuit et 1 h.",
+        ],
+      },
+      {
+        title: "Côté athlète",
+        points: [
+          "HYROX : terminer sans choisir de note n'enregistre plus un RPE de 5 inventé, et un bloc WOD n'est marqué fait que si son minuteur a été lancé.",
+          "Muscu : « Préc. » ne montre plus la prescription d'une série que l'athlète n'avait pas faite la dernière fois.",
+          "Accueil : un test rempli passe à « fait » tout de suite, sans recharger l'app.",
+          "Une séance énergie annulée n'apparaît plus dans la saisie, et une séance libre créée après minuit est datée du bon jour.",
+          "Programme : « Déplacer » propose les jours de la semaine de la séance, même en regardant la semaine prochaine.",
+        ],
+      },
+      {
+        title: "Chiffres",
+        points: [
+          "Plus de « 0:60 », « 3'60/km » ni « 1 h 60 » : les durées et allures s'arrondissent correctement.",
+          "Allure prévue avec une seule borne : la vitesse, les km prévus et la charge ne sont plus doublés.",
+          "Charge prévue d'un fractionné : la récup entre les répétitions n'est plus comptée une fois de trop.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-11-assistant-arreter-archiver-seance",
+    date: "2026-12-11",
+    kind: "feature",
+    title: "Assistant IA : arrêter une séance récurrente ou l'archiver",
+    summary: "Ton assistant IA peut maintenant arrêter une séance qui revient chaque semaine, ou archiver une séance du programme d'un athlète, au lieu de te laisser le faire à la main.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "« Arrête le FullBody 1 du lundi » : la séance ne revient plus chaque semaine, et ses séances prévues à partir de demain quittent le calendrier.",
+          "« Archive les vieilles séances » : comme le bouton « Archiver » du programme. Les séances faites, commencées, notées ou liées à une activité de montre restent toujours.",
+          "Comme toute proposition de l'assistant, tu la valides, et tu peux l'annuler : les séances retirées reviennent.",
+          "Télécharge le nouveau mode d'emploi ci-dessous et redonne-le à ton assistant.",
+        ],
+      },
+    ],
+    resources: [
+      {
+        label: "Mode d'emploi pour ton assistant IA",
+        description: "À donner à Claude Code sur ton ordinateur, avec ta clé. Claude dans le navigateur (claude.ai) ne peut pas appeler l'API.",
+        text: COACH_API_PROMPT,
+        filename: COACH_API_PROMPT_FILENAME,
+      },
+    ],
+  },
+  {
+    id: "2026-12-11-records-jour-seance-assistant-montre",
+    date: "2026-12-11",
+    kind: "fix",
+    title: "Records datés du bon jour, et l'assistant ne croit plus qu'il n'y a pas eu de sortie",
+    summary: "Un record battu pendant une séance validée le lendemain prenait la date du lendemain. Et ton assistant IA pouvait conclure « aucune sortie » alors que l'athlète courait avec une montre Garmin.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Les nouveaux records sont datés du jour de la séance, même quand l'athlète la valide le lendemain matin. Les records déjà enregistrés gardent leur date.",
+          "Assistant IA : les sorties Garmin et COROS ne lui sont toujours pas transmises, mais il est maintenant prévenu qu'elles existent ailleurs. Il te renvoie vers Retours au lieu de dire que l'athlète ne s'est pas entraîné.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-10-tours-ajuster-et-rattacher",
+    date: "2026-12-10",
+    kind: "feature",
+    title: "Tours : ajuste la séance prévue sur place, corrige les tours de la montre en un clic",
+    summary: "Depuis le Planning, tu changes les répétitions, l'effort ou la récup d'une séance sans ouvrir tout l'éditeur. Et quand la montre a mal découpé, tu dis quel tour correspond à quel tour prévu.",
+    sections: [
+      {
+        title: "Ajuster les tours depuis le Planning",
+        points: [
+          "Clique sur une séance d'énergie ou HYROX à venir, puis « Ajuster les tours » : les blocs s'ouvrent dans une petite fenêtre (répétitions, effort, récup entre les répétitions, ajouter, dupliquer, déplacer).",
+          "Séance HYROX en stations : la prescription et la récup se tapent directement, et chaque station se duplique, monte, descend ou se supprime.",
+          "Comme pour « Modifier la séance », tu choisis en enregistrant : cette séance seulement, ou celle-ci et les suivantes. « Éditeur complet » reste là pour le reste (nom, fiches, schéma).",
+        ],
+      },
+      {
+        title: "Tour fait ↔ tour prévu",
+        points: [
+          "Dans le tableau des tours d'une séance de montre, la case « Prévu » est un menu : choisis le tour prévu qui correspond.",
+          "Les tours suivants se recalent tout seuls dans l'ordre : un tour en trop ou oublié par la montre se corrige en un seul choix.",
+          "Les séances de course et de vélo liées à une séance prévue ont maintenant aussi cette colonne « Prévu ». Au téléphone, ouvre un tour pour la trouver.",
+          "Ton athlète peut faire la même correction de son côté.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-10-telephone-ajout-jour-occupe",
+    date: "2026-12-10",
+    kind: "fix",
+    title: "Téléphone : ajouter une séance un jour qui en a déjà une",
+    summary: "Dans le planning d'un athlète sur téléphone, tu peux de nouveau ajouter une séance un jour où une autre est déjà prévue, comme sur ordinateur.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Le bouton « + Ajouter » n'apparaissait que sur les jours vides. Il est maintenant aussi sous les séances d'un jour à venir : plusieurs séances par jour sont possibles.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-10-lier-activite-telephone",
+    date: "2026-12-10",
+    kind: "feature",
+    title: "Sur téléphone aussi : lier une activité de montre à une séance manquée",
+    summary: "Depuis ton téléphone, tu peux maintenant rattacher une activité de montre à une séance restée « Manquée », ou défaire un mauvais rattachement, comme sur ordinateur.",
+    sections: [
+      {
+        title: "Où le trouver",
+        points: [
+          "Suivi › Retours : la nouvelle partie « Activités de montre » liste les séances manquées de la semaine (bouton « Lier ») et celles déjà rattachées (bouton « Délier »).",
+          "Planning : touche une séance manquée, puis « Lier une activité de montre ».",
+          "Tu choisis l'activité de la semaine qui correspond : la séance passe « Faite » partout. Une activité déjà proposée pour une autre séance est signalée.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-10-sport-seance-energie",
+    date: "2026-12-10",
+    kind: "fix",
+    title: "Séances d'énergie : le sport choisi est gardé",
+    summary: "Une séance vélo, natation ou rameur reste dans son sport, jusqu'à la montre.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Planning : après « Appliquer sur cette séance uniquement », la séance rouverte affiche bien le sport choisi. Avant, elle montrait encore l'ancien sport, et l'enregistrer à nouveau remettait la course.",
+          "Assistant IA : il peut préciser le sport d'une séance d'énergie qu'il te propose (vélo, natation, rameur, autre cardio). Le sport apparaît dans l'aperçu de la proposition, et la séance part sur la montre dans le bon mode. Pense à redonner le mode d'emploi ci-dessous à ton assistant.",
+        ],
+      },
+    ],
+    resources: [
+      {
+        label: "Mode d'emploi pour ton assistant IA",
+        description: "À donner à Claude Code sur ton ordinateur, avec ta clé. Claude dans le navigateur (claude.ai) ne peut pas appeler l'API.",
+        text: COACH_API_PROMPT,
+        filename: COACH_API_PROMPT_FILENAME,
+      },
+    ],
+  },
+  {
     id: "2026-12-09-garmin-tours-seance-prevue",
     date: "2026-12-09",
     kind: "fix",

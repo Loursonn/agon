@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Dispatch, SetStateAction } from "react";
 import { toast } from "sonner";
 import {
@@ -14,7 +15,7 @@ import type {
   VisibilitySettings, SessionLog, FreeSession,
 } from "../types/athlete";
 import { writeAppData } from "@/api/appData";
-import { listTestSessions } from "@/api/tests";
+import { listTestSessions, testKeys } from "@/api/tests";
 import { listAthleteCycles } from "@/api/cycles";
 import { getWellnessHistory, toLegacyToday, toLegacyWellnessHistory } from "@/api/wellness";
 import {
@@ -160,7 +161,6 @@ export function useAthletePersistedState(athleteId: string, opts?: { readOnly?: 
   const [sessionLogs, setSessionLogsRaw] = useState<Record<string, SessionLog>>({});
   const [freeSessions, setFreeSessionsRaw] = useState<FreeSession[]>([]);
   const [visibilitySettings, setVisibilityRaw] = useState<VisibilitySettings>(DEF_VISIBILITY);
-  const [testSessions, setTestSessionsRaw] = useState<unknown[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"saved" | "error" | null>(null);
 
@@ -499,13 +499,24 @@ export function useAthletePersistedState(athleteId: string, opts?: { readOnly?: 
     };
   }, [hasUnloaded, retryFailed]);
 
-  // ── Test sessions from Supabase (visibilité : lue au chargement initial) ──
+  // ── Test sessions (React Query) : `invalidateTests` (clé ["tests", athleteId])
+  // rafraîchit l'accueil dès qu'un test est rempli, sans recharger la page.
+  const qc = useQueryClient();
+  const testSessionsQ = useQuery({
+    queryKey: testKeys.sessions(athleteId ?? ""),
+    queryFn: () => listTestSessions(athleteId!),
+    enabled: !!athleteId,
+    // En cas d'échec, garde la liste déjà affichée.
+    placeholderData: (prev) => prev,
+  });
+  const testSessions: unknown[] = testSessionsQ.data ?? [];
+  const setTestSessionsRaw = useCallback((v: unknown[]) => {
+    if (athleteId) qc.setQueryData(testKeys.sessions(athleteId), v);
+  }, [qc, athleteId]);
+  // Retour dans l'app après une longue absence : relire aussi les tests.
   useEffect(() => {
-    if (!athleteId) return;
-    listTestSessions(athleteId)
-      .then(setTestSessionsRaw)
-      .catch(() => { /* garde la liste déjà affichée */ });
-  }, [athleteId, refreshNonce]);
+    if (refreshNonce > 0) void testSessionsQ.refetch();
+  }, [refreshNonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Wellness midnight reset ────────────────────────────────────────────────
   useEffect(() => {

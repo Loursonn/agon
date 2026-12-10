@@ -5,7 +5,7 @@ import { formatS } from "@/lib/energy/formatTarget";
 import type { EnergyGroup, EnergyStep } from "@/types/energy";
 import {
   dayThemeText,
-  ENERGY_KIND_LABEL,
+  ENERGY_KIND_LABEL, energySportLabel,
   energyStepLines,
   newExerciseText,
   paramsText,
@@ -125,7 +125,7 @@ export function WeekDraftPreview({ athleteId, ops, prog }: {
         return (
           <details key={e.id} style={{ fontSize: 12, color: C.tx, marginBottom: 6 }}>
             <summary style={{ cursor: "pointer", fontWeight: 600 }}>
-              {e.name} <span style={{ color: C.tx3, fontWeight: 400 }}>· {ENERGY_KIND_LABEL[e.session_kind] ?? e.session_kind}{dur ? ` · ~${dur}` : ""}</span>
+              {e.name} <span style={{ color: C.tx3, fontWeight: 400 }}>· {energySportLabel(e.modality) ? `${energySportLabel(e.modality)} · ` : ""}{ENERGY_KIND_LABEL[e.session_kind] ?? e.session_kind}{dur ? ` · ~${dur}` : ""}</span>
             </summary>
             {e.notes && <div style={{ color: C.tx3, fontStyle: "italic", margin: "4px 0 0 12px" }}>{e.notes}</div>}
             <div style={{ margin: "4px 0 0 12px", whiteSpace: "pre-wrap", lineHeight: 1.5 }}>

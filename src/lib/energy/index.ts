@@ -160,7 +160,8 @@ function _targetToMetersPerSecond(
   if (target.kind === 'pace') {
     // Stocké en s/km — m/s = 1000 / sPerKm
     const { min, max } = paceBounds(target);
-    const avgSPerKm = (min + max) / 2;
+    // Une borne vide vaut 0 dans l'éditeur : ne garder que les bornes > 0.
+    const avgSPerKm = min > 0 && max > 0 ? (min + max) / 2 : min > 0 ? min : max;
     if (avgSPerKm > 0) return 1000 / avgSPerKm;
   }
 
@@ -168,7 +169,8 @@ function _targetToMetersPerSecond(
     // Cherche une référence de vitesse pour ce test (VMA, VC, Allure 10K…)
     const refValue = refs[target.test_metric];
     if (refValue && refValue > 0) {
-      const pct = (target.min + target.max) / 2 / 100;
+      const lo = target.min > 0 ? target.min : target.max, hi = target.max > 0 ? target.max : target.min;
+      const pct = (lo + hi) / 2 / 100;
       // VMA/VC stockés en km/h → m/s
       return (refValue * pct) / 3.6;
     }

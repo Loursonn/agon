@@ -13,6 +13,7 @@ import { formatSLong } from "@/lib/energy/formatTarget";
 import { expandIntervals, computeTotals } from "@/lib/energy";
 import { makeRootGroup } from "@/lib/energy/treeUtils";
 import { DeleteEnergySessionDialog } from "./DeleteEnergySessionButton";
+import { localIsoDay } from "@shared/domain/dates";
 
 // ── Kind badge colors ─────────────────────────────────────────────────────────
 
@@ -122,7 +123,7 @@ export default function EnergySessionCard({ session, canEdit, canVerify, canDele
   const [showAssign, setShowAssign] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [assignAthleteId, setAssignAthleteId] = useState("");
-  const [assignDate, setAssignDate] = useState(new Date().toISOString().slice(0, 10));
+  const [assignDate, setAssignDate] = useState(localIsoDay());
 
   // Build root group for preview
   const root: EnergyGroup = {

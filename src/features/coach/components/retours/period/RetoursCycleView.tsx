@@ -13,6 +13,7 @@ import { QK } from "@/lib/queryKeys";
 import { fetchMonthData } from "@/features/shared/hooks/useMonthlyRetours";
 import { weekStats, weeksBetween, type PeriodData } from "@/lib/retoursPeriod";
 import { RetoursPeriodSection } from "./RetoursPeriodSection";
+import { localIsoDay } from "@shared/domain/dates";
 
 type Level = "macro" | "meso" | "cycle";
 interface Period { id: string; name: string; start_date: string; end_date: string; objective?: string | null }
@@ -61,7 +62,7 @@ function usePeriodData(athleteId: string | undefined, period: Period | null): { 
 
 function totals(period: Period | null, data: PeriodData | null, runSummary: (a: string, b: string) => { km: number; watchKm: number }) {
   if (!period || !data) return null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDay();
   const end = period.end_date < today ? period.end_date : today;
   const s = weekStats(weeksBetween(period.start_date, end), data, runSummary);
   const done = s.reduce((a, w) => a + w.sessionsDone, 0);
@@ -93,7 +94,7 @@ export function RetoursCycleView({ athleteId, runSummary }: {
     return [...list].sort((a, b) => a.start_date.localeCompare(b.start_date));
   }, [tree, level]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDay();
   const current = periods.find((p) => p.id === pickedId)
     ?? periods.find((p) => p.start_date <= today && p.end_date >= today)
     ?? [...periods].reverse().find((p) => p.start_date <= today)

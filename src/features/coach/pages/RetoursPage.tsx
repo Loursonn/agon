@@ -140,21 +140,20 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   const { data: weekReview } = useWeeklyReview(athleteId, weekStartStr);
   const upsertRetour = useUpsertWeeklyRetour();
   const [retourDraft, setRetourDraft] = useState("");
-  const retourSynced = useRef(false);
-
-  // Sync draft with DB data
+  // Semaine dont le brouillon a été rempli depuis la base. Un seul effet : en
+  // revenant sur une semaine déjà vue, ses données sortent du cache dans le même
+  // rendu que le changement de semaine ; deux effets séparés vidaient la case
+  // (et « Enregistrer » aurait effacé le commentaire).
+  const retourSyncedWeek = useRef<string | null>(null);
   useEffect(() => {
-    if (retourData !== undefined && !retourSynced.current) {
-      setRetourDraft(retourData?.comment ?? "");
-      retourSynced.current = true;
+    if (retourSyncedWeek.current === weekStartStr) return;
+    if (retourData === undefined) {
+      setRetourDraft("");
+      return;
     }
-  }, [retourData]);
-
-  // Reset sync flag on week change
-  useEffect(() => {
-    retourSynced.current = false;
-    setRetourDraft("");
-  }, [weekStartStr]);
+    setRetourDraft(retourData?.comment ?? "");
+    retourSyncedWeek.current = weekStartStr;
+  }, [weekStartStr, retourData]);
 
   const isLoading = viewMode === "month" ? monthLoading : weekLoading;
   // Km de course sur la période affichée (semaine ou mois) — hook avant tout return anticipé

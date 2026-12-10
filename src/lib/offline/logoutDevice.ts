@@ -27,6 +27,9 @@ export async function logoutDevice(): Promise<void> {
     await clearPendingWrites().catch((e) => console.error("[logout] saisies en attente", e));
     try {
       clearOfflineProfile(typeof localStorage !== "undefined" ? localStorage : null);
+      // Séance muscu en cours : sinon le compte suivant sur ce téléphone voit
+      // « Revenir à la séance » d'un autre athlète.
+      if (typeof localStorage !== "undefined") localStorage.removeItem("activeWorkoutSession");
     } catch {
       /* stockage bloqué */
     }

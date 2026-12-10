@@ -82,8 +82,9 @@ export function formatDuration(d: EnergyDuration | undefined): string {
   const v = d.value ?? 0;
   switch (d.kind) {
     case "time": {
-      const m = Math.floor(v / 60);
-      const s = Math.round(v % 60);
+      const t = Math.round(v);
+      const m = Math.floor(t / 60);
+      const s = t % 60;
       if (!m) return `${s} s`;
       return s ? `${m} min ${String(s).padStart(2, "0")} s` : `${m} min`;
     }

@@ -37,6 +37,7 @@ import {
   type Db,
   hashJson,
   INSERTED_TABLES,
+  type ProgSessionFields,
   type InsertedTable,
   readKey,
   RELINKS,
@@ -49,7 +50,7 @@ import {
   type UndoStep,
   writeKey,
 } from "./coachApiDb.ts";
-import { applyPlanOp, PLAN_INSERTED, undoPlanInserted, undoRowStep } from "./coachApiPlanApply.ts";
+import { applyPlanOp, PLAN_INSERTED, undoPlanInserted, undoProgSessionFields, undoRowStep } from "./coachApiPlanApply.ts";
 import { isPlanOpName, type PlanOp } from "./coachApiPlan.ts";
 import { type CareOp, isCareOpName } from "./coachApiCare.ts";
 import { applyCareOp, syncFicheAssignments, undoCareInserted, undoCareStep } from "./coachApiCareApply.ts";
@@ -283,6 +284,8 @@ async function runWeek(db: Db, athleteId: string, coachId: string, ops: WeekOp[]
         id: energy.id,
         name: energy.name,
         session_kind: energy.session_kind,
+        // Brouillons d'avant le champ : pas de sport = course (montre en course).
+        modality: energy.modality ?? null,
         structure_type: energy.structure_type,
         notes: energy.notes,
         intervals: energy.intervals,
@@ -443,6 +446,10 @@ export function parseUndo(raw: unknown): UndoStep[] {
           .filter((x): x is Row => !!x && typeof x === "object" && typeof (x as Row).index === "number" && !!(x as Row).attachment && typeof (x as Row).attachment === "object")
           .map((x) => ({ index: x.index as number, attachment: x.attachment as Row })),
       });
+    } else if (o.t === "prog_session_fields" && typeof o.session_id === "string") {
+      const before = progFields(o.before);
+      const after = progFields(o.after);
+      if (before && after) out.push({ t: "prog_session_fields", session_id: o.session_id, before, after });
     } else if (o.t === "fiche_perso" && typeof o.doc_id === "string") {
       out.push({ t: "fiche_perso", doc_id: o.doc_id });
     } else if (
@@ -462,6 +469,16 @@ export function parseUndo(raw: unknown): UndoStep[] {
     }
   }
   return out;
+}
+
+function progFields(v: unknown): ProgSessionFields | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Row;
+  if (o.recurrence !== "weekly" && o.recurrence !== "once") return null;
+  const dow = o.day_of_week === null ? null : Number.isInteger(o.day_of_week) && (o.day_of_week as number) >= 0 && (o.day_of_week as number) <= 6 ? o.day_of_week as number : undefined;
+  const arch = o.archived_at === null ? null : typeof o.archived_at === "string" ? o.archived_at : undefined;
+  if (dow === undefined || arch === undefined) return null;
+  return { recurrence: o.recurrence, day_of_week: dow, archived_at: arch };
 }
 
 /**
@@ -570,6 +587,10 @@ async function undoOne(db: Db, athleteId: string, coachId: string, s: UndoStep):
 
   if (s.t === "deleted" || s.t === "updated" || s.t === "relink") {
     return undoRowStep(db, athleteId, s);
+  }
+  if (s.t === "prog_session_fields") {
+    await undoProgSessionFields(db, athleteId, s);
+    return 0;
   }
   if (s.t === "fiche_link" || s.t === "fiche_unlink" || s.t === "fiche_perso" || s.t === "habit_tracker") {
     return undoCareStep(db, athleteId, coachId, s);

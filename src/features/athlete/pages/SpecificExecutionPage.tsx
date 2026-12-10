@@ -191,7 +191,7 @@ export default function SpecificExecutionPage() {
     if (!assignment || !user) return;
     const dur = elapsedTotal > 0 ? Math.round(elapsedTotal / 60) : undefined;
     const notes = [
-      data.respected ? "Séance respectée" : "Séance adaptée",
+      data.respected === true ? "Séance respectée" : data.respected === false ? "Séance adaptée" : null,
       data.comment,
     ].filter(Boolean).join(" — ");
 
@@ -203,7 +203,8 @@ export default function SpecificExecutionPage() {
           const allDone = b.items.every((it) => itemChecks[it.id]);
           blockLogsOut[b.id] = { done: allDone };
         } else {
-          blockLogsOut[b.id] = { done: true };
+          // Bloc WOD : fait seulement si son minuteur a été lancé jusqu'au bout.
+          blockLogsOut[b.id] = { done: wodDone.has(b.id) };
         }
       }
     }
@@ -217,7 +218,8 @@ export default function SpecificExecutionPage() {
         actual_duration_min: dur ?? null,
         ...runDistancePayload(runDist),
         // RPE dans la même écriture : une seule saisie à garder hors ligne.
-        rpe_score: data.rpe,
+        // Pas de note choisie : on n'écrit rien (jamais de 5 par défaut).
+        ...(data.rpe != null ? { rpe_score: data.rpe } : {}),
       });
       // Douleur de séance : après la validation (même ordre dans la file hors ligne).
       const painPayload = sessionPainPayload(data.pain);

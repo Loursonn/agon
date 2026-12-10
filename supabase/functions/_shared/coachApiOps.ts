@@ -130,6 +130,8 @@ export interface ProgSessionShape {
   multi_semaine: boolean;
   nb_semaines?: number;
   blocs: BlocShape[];
+  /** Archivée par le coach (ISO) : hors de la liste et du calendrier. */
+  archived_at?: string;
 }
 
 export interface GoalsShape {
@@ -807,7 +809,7 @@ function weekParser(ctx: ValidateCtx, plan: boolean) {
         return parseCreateExercise(raw, path, ctx);
 
       case "create_energy_session": {
-        onlyKeys(raw, ["op", "ref", "name", "session_kind", "structure_type", "notes", "intervals"], path);
+        onlyKeys(raw, ["op", "ref", "name", "session_kind", "modality", "structure_type", "notes", "intervals"], path);
         const ref = parseRef(raw.ref, `${path}.ref`, energyRefs);
         const energy = parseEnergySession(raw, path, ctx.newId);
         energyRefs.set(ref, energy);

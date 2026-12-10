@@ -235,6 +235,8 @@ interface SessionPreviewModalProps {
   athleteId?: string;
   /** If provided, shows "Modifier la séance" button */
   onEdit?: () => void;
+  /** Planning : « Ajuster les tours » sur place, sans l'éditeur complet. */
+  onQuickEdit?: () => void;
   /** If provided (athlete context, not completed), shows action button */
   onStart?: () => void;
   /** Label for the onStart button. Default: "Faire la séance aujourd'hui" */
@@ -254,7 +256,7 @@ interface SessionPreviewModalProps {
   onClose: () => void;
 }
 
-export function SessionPreviewModal({ session, athleteId, onEdit, onStart, startLabel, onCancel, onValidate, onUnvalidate, onShare, centered, extra, onClose }: SessionPreviewModalProps) {
+export function SessionPreviewModal({ session, athleteId, onEdit, onQuickEdit, onStart, startLabel, onCancel, onValidate, onUnvalidate, onShare, centered, extra, onClose }: SessionPreviewModalProps) {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const kc = KIND_COLOR[session.session_kind] ?? H.gris;
   const rootGroup = buildRootGroup(session);
@@ -392,6 +394,11 @@ export function SessionPreviewModal({ session, athleteId, onEdit, onStart, start
           {onCancel && (
             <button onClick={onCancel} style={{ padding: "9px 16px", borderRadius: 4, border: "1px solid rgba(239,68,68,0.4)", background: "rgba(239,68,68,0.1)", color: H.rougeVif, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
               Annuler la séance
+            </button>
+          )}
+          {onQuickEdit && (
+            <button onClick={onQuickEdit} style={{ padding: "9px 16px", borderRadius: 4, border: "1px solid " + C.ac + "60", background: "transparent", color: C.ac, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+              Ajuster les tours
             </button>
           )}
           {onEdit && (

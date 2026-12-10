@@ -26,7 +26,7 @@ import {
 import { estimateOneRm, recordRefOf as effectiveRmRef } from "@shared/domain/performance";
 import { useSyncHistoricalPRs } from "@/features/shared/hooks/useSyncHistoricalPRs";
 import type { Exercise } from "@/features/shared/types/athlete";
-import { fmtDay } from "@shared/domain/dates";
+import { fmtDay, localIsoDay } from "@shared/domain/dates";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -77,7 +77,7 @@ function AddPRForm({ athleteId, existingRefs, defaultRef, onDone }: AddPRFormPro
   const [mode, setMode]   = useState<"direct" | "epley">("direct");
   const [kg, setKg]       = useState("");
   const [reps, setReps]   = useState("");
-  const [date, setDate]   = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate]   = useState(localIsoDay());
   const [notes, setNotes] = useState("");
   const [showSugg, setShowSugg] = useState(false);
 

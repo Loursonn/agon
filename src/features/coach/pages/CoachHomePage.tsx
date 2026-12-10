@@ -218,9 +218,11 @@ export default function CoachHomePage() {
   const compA  = competitions.filter((c) => c.priority === "A" && c.daysUntil <= 14);
   const compBC = competitions.filter((c) => !(c.priority === "A" && c.daysUntil <= 14));
 
+  // Comme sur le téléphone : les 7 prochains jours, pas tous les tests à venir.
+  const testsWeek = upcomingTests.filter((t) => t.date <= addDays(localISO(new Date()), 7)).length;
   const tiles = [
     { label: "Manquées hier", count: missedSessions.length, unit: missedSessions.length > 1 ? "séances" : "séance", color: C.o, loading: isLoadingMissed },
-    { label: "Tests à venir", count: upcomingTests.length, unit: "cette semaine", color: C.ame, loading: isLoadingTests },
+    { label: "Tests à venir", count: testsWeek, unit: "cette semaine", color: C.ame, loading: isLoadingTests },
   ];
 
   return (

@@ -138,7 +138,9 @@ export function mainTarget(step: Leaf, refs?: Refs): MainTarget | null {
       return v ? { value: v, unit: " bpm", secondary: null } : null;
     }
     case "pace": {
-      const { min, max } = paceBounds(t);
+      // Une borne vide vaut 0 dans l'éditeur : la traiter comme absente.
+      const raw = paceBounds(t);
+      const min = raw.min > 0 ? raw.min : NaN, max = raw.max > 0 ? raw.max : NaN;
       if (!(min > 0) && !(max > 0)) return null;
       const vma = refOf(refs, "VMA");
       const avg = mid(min, max);
@@ -150,15 +152,16 @@ export function mainTarget(step: Leaf, refs?: Refs): MainTarget | null {
       return { value: range(min, max, fmtPace), unit: "/km", secondary };
     }
     case "pace_test_pct": {
-      const pct = range(t.min, t.max, (x) => nf(x, 0));
+      const pMin = t.min > 0 ? t.min : NaN, pMax = t.max > 0 ? t.max : NaN;
+      const pct = range(pMin, pMax, (x) => nf(x, 0));
       if (!pct) return null;
       const label = `${pct} % ${t.test_metric ?? ""}`.trim();
       const ref = refOf(refs, t.test_metric);
       if (!ref) return { value: pct, unit: ` % ${t.test_metric ?? ""}`.trimEnd(), secondary: null };
       // allure (s/km) = 3600 / (vitesse de référence × %)
       const pace = (p: number) => 3600 / ((ref * p) / 100);
-      const hint = namedPaceHint((ref * mid(t.min, t.max)) / 100, refs);
-      return { value: range(pace(t.max), pace(t.min), fmtPace), unit: "/km", secondary: joinHints(hint, label) };
+      const hint = namedPaceHint((ref * mid(pMin, pMax)) / 100, refs);
+      return { value: range(pace(pMax), pace(pMin), fmtPace), unit: "/km", secondary: joinHints(hint, label) };
     }
     case "power": {
       const v = range(t.min, t.max, (x) => nf(x, 0));

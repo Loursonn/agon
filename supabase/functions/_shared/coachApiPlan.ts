@@ -73,6 +73,8 @@ export type PlanOp =
   | { op: "set_week_deload"; cycle_id: string; cycle_name: string; week_number: number; is_deload: boolean }
   | { op: "schedule_session_in_cycle"; session_id: string; cycle_id: string; cycle_name: string }
   | { op: "remove_placement"; session_id: string; date: string }
+  | { op: "stop_recurrence"; session_id: string; session_name: string }
+  | { op: "archive_session"; session_id: string; session_name: string }
   | { op: "remove_energy_placement"; energy_session_id: string; date: string }
   | { op: "remove_day_theme"; date: string }
   | { op: "create_competition"; row: { id: string; name: string; date: string; type: string; priority: string; location: string | null } }
@@ -87,6 +89,7 @@ export const PLAN_OPS = [
   "create_mesocycle", "update_mesocycle", "delete_mesocycle",
   "create_cycle", "update_cycle", "delete_cycle", "set_week_deload", "schedule_session_in_cycle",
   "remove_placement", "remove_energy_placement", "remove_day_theme",
+  "stop_recurrence", "archive_session",
   "create_competition", "update_competition", "delete_competition",
   "create_test", "update_test", "delete_test",
 ] as const;
@@ -156,7 +159,12 @@ export interface PlanCtx {
   newId: () => string;
   state: PlanState;
   /** Séances du programme (après les créations de la proposition). */
-  sessions: () => { id: string; name: string; day_of_week?: number; recurrence: string }[];
+  sessions: () => { id: string; name: string; day_of_week?: number; recurrence: string; archived_at?: string }[];
+  /**
+   * Séances arrêtées ou archivées plus haut dans la proposition : plus de
+   * répartition ni de retrait ponctuel sur elles ensuite.
+   */
+  stopped?: Set<string>;
   /** Référence de séance créée plus haut → id. */
   sessionRef: (ref: string) => string | undefined;
   refs: Map<string, { kind: "macrocycle" | "mesocycle" | "cycle"; id: string }>;
@@ -420,6 +428,7 @@ export function parsePlanOp(raw: Obj, path: string, ctx: PlanCtx): PlanOp {
       } else sid = idOf(raw.session_id, `${path}.session_id`);
       const s = ctx.sessions().find((x) => x.id === sid);
       if (!s) fail(`${path}.session_id`, `séance « ${sid} » introuvable dans le programme`);
+      if (ctx.stopped?.has(sid)) fail(path, `la séance « ${s.name} » est arrêtée ou archivée plus haut dans cette proposition`);
       if (s.recurrence !== "weekly" || typeof s.day_of_week !== "number") {
         fail(path, `la séance « ${s.name} » doit être hebdomadaire avec un jour fixe (day_of_week) pour être répartie sur un cycle`);
       }
@@ -434,6 +443,7 @@ export function parsePlanOp(raw: Obj, path: string, ctx: PlanCtx): PlanOp {
       onlyKeys(raw, ["op", "session_id", "date"], path);
       const sid = idOf(raw.session_id, `${path}.session_id`);
       const d = date(raw.date, `${path}.date`, ctx);
+      if (ctx.stopped?.has(sid) && d > ctx.today) fail(path, "déjà retirée par stop_recurrence ou archive_session plus haut");
       const p = st.placements.find((x) => x.session_id === sid && x.date === d);
       if (!p) fail(path, "aucune séance prévue à cette date");
       if (p.status === GONE) fail(path, "déjà retirée avec sa semaine par une opération plus haut");
@@ -452,6 +462,25 @@ export function parsePlanOp(raw: Obj, path: string, ctx: PlanCtx): PlanOp {
       st.energyPlacements = st.energyPlacements.filter((x) => x !== p);
       return { op: "remove_energy_placement", energy_session_id: eid, date: d };
     }
+    // ── Séances du programme : arrêter la récurrence, archiver ──
+    // Comme dans l'app (archiver une séance du programme) : ses séances
+    // prévues à partir de demain quittent le calendrier ; faites,
+    // commencées, notées ou liées à une activité de montre restent.
+    case "stop_recurrence":
+    case "archive_session": {
+      onlyKeys(raw, ["op", "session_id"], path);
+      const sid = idOf(raw.session_id, `${path}.session_id`);
+      const s = ctx.sessions().find((x) => x.id === sid);
+      if (!s) fail(`${path}.session_id`, `séance « ${sid} » introuvable dans le programme (voir GET /athletes/:id/program)`);
+      if (ctx.stopped?.has(sid)) fail(path, `la séance « ${s.name} » est déjà arrêtée ou archivée plus haut dans cette proposition`);
+      if (s.archived_at) fail(path, `la séance « ${s.name} » est déjà archivée`);
+      if (raw.op === "stop_recurrence" && s.recurrence !== "weekly") {
+        fail(path, `la séance « ${s.name} » n'est pas hebdomadaire : rien à arrêter`);
+      }
+      (ctx.stopped ??= new Set()).add(sid);
+      return { op: raw.op as "stop_recurrence" | "archive_session", session_id: sid, session_name: s.name };
+    }
+
     case "remove_day_theme": {
       onlyKeys(raw, ["op", "date"], path);
       const d = date(raw.date, `${path}.date`, ctx);

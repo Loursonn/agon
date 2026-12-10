@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayThemeText, describeOp, energyStepLines, namesFrom, paramsText } from "@/lib/coachApiDraftText";
+import { dayThemeText, describeOp, energySportLabel, energyStepLines, namesFrom, paramsText } from "@/lib/coachApiDraftText";
 import { DAY_THEME_DOMINANTES, DAY_THEME_INTENSITIES, DAY_THEME_INTENSITY_COLOR, DAY_THEME_DEFAULT_COLOR } from "@/lib/dayTheme";
 import { BLOC_CATEGORIES } from "@/features/coach/components/programmation/types";
 import {
@@ -9,7 +9,8 @@ import {
   DAY_INTENSITIES,
   DAY_INTENSITY_COLOR,
 } from "@shared/coachApiOps.ts";
-import { energyTotals, type EnergyStepShape } from "@shared/coachApiEnergy.ts";
+import { ENERGY_SPORTS as API_ENERGY_SPORTS, energyTotals, type EnergyStepShape } from "@shared/coachApiEnergy.ts";
+import { ENERGY_SPORTS } from "@/lib/energy/sports";
 import { computeTotals, expandIntervals } from "@/lib/energy";
 import type { EnergyGroup, EnergyStep } from "@/types/energy";
 import { API_KEY_PREFIX, generateApiKey, keyPrefix, sha256Hex } from "@/lib/coachApiKey";
@@ -156,5 +157,17 @@ describe("description d'une planification", () => {
       .toBe("Modifier le test VMA : date « 2026-11-27 »");
     expect(describeOp({ op: "create_competition", row: { id: "k", name: "Hyrox Paris", date: "2027-03-20", type: "competition", priority: "A", location: null } }, names))
       .toBe("Ajouter la compétition Hyrox Paris le 2027-03-20 (priorité A)");
+  });
+});
+
+describe("sport d'une séance énergétique (modality)", () => {
+  it("l'API accepte exactement les sports de l'éditeur", () => {
+    expect([...API_ENERGY_SPORTS]).toEqual(ENERGY_SPORTS.map((s) => s.value));
+  });
+
+  it("l'aperçu nomme le sport s'il n'est pas la course", () => {
+    expect(energySportLabel("velo")).toBe("Vélo");
+    expect(energySportLabel("course")).toBeNull();
+    expect(energySportLabel(null)).toBeNull();
   });
 });
