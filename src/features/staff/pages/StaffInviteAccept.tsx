@@ -9,6 +9,8 @@
  *  - déjà connecté : acceptation en un clic.
  */
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { invalidateStaff } from "@/api/staff";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { errorMessage } from "@/lib/errors";
@@ -56,6 +58,7 @@ function Shell({ children, wide = false, footer }: { children: React.ReactNode; 
 }
 
 export default function StaffInviteAccept() {
+  const qc = useQueryClient();
   const { token = "" } = useParams<{ token: string }>();
   const navigate = useNavigate();
   const { user, profile, loading, login, registerStaff, logout, refreshAthletes } = useAuth();
@@ -142,6 +145,8 @@ export default function StaffInviteAccept() {
   async function accept() {
     try {
       await acceptStaffInvitation(token);
+      // Liste des athlètes suivis à jour dès l'arrivée sur /staff.
+      await invalidateStaff(qc);
     } catch (e) {
       // Coach-athlète qui ouvre sa propre invitation : il ne peut pas être son
       // propre staff, mais il peut être co-coach de lui-même (double coach,
