@@ -10,6 +10,14 @@ import { localIsoDay, toCompactDay } from "@shared/domain/dates";
 import { setDbForTests } from "@/api/client";
 import { _resetLoadGuard, isKeyLoadFailed, SKEYS } from "@/lib/storage";
 import { useAthletePersistedState } from "../useAthletePersistedState";
+import * as React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+// Le hook lit la liste des tests avec React Query.
+function WithQueryClient({ children }: { children: React.ReactNode }) {
+  const [qc] = React.useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  return React.createElement(QueryClientProvider, { client: qc }, children);
+}
+
 
 const blank = {
   fatigue: null, sommeil: null, stress: null, energie: null, doms: null,
@@ -37,7 +45,7 @@ afterEach(() => { setDbForTests(null); _resetLoadGuard(); });
 describe("useAthletePersistedState — lecteurs santé", () => {
   it("rend les formes des anciennes clés (clés compactes, objectif 0 si absent)", async () => {
     setDbForTests(fakeDb(tables()).db);
-    const { result } = renderHook(() => useAthletePersistedState("a"));
+    const { result } = renderHook(() => useAthletePersistedState("a"), { wrapper: WithQueryClient });
     await waitFor(() => expect(result.current.loaded).toBe(true));
     const s = result.current;
     // asp:wh : jours compacts, sans l'archive ; une saisie = l'ancien WellnessData
@@ -52,7 +60,7 @@ describe("useAthletePersistedState — lecteurs santé", () => {
 
   it("athlète sans rien : défauts d'avant, objectif { current: 0, target: 0 }", async () => {
     setDbForTests(fakeDb(tables()).db);
-    const { result } = renderHook(() => useAthletePersistedState("z"));
+    const { result } = renderHook(() => useAthletePersistedState("z"), { wrapper: WithQueryClient });
     await waitFor(() => expect(result.current.loaded).toBe(true));
     const s = result.current;
     expect(s.wellnessHistory).toEqual({});
@@ -64,7 +72,7 @@ describe("useAthletePersistedState — lecteurs santé", () => {
 
   it("lecture en erreur : l'écriture de la clé est bloquée (le défaut n'écrase pas la base)", async () => {
     setDbForTests(fakeDb(tables(), { table: "body_weight_logs", op: "select" }).db);
-    const { result } = renderHook(() => useAthletePersistedState("a"));
+    const { result } = renderHook(() => useAthletePersistedState("a"), { wrapper: WithQueryClient });
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(isKeyLoadFailed(SKEYS.weightLog, "a")).toBe(true);
     expect(isKeyLoadFailed(SKEYS.wellnessHistory, "a")).toBe(false);

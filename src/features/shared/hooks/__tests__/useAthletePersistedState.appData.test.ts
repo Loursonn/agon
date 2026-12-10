@@ -10,6 +10,14 @@ import { localIsoDay, addDays } from "@shared/domain/dates";
 import { setDbForTests } from "@/api/client";
 import { _resetLoadGuard, isKeyLoadFailed, SKEYS } from "@/lib/storage";
 import { useAthletePersistedState } from "../useAthletePersistedState";
+import * as React from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+// Le hook lit la liste des tests avec React Query.
+function WithQueryClient({ children }: { children: React.ReactNode }) {
+  const [qc] = React.useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  return React.createElement(QueryClientProvider, { client: qc }, children);
+}
+
 
 const today = localIsoDay();
 const CYCLE = "c1";
@@ -64,7 +72,7 @@ describe("useAthletePersistedState — app_data groupé", () => {
   it("deux lectures app_data en tout, et aucune réécriture si le miroir est déjà à jour", async () => {
     const c = counted(data({ exos, sessions, completed }));
     setDbForTests(c.db);
-    const { result } = renderHook(() => useAthletePersistedState("a"));
+    const { result } = renderHook(() => useAthletePersistedState("a"), { wrapper: WithQueryClient });
     await waitFor(() => expect(result.current.exos).toEqual(exos));
     const s = result.current;
     expect(s.goals).toEqual({ sessionsPerWeek: 4, sleepTarget: 8 });
@@ -80,7 +88,7 @@ describe("useAthletePersistedState — app_data groupé", () => {
   it("miroir différent : seules les clés globales qui diffèrent sont réécrites", async () => {
     const c = counted(data({ exos: {}, sessions, completed: {} }));
     setDbForTests(c.db);
-    const { result } = renderHook(() => useAthletePersistedState("a"));
+    const { result } = renderHook(() => useAthletePersistedState("a"), { wrapper: WithQueryClient });
     await waitFor(() => expect(c.count.writes.length).toBe(2));
     expect(result.current.exos).toEqual(exos);
     expect(c.count.writes.sort()).toEqual([SKEYS.completed, SKEYS.exos].sort());
@@ -91,7 +99,7 @@ describe("useAthletePersistedState — app_data groupé", () => {
   it("lecture groupée en erreur : chaque clé reste bloquée en écriture", async () => {
     const c = counted(data({ exos, sessions, completed }), { table: "app_data", op: "select" });
     setDbForTests(c.db);
-    const { result } = renderHook(() => useAthletePersistedState("a"));
+    const { result } = renderHook(() => useAthletePersistedState("a"), { wrapper: WithQueryClient });
     await waitFor(() => expect(result.current.loaded).toBe(true));
     expect(isKeyLoadFailed(SKEYS.goals, "a")).toBe(true);
     expect(isKeyLoadFailed(SKEYS.sets, "a")).toBe(true);
