@@ -493,8 +493,7 @@ export interface PlanWorkoutInput {
  */
 export async function planWorkout(p: PlanWorkoutInput): Promise<WorkoutLog> {
   if (p.id) return planWorkoutWithId(p as PlanWorkoutInput & { id: string });
-  const row = unwrap<RawRow>(
-    (await db().from("workout_logs").insert({
+  const res = (await db().from("workout_logs").insert({
       athlete_id: p.athleteId,
       coach_id: p.coachId,
       session_id: p.sessionId,
@@ -504,9 +503,20 @@ export async function planWorkout(p: PlanWorkoutInput): Promise<WorkoutLog> {
       status: "planned",
       ...(p.byAthlete ? { rescheduled_by_athlete: true, coach_alert: false } : {}),
       ...(p.weekNumber != null ? { week_number: p.weekNumber } : {}),
-    }).select(BASE_COLS).single()) as never,
-    "Ajout de la séance impossible",
-  );
+    }).select(BASE_COLS).single()) as { data: RawRow | null; error: { code?: string; message: string } | null };
+  // Séance supprimée ce jour-là : la ligne reste en « skipped » et l'index
+  // unique (athlète, séance, date) refuse l'ajout. On la remet « prévue »
+  // (jamais une séance faite : seul le statut « skipped » est repris).
+  if (res.error?.code === "23505") {
+    const revived = unwrapRows<RawRow>(
+      (await db().from("workout_logs").update({ status: "planned" })
+        .eq("athlete_id", p.athleteId).eq("session_id", p.sessionId).eq("scheduled_date", p.date)
+        .eq("status", "skipped").select(BASE_COLS)) as never,
+      "Ajout de la séance impossible",
+    );
+    if (revived[0]) return toWorkoutLog(revived[0]);
+  }
+  const row = unwrap<RawRow>(res as never, "Ajout de la séance impossible");
   return toWorkoutLog(row!);
 }
 
