@@ -105,6 +105,10 @@ describe("tours", () => {
     expect(lapKind({ name: "Transition", plannedBlockRef: "b" }, blocks)).toBe("transition");
     expect(lapKind({ name: "Récup", plannedBlockRef: null }, null)).toBe("rest");
     expect(lapKind({ name: null, plannedBlockRef: null }, null)).toBe("run");
+    // Fractionné : tour de la montre sans nom → course, récup d'après son type.
+    const runs = [{ ref: "r", kind: "run", name: "Course 100 m", exerciseId: null, distanceM: 100, reps: null, loadKg: null, durationS: null }] as const;
+    expect(lapKind({ name: null, plannedBlockRef: null }, runs)).toBe("run");
+    expect(lapKind({ name: null, plannedBlockRef: null, lapType: "recovery" }, runs)).toBe("rest");
   });
 
   it("prévu et rythme des stations", () => {

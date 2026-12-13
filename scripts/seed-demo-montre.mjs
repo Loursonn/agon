@@ -2,6 +2,8 @@
 /**
  * Démo montre pour « Léa Démo » (données 100 % fictives) :
  * - une course « Seuil 4×6 min » (série seconde par seconde, 11 tours de la montre) ;
+ * - un fractionné « VO2 20 × 100 m » (récup 1' trottinée), rattaché à sa séance prévue, avec
+ *   un tour de récup de plus que prévu (cas réel : tours affichés comme la montre, récups comprises) ;
  * - une séance HYROX 4 × (1 km course + 25 m sled push + 20 wall balls), 12 tours,
  *   rattachée à une séance prévue HYROX (tours nommés d'après le plan) ;
  * - une 2ᵉ course HYROX officielle « HYROX Lyon » (résultat + activité de montre du jour de course),
@@ -13,6 +15,7 @@
  *
  * Additif et rejouable : upserts sur des identifiants « demo-… », rien n'est supprimé.
  * Usage : node scripts/seed-demo-montre.mjs [--env staging]   (Léa Démo doit exister : scripts/seed-demo.mjs)
+ *         node scripts/seed-demo-montre.mjs --seulement-vo2   (n'ajoute que le fractionné 20 × 100 m)
  *         node scripts/seed-demo-montre.mjs --seulement-course-lyon   (n'ajoute que la course HYROX Lyon)
  *         node scripts/seed-demo-montre.mjs --aligner-hyrox-paris     (n'écrit que l'activité montre de
  *           la course HYROX Paris, à la date de la course ; rejouable : upsert « demo-hyrox-paris »)
@@ -134,6 +137,47 @@ async function seedRun(sb, ATH, COACH) {
   blocks.push({ secs: 600, speed: 2.7, hr: 140, cadence: 164, intensity: "cooldown" });
   const startedAt = new Date(`${day}T17:30:00Z`);
   return upsertActivity(sb, ATH, { externalId: `demo-run-${day}`, startedAt, sport: "running", built: buildStream(blocks, 41) });
+}
+
+/**
+ * Fractionné « VO2 20 × 100 m » prévu (créé si absent) + activité de montre, trois jours avant
+ * aujourd'hui. La montre a 42 tours (récup aussi après le dernier 100 m) pour 41 tours prévus :
+ * les tours affichés doivent rester ceux de la montre, efforts ET récups.
+ */
+async function seedVo2(sb, ATH, COACH) {
+  const name = "VO2 20 × 100 m";
+  const iv = (role, kind, value) => ({ type: "interval", id: crypto.randomUUID(), role, duration: { kind, value }, target: null });
+  let es = (await must(sb.from("energy_sessions").select("id").eq("athlete_id", ATH).eq("name", name).limit(1), "séance VO2"))[0];
+  if (!es) {
+    es = await must(sb.from("energy_sessions").insert({
+      name, session_kind: "vo2", structure_type: "fractionne", created_by: COACH, athlete_id: ATH, modality: "course",
+      intervals: [
+        iv("warmup", "time", 900),
+        { type: "group", id: crypto.randomUUID(), role: "work", repeat: 20, children: [iv("work", "distance", 100)], rest_between: iv("recovery", "time", 60) },
+        iv("cooldown", "time", 600),
+      ],
+      total_duration_s: 50 * 60, notes: "100 m vite et relâché, récup en trottinant.",
+    }).select("id").single(), "séance VO2");
+  }
+  const day = ymd(addDays(new Date(), -3));
+  const existing = (await must(
+    sb.from("energy_session_assignments").select("id").eq("athlete_id", ATH).eq("energy_session_id", es.id).eq("scheduled_date", day),
+    "planning VO2",
+  ))[0];
+  if (!existing) {
+    await must(sb.from("energy_session_assignments").insert({
+      athlete_id: ATH, coach_id: COACH, energy_session_id: es.id, scheduled_date: day, status: "completed", rpe_score: 8,
+      activity_type: "course", actual_duration_min: 52,
+    }), "planning VO2");
+  }
+  const blocks = [{ secs: 900, speed: 2.9, hr: 140, cadence: 166, intensity: "warmup" }];
+  for (let i = 0; i < 20; i++) {
+    blocks.push({ secs: 18 + (i % 3), speed: 100 / (18 + (i % 3)), hr: 176, cadence: 196 });
+    blocks.push({ secs: 60, speed: 2.4, hr: 152, cadence: 160, intensity: "rest" });
+  }
+  blocks.push({ secs: 600, speed: 2.7, hr: 138, cadence: 164, intensity: "cooldown" });
+  const startedAt = new Date(`${day}T17:00:00Z`);
+  return upsertActivity(sb, ATH, { externalId: `demo-vo2-${day}`, startedAt, sport: "running", built: buildStream(blocks, 23) });
 }
 
 /** Séance HYROX prévue (créée si absente) + activité de 12 tours, deux jours avant aujourd'hui. */
@@ -361,11 +405,12 @@ export async function seedParisWatch(sb, ATH) {
 export async function seedWatchDemo(sb, ATH, COACH) {
   await seedZones(sb, ATH);
   const run = await seedRun(sb, ATH, COACH);
+  const vo2 = await seedVo2(sb, ATH, COACH);
   const hyrox = await seedHyrox(sb, ATH, COACH);
   const lyon = await seedLyonRace(sb, ATH);
   const paris = await seedParisWatch(sb, ATH);
   const days = await seedHealth(sb, ATH);
-  console.log(`  montre : course ${run}, HYROX ${hyrox}, course Lyon ${lyon}, course Paris ${paris}, ${days} jours de santé`);
+  console.log(`  montre : course ${run}, VO2 ${vo2}, HYROX ${hyrox}, course Lyon ${lyon}, course Paris ${paris}, ${days} jours de santé`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -388,6 +433,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (lea.length !== 1) throw new Error("Léa Démo introuvable (ou en double) : lancer scripts/seed-demo.mjs");
   if (process.argv.includes("--aligner-hyrox-paris")) {
     console.log(`  course HYROX Paris : activité montre ${await seedParisWatch(sb, lea[0].id)}`);
+  } else if (process.argv.includes("--seulement-vo2")) {
+    console.log(`  fractionné VO2 20 × 100 m : activité ${await seedVo2(sb, lea[0].id, lea[0].coach_id)}`);
   } else if (process.argv.includes("--seulement-course-lyon")) {
     console.log(`  course HYROX Lyon : activité ${await seedLyonRace(sb, lea[0].id)}`);
   } else {
