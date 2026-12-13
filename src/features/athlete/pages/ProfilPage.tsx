@@ -10,6 +10,7 @@ import { confirmLogout, logoutDevice } from "@/lib/offline/logoutDevice";
 import { toast } from "sonner";
 import { MedicalEntriesSection } from "@/features/shared/components/medical/MedicalEntriesSection";
 import { PrivacySection } from "@/features/shared/components/PrivacySection";
+import { CarriedSportsSetting } from "@/features/athlete/components/profile/CarriedSportsSetting";
 import { AppFeedbackSection } from "@/features/athlete/components/profile/AppFeedbackSection";
 import { BookingSection } from "@/features/athlete/components/profile/BookingSection";
 import { CoachActions } from "@/features/athlete/components/profile/CoachActions";
@@ -184,6 +185,7 @@ export default function ProfilPage() {
         <div className="mb-6">
           <SectionTitle>Réglages</SectionTitle>
           <div className="flex flex-col gap-3">
+            <CarriedSportsSetting />
             <PrivacySection />
             <AppFeedbackSection />
           </div>

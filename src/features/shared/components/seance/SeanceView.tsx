@@ -3,7 +3,7 @@ import { ChevronRight, Pencil, RefreshCw } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { C, alpha } from "@/lib/theme";
 import { sportLabel } from "@/lib/activityDisplay";
-import { proposeDetailLaps, recomputeLaps, type DetailLap, type DetailLapWithMetrics } from "@/lib/activityDetail";
+import { autoProposalLaps, proposeDetailLaps, recomputeLaps, type DetailLap, type DetailLapWithMetrics } from "@/lib/activityDetail";
 import { assignPlannedBlock } from "@shared/domain/hyroxLaps";
 import {
   cutLapAt, displayLapNames, fmtDayLong, lapIndexAt, lapKind, mergeWithNext, moveBoundary, setLapBounds,
@@ -99,12 +99,9 @@ export function SeanceView({ athleteId, activityId, role, athleteFirstName, back
   useEffect(() => setOverride(null), [detail?.lapsVersion]);
   useEffect(() => () => { if (saveTimer.current) window.clearTimeout(saveTimer.current); }, []);
 
-  // Tours affichés : enregistrés, sinon proposition d'Agon (montre ≠ séance prévue, jamais retouchés).
-  const proposal = useMemo(() => {
-    if (!detail || detail.lapsEdited || detail.lapsNamedFromPlan || !detail.proposalAvailable) return null;
-    const p = proposeDetailLaps(detail);
-    return p.length ? p : null;
-  }, [detail]);
+  // Tours affichés : ceux de la montre, comme Garmin les présente (efforts et récups) ;
+  // proposition d'Agon d'office seulement si la montre n'a qu'un tour (Hugo, 13/12).
+  const proposal = useMemo(() => (detail ? autoProposalLaps(detail) : null), [detail]);
   const baseLaps: DetailLap[] = useMemo(
     () => override ?? proposal ?? (detail?.laps.map(stripMetrics) ?? []),
     [override, proposal, detail],

@@ -2878,3 +2878,16 @@ Décisions d'Hugo (questions du 10/12), sans migration :
 - **Suite** : choisir un tour prévu recale les tours suivants dans l'ordre (`assignPlannedBlock`, `_shared/domain/hyroxLaps.ts`). Les repos entrent dans la suite si le tour choisi est un repos, ou si le compte tombe plus juste avec eux. Au-delà du dernier tour prévu : aucun tour prévu. « Aucun » ne touche que ce tour. Nom, exercice, distance / reps / charge prévues sont repris du tour prévu ; le commentaire reste.
 - **Édition des tours prévus** : sur place depuis l'aperçu du Planning, bouton « Ajuster les tours » (`EnergyQuickEditModal`) : cartes énergie (répétitions, effort, récup entre, ajouter, dupliquer, déplacer) ; blocs HYROX classiques : prescription et récup tapées, dupliquer, monter / descendre, supprimer. Même portée et même enregistrement que « Modifier la séance » (`useApplyEnergyEdit`) ; le reste de la séance repart tel quel (`payloadFromSession`).
 - Non fait (éditeur complet) : récup « entre » dans `IntervalBuilder`, Dupliquer dans `ClassiqueBuilder`.
+
+## 2026-12-13 — Séances enchaînées (échauffement, enchaînement le même jour)
+
+Décisions d'Hugo (canvas « séances enchaînées », 13/12) :
+- **Modèle** : un lien entre séances existantes du même jour, table `session_chains` (athlète, jour, `items` jsonb de 2 à 3 éléments). Chaque séance garde sa ligne et son suivi ; rien n'est fusionné.
+- **Clés stables** : muscu = `workout:<id de la séance du programme>` (le déplacement par le coach change l'id du `workout_logs`, et une séance récurrente peut n'avoir aucune ligne) ; énergie = `energy:<id de l'assignation>`. Une séance absente du jour est ignorée ; moins de 2 séances présentes = l'enchaînement ne s'affiche pas (`activeChainsForDay`).
+- **Jusqu'à 3 séances**, échauffement possible sur la 1re seulement, récup facultative (0 à 120 min) avant les suivantes.
+- **Seul le coach** crée, modifie ou délie (`set_session_chain`, `delete_session_chain`). Coach et athlète peuvent suivre un déplacement (`move_session_chain`) ou défaire le lien d'une séance (`detach_from_session_chain`).
+- **Déplacement** : celui qui déplace une séance liée choisit si les autres suivent ; sinon le lien saute pour cette séance.
+- **Compteurs** : un enchaînement = une séance (prévue), faite quand toutes ses séances le sont (`countWithChains`, `countDoneWithChains`).
+- **Athlète** : carte unique « Enchaînement » sur Aujourd'hui (variante B), étiquette « 1/2 » dans Programme.
+- **Montre** : un entraînement par séance, « 1/2 », « 2/2 » devant le nom (`garminTraining/sync.ts`). Une lecture qui échoue n'empêche pas l'envoi.
+- Non fait : vues coach au téléphone, API coach, charge de la semaine (reste calculée par séance).

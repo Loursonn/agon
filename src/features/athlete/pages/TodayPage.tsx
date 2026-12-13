@@ -26,6 +26,11 @@ import { NewBadge, SectionLink, TodayRow, TodaySection } from "@/features/athlet
 import { TestEntryPage } from "@/features/athlete/components/TestEntryPage";
 import { TintCard } from "@/features/athlete/components/today/TintCard";
 import { TodaySessionCard } from "@/features/athlete/components/today/TodaySessionCard";
+import { TodayChainCard, type ChainStep } from "@/features/athlete/components/today/TodayChainCard";
+import { useSessionChainsRange } from "@/features/shared/hooks/useSessionChains";
+import {
+  activeChainsForDay, chainSlotsByKey, countDoneWithChains, countWithChains, energyKey, workoutKey, type ActiveChain,
+} from "@shared/domain/sessionChains";
 import { TodayThemeCard } from "@/features/athlete/components/today/TodayThemeCard";
 import { TodayTips } from "@/features/athlete/components/today/TodayTips";
 import { TodayWeekStrip, type WeekStripDay } from "@/features/athlete/components/today/TodayWeekStrip";
@@ -179,6 +184,14 @@ export default function TodayPage() {
   const workouts = todayDay?.sessions ?? [];
   const todayTests = todayDay?.tests ?? [];
 
+  // Séances enchaînées par le coach (semaine affichée) : une carte, comptées pour une séance.
+  const { data: weekChainRows } = useSessionChainsRange(athleteId ?? undefined, mondayISO, sundayISO);
+  const chainsOfDay = (date: string, sessions: { session: { id: string } }[], energy: UnifiedCalendarEvent[]): ActiveChain[] =>
+    activeChainsForDay(weekChainRows ?? [], date, new Set([
+      ...sessions.map((w) => workoutKey(w.session.id)),
+      ...energy.map((ev) => energyKey(ev.id)),
+    ]));
+
   // Mesure biométrique planifiée → formulaire Mensurations/Photos, sinon TestEntryPage
   const openTest = (id: string) => {
     const t = weekDays.flatMap((d) => d.tests).find((x) => x.id === id);
@@ -293,8 +306,12 @@ export default function TodayPage() {
     (acc, day) => {
       const dayEnergy = energyByDate.get(day.date) ?? [];
       const liveEnergy = dayEnergy.filter((ev) => eSt(ev) !== "cancelled");
-      acc.planned += day.sessions.length + liveEnergy.length;
-      acc.done += day.sessions.filter(wDone).length + liveEnergy.filter((ev) => eSt(ev) === "done").length;
+      const chains = chainsOfDay(day.date, day.sessions, liveEnergy);
+      acc.planned += countWithChains([...day.sessions.map((w) => workoutKey(w.session.id)), ...liveEnergy.map((ev) => energyKey(ev.id))], chains);
+      acc.done += countDoneWithChains([
+        ...day.sessions.filter(wDone).map((w) => workoutKey(w.session.id)),
+        ...liveEnergy.filter((ev) => eSt(ev) === "done").map((ev) => energyKey(ev.id)),
+      ], chains);
       return acc;
     },
     { planned: 0, done: 0 },
@@ -302,10 +319,43 @@ export default function TodayPage() {
 
   // ── Aujourd'hui : compétition, séances, test, compétition passée à raconter ──
   const EKL: Record<string, string> = { vo2: "VO₂", tempo: "Tempo", seuil: "Seuil", footing: "Footing", fartlek: "Fartlek", specifique: "HYROX", autre: "Énergie", custom: "Énergie" };
-  const pendingWorkouts = workouts.filter((w) => !wDone(w));
-  const pendingEnergy = todayEnergySessions.filter((ev) => !["done", "cancelled"].includes(eSt(ev)));
-  const totalToday = workouts.length + todayEnergySessions.filter((ev) => eSt(ev) !== "cancelled").length;
-  const hasPending = pendingWorkouts.length > 0 || pendingEnergy.length > 0;
+  const liveTodayEnergy = todayEnergySessions.filter((ev) => eSt(ev) !== "cancelled");
+  const todayChains = chainsOfDay(today, workouts, liveTodayEnergy);
+  const todayChainSlots = chainSlotsByKey(todayChains);
+  const pendingWorkouts = workouts.filter((w) => !wDone(w) && !todayChainSlots.has(workoutKey(w.session.id)));
+  const pendingEnergy = todayEnergySessions.filter((ev) => !["done", "cancelled"].includes(eSt(ev)) && !todayChainSlots.has(energyKey(ev.id)));
+  const totalToday = countWithChains([...workouts.map((w) => workoutKey(w.session.id)), ...liveTodayEnergy.map((ev) => energyKey(ev.id))], todayChains);
+  // Enchaînements du jour dont une séance reste à faire (variante B).
+  const chainCards = todayChains.flatMap((ch) => {
+    const steps: ChainStep[] = ch.items.flatMap((it, i): ChainStep[] => {
+      const key = ch.keys[i];
+      if (it.kind === "workout") {
+        const w = workouts.find((x) => workoutKey(x.session.id) === key);
+        if (!w) return [];
+        return [{
+          key, title: w.session.name, typeLabel: TYPE_LABEL.muscu, color: TYPE_COLOR.muscu, done: wDone(w),
+          warmup: it.warmup, restBeforeMin: it.restBeforeMin,
+          detail: w.items?.length ? w.items.slice(0, 4).map((x) => x.name).join(", ") : undefined,
+          badge: <WatchPushBadge athleteId={athleteId} kind="strength" sourceId={w.workoutLogId} />,
+          onDetail: todayDay ? () => { setSelectedDay(todayDay); haptic(); } : undefined,
+          onStart: viewOnly || !w.workoutLogId ? undefined : () => { haptic(); navigate("/athlete/program/workout/" + w.workoutLogId, { state: START_NOW }); },
+        }];
+      }
+      const ev = liveTodayEnergy.find((x) => energyKey(x.id) === key);
+      if (!ev) return [];
+      const hyrox = ev.sessionKind === "specifique";
+      const open = () => { if (hyrox && !viewOnly) navigate(`/athlete/specific/${ev.id}`); else setEnergyPreview(ev); haptic(); };
+      return [{
+        key, title: ev.title, typeLabel: EKL[ev.sessionKind ?? ""] ?? TYPE_LABEL.energie,
+        color: hyrox ? TYPE_COLOR.hyrox : TYPE_COLOR.energie, done: eSt(ev) === "done",
+        warmup: it.warmup, restBeforeMin: it.restBeforeMin, detail: (() => { const d = (ev.raw.energy_sessions as { total_duration_s?: number | null } | null | undefined)?.total_duration_s; return d != null && d > 0 ? formatDuration(d) : undefined; })(),
+        badge: <WatchPushBadge athleteId={athleteId} kind="energy" sourceId={ev.id} />,
+        onDetail: open,
+      }];
+    });
+    return steps.length >= 2 && steps.some((x) => !x.done) ? [{ id: ch.id, steps }] : [];
+  });
+  const hasPending = pendingWorkouts.length > 0 || pendingEnergy.length > 0 || chainCards.length > 0;
   const shownTests = show("test") ? todayTests : [];
   // Jour avec seulement un test ou une compétition : leur carte suffit, pas de « Repos ».
   const onlyOther = totalToday === 0 && (shownTests.length > 0 || todayComps.length > 0);
@@ -351,6 +401,7 @@ export default function TodayPage() {
                 </div>
               ) : (
                 <>
+                  {chainCards.map((c) => <TodayChainCard key={c.id} steps={c.steps} />)}
                   {pendingWorkouts.map((w) => (
                     <TodaySessionCard
                       key={w.session.id}

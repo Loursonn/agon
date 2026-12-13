@@ -45,7 +45,7 @@ export type EnergyAssignment = EnergySessionAssignmentRow & {
  */
 export type EnergySessionJoin = "full" | "summary" | "none";
 
-const SESSION_SUMMARY_COLS = "id, name, session_kind, total_duration_s, total_distance_m, intervals";
+const SESSION_SUMMARY_COLS = "id, name, session_kind, modality, total_duration_s, total_distance_m, intervals";
 const assignmentSelect = (join: EnergySessionJoin) =>
   join === "none" ? "*" : join === "summary" ? `*, energy_sessions(${SESSION_SUMMARY_COLS})` : "*, energy_sessions(*)";
 

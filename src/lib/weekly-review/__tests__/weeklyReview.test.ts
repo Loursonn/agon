@@ -12,8 +12,10 @@ import {
   openReviewWeek,
   painRequired,
   reviewState,
+  sportsLine,
   summarizeWeek,
   weekPainReports,
+  weekSportOf,
   type InjuryLike,
   type SessionPainLike,
   type ReviewAnswers,
@@ -26,8 +28,8 @@ function item(p: Partial<PlannedItem> & Pick<PlannedItem, "id" | "kind" | "date"
   return { status: "planned", activity: null, linkId: null, linkStatus: null, done: false, rpe: null, ...p };
 }
 
-const run = (id: string, date: string, durationS: number, distanceM: number) => ({
-  id, date, startedAt: `${date}T07:00:00Z`, source: "garmin", sport: "running", distanceM, durationS,
+const run = (id: string, date: string, durationS: number, distanceM: number, time = "07:00") => ({
+  id, date, startedAt: `${date}T${time}:00Z`, source: "garmin", sport: "running", distanceM, durationS,
   deviceName: null, zoneShares: null,
 });
 
@@ -42,7 +44,7 @@ const days: PlannedVsDoneDay[] = [
   { date: "2026-11-26", free: [], planned: [
     item({ id: "w2", kind: "workout", date: "2026-11-26", label: "Force B", done: false }),
   ] },
-  { date: "2026-11-28", free: [run("act2", "2026-11-28", 2700, 6500)], planned: [
+  { date: "2026-11-28", free: [run("act2", "2026-11-28", 2700, 6500, "17:00")], planned: [
     item({ id: "e2", kind: "energy", date: "2026-11-28", label: "Sortie longue", done: true,
       activity: run("act3", "2026-11-28", 4500, 13000), rpe: { value: 6, source: "strava" } }),
   ] },
@@ -108,6 +110,13 @@ describe("bilan automatique (bloc 1)", () => {
     expect(s.distanceKm).toBe(28.5);
     expect(s.runKm).toBe(28.5);
     expect(s.bikeKm).toBeNull();
+  });
+
+  it("répartition par sport : muscu + course, minutes réalisées", () => {
+    expect(s.sports).toEqual([
+      { sport: "course", minutes: Math.round((3000 + 4500 + 2700) / 60), km: 28.5 },
+      { sport: "muscu", minutes: 60, km: null },
+    ]);
   });
 
   it("course à pied et vélo comptés à part (le total garde les deux)", () => {
@@ -330,5 +339,103 @@ describe("douleurs de la semaine (retour d'Hugo du 15/11)", () => {
     });
     expect(r.map((x) => x.source)).toEqual(["wellness", "seance", "blessure"]);
     expect(r[1].sessionName).toBe("Séance");
+  });
+});
+
+describe("bilan : seulement le réalisé", () => {
+  it("une séance annulée n'est ni prévue ni faite ; sa sortie de montre reste comptée en libre", () => {
+    const s = summarizeWeek({ weekStart: WEEK, wellness: [], days: [
+      { date: "2026-11-24", free: [], planned: [
+        item({ id: "e1", kind: "energy", date: "2026-11-24", label: "VMA", status: "skipped", done: true,
+          activity: run("a1", "2026-11-24", 1800, 5000), rpe: { value: 9, source: "agon" } }),
+        item({ id: "w1", kind: "workout", date: "2026-11-24", label: "Force", status: "skipped" }),
+        item({ id: "w2", kind: "workout", date: "2026-11-24", label: "Force B" }),
+      ] },
+    ] });
+    expect(s.sessions).toEqual({ done: 0, planned: 1 });
+    expect(s.durationMin).toBe(30);
+    expect(s.runKm).toBe(5);
+    expect(s.rpeAvg).toBeNull();
+    expect(s.hardest).toBeNull();
+  });
+
+  it("séance énergie validée sans montre : durée, distance et sport saisis par l'athlète", () => {
+    const s = summarizeWeek({
+      weekStart: WEEK, wellness: [],
+      energy: {
+        e1: { durationS: 2700, distanceM: 9000, sport: "course" },
+        e2: { durationS: 3600, distanceM: 30000, sport: "velo" },
+        e3: { durationS: 1200, distanceM: null, sport: "course" }, // prévue, pas faite
+      },
+      days: [{ date: "2026-11-25", free: [], planned: [
+        item({ id: "e1", kind: "energy", date: "2026-11-25", label: "Footing", status: "completed", done: true }),
+        item({ id: "e2", kind: "energy", date: "2026-11-25", label: "Vélo", status: "completed", done: true }),
+        item({ id: "e3", kind: "energy", date: "2026-11-25", label: "Seuil" }),
+      ] }],
+    });
+    expect(s.sessions).toEqual({ done: 2, planned: 3 });
+    expect(s.durationMin).toBe(105);
+    expect(s.runKm).toBe(9);
+    expect(s.bikeKm).toBe(30);
+    expect(s.sports).toEqual([{ sport: "velo", minutes: 60, km: 30 }, { sport: "course", minutes: 45, km: 9 }]);
+  });
+
+  it("une même sortie envoyée par deux sources n'est comptée qu'une fois", () => {
+    const strava = { ...run("s1", "2026-11-26", 3000, 10_000, "07:00"), source: "strava", startedAt: "2026-11-26T07:01:00Z" };
+    const s = summarizeWeek({ weekStart: WEEK, wellness: [], days: [
+      { date: "2026-11-26", free: [strava], planned: [
+        item({ id: "e1", kind: "energy", date: "2026-11-26", label: "Footing", done: true, activity: run("g1", "2026-11-26", 3000, 10_000) }),
+      ] },
+      { date: "2026-11-27", free: [run("c1", "2026-11-27", 1800, 0), { ...run("c2", "2026-11-27", 1800, 6000), source: "strava" }], planned: [] },
+    ] });
+    expect(s.durationMin).toBe(80);
+    expect(s.runKm).toBe(16);
+  });
+
+  it("muscu rattachée à une montre : sport muscu, durée de la montre", () => {
+    const s = summarizeWeek({ weekStart: WEEK, wellness: [], workouts: { w1: { durationS: 5000, notes: null } }, days: [
+      { date: "2026-11-23", free: [], planned: [
+        item({ id: "w1", kind: "workout", date: "2026-11-23", label: "Force", status: "completed", done: true,
+          activity: { ...run("m1", "2026-11-23", 3600, 0), sport: "strength_training" } }),
+      ] },
+    ] });
+    expect(s.sports).toEqual([{ sport: "muscu", minutes: 60, km: null }]);
+    expect(s.distanceKm).toBeNull();
+  });
+});
+
+describe("familles de sport", () => {
+  it("montre, fichier et saisie Agon", () => {
+    expect(weekSportOf("running")).toBe("course");
+    expect(weekSportOf("TRAIL_RUNNING")).toBe("course");
+    expect(weekSportOf("course")).toBe("course");
+    expect(weekSportOf("road_biking")).toBe("velo");
+    expect(weekSportOf("velo")).toBe("velo");
+    expect(weekSportOf("LAP_SWIMMING")).toBe("natation");
+    expect(weekSportOf("indoor_rowing")).toBe("rameur");
+    expect(weekSportOf("strength_training")).toBe("muscu");
+    expect(weekSportOf("specifique")).toBe("specifique");
+    expect(weekSportOf("walking")).toBe("rando");
+    expect(weekSportOf("hiking")).toBe("rando");
+    expect(weekSportOf("SKI_ERG")).toBe("skierg");
+    expect(weekSportOf("cross_country_skiing")).toBe("ski");
+    expect(weekSportOf("elliptical")).toBe("elliptique");
+    expect(weekSportOf(null)).toBe("autre");
+    expect(weekSportOf("yoga")).toBe("autre");
+  });
+
+  it("ligne de répartition", () => {
+    expect(sportsLine([{ sport: "course", minutes: 270 }, { sport: "muscu", minutes: 120 }], formatDuration)).toBe("4 h 30 course · 2 h muscu");
+    expect(sportsLine(undefined, formatDuration)).toBe("");
+    const mix = [{ sport: "course" as const, minutes: 200, km: 33 }, { sport: "velo" as const, minutes: 60, km: 28 }, { sport: "rameur" as const, minutes: 30, km: 7 }];
+    expect(sportsLine(mix, formatDuration, "group")).toBe("3 h 20 course · 1 h 30 sports portés");
+  });
+
+  it("km courus pendant une muscu : distance de course, durée en muscu", () => {
+    const s = summarizeWeek({ weekStart: WEEK, wellness: [], workouts: { w1: { durationS: 3600, notes: null, runKm: 2.5 } }, days: [
+      { date: "2026-11-23", free: [], planned: [item({ id: "w1", kind: "workout", date: "2026-11-23", label: "Force", status: "completed", done: true })] },
+    ] });
+    expect(s.runKm).toBe(2.5);
+    expect(s.sports).toEqual([{ sport: "muscu", minutes: 60, km: null }]);
   });
 });

@@ -135,6 +135,27 @@ describe("envoi des séances vers Garmin", () => {
     expect(report).toMatchObject({ created: 0, replaced: 0, removed: 0 });
   });
 
+  it("séances enchaînées le même jour : « 1/2 », « 2/2 » devant le nom ; renvoyées si le lien change", async () => {
+    const db = world({
+      workout_logs: [
+        { id: "wl-1", athlete_id: A, session_id: "prog-1", scheduled_date: "2026-11-14", status: "planned" },
+        { id: "wl-0", athlete_id: A, session_id: "prog-1", scheduled_date: "2026-11-08", status: "completed" },
+      ],
+      session_chains: [{
+        id: "ch-1", athlete_id: A, day: "2026-11-14",
+        items: [{ kind: "workout", sessionId: "prog-1", warmup: true }, { kind: "energy", assignmentId: "as-1", restBeforeMin: 5 }],
+      }],
+    });
+    const g = fakeGarmin();
+    await syncAthleteWorkouts(db, g.client, A, true, { today: TODAY });
+    expect(g.calls.filter((c) => c.startsWith("create:")).sort()).toEqual(["create:1/2 Force A", "create:2/2 Footing 45'"]);
+    await db.from("session_chains").delete().eq("id", "ch-1");
+    g.calls.length = 0;
+    const report = await syncAthleteWorkouts(db, g.client, A, true, { today: TODAY });
+    expect(report).toMatchObject({ replaced: 2 });
+    expect(g.calls.filter((c) => c.startsWith("create:")).sort()).toEqual(["create:Footing 45'", "create:Force A"]);
+  });
+
   it("séance déplacée : remplacée ; séance supprimée : retirée de Garmin", async () => {
     const db = world();
     const g = fakeGarmin();

@@ -9,7 +9,7 @@
  * Breakpoints : marges et tuiles se resserrent sous `md` / `sm`, colonnes à partir de `lg`.
  */
 import { rpeColor } from "@/lib/rpeScale";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useNavigate } from "react-router-dom";
@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { localISO } from "@/lib/date";
 import { CitationFigure } from "@/features/shared/components/CitationDuJour";
 import { CoachUpdatesCard } from "@/features/coach/components/updates/CoachUpdatesCard";
+import { WeekStepper } from "@/features/coach/components/retours/WeekStepper";
 import { useWeekValidations } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { reviewedWeek, weekValidationRows } from "@/lib/weekValidation";
 import { addDays } from "@shared/domain/dates";
@@ -196,8 +197,8 @@ export default function CoachHomePage() {
     [athletes],
   );
 
-  // Bilan de la semaine (semaine écoulée) validé par le coach, athlète par athlète.
-  const lastWeek = reviewedWeek();
+  // Bilan de la semaine (semaine écoulée, ou celle choisie) validé par le coach, athlète par athlète.
+  const [lastWeek, setLastWeek] = useState(() => reviewedWeek());
   const { data: validations = [], isLoading: loadValidations } = useWeekValidations(athleteIds, lastWeek);
   const weekRows = useMemo(
     () => weekValidationRows(
@@ -551,10 +552,10 @@ export default function CoachHomePage() {
             {/* Bilan de la semaine écoulée : validé (retour fait, suite programmée) ou à valider */}
             {athleteIds.length > 0 && (
               <Section n={nx()} title="Bilan de la semaine">
-                <span className={cn(KICK, "-mt-1.5")}>
-                  Semaine du {format(parseISO(lastWeek), "d MMM", { locale: fr })} au {format(parseISO(addDays(lastWeek, 6)), "d MMM", { locale: fr })}
-                  {!loadValidations && <> · <span className="text-agon-tx2">{validatedCount}/{weekRows.length} validé{validatedCount > 1 ? "s" : ""}</span></>}
-                </span>
+                <div className="-mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <WeekStepper week={lastWeek} onChange={setLastWeek} />
+                  {!loadValidations && <span className={cn(KICK, "text-agon-tx2")}>{validatedCount}/{weekRows.length} validé{validatedCount > 1 ? "s" : ""}</span>}
+                </div>
                 {loadValidations ? <Loading /> : (
                   <div className={PANEL}>
                     {weekRows.map((r) => (

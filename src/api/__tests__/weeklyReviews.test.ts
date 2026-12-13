@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { fakeDb } from "@shared/__tests__/fakeDb";
 import { setDbForTests } from "@/api/client";
-import { getWeekPainReports, getWeekSummary, getWeeklyReview, listReviewsForWeek, saveWeeklyReview, toReview } from "@/api/weeklyReviews";
+import { energyExtra, getWeekPainReports, getWeekSummary, getWeeklyReview, listReviewsForWeek, saveWeeklyReview, toReview } from "@/api/weeklyReviews";
 import type { WeekSummary } from "@/lib/weekly-review";
 
 afterEach(() => setDbForTests(null));
@@ -89,5 +89,22 @@ describe("api/weeklyReviews", () => {
       { day: "2026-11-25", source: "seance", sessionName: "Séance", text: "Douleur 6/10", comment: "Au squat" },
       { day: "2026-11-27", source: "blessure", text: "Entorse · Cheville gauche · 6/10", comment: "Tordue en courant" },
     ]);
+  });
+});
+
+describe("energyExtra : saisie de l'athlète, jamais le prévu", () => {
+  it("durée, distance et sport déclarés", () => {
+    expect(energyExtra({ actual_duration_min: 45, distance_km: 9.2, activity_type: "velo", energy_sessions: { modality: "course" } }))
+      .toEqual({ durationS: 2700, distanceM: 9200, sport: "velo", notes: null });
+  });
+  it("sans sport déclaré : spécifique, sinon sport de la séance, sinon course", () => {
+    expect(energyExtra({ energy_sessions: { session_kind: "specifique", modality: null } }).sport).toBe("specifique");
+    expect(energyExtra({ energy_sessions: { session_kind: "vo2", modality: "rameur" } }).sport).toBe("rameur");
+    expect(energyExtra({}).sport).toBe("course");
+  });
+  it("rien de saisi : rien de compté", () => {
+    const e = energyExtra({ actual_duration_min: 0, distance_km: null });
+    expect(e.durationS).toBeNull();
+    expect(e.distanceM).toBeNull();
   });
 });

@@ -54,6 +54,8 @@ import { applyPlanOp, PLAN_INSERTED, undoPlanInserted, undoProgSessionFields, un
 import { isPlanOpName, type PlanOp } from "./coachApiPlan.ts";
 import { type CareOp, isCareOpName } from "./coachApiCare.ts";
 import { applyCareOp, syncFicheAssignments, undoCareInserted, undoCareStep } from "./coachApiCareApply.ts";
+import { applyReviewOp, isReviewOpName, parseWeekRetourStep, type ReviewOp, undoWeekRetour } from "./coachApiReview.ts";
+import { applyEnergyEdit, parseEnergyFieldsStep, undoEnergyEdit } from "./coachApiEnergyEdit.ts";
 
 export { ApplyConflict, type Db, hashJson, INSERTED_TABLES, type InsertedTable, RESTORE_TABLES, type RestoreTable, type UndoStep };
 
@@ -156,6 +158,8 @@ async function run(input: ApplyInput, journal: UndoStep[]): Promise<GoalsShape |
     for (const op of ops) {
       if (isPlanOpName(op.op)) await applyPlanOp(db, athleteId, coachId, op as PlanOp, journal, today);
       else if (isCareOpName(op.op)) await applyCareOp(db, athleteId, coachId, op as CareOp, journal);
+      else if (isReviewOpName(op.op)) await applyReviewOp(db, athleteId, coachId, op as ReviewOp, journal);
+      else if (op.op === "update_energy_session") await applyEnergyEdit(db, athleteId, op, journal);
       else await runWeek(db, athleteId, coachId, [op as WeekOp], journal);
     }
   }
@@ -464,6 +468,12 @@ export function parseUndo(raw: unknown): UndoStep[] {
           .filter((x): x is Row => !!x && typeof x === "object" && typeof (x as Row).id === "string")
           .map((x) => ({ id: x.id as string, name: typeof x.name === "string" ? x.name : "" })),
       });
+    } else if (o.t === "week_retour") {
+      const step = parseWeekRetourStep(o);
+      if (step) out.push(step);
+    } else if (o.t === "energy_session_fields") {
+      const step = parseEnergyFieldsStep(o);
+      if (step) out.push(step);
     } else if (o.t === "habit_tracker" && Array.isArray(o.habit_ids)) {
       out.push({ t: "habit_tracker", habit_ids: o.habit_ids.filter((x): x is string => typeof x === "string") });
     }
@@ -592,6 +602,8 @@ async function undoOne(db: Db, athleteId: string, coachId: string, s: UndoStep):
     await undoProgSessionFields(db, athleteId, s);
     return 0;
   }
+  if (s.t === "week_retour") return undoWeekRetour(db, athleteId, s);
+  if (s.t === "energy_session_fields") return undoEnergyEdit(db, athleteId, s);
   if (s.t === "fiche_link" || s.t === "fiche_unlink" || s.t === "fiche_perso" || s.t === "habit_tracker") {
     return undoCareStep(db, athleteId, coachId, s);
   }

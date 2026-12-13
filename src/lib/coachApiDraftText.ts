@@ -272,7 +272,26 @@ export function describeOp(op: DraftOp, names: Names): string {
       ].filter(Boolean).join(", ")}`;
     case "remove_habit":
       return `Retirer l'habitude « ${op.name} » (ses jours cochés restent)`;
+    case "set_week_review":
+      return `Retour coach de la semaine du ${fr(op.week_start)} (l'athlète le verra) : « ${op.texte} »`;
+    case "validate_week_review":
+      return op.validated
+        ? `Valider le bilan de la semaine du ${fr(op.week_start)}`
+        : `Remettre le bilan de la semaine du ${fr(op.week_start)} à valider`;
+    case "update_energy_session":
+      return `Modifier la séance énergétique ${op.name} : ${energyPatchText(op.patch)}`;
   }
+}
+
+/** « nom « Home trainer 3 × 10' », sport Vélo, 4 étapes ». */
+function energyPatchText(p: Extract<DraftOp, { op: "update_energy_session" }>["patch"]): string {
+  const parts: string[] = [];
+  if (p.name !== undefined) parts.push(`nom « ${p.name} »`);
+  if (p.modality !== undefined) parts.push(`sport ${energySportLabel(p.modality) ?? "Course"}`);
+  if (p.session_kind !== undefined) parts.push(`type ${ENERGY_KIND_LABEL[p.session_kind] ?? p.session_kind}`);
+  if (p.intervals !== undefined) parts.push(`nouveau contenu : ${energyStepLines(p.intervals).map((l) => l.trim()).join(" ; ")}`);
+  if (p.notes !== undefined) parts.push(p.notes ? `notes « ${p.notes} »` : "notes retirées");
+  return parts.join(", ") || "structure";
 }
 
 const VOLUME_LABEL: Record<string, string> = { progressive: "progressif", ondulant: "ondulant", plateau: "plateau", polarize: "polarisé" };

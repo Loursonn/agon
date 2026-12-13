@@ -38,6 +38,165 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13-accueil-bilan-semaine-choix",
+    date: "2026-12-13",
+    kind: "feature",
+    title: "Accueil : choisissez la semaine du bilan à valider",
+    summary: "Le bloc « Bilan de la semaine » de l'accueil passe à la nouvelle semaine dès le dimanche, et des flèches permettent d'en choisir une autre.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Le dimanche, l'accueil propose déjà la semaine qui se termine : vous pouvez faire le retour et la valider la veille de la semaine suivante.",
+          "Flèches ‹ › à côté des dates : revenez sur une semaine passée, ou avancez jusqu'à la semaine en cours. Sur ordinateur comme sur téléphone.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-charge-semaine-seances-decalees",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Charge de la semaine : les séances décalées ne comptent plus deux fois",
+    summary: "Quand un athlète décale une séance, le compteur « x / y prévues » et la charge prévue la comptaient à son ancienne place et à la nouvelle.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Planning, panneau « Charge de la semaine » : une séance décalée ou annulée n'est plus comptée dans les séances prévues, ni dans la charge prévue de la semaine.",
+          "Le rapport charge de la semaine / charge habituelle et les km de course prévus suivent la même règle.",
+          "Si une séance annulée a quand même une sortie de montre rattachée, seule la charge réellement faite compte.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-seances-enchainees",
+    date: "2026-12-13",
+    kind: "feature",
+    title: "Enchaîner des séances le même jour",
+    summary: "Une séance de pliométrie en échauffement d'une course, un gainage juste après le fractionné : liez jusqu'à 3 séances du même jour, l'athlète les voit comme un seul enchaînement.",
+    sections: [
+      {
+        title: "Pour vous, au Planning",
+        points: [
+          "Ouvrez une séance du jour puis « Enchaîner… » : ajoutez une ou deux autres séances du même jour (muscu, énergie ou HYROX) et mettez-les dans l'ordre.",
+          "Cochez « La première séance sert d'échauffement » si besoin, et indiquez une récup entre deux séances (facultatif).",
+          "À la création, « Toutes les semaines » répète l'enchaînement jusqu'à la fin du cycle.",
+          "Au calendrier, les séances liées sont regroupées dans un même cadre. En déplaçant l'une d'elles, Agon vous demande si les autres suivent.",
+          "Un enchaînement compte pour une séance dans les compteurs de la semaine.",
+        ],
+      },
+      {
+        title: "Pour l'athlète",
+        points: [
+          "Sur Aujourd'hui, une seule carte « Enchaînement » : les séances dans l'ordre, la récup à prendre entre deux, et un bouton pour enchaîner sur la suivante.",
+          "S'il déplace une séance liée, il choisit : tout déplacer, ou seulement celle-ci (l'enchaînement est alors défait).",
+          "Sur une montre Garmin, les séances arrivent avec « 1/2 », « 2/2 » devant leur nom.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-assistant-ia-bilan-seance-energie",
+    date: "2026-12-13",
+    kind: "feature",
+    title: "Assistant IA : répondre au bilan de la semaine et modifier une séance énergie",
+    summary: "Ton assistant IA peut maintenant écrire ton retour de la semaine, valider le bilan et corriger une séance énergie déjà posée, sans passer par le navigateur. Comme toujours, rien ne part sans ton accord et tout s'annule.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Bilan de la semaine : l'assistant propose ton retour (la case « Retour coach » de Suivi › Retours) et la validation de la semaine. L'athlète voit le retour dans son app, comme si tu l'avais écrit.",
+          "Séance énergie : l'assistant peut changer le nom, le contenu, les notes ou le sport d'une séance énergie déjà prévue pour l'athlète. Une séance déjà faite, commencée ou notée ne change jamais, ni une séance de ta bibliothèque.",
+          "Pliométrie : l'assistant compte les contacts en répétitions (et l'écrit dans la consigne), pour que l'athlète ne voie plus des secondes.",
+          "Mets à jour le mode d'emploi de ton assistant (ci-dessous) pour qu'il connaisse ces gestes.",
+        ],
+      },
+    ],
+    resources: [
+      {
+        label: "Mode d'emploi pour ton assistant IA",
+        description: "À donner à Claude Code sur ton ordinateur, avec ta clé.",
+        text: COACH_API_PROMPT,
+        filename: COACH_API_PROMPT_FILENAME,
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-assistant-ia-home-trainer-velo",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Assistant IA : les séances home trainer partent en vélo sur la montre",
+    summary: "Une séance vélo créée par ton assistant IA sans préciser le sport partait en course sur la montre Garmin. Le sport est maintenant repris de l'équipement des étapes.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Quand toutes les étapes d'une séance sont sur vélo (home trainer, BikeErg), la séance est enregistrée en vélo et la montre démarre en cyclisme. Même chose pour le rameur.",
+          "L'assistant peut aussi donner le sport lui-même : course, vélo, natation, rameur ou autre cardio.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-tours-fractionne-comme-garmin",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Fractionné : les tours s'affichent comme sur la montre, récups comprises",
+    summary: "Sur une séance de fractionné faite avec une montre (par exemple 20 × 100 m), le détail des tours montrait des 100 m recalculés sans les récups. Les tours sont maintenant ceux de la montre, dans l'ordre.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "En ouvrant une séance réalisée, tu vois chaque tour enregistré par la montre, efforts ET récups, avec sa distance, son temps, son allure et sa FC, exactement comme Garmin les présente.",
+          "Chaque tour porte son type repris de la montre : Échauffement, Effort, Récup, Retour au calme.",
+          "Le découpage automatique d'Agon ne s'applique plus d'office que si la montre n'a enregistré qu'un seul tour. Sinon, il reste disponible dans « Modifier les tours », et il compte maintenant les récups.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-bilan-semaine-partage",
+    date: "2026-12-13",
+    kind: "feature",
+    title: "Bilan de la semaine : temps par sport et image à partager",
+    summary: "Le bilan de la semaine de vos athlètes est plus lisible, et ils peuvent le partager en story Instagram avec leur propre photo.",
+    sections: [
+      {
+        title: "Pour l'athlète",
+        points: [
+          "En haut du bilan : le temps d'entraînement réalisé, puis une case par sport avec sa durée et sa distance (course, muscu, vélo, rameur, ski, natation, rando…).",
+          "Les sports portés (vélo, rameur, ski, natation…) sont comptés à part de la course. Dans Profil › Réglages, l'athlète choisit de les voir sport par sport ou en un seul total « Sports portés ».",
+          "Bouton « Partager ma semaine » : une image story ou post, avec sa photo en fond, le logo Agon et une carte en bas : le temps total, les séances, le RPE, un anneau de répartition par sport et le détail sport par sport. Lisible sur n'importe quelle photo.",
+          "La photo reste sur son téléphone : elle n'est pas envoyée à Agon.",
+        ],
+      },
+      {
+        title: "Pour vous",
+        points: ["Dans Suivi, le bilan reçu affiche la même présentation, avec le temps par sport pour les bilans envoyés à partir d'aujourd'hui."],
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-bilan-semaine-chiffres",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Bilan de la semaine : chiffres plus justes",
+    summary: "Le bilan ne compte plus que ce que l'athlète a vraiment fait.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Une séance annulée ne compte plus dans les séances prévues.",
+          "Une séance validée sans montre compte avec la durée et la distance saisies par l'athlète (avant : rien).",
+          "Une même sortie reçue deux fois (montre et fichier) n'est plus comptée en double.",
+          "Les km courus pendant une séance de muscu comptent dans la course à pied.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-10-corrections-check-general",
     date: "2026-12-10",
     kind: "fix",

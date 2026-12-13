@@ -1,9 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { addDays, type IsoDay } from "@shared/domain/dates";
 import type { Light } from "@shared/domain/wellnessLight";
-import { summarizeWeek, weekPainReports, type PainReport, type ReviewAnswers, type SessionPainLike, type WeekSummary, type WorkoutExtra } from "@/lib/weekly-review";
+import { summarizeWeek, weekPainReports, type EnergyExtra, type PainReport, type ReviewAnswers, type SessionPainLike, type WeekSummary, type WorkoutExtra } from "@/lib/weekly-review";
 import type { Json } from "@/integrations/supabase/types";
 import { db, unwrap, unwrapRows } from "./client";
+import { listEnergyAssignments } from "./energy";
 import { listEntries, listInjuryFollowups } from "./injuries";
 import { getPlannedVsDone } from "./plannedVsDone";
 import { getWellnessHistory } from "./wellness";
@@ -134,14 +135,32 @@ export async function saveWeeklyReview(
 /** Bilan automatique (bloc 1), recalculé tant que la review n'est pas envoyée. */
 export async function getWeekSummary(athleteId: string, weekStart: IsoDay): Promise<WeekSummary> {
   const to = addDays(weekStart, 6);
-  const [days, workouts, wellness] = await Promise.all([
+  const [days, workouts, energyRows, wellness] = await Promise.all([
     getPlannedVsDone(athleteId, weekStart, to),
     listWorkoutLogs({ athleteIds: [athleteId], from: weekStart, to, withMods: false }),
+    listEnergyAssignments({ athleteIds: [athleteId], from: weekStart, to, join: "summary" }),
     getWellnessHistory(athleteId, { from: weekStart, to, includeArchived: false }),
   ]);
   const extras: Record<string, WorkoutExtra> = {};
-  for (const w of workouts) extras[w.id] = { durationS: w.duration_s, notes: w.notes };
-  return summarizeWeek({ weekStart, days, workouts: extras, wellness: Object.values(wellness) });
+  for (const w of workouts) extras[w.id] = { durationS: w.duration_s, notes: w.notes, runKm: w.run_distance_km };
+  const energy: Record<string, EnergyExtra> = {};
+  for (const e of energyRows) energy[e.id] = energyExtra(e);
+  return summarizeWeek({ weekStart, days, workouts: extras, energy, wellness: Object.values(wellness) });
+}
+
+/** Ce que l'athlète a saisi en validant une séance énergie sans montre (jamais le prévu). */
+export function energyExtra(e: {
+  actual_duration_min?: number | null;
+  distance_km?: number | null;
+  activity_type?: string | null;
+  notes?: string | null;
+  energy_sessions?: unknown;
+}): EnergyExtra {
+  const s = (e.energy_sessions ?? null) as { session_kind?: string | null; modality?: string | null } | null;
+  const dur = e.actual_duration_min != null && e.actual_duration_min > 0 ? Math.round(e.actual_duration_min * 60) : null;
+  const dist = e.distance_km != null && e.distance_km > 0 ? Math.round(e.distance_km * 1000) : null;
+  const sport = e.activity_type || (s?.session_kind === "specifique" ? "specifique" : s?.modality || "course");
+  return { durationS: dur, distanceM: dist, sport, notes: e.notes ?? null };
 }
 
 /**

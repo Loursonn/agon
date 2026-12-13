@@ -248,14 +248,84 @@ export function parseEnergySession(raw: Obj, path: string, newId: () => string):
     name: reqText(raw.name, ENERGY_LIMITS.name, `${path}.name`),
     session_kind: oneOf(raw.session_kind, ENERGY_KINDS, `${path}.session_kind`),
     modality: raw.modality === undefined || raw.modality === null
-      ? null
-      : oneOf(raw.modality, ENERGY_SPORTS, `${path}.modality`),
+      ? sportFromEquipment(intervals)
+      : parseSport(raw.modality, `${path}.modality`),
     structure_type: raw.structure_type === undefined
       ? (hasGroup ? "fractionne" : "continu")
       : oneOf(raw.structure_type, ["continu", "fractionne"] as const, `${path}.structure_type`),
     notes: notes || null,
     intervals,
   };
+}
+
+/** Sport donné par l'assistant ; « autre_cardio » = « autre » (libellé de l'éditeur : « Autre cardio »). */
+export function parseSport(v: unknown, path: string): EnergySport {
+  if (v === "autre_cardio") return "autre";
+  return oneOf(v, ENERGY_SPORTS, path);
+}
+
+const EQUIPMENT_SPORT: Record<string, EnergySport> = { velo: "velo", bikeerg: "velo", rameur: "rameur" };
+
+/**
+ * Sport déduit de l'équipement des étapes, quand l'assistant ne l'a pas
+ * donné : toutes les étapes qui précisent un équipement disent vélo (ou home
+ * trainer / BikeErg) → vélo ; toutes rameur → rameur. Sinon `null` (course),
+ * comme avant.
+ */
+export function sportFromEquipment(list: readonly EnergyStepShape[]): EnergySport | null {
+  const seen = new Set<EnergySport | "x">();
+  const walk = (steps: readonly EnergyStepShape[]) => {
+    for (const st of steps) {
+      if (st.type === "interval") {
+        if (st.equipment) seen.add(EQUIPMENT_SPORT[st.equipment] ?? "x");
+      } else {
+        walk(st.children);
+        if (st.rest_between?.equipment) seen.add(EQUIPMENT_SPORT[st.rest_between.equipment] ?? "x");
+      }
+    }
+  };
+  walk(list);
+  if (seen.size !== 1) return null;
+  const only = [...seen][0];
+  return only === "x" ? null : only;
+}
+
+/** Changements d'une séance énergétique posée (`update_energy_session`). */
+export interface EnergyPatchShape {
+  name?: string;
+  notes?: string | null;
+  session_kind?: EnergyKind;
+  modality?: EnergySport | null;
+  structure_type?: "continu" | "fractionne";
+  intervals?: EnergyStepShape[];
+}
+
+/**
+ * Champs modifiés d'une séance énergétique. Avec de nouvelles étapes, sans
+ * sport ni structure donnés : sport déduit de l'équipement (s'il le dit),
+ * structure recalculée.
+ */
+export function parseEnergyPatch(raw: Obj, path: string, newId: () => string): EnergyPatchShape {
+  const out: EnergyPatchShape = {};
+  if (raw.name !== undefined) out.name = reqText(raw.name, ENERGY_LIMITS.name, `${path}.name`);
+  if (raw.notes !== undefined) out.notes = raw.notes === null ? null : (cleanText(raw.notes, ENERGY_LIMITS.notes, `${path}.notes`) || null);
+  if (raw.session_kind !== undefined) out.session_kind = oneOf(raw.session_kind, ENERGY_KINDS, `${path}.session_kind`);
+  if (raw.modality !== undefined) out.modality = raw.modality === null ? null : parseSport(raw.modality, `${path}.modality`);
+  if (raw.structure_type !== undefined) {
+    out.structure_type = oneOf(raw.structure_type, ["continu", "fractionne"] as const, `${path}.structure_type`);
+  }
+  if (raw.intervals !== undefined) {
+    out.intervals = steps(raw.intervals, `${path}.intervals`, { newId, count: 0 }, 0);
+    if (out.structure_type === undefined) {
+      out.structure_type = out.intervals.some((s) => s.type === "group" && s.repeat > 1) ? "fractionne" : "continu";
+    }
+    if (out.modality === undefined) {
+      const sport = sportFromEquipment(out.intervals);
+      if (sport) out.modality = sport;
+    }
+  }
+  if (Object.keys(out).length === 0) fail(path, "au moins un champ à modifier attendu (name, notes, session_kind, modality, structure_type, intervals)");
+  return out;
 }
 
 // ── Totaux ──────────────────────────────────────────────────────────────────
