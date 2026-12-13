@@ -1,8 +1,10 @@
 import { addDays, type IsoDay } from "@shared/domain/dates";
 import { WELLNESS_ITEMS, type WellnessEntry, type WellnessItem } from "@shared/domain/wellness";
-import type { PlannedVsDoneDay } from "@/lib/plannedVsDone";
-import { isRunningSport } from "@/lib/watchRunMatching";
+import type { DoneActivity, PlannedVsDoneDay } from "@/lib/plannedVsDone";
+import { volumeByFamily } from "@shared/domain/sportFamily";
+import { isBikeSport, weekSportOf, type SportShare, type WeekSport } from "./sports";
 
+export { WEEK_SPORTS, WEEK_SPORT_COLOR, WEEK_SPORT_LABEL, sportRowLabel, sportRows, sportsLine, weekSportOf, type CarriedView, type SportShare, type WeekSport } from "./sports";
 export { painRequired, weekPainReports, type InjuryLike, type PainReport, type PainSource, type SessionPainLike } from "./pain";
 
 /**
@@ -132,6 +134,19 @@ export interface WorkoutExtra {
   durationS: number | null;
   /** Commentaire de l'athlète sur la séance. */
   notes: string | null;
+  /** Km courus pendant la séance (`run_distance_km`), comptés en course à pied. */
+  runKm?: number | null;
+}
+
+/** Séance énergie validée dans Agon, sans montre : ce que l'athlète a saisi. */
+export interface EnergyExtra {
+  /** `actual_duration_min` × 60. */
+  durationS: number | null;
+  /** `distance_km` × 1000. */
+  distanceM: number | null;
+  /** Sport déclaré à la validation (`activity_type`), sinon celui de la séance. */
+  sport: string | null;
+  notes?: string | null;
 }
 
 export interface HardestSession {
@@ -143,6 +158,7 @@ export interface HardestSession {
 
 export interface WeekSummary {
   weekStart: IsoDay;
+  /** Séances réalisées / prévues ; une séance annulée (`skipped`) ne compte pas. */
   sessions: { done: number; planned: number };
   /** Minutes (séances faites + activités libres), `null` si aucune durée connue. */
   durationMin: number | null;
@@ -155,6 +171,11 @@ export interface WeekSummary {
   runKm?: number | null;
   /** Vélo (route, home trainer, VTT…), `null` si aucun. */
   bikeKm?: number | null;
+  /**
+   * Temps réalisé par sport, du plus long au plus court (13/12/2026).
+   * Absent des bilans enregistrés avant cette date.
+   */
+  sports?: SportShare[];
   rpeAvg: number | null;
   hardest: HardestSession | null;
   wellness: {
@@ -169,59 +190,100 @@ export interface WeekSummary {
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
-const BIKE_SPORT = /cycl|bik|ride|velo|vélo|gravel|vtt|spinning/i;
-/** Vélo sous toutes ses formes (route, home trainer, VTT, gravel, e-bike). */
-export function isBikeSport(sport: string | null | undefined): boolean {
-  return !!sport && BIKE_SPORT.test(sport);
-}
+export { isBikeSport };
 
 function mean(xs: readonly number[], min = 1): number | null {
   return xs.length >= min ? round1(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
 }
 
+/** Deux activités qui partent à moins de 2 min d'écart = la même sortie (même règle que `dedupeActivities`). */
+const SAME_START_MS = 2 * 60_000;
+
+/**
+ * Bilan de la semaine : uniquement le RÉALISÉ.
+ * - une séance annulée (`skipped`) n'est ni prévue ni faite ; une activité de
+ *   montre qui y serait rattachée compte comme activité libre ;
+ * - une séance faite apporte la durée / distance de sa sortie de montre, sinon
+ *   ce que l'athlète a saisi (durée de la muscu, durée / distance / sport d'une
+ *   séance énergie validée à la main) ; jamais les valeurs prévues ;
+ * - une activité libre qui double une sortie déjà comptée (même départ, deux
+ *   sources) n'est comptée qu'une fois.
+ */
 export function summarizeWeek(input: {
   weekStart: IsoDay;
   days: readonly PlannedVsDoneDay[];
   workouts?: Readonly<Record<string, WorkoutExtra>>;
+  energy?: Readonly<Record<string, EnergyExtra>>;
   wellness: readonly WellnessEntry[];
 }): WeekSummary {
   const end = addDays(input.weekStart, 6);
   const inWeek = (d: string) => d >= input.weekStart && d <= end;
   const days = input.days.filter((d) => inWeek(d.date));
   const workouts = input.workouts ?? {};
+  const energy = input.energy ?? {};
 
   let planned = 0, done = 0, seconds = 0, hasDuration = false, meters = 0, hasDistance = false;
   let runM = 0, hasRun = false, bikeM = 0, hasBike = false;
-  const addDistance = (sport: string | null | undefined, m: number | null | undefined) => {
-    if (m == null || !(m > 0)) return;
-    meters += m; hasDistance = true;
-    if (isRunningSport(sport)) { runM += m; hasRun = true; }
-    else if (isBikeSport(sport)) { bikeM += m; hasBike = true; }
+  const volumes: { family: WeekSport; seconds: number | null; meters: number | null }[] = [];
+  const add = (sport: WeekSport, durS: number | null | undefined, m: number | null | undefined) => {
+    volumes.push({ family: sport, seconds: durS ?? null, meters: m ?? null });
+    if (durS != null && durS > 0) { seconds += durS; hasDuration = true; }
+    if (m != null && m > 0) {
+      meters += m; hasDistance = true;
+      if (sport === "course") { runM += m; hasRun = true; }
+      else if (sport === "velo") { bikeM += m; hasBike = true; }
+    }
   };
   const rpes: number[] = [];
   let hardest: HardestSession | null = null;
+  const counted: DoneActivity[] = [];
+  const free: DoneActivity[] = [];
 
   for (const day of days) {
     for (const p of day.planned) {
+      if (p.status === "skipped") {
+        if (p.activity) free.push(p.activity);
+        continue;
+      }
       planned += 1;
       if (!p.done) continue;
       done += 1;
-      const extra = p.kind === "workout" ? workouts[p.id] : undefined;
-      const dur = p.activity?.durationS ?? extra?.durationS ?? null;
-      if (dur != null && dur > 0) { seconds += dur; hasDuration = true; }
-      addDistance(p.activity?.sport, p.activity?.distanceM);
+      const w = p.kind === "workout" ? workouts[p.id] : undefined;
+      const e = p.kind === "energy" ? energy[p.id] : undefined;
+      if (p.activity) {
+        counted.push(p.activity);
+        const sport = p.kind === "workout" ? "muscu" : p.activity.sport ? weekSportOf(p.activity.sport) : weekSportOf(e?.sport);
+        add(sport, p.activity.durationS ?? w?.durationS ?? e?.durationS, p.activity.distanceM ?? e?.distanceM);
+      } else if (w) {
+        add("muscu", w.durationS, null);
+      } else if (e) {
+        add(weekSportOf(e.sport), e.durationS, e.distanceM);
+      }
+      if (w?.runKm != null && w.runKm > 0) {
+        // Km courus dans la séance de muscu : distance de course, sans durée (déjà comptée en muscu).
+        add("course", null, w.runKm * 1000);
+      }
       if (p.rpe) {
         rpes.push(p.rpe.value);
         if (!hardest || p.rpe.value > hardest.rpe) {
-          const note = extra?.notes?.trim();
+          const note = (w?.notes ?? e?.notes)?.trim();
           hardest = { date: day.date, label: p.label, rpe: p.rpe.value, comment: note ? note : null };
         }
       }
     }
-    for (const a of day.free) {
-      if (a.durationS != null && a.durationS > 0) { seconds += a.durationS; hasDuration = true; }
-      addDistance(a.sport, a.distanceM);
-    }
+    free.push(...day.free);
+  }
+
+  const startOf = (a: DoneActivity) => Date.parse(a.startedAt);
+  const twin = (a: DoneActivity) => {
+    const t = startOf(a);
+    return Number.isFinite(t) && counted.some((k) => k.id === a.id || Math.abs(startOf(k) - t) < SAME_START_MS);
+  };
+  // La copie qui a une distance d'abord : c'est elle qui reste si deux sources envoient la même sortie.
+  for (const a of [...free].sort((x, y) => Number(!(x.distanceM ?? 0)) - Number(!(y.distanceM ?? 0)))) {
+    if (twin(a)) continue;
+    counted.push(a);
+    add(weekSportOf(a.sport), a.durationS, a.distanceM);
   }
 
   const entries = input.wellness.filter((e) => inWeek(e.day) && !e.archived);
@@ -238,6 +300,7 @@ export function summarizeWeek(input: {
     distanceKm: hasDistance ? round1(meters / 1000) : null,
     runKm: hasRun ? round1(runM / 1000) : null,
     bikeKm: hasBike ? round1(bikeM / 1000) : null,
+    sports: volumeByFamily(volumes).map((v) => ({ sport: v.family as WeekSport, minutes: v.minutes, km: v.km })),
     rpeAvg: mean(rpes),
     hardest,
     wellness: {

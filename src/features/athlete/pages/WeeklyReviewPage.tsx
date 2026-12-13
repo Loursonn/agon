@@ -16,6 +16,8 @@ import {
   useWeeklyReview,
 } from "@/features/shared/hooks/useWeeklyReview";
 import { ReviewAnswersView, ReviewSection, ReviewSummaryCard } from "@/features/shared/components/weekly-review/ReviewParts";
+import { useCarriedView } from "@/features/athlete/hooks/useCarriedView";
+import { ShareWeekSheet } from "@/features/athlete/components/weekly-review/ShareWeekSheet";
 import {
   FEEL_HINT,
   FEEL_KEYS,
@@ -33,6 +35,7 @@ import {
   type PainReport,
   type ReviewAnswers,
   type StuckCause,
+  type WeekSummary,
 } from "@/lib/weekly-review";
 
 const fmtDay = (d: string) => fmtDayFr(d);
@@ -92,6 +95,21 @@ function PainReminder({ reports }: { reports: readonly PainReport[] }) {
   );
 }
 
+/** « Partager ma semaine » : ouvre l'image à partager (story / post, photo en fond). */
+function ShareWeekButton({ summary }: { summary: WeekSummary | null | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!summary) return null;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}
+        className="h-[46px] cursor-pointer rounded-xl border border-agon-accent/40 bg-agon-accent-doux text-[14px] font-semibold text-agon-accent">
+        Partager ma semaine
+      </button>
+      {open && <ShareWeekSheet summary={summary} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 /**
  * Weekly review de l'athlète (P22). Ouverte du dimanche au lundi soir.
  * Brouillon enregistré en base à chaque champ (repris après fermeture), bilan
@@ -133,6 +151,7 @@ function WeeklyReviewForm() {
   const { data: lightRes } = useWellnessLight(athleteId, today);
   const { data: retour } = useWeeklyCoachRetour(athleteId ?? undefined, submitted ? week ?? undefined : undefined);
   const save = useSaveWeeklyReview(athleteId, week);
+  const [carriedView] = useCarriedView();
 
   const light = submitted ? review?.light ?? null : lightRes?.light ?? null;
   // Questions douleur : seulement si une douleur a été saisie dans la semaine (Hugo, 15/11), quel que soit le feu.
@@ -218,7 +237,8 @@ function WeeklyReviewForm() {
     return wrap(
       <>
         <ReviewSection n="01" title="Ta semaine">
-          <ReviewSummaryCard summary={review.auto} />
+          <ReviewSummaryCard summary={review.auto} carriedView={carriedView} />
+          <ShareWeekButton summary={review.auto} />
         </ReviewSection>
         <ReviewAnswersView answers={review.answers} light={review.light} />
         <ReviewSection n="—" title="Réponse du coach">
@@ -247,7 +267,8 @@ function WeeklyReviewForm() {
   return wrap(
     <>
       <ReviewSection n="01" title="Ta semaine">
-        <ReviewSummaryCard summary={summary} />
+        <ReviewSummaryCard summary={summary} carriedView={carriedView} />
+        <ShareWeekButton summary={summary} />
       </ReviewSection>
 
       <ReviewSection n="02" title="Ton ressenti, de 1 à 5">

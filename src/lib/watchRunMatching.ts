@@ -156,29 +156,9 @@ export interface RunLedger {
   (ce n'est pas de la course à pied). Un sport inconnu (`null`) n'est pas
   compté : on ne sait pas ce que c'est.
 */
-const RUNNING_KEYS = new Set([
-  "running",
-  "run",
-  "trailrunning",
-  "trailrun",
-  "treadmillrunning",
-  "treadmill",
-  "indoorrunning",
-  "trackrunning",
-  "streetrunning",
-  "virtualrun",
-  "virtualrunning",
-  "ultrarun",
-  "ultrarunning",
-  "obstaclerun",
-]);
-
-const sportKey = (sport: string) => sport.toLowerCase().replace(/[^a-z0-9]/g, "");
-
-export function isRunningSport(sport: string | null | undefined): boolean {
-  if (!sport) return false;
-  return RUNNING_KEYS.has(sportKey(sport));
-}
+// Copie unique dans le domaine partagé (aussi lue par le bilan de la semaine).
+export { isRunningSport } from "@shared/domain/sportFamily";
+import { isRunningSport } from "@shared/domain/sportFamily";
 
 /*
   Une séance prévue est « de la course » si l'athlète l'a validée en « Course »,

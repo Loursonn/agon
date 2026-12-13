@@ -8,12 +8,17 @@ import {
   FEEL_LABEL,
   KEPT_LABEL,
   STUCK_LABEL,
+  WEEK_SPORT_COLOR,
   formatDuration,
   formatNumber,
   type KeptStatus,
   type ReviewAnswers,
+  sportRowLabel,
+  sportRows,
+  type CarriedView,
   type WeekSummary,
 } from "@/lib/weekly-review";
+import type { FamilyVolume } from "@shared/domain/sportFamily";
 
 /**
  * Morceaux d'affichage de la weekly review, communs à l'athlète (après envoi),
@@ -40,37 +45,74 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <div className="whitespace-nowrap text-[11.5px] text-agon-tx3">{label}</div>
-      <div className={cn("agon-mono mt-0.5 text-[18px]", value === "—" ? "text-agon-tx3" : "text-agon-tx")}>{value}</div>
+      <div className={cn("agon-mono mt-0.5 text-[15px]", value === "—" ? "text-agon-tx3" : "text-agon-tx")}>{value}</div>
     </div>
   );
 }
 
-/** Bloc 1 : bilan automatique de la semaine. */
-export function ReviewSummaryCard({ summary }: { summary: WeekSummary | null | undefined }) {
+/** Case d'un sport : liseré de la couleur du sport, durée puis distance, même taille de texte partout. */
+function SportTile({ row }: { row: FamilyVolume }) {
+  return (
+    <div className="min-w-0 rounded-xl border-t-[3px] bg-agon-s2 px-2.5 py-2 text-[13px] leading-snug" style={{ borderTopColor: WEEK_SPORT_COLOR[row.family] }}>
+      <div className="truncate text-agon-tx2">{sportRowLabel(row.family)}</div>
+      <div className="agon-mono truncate font-semibold text-agon-tx">{formatDuration(row.minutes)}</div>
+      <div className="agon-mono truncate text-agon-tx3">
+        {row.km != null ? `${formatNumber(row.km)} km` : "—"}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Bloc 1 : bilan automatique de la semaine (réalisé uniquement).
+ * `carriedView` : réglage de l'athlète pour les sports portés ; le coach voit le détail.
+ */
+export function ReviewSummaryCard({ summary, carriedView = "detail" }: { summary: WeekSummary | null | undefined; carriedView?: CarriedView }) {
   if (!summary) return <div className={cn(REVIEW_CARD_CLASS, "text-[13px] text-agon-tx3")}>Bilan en cours de calcul…</div>;
   const w = summary.wellness;
+  const rows = sportRows(summary.sports, carriedView);
+  const hasSessions = summary.sessions.planned > 0 || summary.sessions.done > 0;
   return (
-    <div className={cn(REVIEW_CARD_CLASS, "flex flex-col gap-3")}>
-      <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5">
-        <Stat label="Séances" value={summary.sessions.planned > 0 || summary.sessions.done > 0 ? `${summary.sessions.done} / ${summary.sessions.planned}` : "—"} />
-        <Stat label="RPE moyen" value={formatNumber(summary.rpeAvg)} />
-        <Stat label="Durée" value={formatDuration(summary.durationMin)} />
+    <div className="flex flex-col gap-3">
+      <div className="flex items-end justify-between gap-3 px-0.5">
+        <div className="min-w-0">
+          <div className="text-[12px] text-agon-tx3">Réalisé</div>
+          <div className={cn("agon-display text-[28px] font-black leading-none", summary.durationMin == null ? "text-agon-tx3" : "text-agon-tx")}>
+            {formatDuration(summary.durationMin)}
+          </div>
+        </div>
+        <div className="text-right text-[13px] leading-snug text-agon-tx2">
+          <div>{hasSessions ? `${summary.sessions.done} / ${summary.sessions.planned} séances` : "— séances"}</div>
+          <div>RPE moyen {formatNumber(summary.rpeAvg)}</div>
+        </div>
+      </div>
+
+      {rows.length > 0 && (
+        <div aria-label="Temps par sport" className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2">
+          {rows.map((r) => <SportTile key={r.family} row={r} />)}
+        </div>
+      )}
+
+      <div className={cn(REVIEW_CARD_CLASS, "grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2.5")}>
         {summary.runKm === undefined ? (
           <Stat label="Distance" value={formatNumber(summary.distanceKm, "km")} />
         ) : (
           <Stat label="Course à pied" value={formatNumber(summary.runKm, "km")} />
         )}
-        {summary.bikeKm != null && <Stat label="Vélo" value={formatNumber(summary.bikeKm, "km")} />}
+        <Stat label="Vélo" value={formatNumber(summary.bikeKm ?? null, "km")} />
+        <Stat label="Séances faites" value={hasSessions ? String(summary.sessions.done) : "—"} />
       </div>
+
       {summary.hardest && (
-        <div className="border-t border-agon-brd pt-2.5 text-[13px]">
-          <div className="text-agon-tx2">Séance la plus dure : <span className="text-agon-tx">{summary.hardest.label}</span> · RPE {summary.hardest.rpe}</div>
+        <div className={cn(REVIEW_CARD_CLASS, "text-[13px]")}>
+          <div className="text-agon-tx2">La plus dure · <span className="text-agon-tx">{summary.hardest.label}</span> · RPE {summary.hardest.rpe}</div>
           {summary.hardest.comment && <div className="mt-1 italic text-agon-tx3">« {summary.hardest.comment} »</div>}
         </div>
       )}
-      <div className="border-t border-agon-brd pt-2.5">
+
+      <div className={REVIEW_CARD_CLASS}>
         <div className="mb-2 text-[13px] text-agon-tx2">
-          Voici comment tu t'es senti{w.days > 0 ? ` (${w.days} jour${w.days > 1 ? "s" : ""} de wellness)` : ""}
+          Ton ressenti{w.days > 0 ? ` (${w.days} jour${w.days > 1 ? "s" : ""} de wellness)` : ""}
         </div>
         <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-2">
           {WELLNESS_ITEMS.map((k) => <Stat key={k} label={WELLNESS_ITEM_SHORT[k]} value={w.items[k] != null ? `${formatNumber(w.items[k])}/5` : "—"} />)}
