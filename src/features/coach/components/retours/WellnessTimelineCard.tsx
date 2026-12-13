@@ -117,7 +117,8 @@ function DayDetail({ c, mode }: { c: TimelineColumn; mode: Timeline["mode"] }) {
   );
 }
 
-export function WellnessTimelineCard({ timeline }: { timeline: Timeline }) {
+/** `domsDetail` : contenu du menu dépliant « Courbatures », affiché seulement si le jour (ou la semaine) cliqué en a. */
+export function WellnessTimelineCard({ timeline, domsDetail }: { timeline: Timeline; domsDetail?: (c: TimelineColumn) => ReactNode }) {
   const [openItems, setOpenItems] = useState(false);
   const { columns: cols, mode } = timeline;
   const n = cols.length;
@@ -239,6 +240,12 @@ export function WellnessTimelineCard({ timeline }: { timeline: Timeline }) {
       </div>
 
       {selected && <DayDetail c={selected} mode={mode} />}
+      {selected && selected.domsLevel != null && domsDetail && (
+        <details className="mt-2 rounded-[12px] border border-agon-brd bg-agon-bg px-3.5 py-2.5">
+          <summary className="cursor-pointer text-[12.5px] text-agon-tx">Courbatures · {colTitle(selected, mode)} : après la séance et par zone</summary>
+          <div className="mt-3">{domsDetail(selected)}</div>
+        </details>
+      )}
 
       <div className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-agon-tx3">
         <span>Cliquez sur un jour pour son détail.</span>

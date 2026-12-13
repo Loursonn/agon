@@ -321,10 +321,40 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spa
       {part !== "mesures" && (<>
         <section className={COL}>
           <SectionHead n={mode ? 5 : 2} title={`Ressenti, douleur, courbatures · ${SPANS.find((x) => x.value === spanKey)?.label}`} />
-          <WellnessTimelineCard timeline={timeline} />
+          <WellnessTimelineCard timeline={timeline} domsDetail={mode ? (c) => {
+            const n = Math.round((Date.parse(c.to) - Date.parse(c.from)) / 864e5) + 1;
+            const works = domsByWorkout(wh, c.to, n);
+            const zones = domsByZone(wh, c.to, n);
+            return (
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-3">
+                {works.length > 0 && <div className={cn(CARD, "px-4 py-1")}>
+                  {works.map((w) => (
+                    <div key={w.name} className={cn(ROW_TOP, "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-[13px]")}>
+                      <span className="text-agon-tx">Après {w.name}</span>
+                      <span className="text-agon-tx2">{w.zones.length ? w.zones.map((z) => z.label).join(" · ") : "—"}</span>
+                      <span className="agon-mono text-[11px]" style={{ color: w.zones.length ? DOMS_LEVEL_COLOR[Math.max(...w.zones.map((z) => z.level)) as 1 | 2 | 3] : C.tx3 }}>
+                        {w.zones.length ? DOMS_LEVEL_LABEL[Math.max(...w.zones.map((z) => z.level)) as 1 | 2 | 3] : "Aucune"}
+                      </span>
+                    </div>
+                  ))}
+                </div>}
+                <div className={cn(CARD, "flex flex-wrap gap-[18px] px-4 py-3.5")}>
+                  <BodyRead levels={domsMaxLevels(zones)} />
+                  <div className="flex min-w-[160px] flex-1 flex-col">
+                    {zones.map((z) => (
+                      <div key={z.id} className={cn(ROW_TOP, "py-2")}>
+                        <div className="flex justify-between text-[13px] text-agon-tx"><span>{z.label}</span><span className="agon-mono text-[11px]" style={{ color: DOMS_LEVEL_COLOR[z.maxLevel] }}>{DOMS_LEVEL_LABEL[z.maxLevel]}</span></div>
+                        {n > 1 && <div className="text-[11.5px] text-agon-tx3">{z.dates.map(shortDay).join(", ")}</div>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          } : undefined} />
         </section>
 
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] items-start gap-[22px]">
+        {!mode && <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] items-start gap-[22px]">
           <section className={COL}>
             <SectionHead n={mode ? undefined : 3} title={`Courbatures après les séances · ${spanLabel}`} />
             <div className={cn(CARD, "px-4 py-1")}>
@@ -353,7 +383,7 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spa
               </div>
             </div>
           </section>
-        </div>
+        </div>}
       </>)}
 
       {!mode && (
