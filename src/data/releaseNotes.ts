@@ -38,6 +38,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13-muscu-serie-bonus-retiree",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Muscu : une série bonus retirée ne revient plus",
+    summary: "Quand un athlète ajoutait une série bonus puis la retirait aussitôt, elle pouvait réapparaître quelques secondes plus tard et finir dans ses retours.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Une série bonus retirée par l'athlète reste retirée, même si son ajout était encore en cours d'enregistrement : vos retours n'affichent plus de série vide en trop.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-13-retours-charge-duree-reelle",
     date: "2026-12-13",
     kind: "fix",

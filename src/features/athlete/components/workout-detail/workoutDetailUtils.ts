@@ -137,8 +137,9 @@ export function allSetsToMods(allSets: AllSets, base: AthleteModifications): Ath
 /**
  * Lignes de séries attendues pour un exercice, à partir de la prescription
  * courante, des séries déjà enregistrées et de la saisie en cours.
- * La saisie en cours (`prev`) gagne toujours, et on ne supprime jamais de ligne
- * (séries bonus, prescription réduite par le coach en cours de séance).
+ * La saisie en cours (`prev`) gagne toujours, nombre de lignes compris, et on
+ * ne supprime jamais de ligne (séries bonus, prescription réduite par le coach
+ * en cours de séance).
  */
 export function buildExSets(
   ex: WorkoutExerciceData,
@@ -156,7 +157,11 @@ export function buildExSets(
 
   const c = ex.params.cluster;
   const prescribed = c ? ex.params.nb_series * c.nb_clusters : ex.params.nb_series;
-  const count = Math.max(prescribed || 0, saved?.length ?? 0, prev?.length ?? 0);
+  // Exercice déjà à l'écran : sa saisie décide du nombre de lignes. Les séries
+  // enregistrées ne comptent qu'à la 1re construction : sinon l'écho d'un
+  // enregistrement encore en route remettait une série bonus que l'athlète
+  // venait de retirer (et la renvoyait en base au clic suivant).
+  const count = Math.max(prescribed || 0, prev ? prev.length : saved?.length ?? 0);
 
   const safeReps = c ? (Array.isArray(c.reps) ? c.reps : Array(c.nb_clusters).fill(5)) : null;
   const globalKgNum =
