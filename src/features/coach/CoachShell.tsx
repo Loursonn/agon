@@ -50,7 +50,7 @@ const NAV_ITEMS = [
   { icon: AgonIcons.groupe,      label: "Athlètes",      path: "/coach/athletes",   exact: false, certified: false, avis: false },
   { icon: AgonIcons.message,     label: "Bilans",        path: "/coach/reviews",    exact: false, certified: false, avis: false },
   { icon: AgonIcons.barre,       label: "Banque",         path: "/coach/library",    exact: false, certified: false, avis: false },
-  { icon: AgonIcons.coach,       label: "Coachs",         path: "/coach/coaches",    exact: false, certified: true,  avis: false },
+  { icon: AgonIcons.nouveautes,  label: "Communauté",     path: "/coach/community",  exact: false, certified: false, avis: false },
   { icon: AgonIcons.reglages,   label: "Paramètres",     path: "/coach/settings",   exact: false, certified: false, avis: false },
 ];
 
@@ -89,12 +89,12 @@ function CoachSidebar() {
   function isActive(path: string, exact: boolean) {
     if (exact) return location.pathname === path;
     // Banque muscu = library only (energy-library has its own nav item)
-    // Banque regroupe aussi Tests et Fiches ; Paramètres, Avis athlètes et Nouveautés.
+    // Banque regroupe aussi Tests et Fiches ; Communauté, Nouveautés, Avis athlètes et Coachs.
     if (path === "/coach/library") {
       return ["/coach/library", "/coach/tests", "/coach/fiches"].some(p => location.pathname.startsWith(p));
     }
-    if (path === "/coach/settings") {
-      return ["/coach/settings", "/coach/avis", "/coach/nouveautes"].some(p => location.pathname.startsWith(p));
+    if (path === "/coach/community") {
+      return ["/coach/community", "/coach/avis", "/coach/nouveautes", "/coach/coaches"].some(p => location.pathname.startsWith(p));
     }
     return location.pathname.startsWith(path);
   }
@@ -158,7 +158,7 @@ function CoachSidebar() {
                   >
                     <span className="flex flex-shrink-0 items-center">{item.icon}</span>
                     <span className="flex-1 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:text-[10px] group-data-[collapsible=icon]:leading-3">{item.label}</span>
-                    {item.path === "/coach/settings" && unseenUpdates > 0 && (
+                    {item.path === "/coach/community" && unseenUpdates > 0 && (
                       <span
                         aria-label={`${unseenUpdates} nouveauté(s) non vue(s)`}
                         className="agon-mono inline-flex items-center justify-center rounded-full bg-agon-accent px-[9px] py-1 group-data-[collapsible=icon]:hidden text-[11px] font-medium leading-[1.3] text-agon-ink"
