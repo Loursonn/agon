@@ -19,6 +19,8 @@ import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Heart, Dumbbell, FlaskConical, Trophy, UtensilsCrossed, MessageSquare, Footprints } from "lucide-react";
 import { sessionCompletion } from "@/lib/retoursCompletion";
 import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
+import { RunningVolumeCard } from "@/features/shared/components/RunningVolumeCard";
+import { runningWeeksRange } from "@/lib/runningVolume";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { linkedActivityIds } from "@/lib/plannedVsDone";
 import { planLinkIndex, retoursWatchRun } from "@/lib/manualPlanLink";
@@ -718,6 +720,9 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         )}
       </div>
 
+      {/* ── Volume de course (venu de Profil général, chantier ergo 3) ── */}
+      {athleteId && <RetoursRunVolume athleteId={athleteId} n={modifications.length > 0 ? 4 : 3} />}
+
       {/* ── Bilan de la semaine validé (côté coach) : tout en bas ── */}
       {viewMode === "week" && athleteId && (
         <WeekValidationCard
@@ -729,6 +734,27 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
           athleteFirstName={firstName}
         />
       )}
+    </div>
+  );
+}
+
+/** Volume de course à pied : semaine, 7 jours glissants, 12 dernières semaines. */
+function RetoursRunVolume({ athleteId, n }: { athleteId: string; n: number }) {
+  const { freeSessions } = useAthleteContext();
+  const { volume, outings, others, isLoading } = useRunningVolume(athleteId, freeSessions);
+  const range = runningWeeksRange();
+  const { runs: planned } = usePlannedRunKm(athleteId, range.from, range.to);
+  return (
+    <div className="mt-6 flex flex-col gap-3">
+      <SectionHead n={n} title="Volume de course à pied" />
+      <RunningVolumeCard
+        volume={volume}
+        outings={outings}
+        others={others}
+        isLoading={isLoading}
+        planned={planned}
+        activityHref={(id) => `/coach/athletes/${athleteId}/seance/${id}`}
+      />
     </div>
   );
 }

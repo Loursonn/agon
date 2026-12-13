@@ -9,7 +9,7 @@
  */
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { User, Flame, Moon, ListChecks, Award, Zap, Footprints, LayoutDashboard, Lock, CalendarHeart } from "lucide-react";
+import { User, Flame, Moon, ListChecks, Award, Zap, LayoutDashboard, Lock, CalendarHeart } from "lucide-react";
 import {
   HOME_LOCKED_SECTIONS, HOME_OPT_IN_SECTIONS, HOME_SECTIONS, isOptedIn, useHomeHiddenSections, useSetHomeHiddenSections, withOptIn,
 } from "@/features/shared/hooks/useHomeSections";
@@ -24,10 +24,6 @@ import { useHyroxFlag } from "@/features/shared/hooks/hyrox/useHyroxFlag";
 import { useHyroxResults } from "@/features/shared/hooks/hyrox/useHyroxResults";
 import { formatMmSs } from "@/lib/time";
 import { MedicalEntriesSection } from "@/features/shared/components/medical/MedicalEntriesSection";
-import { RunningVolumeCard } from "@/features/shared/components/RunningVolumeCard";
-import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
-import { runningWeeksRange } from "@/lib/runningVolume";
-import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
 import { localISO } from "@/lib/date";
 import { FemaleTrackingBody } from "./FemaleTrackingBody";
 
@@ -248,15 +244,11 @@ export function ProfilGeneralTab() {
     athleteId, athleteProfile, onEditProfile,
     nutritionStrategy, goals, setGoals,
     habits, habitLogs, habitEnabled, habitToggling, habitToggleErr, toggleHabitEnabled,
-    freeSessions,
   } = useAthleteContext();
 
   const navigate = useNavigate();
   const { athleteId: urlAthleteId } = useParams<{ athleteId: string }>();
   const ap = athleteProfile as Profile | null;
-  const { volume: runVolume, outings: runOutings, others: otherActivities, isLoading: runLoading } = useRunningVolume(athleteId ?? undefined, freeSessions);
-  const runRange = runningWeeksRange();
-  const { runs: runPlanned } = usePlannedRunKm(athleteId, runRange.from, runRange.to);
   const { enabled: hyroxEnabled, toggling: hyroxToggling, toggle: toggleHyrox } = useHyroxFlag(athleteId);
   const { data: hyroxRaces = [] } = useHyroxResults(hyroxEnabled ? athleteId : undefined);
 
@@ -319,18 +311,6 @@ export function ProfilGeneralTab() {
           <HomeSectionsEditor athleteId={athleteId} />
         </Section>
       )}
-
-      {/* ── 1b. Volume de course à pied ── */}
-      <Section icon={Footprints} title="Volume de course à pied" subtitle="Km réalisés (et prévus) : semaine, 7 jours glissants, 12 dernières semaines — touche une semaine pour ses sorties" tone="accent">
-        <RunningVolumeCard
-          volume={runVolume}
-          outings={runOutings}
-          others={otherActivities}
-          isLoading={runLoading}
-          planned={runPlanned}
-          activityHref={athleteId ? (id) => `/coach/athletes/${athleteId}/seance/${id}` : undefined}
-        />
-      </Section>
 
       {/* ── 2. Composition & Nutrition ── */}
       <Section icon={Flame} title="Composition & Nutrition" subtitle="Références corporelles et stratégie alimentaire" tone={COL.nutrition}>

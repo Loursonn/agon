@@ -19,7 +19,7 @@ Simplifier la vue coach au maximum : moins d'entrées et d'onglets, chaque info 
 ---
 
 ## ▶ Chantier en cours : Barre de gauche
-Validé Hugo : ☐ · Fait en local, branche `ergo/barre-gauche`, pas poussé sur dev.
+Validé Hugo : ☑ (13/12) · Fait en local, branche `ergo/barre-gauche`, pas poussé sur dev.
 
 ### 1. La barre
 - [x] Passer de 10 entrées à 6 : Accueil, Athlètes, Bilans, Banque, Communauté, Paramètres.
@@ -52,7 +52,7 @@ Code : `pages/SettingsPage.tsx`.
 ## Chantiers suivants (validé, pas commencé)
 
 ### Vue Suivi
-Fait en local (branche `ergo/barre-gauche`), validé Hugo : ☐
+Fait en local (branche `ergo/barre-gauche`), validé Hugo : ☑ (13/12)
 - [x] Suivi = Retours · Santé · HYROX · Bilan de la semaine.
 - [x] Wellness fusionné dans Santé (nom retenu : Santé) : en haut « Ce matin » (feu, VFC de nuit, FC de repos, ressenti, courbatures, dernière saisie), en dessous sommeil, courbe wellness, alimentation.
 - [x] Santé en deux boutons : **Jour** (feu, VFC et FC de repos du matin, saisie du matin, nuit de la montre, alimentation du jour) et **Chronique** (période 7 j · 28 j · 3 mois : VFC et FC de repos avec la zone habituelle, items wellness, ressenti / douleur / courbatures par séance et par zone, sommeil, alimentation). Chronique remplace l'ancienne page « Détails ».
@@ -67,7 +67,8 @@ Code : `src/lib/coachAthleteTabs.ts`, `pages/SuiviPage.tsx`, `RetoursPage.tsx` (
 ### Vue Profil
 - [ ] Le poids à un seul endroit.
 - [ ] Taille et envergure à un seul endroit.
-- [ ] Sortir Blessures et Volume de course de Profil général (déjà dans Suivi › Retours).
+- [ ] Sortir Blessures de Profil général (déjà dans Suivi › Retours).
+- [x] Volume de course : sorti de Profil général, mis dans Suivi › Retours sous Blessures (présentation à revoir).
 
 Code : `ProfilSportifPage.tsx`, `ProfilAthletePage.tsx`, `components/profil/`.
 
