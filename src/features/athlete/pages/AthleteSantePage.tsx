@@ -81,7 +81,7 @@ const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("fr-F
  *   et suivie du wellness déclaré et des courbes ressenti / mesuré (`bottom`).
  *   Moyennes « 28 j » explicites et score de sommeil des 7 nuits en barres.
  */
-export default function AthleteSantePage({ coachView, top, montreTitle, bottom }: { coachView?: { firstName: string }; top?: ReactNode; montreTitle?: ReactNode; bottom?: ReactNode | ((span: SantePeriod) => ReactNode) } = {}) {
+export default function AthleteSantePage({ coachView, top, montreTitle, bottom }: { coachView?: { firstName: string }; top?: ReactNode | ((span: SantePeriod) => ReactNode); montreTitle?: ReactNode; bottom?: ReactNode | ((span: SantePeriod) => ReactNode) } = {}) {
   const isDesktop = useIsDesktop();
   const { athleteId } = useAthleteContext();
   const day = localIsoDay();
@@ -114,6 +114,7 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
   }, [days, periodList]);
   const isPeriod = span !== "day";
   const bottomNode = typeof bottom === "function" ? bottom(span) : bottom;
+  const topNode = typeof top === "function" ? top(span) : top;
   const periodLabel = span === "28" ? "28 j" : "7 j";
 
   const tabs = <PeriodTabs value={span} onChange={setSpan} />;
@@ -343,8 +344,8 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
   if (coachWide) {
     return (
       <div className="flex w-full flex-col gap-3 pb-10">
-        {top}
         {coachTabs}
+        {topNode}
         {montreTitle}
         {montre}
         {bottomNode}
@@ -356,8 +357,8 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
     <div className={cn("mx-auto w-full", isDesktop ? "max-w-[1248px]" : "max-w-[480px]")}>
       {!coachView && <AthletePageHeader title="Santé" titleSize={24} />}
       <div className={cn("flex flex-col gap-3", coachView ? "pb-10" : "px-4 pb-10 pt-4")}>
-        {top}
         {coachTabs}
+        {topNode}
         {montreTitle}
         {montre}
         {bottomNode}

@@ -295,12 +295,12 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         <h1 className={RETOURS_TITLE}>Santé</h1>
         <AthleteSantePage
           coachView={{ firstName }}
-          top={
+          top={(period) => (
             <section className="mb-3 flex flex-col gap-2.5">
               <SanteKicker n={1}>Ce matin · ressenti et mesures</SanteKicker>
-              <CoachWellnessPanel athleteId={athleteId} firstName={firstName} />
+              <CoachWellnessPanel athleteId={athleteId} firstName={firstName} period={period} />
             </section>
-          }
+          )}
           montreTitle={<SanteKicker n={2} style={{ marginTop: 14 }}>Sommeil</SanteKicker>}
           bottom={(period) => (
             <>

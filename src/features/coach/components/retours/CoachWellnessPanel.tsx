@@ -26,6 +26,7 @@ import { wellnessTimeline, type TimelineSpan } from "@/lib/wellnessTimeline";
 import { WellnessTimelineCard } from "./WellnessTimelineCard";
 import { Pill, SectionHead, Segmented } from "@/features/shared/components/ordi/OrdiUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
+import type { SantePeriod } from "@/lib/santePeriod";
 
 type Span = "7" | "28" | "90";
 
@@ -136,10 +137,12 @@ function WatchChart({ title, data, zone, unit, color, note }: {
   );
 }
 
-export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string; firstName: string }) {
+/** `period` donné : la période vient de la page Santé (un seul sélecteur), « Jour » = 7 j pour les détails. */
+export function CoachWellnessPanel({ athleteId, firstName, period }: { athleteId: string; firstName: string; period?: SantePeriod }) {
   const today = localIsoDay();
   const [detail, setDetail] = useState(false);
-  const [spanKey, setSpan] = useState<Span>("28");
+  const [ownSpan, setSpan] = useState<Span>("28");
+  const spanKey: Span = period ? (period === "day" ? "7" : period) : ownSpan;
   const span = Number(spanKey);
   const light = useWellnessLight(athleteId, today);
   const cycleAttention = useCycleAttention(athleteId, today);
@@ -203,16 +206,18 @@ export function CoachWellnessPanel({ athleteId, firstName }: { athleteId: string
     </div>
   );
 
-  const spanSwitch = <Segmented<Span> value={spanKey} options={SPANS} onChange={setSpan} ariaLabel="Période" />;
+  const spanSwitch = period ? null : <Segmented<Span> value={spanKey} options={SPANS} onChange={setSpan} ariaLabel="Période" />;
 
   // Le feu est le seul verdict coloré : les tuiles décrivent (« Bas », « Normale »…) en neutre.
   if (!detail) {
     return (
       <div className="flex flex-col gap-[18px]">
-        <div className="flex items-center justify-between gap-3">
-          <span className={KICK}>Wellness · {frDate(addDays(today, -(Number(spanKey) - 1)), false)} → {frDate(today, false)}</span>
-          {spanSwitch}
-        </div>
+        {!period && (
+          <div className="flex items-center justify-between gap-3">
+            <span className={KICK}>Wellness · {frDate(addDays(today, -(Number(spanKey) - 1)), false)} → {frDate(today, false)}</span>
+            {spanSwitch}
+          </div>
+        )}
         {lightCard}
         <CycleAttentionNote items={cycleAttention} forCoach />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
