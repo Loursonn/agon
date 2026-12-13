@@ -55,6 +55,46 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: "2026-12-13-bilan-semaine-partage",
+    date: "2026-12-13",
+    kind: "feature",
+    title: "Bilan de la semaine : temps par sport et image à partager",
+    summary: "Le bilan de la semaine de vos athlètes est plus lisible, et ils peuvent le partager en story Instagram avec leur propre photo.",
+    sections: [
+      {
+        title: "Pour l'athlète",
+        points: [
+          "En haut du bilan : le temps d'entraînement réalisé, puis une case par sport avec sa durée et sa distance (course, muscu, vélo, rameur, ski, natation, rando…).",
+          "Les sports portés (vélo, rameur, ski, natation, rando…) sont comptés à part de la course. Dans Profil › Réglages, l'athlète choisit de les voir sport par sport ou en un seul total « Sports portés ».",
+          "Bouton « Partager ma semaine » : une image story ou post, avec sa photo en fond, le logo Agon et une petite pastille de synthèse en bas, lisible sur n'importe quelle photo.",
+          "La photo reste sur son téléphone : elle n'est pas envoyée à Agon.",
+        ],
+      },
+      {
+        title: "Pour vous",
+        points: ["Dans Suivi, le bilan reçu affiche la même présentation, avec le temps par sport pour les bilans envoyés à partir d'aujourd'hui."],
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-bilan-semaine-chiffres",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Bilan de la semaine : chiffres plus justes",
+    summary: "Le bilan ne compte plus que ce que l'athlète a vraiment fait.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Une séance annulée ne compte plus dans les séances prévues.",
+          "Une séance validée sans montre compte avec la durée et la distance saisies par l'athlète (avant : rien).",
+          "Une même sortie reçue deux fois (montre et fichier) n'est plus comptée en double.",
+          "Les km courus pendant une séance de muscu comptent dans la course à pied.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-10-corrections-check-general",
     date: "2026-12-10",
     kind: "fix",
