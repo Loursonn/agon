@@ -31,8 +31,6 @@ const ITEMS: Item[] = [
   { key: "stress", label: "Sérénité", felt: (e) => e.items.stress, max: 5, measured: { label: "Stress montre (haut = stressé)", unit: "/100", pick: (d) => d.stressAvg } },
   { key: "doms", label: "Fraîcheur musc.", felt: (e) => e.items.doms, max: 5 },
   { key: "envie", label: "Envie", felt: (e) => e.envie, max: 5 },
-  { key: "hrv", label: "VFC", measured: { label: "VFC de la nuit", unit: "ms", pick: (d) => d.hrvMs } },
-  { key: "rhr", label: "FC de repos", measured: { label: "FC de repos", unit: "bpm", pick: (d) => d.restingHr } },
 ];
 
 const avgOfList = (xs: Array<number | null>) => mean(xs.filter((x): x is number => x != null));
