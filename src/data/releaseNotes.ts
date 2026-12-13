@@ -38,6 +38,33 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13-seances-enchainees",
+    date: "2026-12-13",
+    kind: "feature",
+    title: "Enchaîner des séances le même jour",
+    summary: "Une séance de pliométrie en échauffement d'une course, un gainage juste après le fractionné : liez jusqu'à 3 séances du même jour, l'athlète les voit comme un seul enchaînement.",
+    sections: [
+      {
+        title: "Pour vous, au Planning",
+        points: [
+          "Ouvrez une séance du jour puis « Enchaîner… » : ajoutez une ou deux autres séances du même jour (muscu, énergie ou HYROX) et mettez-les dans l'ordre.",
+          "Cochez « La première séance sert d'échauffement » si besoin, et indiquez une récup entre deux séances (facultatif).",
+          "À la création, « Toutes les semaines » répète l'enchaînement jusqu'à la fin du cycle.",
+          "Au calendrier, les séances liées sont regroupées dans un même cadre. En déplaçant l'une d'elles, Agon vous demande si les autres suivent.",
+          "Un enchaînement compte pour une séance dans les compteurs de la semaine.",
+        ],
+      },
+      {
+        title: "Pour l'athlète",
+        points: [
+          "Sur Aujourd'hui, une seule carte « Enchaînement » : les séances dans l'ordre, la récup à prendre entre deux, et un bouton pour enchaîner sur la suivante.",
+          "S'il déplace une séance liée, il choisit : tout déplacer, ou seulement celle-ci (l'enchaînement est alors défait).",
+          "Sur une montre Garmin, les séances arrivent avec « 1/2 », « 2/2 » devant leur nom.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-13-assistant-ia-bilan-seance-energie",
     date: "2026-12-13",
     kind: "feature",

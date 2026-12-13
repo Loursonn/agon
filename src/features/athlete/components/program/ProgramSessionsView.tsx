@@ -27,6 +27,18 @@ import { groupScheduleByDate, useDocSchedule } from "@/features/shared/hooks/fic
 import { haptic, isMissedWeekSession, localMonday, mondayOfDay, weekLabel, weekRangeLabel } from "@/features/athlete/components/program/programUtils";
 import { indexDayThemesByDate } from "@/lib/dayTheme";
 import { invalidateEnergy, moveEnergyAssignment, reopenEnergyAssignment, restEnergyAssignment } from "@/api/energy";
+import { useFollowChainMove, useSessionChainsRange } from "@/features/shared/hooks/useSessionChains";
+import {
+  activeChainsForDay, chainSlotsByKey, countDoneWithChains, countWithChains, energyKey, orderWithChains, workoutKey,
+  type ActiveChain,
+} from "@shared/domain/sessionChains";
+import { ChainMoveDialog } from "@/features/shared/components/ChainMoveDialog";
+import { format as formatDate, parseISO } from "date-fns";
+import { fr as frLocale } from "date-fns/locale";
+
+/** Clé d'enchaînement d'une séance de la semaine (muscu : séance du programme ; énergie : assignation). */
+const weekSessionKey = (s: WeekSession): string | null =>
+  s.kind === "workout" ? (s.sessionId ? workoutKey(s.sessionId) : null) : energyKey(s.id);
 import { invalidateSessionStatus } from "@/features/shared/hooks/invalidateSessionStatus";
 import { invalidateWorkouts, restWorkoutByAthlete } from "@/api/workouts";
 import { toast } from "sonner";
@@ -89,13 +101,46 @@ export function ProgramSessionsView() {
   const fichesByDate = useMemo(() => groupScheduleByDate(scheduledDocs), [scheduledDocs]);
   // Compteur commun (src/lib/sessionStatus.ts) : une séance rattachée à la montre est faite,
   // une séance annulée ne compte pas — même chiffre que Retours et Planning côté coach.
+  // Séances enchaînées par le coach : ordre du jour, étiquette, comptées pour une séance.
+  const { data: chainRows } = useSessionChainsRange(athleteId ?? undefined, weekBounds?.start, weekBounds?.end);
+  const chainsByDay = useMemo(() => {
+    const m = new Map<string, ActiveChain[]>();
+    for (const d of data?.weekDays ?? []) {
+      const keys = new Set(d.sessions.filter((x) => x.status !== "skipped").map(weekSessionKey).filter((k): k is string => !!k));
+      const a = activeChainsForDay(chainRows ?? [], d.date, keys);
+      if (a.length) m.set(d.date, a);
+    }
+    return m;
+  }, [data?.weekDays, chainRows]);
   const weekDone = useMemo(() => {
     const linked = new Set((watchWeek ?? []).flatMap((d) => d.planned.filter((p) => p.activity).map((p) => `${p.kind}:${p.id}`)));
-    const st = (data?.weekDays ?? []).flatMap((d) => d.sessions).map((x) =>
-      sessionDisplayStatus({ status: x.status, date: x.scheduledDate, watch_run: linked.has(`${x.kind}:${x.id}`) ? true : null }, today));
-    const live = st.filter((v) => v !== "cancelled");
-    return { planned: live.length, done: live.filter((v) => v === "done").length };
-  }, [data?.weekDays, watchWeek, today]);
+    let planned = 0, done = 0;
+    for (const d of data?.weekDays ?? []) {
+      const live = d.sessions.flatMap((x) => {
+        const v = sessionDisplayStatus({ status: x.status, date: x.scheduledDate, watch_run: linked.has(`${x.kind}:${x.id}`) ? true : null }, today);
+        return v === "cancelled" ? [] : [{ key: weekSessionKey(x) ?? `x:${x.id}`, done: v === "done" }];
+      });
+      const chains = chainsByDay.get(d.date) ?? [];
+      planned += countWithChains(live.map((x) => x.key), chains);
+      done += countDoneWithChains(live.filter((x) => x.done).map((x) => x.key), chains);
+    }
+    return { planned, done };
+  }, [data?.weekDays, watchWeek, today, chainsByDay]);
+  const chainView = useMemo(() => {
+    const m = new Map<string, { sessions: WeekSession[]; tags: Map<string, string> }>();
+    for (const d of data?.weekDays ?? []) {
+      const chains = chainsByDay.get(d.date);
+      if (!chains) continue;
+      const slots = chainSlotsByKey(chains);
+      const tags = new Map<string, string>();
+      for (const x of d.sessions) {
+        const sl = slots.get(weekSessionKey(x) ?? "");
+        if (sl) tags.set(x.id, `${sl.position === 1 && sl.item.warmup ? "Échauffement" : "Enchaînement"} · ${sl.position}/${sl.total}`);
+      }
+      m.set(d.date, { sessions: orderWithChains(d.sessions, (x) => weekSessionKey(x) ?? `x:${x.id}`, chains), tags });
+    }
+    return m;
+  }, [data?.weekDays, chainsByDay]);
 
   // ── Mutations ────────────────────────────────────────────────────────────────
 
@@ -166,8 +211,52 @@ export function ProgramSessionsView() {
     onError: () => toast.error("Impossible : la séance a déjà une saisie"),
   });
 
+  // Déplacer une séance enchaînée : l'athlète choisit si les autres suivent.
+  const [chainMove, setChainMove] = useState<{ target: WeekSession; newDate: string; reason?: string; chain: ActiveChain; members: WeekSession[] } | null>(null);
+  const [chainMoveBusy, setChainMoveBusy] = useState(false);
+  const [chainMoveError, setChainMoveError] = useState<string | null>(null);
+  const followChain = useFollowChainMove(athleteId ?? "");
+  const moveOneAsync = async (t: WeekSession, newDate: string, reason?: string) => {
+    if (t.kind === "workout") {
+      await rescheduleWorkout.mutateAsync({ workoutLogId: t.id, athleteId: athleteId ?? "", currentDate: t.scheduledDate, newDate, reason, weekMondayISO });
+    } else {
+      await moveEnergyAssignment(t.id, newDate);
+      void invalidateEnergy(qc, athleteId);
+    }
+  };
+  async function runChainMove(all: boolean) {
+    if (!chainMove) return;
+    const { target, newDate, reason, chain, members } = chainMove;
+    setChainMoveBusy(true); setChainMoveError(null);
+    try {
+      if (all) {
+        for (const m of members) await moveOneAsync(m, newDate, reason);
+        await followChain.mutateAsync({ chainId: chain.id, day: newDate });
+      } else {
+        await moveOneAsync(target, newDate, reason);
+        await followChain.mutateAsync({ chainId: chain.id, detachKey: weekSessionKey(target)! });
+      }
+      toast.success(all ? "Séances déplacées" : "Séance déplacée");
+      setChainMove(null);
+      setRescheduleTarget(null);
+    } catch (e) {
+      setChainMoveError(e instanceof Error && e.message === "FORBIDDEN_RANGE" ? "Date hors de la plage autorisée." : "Déplacement impossible.");
+    } finally {
+      setChainMoveBusy(false);
+    }
+  }
+
   function handleRescheduleConfirm(newDate: string, reason?: string) {
     if (!rescheduleTarget) return;
+    const key = weekSessionKey(rescheduleTarget);
+    const chain = key ? chainSlotsByKey(chainsByDay.get(rescheduleTarget.scheduledDate) ?? []).get(key)?.chain : undefined;
+    if (chain && newDate !== rescheduleTarget.scheduledDate) {
+      const day = (data?.weekDays ?? []).find((d) => d.date === rescheduleTarget.scheduledDate);
+      const members = chain.keys.map((k) => day?.sessions.find((x) => weekSessionKey(x) === k)).filter((x): x is WeekSession => !!x);
+      setChainMoveError(null);
+      setChainMove({ target: rescheduleTarget, newDate, reason, chain, members });
+      return;
+    }
     if (rescheduleTarget.kind === "workout") {
       rescheduleWorkout.mutate(
         { workoutLogId: rescheduleTarget.id, athleteId: athleteId ?? "", currentDate: rescheduleTarget.scheduledDate, newDate, reason, weekMondayISO },
@@ -248,7 +337,8 @@ export function ProgramSessionsView() {
                 {data.weekDays.map(day => (
                   <DayRow
                     key={day.date}
-                    day={day}
+                    day={chainView.has(day.date) ? { ...day, sessions: chainView.get(day.date)!.sessions } : day}
+                    chainTags={chainView.get(day.date)?.tags}
                     today={today}
                     onSessionPress={handleSessionPress}
                     onReschedule={setRescheduleTarget}
@@ -309,6 +399,19 @@ export function ProgramSessionsView() {
           onReschedule={() => { setRescheduleTarget(workoutPreview); setWorkoutPreview(null); }}
           onShare={() => { setShareTarget({ kind: "workout", id: workoutPreview.id }); setWorkoutPreview(null); }}
           onClose={() => setWorkoutPreview(null)}
+        />
+      )}
+
+      {chainMove && (
+        <ChainMoveDialog
+          title={chainMove.target.sessionName}
+          others={chainMove.members.filter((m) => m.id !== chainMove.target.id).map((m) => m.sessionName)}
+          toLabel={formatDate(parseISO(chainMove.newDate), "EEEE d MMMM", { locale: frLocale })}
+          busy={chainMoveBusy}
+          error={chainMoveError}
+          onAll={() => void runChainMove(true)}
+          onOnly={() => void runChainMove(false)}
+          onCancel={() => setChainMove(null)}
         />
       )}
 

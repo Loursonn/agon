@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { format, isToday } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Trophy } from "lucide-react";
@@ -15,6 +16,8 @@ import { LIFE_EVENT_COLOR, CARD_MONO } from "./calendarConstants";
 import { WatchFreeChip } from "./WatchFreeChip";
 import { DayThemeMenu } from "./DayThemeMenu";
 import { DraggableEventChip } from "./DraggableEventChip";
+import { chainSlotsByKey, orderWithChains, type ActiveChain } from "@shared/domain/sessionChains";
+import { calEventChainKey } from "@/lib/sessionChainKeys";
 
 export function DroppableDay({
   date,
@@ -31,7 +34,10 @@ export function DroppableDay({
   dayFiches = [],
   watchCards = [],
   tall = false,
+  chains = [],
 }: {
+  /** Séances enchaînées de ce jour (affichées groupées, dans leur ordre). */
+  chains?: ActiveChain[];
   /** Vue Semaine : colonne haute, cartes de séance, rien de masqué. */
   tall?: boolean;
   date: Date;
@@ -213,7 +219,12 @@ export function DroppableDay({
 
       {/* Events */}
       {(() => {
-        const regularEvents = events.filter((e) => e.type !== "life_event" && e.type !== "competition");
+        const regularEvents = orderWithChains(
+          events.filter((e) => e.type !== "life_event" && e.type !== "competition"),
+          (e) => calEventChainKey(e) ?? `x:${e.id}`,
+          chains,
+        );
+        const slots = chainSlotsByKey(chains);
         const lifeCount = events.length - regularEvents.length;
         // Les fiches du jour prennent une ligne (la case fait 110 px, overflow caché).
         const ficheLines = dayFiches.length > 0 ? 1 : 0;
@@ -222,12 +233,45 @@ export function DroppableDay({
         const freeShown = watchFree.slice(0, Math.max(0, maxAfterLife - regularEvents.length));
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: tall ? 10 : 2, flex: 1 }}>
-            {regularEvents.slice(0, maxAfterLife).map((ev) => (
-              <DraggableEventChip
-                key={ev.id} event={ev} compact={!tall} card={tall} athleteId={athleteId} coachId={coachId} onEventClick={onEventClick}
-                watch={watchByPlanned.get(`${ev.type}:${ev.id}`)}
-              />
-            ))}
+            {(() => {
+              const shown = regularEvents.slice(0, maxAfterLife);
+              const chip = (ev: CalEvent) => (
+                <DraggableEventChip
+                  key={ev.id} event={ev} compact={!tall} card={tall} athleteId={athleteId} coachId={coachId} onEventClick={onEventClick}
+                  watch={watchByPlanned.get(`${ev.type}:${ev.id}`)}
+                />
+              );
+              const out: ReactNode[] = [];
+              for (let i = 0; i < shown.length; i++) {
+                const slot = slots.get(calEventChainKey(shown[i]) ?? "");
+                if (!slot) { out.push(chip(shown[i])); continue; }
+                const group: CalEvent[] = [];
+                while (i < shown.length && slots.get(calEventChainKey(shown[i]) ?? "")?.chain.id === slot.chain.id) group.push(shown[i++]);
+                i--;
+                out.push(
+                  <ChainGroup key={`chain-${slot.chain.id}`} tall={tall} warmup={!!slot.chain.items[0]?.warmup}>
+                    {group.map((ev) => {
+                      const s2 = slots.get(calEventChainKey(ev) ?? "")!;
+                      return (
+                        <div key={ev.id} style={{ display: "flex", flexDirection: "column", gap: tall ? 4 : 1, minWidth: 0 }}>
+                          {tall && s2.position > 1 && s2.item.restBeforeMin ? (
+                            <span style={{ ...MONO, fontSize: 11, color: C.tx3, paddingLeft: 2 }}>Récup {s2.item.restBeforeMin} min</span>
+                          ) : null}
+                          <div style={{ display: "flex", alignItems: tall ? "flex-start" : "center", gap: 4, minWidth: 0 }}>
+                            <span aria-label={`Séance ${s2.position} sur ${s2.total}`} style={{ ...MONO, fontSize: 11, color: C.tx2, flexShrink: 0, paddingTop: tall ? 8 : 0 }}>{s2.position}</span>
+                            <div style={{ flex: 1, minWidth: 0 }}>{chip(ev)}</div>
+                          </div>
+                          {tall && s2.position === 1 && s2.item.warmup ? (
+                            <span style={{ fontSize: 11, color: C.tx2, paddingLeft: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Échauffement</span>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </ChainGroup>,
+                );
+              }
+              return out;
+            })()}
             {freeShown.map((c) => <WatchFreeChip key={c.key} card={c} athleteId={athleteId} />)}
             {overflow > 0 && (
               <div style={{ fontSize: 9, color: C.tx3, paddingLeft: 4 }}>
@@ -298,6 +342,29 @@ export function DroppableDay({
           Déposer ici · {format(date, "EEE d", { locale: fr }).replace(".", "")}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Cadre des séances enchaînées : tient dans la colonne du jour, texte compris. */
+function ChainGroup({ tall, warmup, children }: { tall: boolean; warmup: boolean; children: ReactNode }) {
+  return (
+    <div
+      title={warmup ? "Enchaînement : la première séance sert d'échauffement" : "Enchaînement : séances à faire dans cet ordre"}
+      style={{
+        border: `1px dashed ${C.brdL}`, borderRadius: tall ? 12 : 4, padding: tall ? 6 : 2,
+        display: "flex", flexDirection: "column", gap: tall ? 6 : 2, minWidth: 0, overflow: "hidden",
+      }}
+    >
+      {tall && (
+        <span style={{
+          ...MONO, fontSize: 11, letterSpacing: "0.04em", textTransform: "uppercase", color: C.tx2,
+          whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "0 2px",
+        }}>
+          Enchaînement
+        </span>
+      )}
+      {children}
     </div>
   );
 }

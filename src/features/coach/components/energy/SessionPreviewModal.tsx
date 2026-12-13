@@ -237,6 +237,9 @@ interface SessionPreviewModalProps {
   onEdit?: () => void;
   /** Planning : « Ajuster les tours » sur place, sans l'éditeur complet. */
   onQuickEdit?: () => void;
+  /** Planning : séances enchaînées (« Enchaîner… » ou « Enchaînement »). */
+  onChain?: () => void;
+  chainLabel?: string;
   /** If provided (athlete context, not completed), shows action button */
   onStart?: () => void;
   /** Label for the onStart button. Default: "Faire la séance aujourd'hui" */
@@ -256,7 +259,7 @@ interface SessionPreviewModalProps {
   onClose: () => void;
 }
 
-export function SessionPreviewModal({ session, athleteId, onEdit, onQuickEdit, onStart, startLabel, onCancel, onValidate, onUnvalidate, onShare, centered, extra, onClose }: SessionPreviewModalProps) {
+export function SessionPreviewModal({ session, athleteId, onEdit, onQuickEdit, onChain, chainLabel, onStart, startLabel, onCancel, onValidate, onUnvalidate, onShare, centered, extra, onClose }: SessionPreviewModalProps) {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const kc = KIND_COLOR[session.session_kind] ?? H.gris;
   const rootGroup = buildRootGroup(session);
@@ -394,6 +397,11 @@ export function SessionPreviewModal({ session, athleteId, onEdit, onQuickEdit, o
           {onCancel && (
             <button onClick={onCancel} style={{ padding: "9px 16px", borderRadius: 4, border: "1px solid rgba(239,68,68,0.4)", background: "rgba(239,68,68,0.1)", color: H.rougeVif, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
               Annuler la séance
+            </button>
+          )}
+          {onChain && (
+            <button onClick={onChain} style={{ padding: "9px 16px", borderRadius: 4, border: "1px solid " + C.brdL, background: "transparent", color: C.tx, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+              {chainLabel ?? "Enchaîner…"}
             </button>
           )}
           {onQuickEdit && (

@@ -12,6 +12,9 @@ import { GarminTrainingError, type GarminTrainingClient } from "./client.ts";
 import { planPushActions, sourceKey, type DesiredWorkout, type PushAction, type PushedRow, type SourceKind } from "./plan.ts";
 import { resolveStrengthSession, type ProgSessionLite } from "./strength.ts";
 import { translateEnergySession, translateStrengthSession } from "./translate.ts";
+import {
+  activeChainsForDay, chainSlotsByKey, energyKey, parseChainItems, watchName, workoutKey, type SessionChain,
+} from "../domain/sessionChains.ts";
 import type { AgonEnergySession, AthleteTrainingContext, TranslateResult } from "./types.ts";
 
 /** Fenêtre d'envoi : aujourd'hui + 6 jours (décision d'Hugo : les 7 prochains jours). */
@@ -216,7 +219,52 @@ export async function collectDesired(
     }
   }
 
+  await prefixChainedNames(db, athleteId, desired, energy, logs);
   return { desired, doneOrStarted };
+}
+
+/** Longueur maximale d'un nom d'entraînement Garmin (comme `translate.ts`). */
+const MAX_WATCH_NAME = 80;
+
+/**
+ * Séances enchaînées par le coach (`session_chains`) : « 1/2 Pliométrie basse »,
+ * « 2/2 10 × 400 m » sur la montre (décision Hugo 13/12/2026). Une lecture qui
+ * échoue (table absente, panne) n'empêche jamais l'envoi : noms inchangés.
+ */
+async function prefixChainedNames(
+  db: Db,
+  athleteId: string,
+  desired: DesiredWorkout[],
+  energy: Array<{ id: string; scheduled_date: string; status: string }>,
+  logs: Array<{ id: string; session_id: string | null; scheduled_date: string; status: string }>,
+): Promise<void> {
+  const days = [...new Set(desired.filter((d) => d.result.ok).map((d) => d.date))];
+  if (days.length === 0) return;
+  const { data, error } = await db
+    .from("session_chains").select("id, athlete_id, day, items")
+    .eq("athlete_id", athleteId).in("day", days);
+  if (error || !data?.length) return;
+  const chains: SessionChain[] = (data as Array<{ id: string; athlete_id: string; day: string; items: unknown }>).map((r) => ({
+    id: r.id, athleteId: r.athlete_id, day: String(r.day).slice(0, 10), items: parseChainItems(r.items),
+  }));
+  const logById = new Map(logs.map((l) => [l.id, l]));
+  for (const day of days) {
+    const present = new Set<string>([
+      ...energy.filter((a) => a.scheduled_date.slice(0, 10) === day && a.status !== "skipped").map((a) => energyKey(a.id)),
+      ...logs.filter((l) => l.scheduled_date.slice(0, 10) === day && l.status !== "skipped" && l.session_id).map((l) => workoutKey(l.session_id as string)),
+    ]);
+    const slots = chainSlotsByKey(activeChainsForDay(chains, day, present));
+    if (slots.size === 0) continue;
+    for (const d of desired) {
+      if (d.date !== day || !d.result.ok) continue;
+      const key = d.kind === "energy" ? energyKey(d.sourceId) : workoutKey(logById.get(d.sourceId)?.session_id ?? "");
+      const slot = slots.get(key);
+      if (!slot) continue;
+      const name = watchName(d.result.workout.workoutName, slot).slice(0, MAX_WATCH_NAME);
+      d.result = { ...d.result, workout: { ...d.result.workout, workoutName: name } };
+      d.hash = await hashOf(d.date, d.result);
+    }
+  }
 }
 
 export async function loadPushed(db: Db, athleteId: string): Promise<PushedRow[]> {

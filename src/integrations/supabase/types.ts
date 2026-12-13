@@ -5196,6 +5196,51 @@ export type Database = {
           },
         ]
       }
+      session_chains: {
+        Row: {
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          day: string
+          id: string
+          items: Json
+          updated_at: string
+        }
+        Insert: {
+          athlete_id: string
+          created_at?: string
+          created_by?: string | null
+          day: string
+          id?: string
+          items: Json
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          created_at?: string
+          created_by?: string | null
+          day?: string
+          id?: string
+          items?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_chains_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_chains_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       specific_blocks: {
         Row: {
           coach_id: string
@@ -6752,6 +6797,11 @@ export type Database = {
               error: true
             } & "Could not choose the best candidate function between: public.diag(msg => text), public.diag(msg => anyelement). Try renaming the parameters or the function itself in the database so function overloading can be resolved"
           }
+      delete_session_chain: { Args: { p_chain_id: string }; Returns: undefined }
+      detach_from_session_chain: {
+        Args: { p_chain_id: string; p_key: string }
+        Returns: undefined
+      }
       diag_test_name: { Args: { "": string }; Returns: string }
       do_tap:
         | { Args: never; Returns: string[] }
@@ -6985,6 +7035,24 @@ export type Database = {
           microcycle_id: string
           week_number: number
         }[]
+      }
+      move_session_chain: {
+        Args: { p_chain_id: string; p_day: string }
+        Returns: {
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          day: string
+          id: string
+          items: Json
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "session_chains"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       my_coach_id: { Args: never; Returns: string }
       no_plan: { Args: never; Returns: boolean[] }
@@ -7495,6 +7563,29 @@ export type Database = {
           p_value: number
         }
         Returns: string
+      }
+      set_session_chain: {
+        Args: {
+          p_athlete_id: string
+          p_chain_id?: string
+          p_day: string
+          p_items: Json
+        }
+        Returns: {
+          athlete_id: string
+          created_at: string
+          created_by: string | null
+          day: string
+          id: string
+          items: Json
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "session_chains"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       set_week_validation: {
         Args: { p_athlete_id: string; p_validated: boolean; p_week: string }
