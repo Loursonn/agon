@@ -7,7 +7,7 @@ import { AthleteChangesBadge } from "@/features/coach/components/AthleteChangesB
 import { useCoachApiDrafts, useCoachApiHistory } from "@/features/coach/hooks/useCoachApiDrafts";
 import { ClaudeDraftsSheet } from "@/features/coach/components/ClaudeDraftsSheet";
 import { cn } from "@/lib/utils";
-import { ATHLETE_TABS, PROFIL_VIEWS, SUIVI_VIEWS, visibleAthleteTabs } from "@/lib/coachAthleteTabs";
+import { ATHLETE_TABS, PROFIL_VIEWS, visibleAthleteTabs, visibleSuiviViews } from "@/lib/coachAthleteTabs";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import ClaimLinkButton from "@/features/coach/components/ClaimLinkButton";
 import {
@@ -36,17 +36,8 @@ const SUB_TABS: Record<string, { key: string; label: string }[]> = {
     { key: "summary",      label: "Synthèse"      },
     { key: "competitions", label: "Compétitions"  },
   ],
-  suivi: [...SUIVI_VIEWS],
   profil: [...PROFIL_VIEWS],
   programmation: [],
-  hyrox: [
-    { key: "courses",  label: "Courses"           },
-    { key: "stations", label: "Stations"          },
-    { key: "runs",     label: "Runs"              },
-    { key: "radar",    label: "Radar"             },
-    { key: "tests",    label: "Tests"             },
-    { key: "plan",     label: "Objectif"          },
-  ],
 };
 
 const OUTLINE_BTN = "h-[30px] flex-shrink-0 cursor-pointer rounded-[8px] border border-agon-brd-l bg-transparent px-3 text-[12px] text-agon-tx2";
@@ -77,7 +68,7 @@ export default function ContextBar() {
   // Active sub-tab from ?view= param
   const searchParams = new URLSearchParams(location.search);
   const activeSubView = searchParams.get("view");
-  const subTabs = activeTab ? SUB_TABS[activeTab] ?? [] : [];
+  const subTabs = activeTab === "suivi" ? [...visibleSuiviViews(selectedAthlete?.is_hyrox_athlete)] : activeTab ? SUB_TABS[activeTab] ?? [] : [];
   const isDesktop = useIsDesktop();
   // Planning : la semaine pleine largeur est la vue par défaut à l'ordinateur (P24), le mois au téléphone.
   const defaultSubView = activeTab === "planning" && isDesktop ? "week" : subTabs[0]?.key ?? null;

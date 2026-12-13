@@ -58,7 +58,7 @@ export default function CoachPhoneAthleteHeader() {
   const seance = pathname.includes("/seance/");
   // Sous-vues de Suivi et Profil (?view=), comme à l'ordinateur.
   const tabSeg = pathname.split("/")[4] ?? "";
-  const subViews = subViewsOf(tabSeg);
+  const subViews = subViewsOf(tabSeg, selectedAthlete?.is_hyrox_athlete);
   const activeView = search.get("view") ?? subViews[0]?.key;
   const subNav = subViews.length > 0 && (
     <nav aria-label="Sous-onglets" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -20px", padding: "10px 20px 12px" }}>

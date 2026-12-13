@@ -427,7 +427,7 @@ export function ProfilGeneralTab() {
               })()}
             </div>
             <button
-              onClick={() => navigate(`/coach/athletes/${urlAthleteId ?? athleteId}/hyrox`)}
+              onClick={() => navigate(`/coach/athletes/${urlAthleteId ?? athleteId}/suivi?view=hyrox`)}
               className="cursor-pointer self-start rounded-[4px] border border-agon-accent/25 bg-agon-accent-doux px-3.5 py-1.5 text-[11px] font-semibold text-agon-accent"
             >
               Ouvrir l'onglet HYROX

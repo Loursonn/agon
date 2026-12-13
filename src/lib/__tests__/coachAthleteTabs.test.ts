@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  legacyAthleteTabTarget, profilView, suiviView, visibleAthleteTabs,
+  legacyAthleteTabTarget, profilView, suiviView, visibleAthleteTabs, visibleSuiviViews,
 } from "../coachAthleteTabs";
 
 describe("visibleAthleteTabs", () => {
-  it("affiche cinq onglets avec HYROX, quatre sans", () => {
-    expect(visibleAthleteTabs(true).map((t) => t.key)).toEqual(["planning", "programmation", "suivi", "profil", "hyrox"]);
-    expect(visibleAthleteTabs(false).map((t) => t.key)).toEqual(["planning", "programmation", "suivi", "profil"]);
+  it("affiche quatre onglets, HYROX étant une sous-vue de Suivi", () => {
+    expect(visibleAthleteTabs(true).map((t) => t.key)).toEqual(["planning", "programmation", "suivi", "profil"]);
     expect(visibleAthleteTabs(undefined)).toHaveLength(4);
+    expect(visibleSuiviViews(true).map((v) => v.key)).toEqual(["retours", "sante", "hyrox", "bilan"]);
+    expect(visibleSuiviViews(false).map((v) => v.key)).toEqual(["retours", "sante", "bilan"]);
   });
 });
 
@@ -16,6 +17,7 @@ describe("sous-vues", () => {
     expect(suiviView(null)).toBe("retours");
     expect(suiviView("n-importe")).toBe("retours");
     expect(suiviView("bilan")).toBe("bilan");
+    expect(suiviView("wellness")).toBe("sante");
   });
   it("Profil : Profil sportif par défaut, strategie → général", () => {
     expect(profilView(null)).toBe("sportif");
@@ -27,12 +29,12 @@ describe("sous-vues", () => {
 describe("legacyAthleteTabTarget", () => {
   it.each([
     ["retours", "", "suivi"],
-    ["retours", "?vue=wellness", "suivi?view=wellness"],
+    ["retours", "?vue=wellness", "suivi?view=sante"],
     ["retours", "?vue=sante", "suivi?view=sante"],
     ["retours", "?detail=wellness", "suivi?detail=wellness"],
-    ["wellness", "", "suivi?view=wellness"],
+    ["wellness", "", "suivi?view=sante"],
     ["sante", "", "suivi?view=sante"],
-    ["donnees", "", "suivi?view=historique"],
+    ["donnees", "", "profil?view=historique"],
     ["review", "?week=2026-11-23", "suivi?view=bilan&week=2026-11-23"],
     ["tests", "", "profil?view=testing"],
     ["profil-sportif", "", "profil"],

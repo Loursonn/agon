@@ -10,12 +10,12 @@
 
 export type AthleteTabKey = "planning" | "programmation" | "suivi" | "profil" | "hyrox";
 
+// Chantier ergo 1 (13/12) : HYROX n'est plus un onglet, c'est une sous-vue de Suivi.
 export const ATHLETE_TABS: { key: AthleteTabKey; label: string; hyroxOnly?: boolean }[] = [
   { key: "planning", label: "Planning" },
   { key: "programmation", label: "Programmation" },
   { key: "suivi", label: "Suivi" },
   { key: "profil", label: "Profil" },
-  { key: "hyrox", label: "HYROX", hyroxOnly: true },
 ];
 
 /** Onglets affichés : HYROX seulement si l'athlète est suivi en HYROX. */
@@ -23,14 +23,19 @@ export function visibleAthleteTabs(isHyroxAthlete: boolean | null | undefined) {
   return ATHLETE_TABS.filter((t) => !t.hyroxOnly || !!isHyroxAthlete);
 }
 
+// Chantier ergo 1 (13/12) : Wellness fusionné dans Santé, Historique dans Profil, HYROX ici.
 export const SUIVI_VIEWS = [
   { key: "retours", label: "Retours" },
-  { key: "wellness", label: "Wellness" },
   { key: "sante", label: "Santé" },
-  { key: "historique", label: "Historique" },
+  { key: "hyrox", label: "HYROX", hyroxOnly: true },
   { key: "bilan", label: "Bilan de la semaine", short: "Bilan" },
 ] as const;
 export type SuiviView = (typeof SUIVI_VIEWS)[number]["key"];
+
+/** Sous-vues de Suivi affichées : HYROX seulement si l'athlète est suivi en HYROX. */
+export function visibleSuiviViews(isHyroxAthlete: boolean | null | undefined) {
+  return SUIVI_VIEWS.filter((v) => !("hyroxOnly" in v) || !!isHyroxAthlete);
+}
 
 export const PROFIL_VIEWS = [
   { key: "sportif", label: "Profil sportif" },
@@ -38,11 +43,13 @@ export const PROFIL_VIEWS = [
   { key: "testing", label: "Tests" },
   { key: "fiches", label: "Fiches" },
   { key: "staff", label: "Coachs & staff" },
+  { key: "historique", label: "Historique" },
 ] as const;
 export type ProfilView = (typeof PROFIL_VIEWS)[number]["key"];
 
 /** Sous-vue de Suivi lue dans `?view=` (Retours par défaut). */
 export function suiviView(raw: string | null | undefined): SuiviView {
+  if (raw === "wellness") return "sante";
   return SUIVI_VIEWS.some((v) => v.key === raw) ? (raw as SuiviView) : "retours";
 }
 
@@ -54,8 +61,8 @@ export function profilView(raw: string | null | undefined): ProfilView {
 
 /** Sous-vues de l'onglet (vide pour Planning, Programmation, HYROX : ils gardent les leurs). */
 /** `short` : libellé au téléphone, quand le libellé complet ne tient pas. */
-export function subViewsOf(tab: string): readonly { key: string; label: string; short?: string }[] {
-  if (tab === "suivi") return SUIVI_VIEWS;
+export function subViewsOf(tab: string, isHyroxAthlete?: boolean | null): readonly { key: string; label: string; short?: string }[] {
+  if (tab === "suivi") return visibleSuiviViews(isHyroxAthlete);
   if (tab === "profil") return PROFIL_VIEWS;
   return [];
 }
@@ -82,11 +89,11 @@ export function legacyAthleteTabTarget(segment: LegacyAthleteSegment, search: st
   switch (segment) {
     case "retours":
       tab = "suivi";
-      view = vue === "wellness" ? "wellness" : vue === "sante" ? "sante" : "retours";
+      view = vue === "wellness" || vue === "sante" ? "sante" : "retours";
       break;
-    case "wellness": tab = "suivi"; view = "wellness"; break;
+    case "wellness": tab = "suivi"; view = "sante"; break;
     case "sante": tab = "suivi"; view = "sante"; break;
-    case "donnees": tab = "suivi"; view = "historique"; break;
+    case "donnees": tab = "profil"; view = "historique"; break;
     case "review": tab = "suivi"; view = "bilan"; break;
     case "tests": tab = "profil"; view = "testing"; break;
     case "profil-sportif": tab = "profil"; view = profilView(oldView); break;

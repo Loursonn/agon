@@ -8,7 +8,6 @@ import AthleteSantePage from "@/features/athlete/pages/AthleteSantePage";
 import { NutritionPeriod } from "@/features/coach/components/sante/NutritionPeriod";
 import { WellnessTrend } from "@/features/coach/components/sante/WellnessTrend";
 import { SanteKicker } from "@/features/coach/components/sante/SanteParts";
-import { FeltVsMeasured } from "@/features/coach/components/FeltVsMeasured";
 import { CoachWellnessPanel } from "@/features/coach/components/retours/CoachWellnessPanel";
 import {
   format, addMonths, subMonths, startOfMonth, endOfMonth,
@@ -54,7 +53,6 @@ import { WeekValidationCard } from "@/features/coach/components/retours/WeekVali
 import { useWeeklyCoachRetour, useUpsertWeeklyRetour, reactionEmoji } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { useAuth } from "@/hooks/useAuth";
 import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
-import { WellnessHistory } from "@/features/coach/components/donnees/HistoriqueTab";
 import { isIsoDay } from "@shared/domain/dates";
 import type { SuiviView } from "@/lib/coachAthleteTabs";
 import { useMedicalEntries } from "@/features/shared/hooks/useMedicalEntries";
@@ -79,7 +77,7 @@ function detailFromParam(raw: string | null): DetailView {
   return DETAIL_VIEWS.includes(raw as (typeof DETAIL_VIEWS)[number]) ? (raw as DetailView) : null;
 }
 
-type RetoursSection = Extract<SuiviView, "retours" | "wellness" | "sante">;
+type RetoursSection = Extract<SuiviView, "retours" | "sante">;
 
 /**
  * Suivi › Retours, Wellness ou Santé (ordinateur). La sous-vue vient de
@@ -291,17 +289,6 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
     : null;
 
   const firstName = ((athleteProfile as { full_name?: string | null } | null)?.full_name ?? "").trim().split(/\s+/)[0] || "L’athlète";
-  if (section === "wellness" && athleteId) {
-    return (
-      <div className={cn(PAGE, "flex flex-col")}>
-        <h1 className={RETOURS_TITLE}>Wellness</h1>
-        <CoachWellnessPanel athleteId={athleteId} firstName={firstName} />
-        {/* L'historique wellness (avec suppression d'une saisie) vit ici, plus dans Historique. */}
-        <div className="mt-6"><WellnessHistory /></div>
-      </div>
-    );
-  }
-
   if (section === "sante" && athleteId) {
     return (
       <div className={cn(PAGE, "flex flex-col")}>
@@ -310,9 +297,8 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
           coachView={{ firstName }}
           top={
             <section className="mb-3 flex flex-col gap-2.5">
-              <SanteKicker n={1}>Ressenti / mesuré · ce matin</SanteKicker>
-              <div className="text-[12.5px] text-agon-tx3">Ce que {firstName} déclare face à ce que mesure sa montre.</div>
-              <FeltVsMeasured athleteId={athleteId} firstName={firstName} />
+              <SanteKicker n={1}>Ce matin · ressenti et mesures</SanteKicker>
+              <CoachWellnessPanel athleteId={athleteId} firstName={firstName} />
             </section>
           }
           montreTitle={<SanteKicker n={2} style={{ marginTop: 14 }}>Sommeil</SanteKicker>}

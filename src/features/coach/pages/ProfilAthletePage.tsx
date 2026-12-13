@@ -6,6 +6,7 @@
  *   - testing  : Tests (suivi des tests ; écran téléphone dédié)
  *   - fiches   : Fiches de l'athlète
  *   - staff    : Coachs & staff
+ *   - historique : séances, sorties de montre et wellness (venu de Suivi, chantier ergo 1)
  */
 import { lazy, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -13,11 +14,13 @@ import { useIsPhone } from "@/hooks/useIsPhone";
 import { profilView, type ProfilView } from "@/lib/coachAthleteTabs";
 import ProfilSportifPage from "./ProfilSportifPage";
 import { ProfilGeneralTab } from "@/features/coach/components/donnees/ProfilGeneralTab";
+import { WellnessHistory } from "@/features/coach/components/donnees/HistoriqueTab";
 
 const TestPage = lazy(() => import("./TestPage"));
 const AthleteFichesPage = lazy(() => import("./AthleteFichesPage"));
 const CoachStaffPage = lazy(() => import("@/features/staff/pages/CoachStaffPage"));
 const CoachPhoneTests = lazy(() => import("../phone/CoachPhoneTests"));
+const DonneesPage = lazy(() => import("./DonneesPage"));
 
 const HEADERS: Partial<Record<ProfilView, { title: string; subtitle: string }>> = {
   general: {
@@ -38,6 +41,12 @@ export default function ProfilAthletePage() {
   // Écrans complets, avec leur propre en-tête.
   if (view === "fiches") return <Suspense fallback={null}><AthleteFichesPage /></Suspense>;
   if (view === "staff") return <Suspense fallback={null}><CoachStaffPage /></Suspense>;
+  if (view === "historique") return (
+    <Suspense fallback={null}>
+      <DonneesPage />
+      <div className="px-4 pb-10"><WellnessHistory /></div>
+    </Suspense>
+  );
   if (view === "testing" && isPhone) return <Suspense fallback={null}><CoachPhoneTests /></Suspense>;
 
   const header = HEADERS[view];
