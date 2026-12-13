@@ -70,6 +70,12 @@ Code : `src/lib/coachAthleteTabs.ts`, `pages/SuiviPage.tsx`, `RetoursPage.tsx` (
 - [ ] Sortir Blessures de Profil général (déjà dans Suivi › Retours).
 - [x] Volume de course : sorti de Profil général, mis dans Suivi › Retours sous Blessures (présentation à revoir).
 
+- [ ] Profil passe de 6 sous-vues à 3 : Profil · Tests · Dossier (Dossier = Fiches, Coachs & staff, Historique, en boutons dedans).
+- [ ] Profil général + Profil sportif = une seule page Profil : Identité et corps (nom, âge, genre, poids, taille, envergure, morpho), Performance, Nutrition (stratégie, macros).
+- [ ] Les réglages (HYROX, Suivi de la femme, Accueil de l'athlète, tracker d'habitudes, objectifs de sommeil) dans un bloc replié en bas : « Réglages de l'athlète ».
+- [ ] Performances à valider : vont dans Suivi › Retours (avec les blessures).
+- Encore à décider avant de coder : la forme visuelle (onglets, sommaire à gauche…) et le découpage de Performance.
+
 Code : `ProfilSportifPage.tsx`, `ProfilAthletePage.tsx`, `components/profil/`.
 
 ---
