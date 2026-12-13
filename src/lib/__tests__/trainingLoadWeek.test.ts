@@ -101,6 +101,43 @@ describe("charge par séance", () => {
   });
 });
 
+describe("séances annulées ou décalées", () => {
+  const program = [{
+    id: "p1",
+    blocs: [{ category: "Force", exercices: [{ id: "x1", exercise_id: "ex1", exercise_name: "Back squat", params: { nb_series: 4, rir: { mode: "global", value: 2 } } }] }],
+  }];
+  const exercises = { ex1: { name: "Back squat", isCompound: true, target: "Quads" } };
+  const renfo = {
+    id: "w-jeu", day: "2026-11-05", status: "skipped", sessionId: "p1", name: "Renfo", weekNumber: 1,
+    sessionSets: null, overrideBlocs: null,
+  };
+
+  it("séance décalée du jeudi au samedi : 1 prévue, charge prévue comptée une fois", () => {
+    const moved = { ...renfo, id: "w-sam", day: "2026-11-07", status: "completed", sessionSets: { x1: [{ done: true, rir: 2 }] } };
+    const loads = sessionLoads(base({ program, exercises, workouts: [renfo, moved] }));
+    expect(loads.map((l) => l.id)).toEqual(["w-sam"]);
+    const [w] = buildLoadWeeks(base({ program, exercises, workouts: [renfo, moved] })).weeks;
+    expect(w.sessions.filter((s) => s.planned !== null)).toHaveLength(1);
+    expect(w.planned).toBeCloseTo(27, 6);
+  });
+
+  it("énergie skipped ou cancelled : ni prévue ni réalisée", () => {
+    const loads = sessionLoads(base({ energy: [{ ...footing, status: "skipped" }, { ...footing, id: "e2", status: "cancelled" }] }));
+    expect(loads).toHaveLength(0);
+  });
+
+  it("séance annulée mais rattachée à la montre : charge réalisée de l'activité, pas de prévu", () => {
+    const loads = sessionLoads(base({
+      energy: [{ ...footing, status: "skipped" }],
+      activities: [{ id: "a1", day: "2026-11-03", sport: "training", distanceM: null, title: null }],
+      links: [{ activityId: "a1", plannedKind: "energy", plannedId: "e1" }],
+      zoneSeconds: { a1: [600, 600, 600, 600, 600] },
+    }));
+    expect(loads).toHaveLength(1);
+    expect(loads[0]).toMatchObject({ id: "e1", planned: null, done: 90 });
+  });
+});
+
 describe("semaines", () => {
   it("chronique sur les 4 semaines précédentes ; sans données : « — »", () => {
     const energy = [0, 1, 2, 3, 4].map((i) => ({ ...footing, id: `e${i}`, day: ["2026-10-06", "2026-10-13", "2026-10-20", "2026-10-27", "2026-11-03"][i] }));

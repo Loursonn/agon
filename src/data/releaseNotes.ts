@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13-charge-semaine-seances-decalees",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Charge de la semaine : les séances décalées ne comptent plus deux fois",
+    summary: "Quand un athlète décale une séance, le compteur « x / y prévues » et la charge prévue la comptaient à son ancienne place et à la nouvelle.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Planning, panneau « Charge de la semaine » : une séance décalée ou annulée n'est plus comptée dans les séances prévues, ni dans la charge prévue de la semaine.",
+          "Le rapport charge de la semaine / charge habituelle et les km de course prévus suivent la même règle.",
+          "Si une séance annulée a quand même une sortie de montre rattachée, seule la charge réellement faite compte.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-13-seances-enchainees",
     date: "2026-12-13",
     kind: "feature",
