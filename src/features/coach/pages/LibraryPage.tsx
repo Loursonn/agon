@@ -26,16 +26,22 @@ import { MethodBuilder } from "@/features/coach/components/library/MethodBuilder
 import type { SessionKind } from "@/types/energy";
 import type { TrainingMethod, MethodScope, MethodCategory } from "@/types/trainingMethods";
 import { formValuesToConfig } from "@/features/coach/components/library/methodConfigConvert";
+import { C } from "@/lib/theme";
+import { DISPLAY, KICK } from "@/features/shared/components/ordi/OrdiUi";
+import CoachTestsBankPage from "./CoachTestsBankPage";
+import FichesPage from "./FichesPage";
 
 // ── Sub-tab types ─────────────────────────────────────────────────────────────
 
-type LibTab = "musculaire" | "energetique" | "specifique";
+type LibTab = "musculaire" | "energetique" | "specifique" | "tests" | "fiches";
 
 
 const TABS: { key: LibTab; label: string; swatch: string }[] = [
   { key: "musculaire",  label: "Musculaire",  swatch: "bg-agon-accent" },
   { key: "energetique", label: "Énergétique", swatch: "bg-agon-info" },
   { key: "specifique",  label: "Spécifique",  swatch: "bg-agon-alerte" },
+  { key: "tests",       label: "Tests",       swatch: "bg-agon-tx3" },
+  { key: "fiches",      label: "Fiches",      swatch: "bg-agon-tx3" },
 ];
 
 // ── Classes partagées ─────────────────────────────────────────────────────────
@@ -455,10 +461,18 @@ export default function LibraryPage() {
   if (!user) return null;
 
   return (
-    <div className="px-6 pb-[60px]">
+    <div className="pb-[60px]">
+
+      {/* En-tête commun à tous les onglets : « Banque » en petit, l'onglet en grand. */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "36px 40px 20px" }}>
+        <span style={{ ...KICK, color: C.ac }}>Banque</span>
+        <h1 style={{ ...DISPLAY, fontSize: 32, fontWeight: 300, lineHeight: 1.1, letterSpacing: "0.06em", textTransform: "uppercase", color: C.tx, margin: 0 }}>
+          {TABS.find(t => t.key === activeTab)?.label}
+        </h1>
+      </div>
 
       {/* Sub-tabs */}
-      <div className="flex gap-0 border-b border-agon-brd pt-4">
+      <div className="mx-6 flex gap-0 border-b border-agon-brd">
         {TABS.map(({ key, label, swatch }) => {
           const on = activeTab === key;
           // Planche CoachBanque : carré de couleur par type, soulignement or.
@@ -478,8 +492,11 @@ export default function LibraryPage() {
         })}
       </div>
 
+      {activeTab === "tests"  && <CoachTestsBankPage embedded />}
+      {activeTab === "fiches" && <FichesPage embedded />}
+
       {/* Tab content */}
-      <div className="pt-5">
+      <div className="px-6 pt-5">
         {activeTab === "musculaire" && (
           <>
             {/* Sous-onglets Exercices / Méthodes / Blocs / Séances */}

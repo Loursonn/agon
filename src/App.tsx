@@ -127,7 +127,6 @@ const SuiviPage                 = lazy(() => import("./features/coach/pages/Suiv
 const ProfilAthletePage         = lazy(() => import("./features/coach/pages/ProfilAthletePage.tsx"));
 const EnergyLibraryPage         = lazy(() => import("./features/coach/pages/EnergyLibraryPage.tsx"));
 const CoachHyroxPage            = lazy(() => import("./features/coach/pages/HyroxPage.tsx"));
-const FichesPage                = lazy(() => import("./features/coach/pages/FichesPage.tsx"));
 const CoachUpdatesPage          = lazy(() => import("./features/coach/pages/CoachUpdatesPage.tsx"));
 const CoachSeancePage           = lazy(() => import("./features/coach/pages/SeancePage.tsx"));
 // Coach sur téléphone (planches « Coach tél. ») : écrans à part, même route
@@ -315,8 +314,8 @@ function AppRoutes() {
             <Route path="athletes" element={<Page><PhoneOr phone={<CoachPhoneAthletes />} desktop={<AthletesListPage />} /></Page>} />
             <Route path="plus"     element={<Page><PhoneOr phone={<CoachPhonePlus />} desktop={<Navigate to="/coach/settings" replace />} /></Page>} />
             <Route path="library"  element={<Page><PhoneOr phone={<CoachPhoneBanque />} desktop={<LibraryPage />} /></Page>} />
-            <Route path="tests"    element={<Page><CoachTestsBankPage /></Page>} />
-            <Route path="fiches"   element={<Page><PhoneOr phone={<CoachPhoneFiches />} desktop={<FichesPage />} /></Page>} />
+            <Route path="tests"    element={<Page><PhoneOr phone={<CoachTestsBankPage />} desktop={<Navigate to="/coach/library?tab=tests" replace />} /></Page>} />
+            <Route path="fiches"   element={<Page><PhoneOr phone={<CoachPhoneFiches />} desktop={<Navigate to="/coach/library?tab=fiches" replace />} /></Page>} />
             <Route path="nouveautes" element={<Page><CoachUpdatesPage /></Page>} />
             <Route path="coaches"  element={<Page><CoachesListPage /></Page>} />
             <Route path="roadmap"  element={<Navigate to="/coach" replace />} />

@@ -1,5 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { useNavigate } from "react-router-dom";
+import { useAppUpdates } from "@/features/shared/hooks/useAppUpdates";
 import { useSaveBookingUrl } from "@/features/shared/hooks/useCoachBooking";
 import { C, alpha } from "@/lib/theme";
 import { DISPLAY, MONO } from "@/features/shared/components/seance/seanceUi";
@@ -13,6 +15,9 @@ import { CoachApiKeysSection } from "@/features/coach/components/CoachApiKeysSec
 export default function SettingsPage() {
   const { user, profile, logout, setCoachAthleteMode } = useAuth();
   const isDesktop = useIsDesktop();
+  const navigate = useNavigate();
+  const unseenUpdates = useAppUpdates(user?.id).unseen.length;
+  const canSeeAvis = !!(profile?.is_certified_coach || profile?.is_admin);
   const [switching, setSwitching] = useState(false);
   const saveBooking = useSaveBookingUrl();
   const [showLogout, setShowLogout] = useState(false);
@@ -161,6 +166,29 @@ export default function SettingsPage() {
             <div style={{ fontSize: 12, color: C.tx3, lineHeight: 1.55 }}>
               Tu te programmes toi-même, ou tu te fais suivre par un autre coach avec son code. Désactivé, tu restes uniquement coach : tes séances passées sont gardées.
             </div>
+          </div>
+
+          {/* Pages ouvertes rarement, sorties du menu de gauche */}
+          <div style={card}>
+            <span style={kick}>Aussi dans Agon</span>
+            {[
+              { label: "Nouveautés", sub: "Ce qui change dans l'app", path: "/coach/nouveautes", badge: unseenUpdates, show: true },
+              { label: "Avis athlètes", sub: "Bugs et idées envoyés par les athlètes", path: "/coach/avis", badge: 0, show: canSeeAvis },
+            ].filter(l => l.show).map(l => (
+              <button
+                key={l.path} type="button" onClick={() => navigate(l.path)}
+                style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", padding: "12px 14px", borderRadius: 10, border: "1px solid " + C.brdL, background: C.s2, cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}
+              >
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 14, fontWeight: 500, color: C.tx }}>{l.label}</span>
+                  <span style={{ display: "block", fontSize: 12, color: C.tx3, marginTop: 2 }}>{l.sub}</span>
+                </span>
+                {l.badge > 0 && (
+                  <span aria-label={`${l.badge} nouveauté(s) non vue(s)`} style={{ ...MONO, fontSize: 11, padding: "4px 9px", borderRadius: 999, background: C.ac, color: C.ink }}>{l.badge}</span>
+                )}
+                <span aria-hidden style={{ color: C.tx3, fontSize: 16 }}>›</span>
+              </button>
+            ))}
           </div>
         </div>
 
