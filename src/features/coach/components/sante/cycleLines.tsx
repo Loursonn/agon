@@ -14,11 +14,14 @@ export function cycleLines(marks: readonly RangeMark[] | undefined, yAxisId?: st
 }
 
 /** Fond d'un cycle sur deux, du début du cycle au début du suivant (ou à `lastDay`). */
-export function cycleBands(marks: readonly RangeMark[] | undefined, lastDay: string) {
+export function cycleBands(marks: readonly RangeMark[] | undefined, lastDay: string, yAxisId?: string) {
   return (marks ?? []).map((m, i, all) => i % 2 === 1 && (
-    <ReferenceArea key={`band-${m.day}`} x1={m.day} x2={all[i + 1]?.day ?? lastDay} fill={alpha(C.tx, 0.05)} stroke="none" ifOverflow="extendDomain" />
+    <ReferenceArea key={`band-${m.day}`} {...(yAxisId ? { yAxisId } : {})} x1={m.day} x2={all[i + 1]?.day ?? lastDay} fill={alpha(C.tx, 0.05)} stroke="none" ifOverflow="extendDomain" />
   ));
 }
+
+/** Rang du cycle qui contient `day` (-1 avant le premier). */
+export const cycleOf = (marks: readonly RangeMark[] | undefined, day: string) => (marks ?? []).filter((m) => m.day <= day).length - 1;
 
 /** Moyenne de chaque cycle sur une série jour par jour (valeurs absentes ignorées). */
 export function cycleMeans(marks: readonly RangeMark[] | undefined, data: ReadonlyArray<{ day: string; v: number | null }>) {

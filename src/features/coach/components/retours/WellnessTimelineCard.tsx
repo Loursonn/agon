@@ -152,11 +152,21 @@ export function WellnessTimelineCard({ timeline, domsDetail, marks = [] }: { tim
       <div className="relative grid items-center gap-x-[3px] gap-y-[5px]" style={tpl}>
         {cycleCols.length > 0 && (<>
           <div aria-hidden className="pointer-events-none absolute inset-0 grid gap-x-[3px]" style={tpl}>
+            {cycleCols.map((m, k) => k % 2 === 1 && <div key={`b${m.day}`} className="-mx-[1.5px]" style={{ gridColumn: `${m.i + 2} / ${(cycleCols[k + 1]?.i ?? n) + 2}`, gridRow: 1, background: alpha(C.tx, 0.05) }} />)}
             {cycleCols.map((m) => m.i > 0 && <div key={m.day} className="-ml-[2px] border-l border-dashed" style={{ gridColumn: m.i + 2, gridRow: 1, borderColor: C.tx2 }} />)}
           </div>
           <span />
           {cycleCols.map((m, k) => (
-            <span key={m.day} className="truncate pl-1 text-[10.5px] text-agon-tx2" style={{ gridColumn: `${m.i + 2} / ${(cycleCols[k + 1]?.i ?? n) + 2}` }}>{m.label}</span>
+            <span key={m.day} className="truncate pl-1 text-[10.5px] text-agon-tx2" style={{ gridColumn: `${m.i + 2} / ${(cycleCols[k + 1]?.i ?? n) + 2}` }}>
+              {m.label}
+              {cycleCols.length > 1 && (() => {
+                // Moyennes du cycle : ressenti et douleur sur ses colonnes.
+                const part = cols.slice(m.i, cycleCols[k + 1]?.i ?? n);
+                const avg = (xs: Array<number | null>) => { const v = xs.filter((x): x is number => x != null); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; };
+                const sc = avg(part.map((c) => c.score)); const pn = avg(part.map((c) => c.pain));
+                return <span className="text-agon-tx3"> · ressenti <span className="agon-mono text-agon-tx">{sc == null ? "—" : Math.round(sc)}</span> · douleur <span className="agon-mono text-agon-tx">{pn == null ? "—" : pn.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}</span></span>;
+              })()}
+            </span>
           ))}
         </>)}
         {/* Ressenti /100 et, dépliées, les 6 questions /5 */}

@@ -1,7 +1,9 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ReferenceLine } from "recharts";
 import type { RangeMark } from "@/features/shared/hooks/useSanteRange";
-import { C } from "@/lib/theme";
+import { C, alpha } from "@/lib/theme";
+import { cycleOf } from "./cycleLines";
+import { CycleMeans } from "./CycleMeans";
 import { MONO } from "@/features/shared/components/seance/seanceUi";
 import type { IsoDay } from "@shared/domain/dates";
 import { cn } from "@/lib/utils";
@@ -12,9 +14,14 @@ import { nightToClock, type Night, type SantePeriod } from "@/lib/santePeriod";
 function MarkLine({ gap, label }: { gap: number; label?: string }) {
   return (
     <div aria-hidden style={{ position: "absolute", top: 0, bottom: 0, left: -gap / 2 - 0.5, borderLeft: `1px dashed ${C.tx2}`, pointerEvents: "none" }}>
-      {label && <span style={{ position: "absolute", top: 0, left: 4, fontSize: 10, color: C.tx2, whiteSpace: "nowrap" }}>{label}</span>}
+      {label && <span style={{ position: "absolute", top: -15, left: 4, fontSize: 10, color: C.tx2, whiteSpace: "nowrap" }}>{label}</span>}
     </div>
   );
+}
+
+/** Fond teinté d'une colonne d'un cycle sur deux (couvre aussi l'écart entre colonnes). */
+function Band({ gap, on }: { gap: number; on: boolean }) {
+  return on ? <div aria-hidden style={{ position: "absolute", top: 0, bottom: 0, left: -gap / 2, right: -gap / 2, background: alpha(C.tx, 0.05), pointerEvents: "none" }} /> : null;
 }
 
 /** Titre numéroté des sections de l'onglet Santé (« 03 — Wellness déclaré »). */
@@ -39,12 +46,15 @@ export function DayBars({ pts, color = C.b, h = 44, max = 100, fmt, bare = false
   const many = bare || pts.length > 10;
   const markDays = new Set((marks ?? []).map((m) => m.day));
   const show = (v: number) => (fmt ? fmt(v) : String(Math.round(v)));
+  const cycles = (marks?.length ?? 0) > 1;
   return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${pts.length}, minmax(0, 1fr))`, gap: many ? 2 : 6, alignItems: "end" }}>
       {pts.map((p, i) => {
         const last = i === pts.length - 1;
         return (
           <div key={p.day} title={p.v == null ? undefined : `${p.day.slice(8)}/${p.day.slice(5, 7)} : ${show(p.v)}`} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 0 }}>
+            {cycles && <Band gap={many ? 2 : 6} on={cycleOf(marks, p.day) % 2 === 1} />}
             {markDays.has(p.day) && i > 0 && <MarkLine gap={many ? 2 : 6} />}
             {!bare && <span style={{ ...MONO, fontSize: 11, color: last ? C.tx : C.tx3, whiteSpace: "nowrap", visibility: many && !last ? "hidden" : "visible" }}>{p.v == null ? "—" : show(p.v)}</span>}
             <div style={{ height: h, width: "100%", display: "flex", alignItems: "flex-end" }}>
@@ -54,6 +64,8 @@ export function DayBars({ pts, color = C.b, h = 44, max = 100, fmt, bare = false
           </div>
         );
       })}
+    </div>
+    <CycleMeans marks={marks} data={pts} fmt={show} />
     </div>
   );
 }
@@ -86,8 +98,9 @@ export function SleepTunnel({ nights, color = C.b, h = 150, avgBed, avgWake, mar
   const ticks: number[] = [];
   for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(t);
   const many = nights.length > 10;
+  const cycles = (marks?.length ?? 0) > 1;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingTop: cycles ? 16 : 0 }}>
       <div style={{ display: "flex", gap: 6 }}>
         <div style={{ position: "relative", width: 34, height: h, flex: "none" }}>
           {ticks.map((t) => (
@@ -103,6 +116,7 @@ export function SleepTunnel({ nights, color = C.b, h = 150, avgBed, avgWake, mar
               const ok = n.bed != null && n.wake != null && n.wake > n.bed;
               return (
                 <div key={n.day} style={{ position: "relative" }} title={ok ? `${n.day.slice(8)}/${n.day.slice(5, 7)} : ${nightToClock(n.bed!)} → ${nightToClock(n.wake!)}${n.durMin != null ? ` · ${fmtMinutes(n.durMin)}` : ""}${n.quality != null ? ` · qualité ${n.quality}/5` : ""}` : undefined}>
+                  {cycles && <Band gap={many ? 2 : 6} on={cycleOf(marks, n.day) % 2 === 1} />}
                   {ok && <div style={{ position: "absolute", left: 0, right: 0, top: `${y(n.bed!)}%`, height: `${y(n.wake!) - y(n.bed!)}%`, borderRadius: many ? 2 : 4, background: color, opacity: last ? 1 : 0.6 }} />}
                   {(() => { const m = marks?.find((x) => x.day === n.day); return m ? <MarkLine gap={many ? 2 : 6} label={m.label} /> : null; })()}
                 </div>
@@ -117,6 +131,7 @@ export function SleepTunnel({ nights, color = C.b, h = 150, avgBed, avgWake, mar
           {nights.map((n, i) => <span key={n.day} style={{ fontSize: 11, color: C.tx3, textAlign: "center", whiteSpace: "nowrap" }}>{barLabel(n.day, i, nights.length)}</span>)}
         </div>
       </div>
+      <CycleMeans marks={marks} data={nights.map((n) => ({ day: n.day, v: n.durMin ?? null }))} fmt={(m) => fmtMinutes(Math.round(m))} />
     </div>
   );
 }
