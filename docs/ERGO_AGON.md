@@ -56,7 +56,7 @@ Fait en local (branche `ergo/barre-gauche`), validé Hugo : ☐
 - [x] Suivi = Retours · Santé · HYROX · Bilan de la semaine.
 - [x] Wellness fusionné dans Santé (nom retenu : Santé) : en haut « Ce matin » (feu, VFC de nuit, FC de repos, ressenti, courbatures, dernière saisie), en dessous sommeil, courbe wellness, alimentation.
 - [x] Santé en deux boutons : **Jour** (feu, VFC et FC de repos du matin, saisie du matin, nuit de la montre, alimentation du jour) et **Chronique** (période 7 j · 28 j · 3 mois : VFC et FC de repos avec la zone habituelle, items wellness, ressenti / douleur / courbatures par séance et par zone, sommeil, alimentation). Chronique remplace l'ancienne page « Détails ».
-- [x] Période **Cycle** dans Chronique : niveau Macro, Méso ou Cycle, et 1 à 4 cycles (le cycle en cours + les précédents). Plusieurs cycles : trait pointillé + nom du cycle à chaque début, sur tous les graphiques et blocs.
+- [x] Période **Cycle** dans Chronique : niveau Macro, Méso ou Cycle, et 1 à 4 cycles (le cycle en cours + les précédents). Plusieurs cycles : trait pointillé + nom du cycle à chaque début, sur tous les graphiques et blocs. Sur chaque graphique : noms des cycles au-dessus du graphique, fond grisé un cycle sur deux, moyenne de chaque cycle affichée (« Bloc Force 1 **6,2** »). Code : `components/sante/cycleLines.tsx` et `CycleMeans.tsx`.
 - [ ] Ajouter les périodes 60 j et trimestre.
 - [x] Historique des wellness enlevé de Suivi, rangé dans Profil › Historique (historique global).
 - [x] Historique déplacé dans Profil.
@@ -74,6 +74,7 @@ Code : `ProfilSportifPage.tsx`, `ProfilAthletePage.tsx`, `components/profil/`.
 ---
 
 ## Comment exécuter (après validation Hugo)
+État au 13/12 : tout le coché ci-dessus est codé en **local** sur la branche `ergo/barre-gauche` (commits 335e5fed → f3689c82), **pas poussé**. Base locale : Léa Démo a 4 cycles de 14 j (Volume, Hypertrophie, Force 1, Force 2) pour tester la période Cycle.
 1. Un chantier à la fois, en commençant par le chantier en cours.
 2. Suivre `CLAUDE.local.md` : base locale, test sur Léa Démo avec demo.coach, capture avant / après à Titouan, `npm run check`, push sur `dev`, roadmap à jour.
 3. Une ancienne adresse (ex. `/coach/tests`) redirige vers son nouvel emplacement : aucun lien cassé.
