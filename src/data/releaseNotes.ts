@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13-tours-fractionne-comme-garmin",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Fractionné : les tours s'affichent comme sur la montre, récups comprises",
+    summary: "Sur une séance de fractionné faite avec une montre (par exemple 20 × 100 m), le détail des tours montrait des 100 m recalculés sans les récups. Les tours sont maintenant ceux de la montre, dans l'ordre.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "En ouvrant une séance réalisée, tu vois chaque tour enregistré par la montre, efforts ET récups, avec sa distance, son temps, son allure et sa FC, exactement comme Garmin les présente.",
+          "Chaque tour porte son type repris de la montre : Échauffement, Effort, Récup, Retour au calme.",
+          "Le découpage automatique d'Agon ne s'applique plus d'office que si la montre n'a enregistré qu'un seul tour. Sinon, il reste disponible dans « Modifier les tours », et il compte maintenant les récups.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-13-bilan-semaine-partage",
     date: "2026-12-13",
     kind: "feature",

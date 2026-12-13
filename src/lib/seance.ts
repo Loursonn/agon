@@ -362,18 +362,20 @@ export function displayLapNames(laps: ReadonlyArray<{ name: string | null }>, fa
 
 export type LapKind = "run" | "station" | "rest" | "transition";
 
-/** Nature d'un tour : bloc prévu d'abord, sinon d'après son nom. */
+/** Nature d'un tour : bloc prévu d'abord, sinon son type (montre ou choisi), sinon son nom. */
 export function lapKind(
-  lap: { name: string | null; plannedBlockRef: string | null },
+  lap: { name: string | null; plannedBlockRef: string | null; lapType?: string | null },
   blocks: readonly ExpectedBlock[] | null,
 ): LapKind {
   const b = lap.plannedBlockRef ? blocks?.find((x) => x.ref === lap.plannedBlockRef) : undefined;
   const name = (lap.name ?? "").toLowerCase();
   if (/transition|roxzone/.test(name)) return "transition";
   if (b) return b.kind;
-  if (/r[ée]cup|repos/.test(name)) return "rest";
+  if (lap.lapType === "recovery" || /r[ée]cup|repos/.test(name)) return "rest";
+  if (lap.lapType === "warmup" || lap.lapType === "cooldown") return "run";
   if (/course|run|footing|échauffement|retour au calme|^\d[\d\s]*m\b/.test(name)) return "run";
-  return blocks?.length ? "station" : "run";
+  // Séance sans station (fractionné) : un tour sans nom est une course.
+  return blocks?.some((x) => x.kind === "station") ? "station" : "run";
 }
 
 /** Prévu d'un bloc : « 500 m », « 10 reps », « 2:00 ». */

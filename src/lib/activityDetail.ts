@@ -10,6 +10,7 @@ import {
   activityMetrics,
   lapMetrics,
   smoothedAltitude,
+  WATCH_MATCH_S,
   type LapMetrics,
   type MetricsContext,
 } from "@shared/domain/lapMetrics";
@@ -192,7 +193,7 @@ export function buildActivityDetail(input: ActivityDetailInput): ActivityDetail 
     const r = lapsForActivity(watchShaped, input.plannedBlocks);
     named = r.named;
     proposalAvailable = r.proposalAvailable && stream !== null;
-    if (r.named) laps = r.laps.map((l, i) => ({ ...toDetailLap(l), origin: input.laps[i].origin }));
+    if (r.named) laps = r.laps.map((l, i) => ({ ...toDetailLap(l), origin: input.laps[i].origin, lapType: input.laps[i].lapType ?? null }));
   } else if (input.plannedBlocks?.length && stream) {
     proposalAvailable = true;
   }
@@ -205,7 +206,7 @@ export function buildActivityDetail(input: ActivityDetailInput): ActivityDetail 
     total: stream ? activityMetrics(stream, ctx) : null,
     zones: stream ? timeInZones(stream, b) : null,
     bounds,
-    laps: lapsWithMetrics(stream, laps, ctx, input.plannedBlocks),
+    laps: lapsWithMetrics(stream, input.lapsEdited ? laps : withWatchPhases(laps, input.watchLaps), ctx, input.plannedBlocks),
     lapsVersion: input.lapsVersion,
     lapsEdited: input.lapsEdited,
     lapsEditedBy: input.lapsEdited ? input.lapsEditedBy ?? null : null,
@@ -233,6 +234,63 @@ export function recomputeLaps(
     { sport: detail.activity.sport, bounds: detail.bounds?.bounds ?? null, watchLaps: detail.watchLaps, smoothedAlt: null },
     detail.plannedBlocks,
   );
+}
+
+/** Type de tour d'après l'étape d'entraînement de la montre (FIT `intensity`, TCX `Intensity`). */
+export function phaseFromIntensity(intensity: string | null | undefined): LapPhase | null {
+  switch ((intensity ?? "").trim().toLowerCase()) {
+    case "active":
+    case "interval":
+      return "work";
+    case "rest":
+    case "resting":
+    case "recovery":
+      return "recovery";
+    case "warmup":
+      return "warmup";
+    case "cooldown":
+      return "cooldown";
+    default:
+      return null;
+  }
+}
+
+/**
+ * Tours de la montre jamais retouchés : type (Échauffement, Effort, Récup,
+ * Retour au calme) repris de l'étape d'entraînement Garmin / COROS, comme la
+ * montre les présente. Seulement pour une séance structurée (au moins une
+ * étape autre qu'« active ») : une sortie libre ne devient pas « 10 × Effort ».
+ */
+export function withWatchPhases<T extends DetailLap>(laps: readonly T[], watchLaps: readonly WatchLap[]): T[] {
+  const structured = watchLaps.some((w) => {
+    const p = phaseFromIntensity(w.intensity);
+    return p !== null && p !== "work";
+  });
+  if (!structured) return [...laps];
+  return laps.map((l) => {
+    if (l.lapType || isManualLap(l)) return l;
+    const w = watchLaps.find((x) => Math.abs(x.startS - l.startS) <= WATCH_MATCH_S && Math.abs(x.endS - l.endS) <= WATCH_MATCH_S);
+    const p = w ? phaseFromIntensity(w.intensity) : null;
+    return p ? { ...l, lapType: p } : l;
+  });
+}
+
+/**
+ * Tours affichés à l'ouverture, avant toute modification : ceux de la montre,
+ * exactement comme Garmin / COROS les présente (efforts ET récups, dans
+ * l'ordre), nommés d'après la séance prévue quand ils lui correspondent.
+ * Le découpage d'Agon (`proposeDetailLaps`) ne s'impose d'office que si la
+ * montre n'a enregistré aucun tour exploitable (un seul tour pour toute la
+ * séance) ; sinon il reste à la demande (« Modifier les tours »).
+ * `null` : afficher `detail.laps` tels quels.
+ */
+export function autoProposalLaps(
+  detail: Pick<ActivityDetail, "stream" | "plannedBlocks" | "laps" | "lapsEdited" | "lapsNamedFromPlan" | "proposalAvailable">,
+): DetailLap[] | null {
+  if (detail.lapsEdited || detail.lapsNamedFromPlan || !detail.proposalAvailable) return null;
+  if (detail.laps.length > 1) return null;
+  const p = proposeDetailLaps(detail);
+  return p.length ? p : null;
 }
 
 /** Découpage proposé par Agon d'après la série et la séance prévue (à enregistrer avec `resetLapsToProposal`). */

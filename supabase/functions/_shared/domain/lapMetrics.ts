@@ -33,7 +33,7 @@ export const MAX_SPEED_FOOT = 12.5;
 export const MAX_SPEED_OTHER = 40;
 export const SPIKE_MPS = 4;
 /** Tolérance pour reconnaître un tour de la montre. */
-const WATCH_MATCH_S = 1;
+export const WATCH_MATCH_S = 1;
 
 export interface LapRange {
   startS: number;

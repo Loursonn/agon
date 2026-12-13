@@ -336,10 +336,14 @@ export function segmentStream(stream: ActivityStream): Segment[] {
  * série par programmation dynamique (coût = secondes de nature contraire).
  * Plusieurs stations consécutives (sled push puis wall balls, sans course
  * entre les deux) se partagent leur segment : coupure au prorata, tours
- * marqués « à vérifier ». Appelée seulement à la demande de l'athlète.
+ * marqués « à vérifier ». Appelée à la demande, ou d'office si la montre n'a
+ * enregistré qu'un seul tour (`autoProposalLaps`).
  */
 export function proposeLaps(stream: ActivityStream, blocks: readonly ExpectedBlock[]): ProposedLap[] {
-  const expected = blocks.filter((b) => b.kind !== "rest");
+  // Fractionné (aucune station) : les récups sont des tours à part entière,
+  // alignées sur les segments lents ; en HYROX, elles se fondent dans la station.
+  const keepRests = !blocks.some((b) => b.kind === "station");
+  const expected = keepRests ? [...blocks] : blocks.filter((b) => b.kind !== "rest");
   const t0 = stream.t[0] ?? 0;
   const tEnd = stream.t.length ? stream.t[stream.t.length - 1] + 1 : 0;
   if (expected.length === 0 || tEnd <= t0) return [];
@@ -405,8 +409,9 @@ export function proposeLaps(stream: ActivityStream, blocks: readonly ExpectedBlo
     const { startS, endS, mismatch } = ranges[g];
     const group = groups[g].blocks;
     const unsure = mismatch > 0.2 * (endS - startS) || group.length > 1;
-    // Coupure au prorata de la distance prévue (courses), sinon parts égales.
-    const weights = group.map((b) => (groups[g].run && b.distanceM ? b.distanceM : 1));
+    // Coupure au prorata du temps prévu : durée, ou distance à la vitesse
+    // moyenne du segment (échauffement 10' puis 100 m) ; sinon parts égales.
+    const weights = groupWeights(stream, group, groups[g].run, startS, endS);
     const total = weights.reduce((a, b) => a + b, 0);
     let at = startS;
     group.forEach((b, i) => {
@@ -423,6 +428,43 @@ export function proposeLaps(stream: ActivityStream, blocks: readonly ExpectedBlo
     });
   }
   return laps;
+}
+
+/** Poids de chaque bloc d'un groupe pour couper son segment (secondes estimées). */
+function groupWeights(stream: ActivityStream, group: ExpectedBlock[], run: boolean, startS: number, endS: number): number[] {
+  if (group.length < 2) return [1];
+  const dist = group.map((b) => b.distanceM ?? null);
+  if (dist.every((d) => d !== null && d > 0)) return dist as number[];
+  const span = Math.max(1, endS - startS);
+  const v = run ? segmentSpeed(stream, startS, endS) : null;
+  const est = group.map((b) => b.durationS ?? (b.distanceM && v ? b.distanceM / v : null));
+  const known = est.filter((x): x is number => x !== null && x > 0);
+  if (known.length === 0) return group.map(() => 1);
+  const fill = Math.max(1, (span - known.reduce((a, b) => a + b, 0)) / (group.length - known.length || 1));
+  return est.map((x) => (x !== null && x > 0 ? x : fill));
+}
+
+/** Vitesse moyenne (m/s) entre deux instants, d'après la distance cumulée ou la vitesse. */
+function segmentSpeed(stream: ActivityStream, startS: number, endS: number): number | null {
+  const { t, dist, speed } = stream;
+  let i0 = -1;
+  let i1 = -1;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] < startS || t[i] >= endS) continue;
+    if (i0 < 0) i0 = i;
+    i1 = i;
+  }
+  if (i0 < 0 || i1 <= i0) return null;
+  const d0 = dist?.[i0] ?? null;
+  const d1 = dist?.[i1] ?? null;
+  if (d0 !== null && d1 !== null && d1 > d0) return (d1 - d0) / (t[i1] - t[i0]);
+  let s = 0;
+  let n = 0;
+  for (let i = i0; i <= i1; i++) {
+    const v = speed?.[i] ?? null;
+    if (v !== null) { s += v; n++; }
+  }
+  return n > 0 && s > 0 ? s / n : null;
 }
 
 // ── Correction à la main : tour fait ↔ tour prévu ────────────────────────────
