@@ -171,3 +171,16 @@ describe("sport d'une séance énergétique (modality)", () => {
     expect(energySportLabel(null)).toBeNull();
   });
 });
+
+describe("describeOp — bilan de la semaine et séance énergétique modifiée", () => {
+  const names = namesFrom([]);
+  it("dit ce que l'athlète verra et ce qui sera validé", () => {
+    expect(describeOp({ op: "set_week_review", week_start: "2026-12-07", texte: "Bravo" }, names)).toMatch(/Retour coach.*7 déc.*« Bravo »/);
+    expect(describeOp({ op: "validate_week_review", week_start: "2026-12-07", validated: true }, names)).toMatch(/^Valider le bilan/);
+    expect(describeOp({ op: "validate_week_review", week_start: "2026-12-07", validated: false }, names)).toMatch(/à valider/);
+  });
+  it("nomme la séance et les champs changés, sport compris", () => {
+    const text = describeOp({ op: "update_energy_session", energy_session_id: "e", name: "Footing", patch: { name: "HT", modality: "velo", notes: null } }, names);
+    expect(text).toBe("Modifier la séance énergétique Footing : nom « HT », sport Vélo, notes retirées");
+  });
+});

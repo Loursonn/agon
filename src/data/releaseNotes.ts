@@ -38,6 +38,48 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13-assistant-ia-bilan-seance-energie",
+    date: "2026-12-13",
+    kind: "feature",
+    title: "Assistant IA : répondre au bilan de la semaine et modifier une séance énergie",
+    summary: "Ton assistant IA peut maintenant écrire ton retour de la semaine, valider le bilan et corriger une séance énergie déjà posée, sans passer par le navigateur. Comme toujours, rien ne part sans ton accord et tout s'annule.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Bilan de la semaine : l'assistant propose ton retour (la case « Retour coach » de Suivi › Retours) et la validation de la semaine. L'athlète voit le retour dans son app, comme si tu l'avais écrit.",
+          "Séance énergie : l'assistant peut changer le nom, le contenu, les notes ou le sport d'une séance énergie déjà prévue pour l'athlète. Une séance déjà faite, commencée ou notée ne change jamais, ni une séance de ta bibliothèque.",
+          "Pliométrie : l'assistant compte les contacts en répétitions (et l'écrit dans la consigne), pour que l'athlète ne voie plus des secondes.",
+          "Mets à jour le mode d'emploi de ton assistant (ci-dessous) pour qu'il connaisse ces gestes.",
+        ],
+      },
+    ],
+    resources: [
+      {
+        label: "Mode d'emploi pour ton assistant IA",
+        description: "À donner à Claude Code sur ton ordinateur, avec ta clé.",
+        text: COACH_API_PROMPT,
+        filename: COACH_API_PROMPT_FILENAME,
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-assistant-ia-home-trainer-velo",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Assistant IA : les séances home trainer partent en vélo sur la montre",
+    summary: "Une séance vélo créée par ton assistant IA sans préciser le sport partait en course sur la montre Garmin. Le sport est maintenant repris de l'équipement des étapes.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Quand toutes les étapes d'une séance sont sur vélo (home trainer, BikeErg), la séance est enregistrée en vélo et la montre démarre en cyclisme. Même chose pour le rameur.",
+          "L'assistant peut aussi donner le sport lui-même : course, vélo, natation, rameur ou autre cardio.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-13-tours-fractionne-comme-garmin",
     date: "2026-12-13",
     kind: "fix",
