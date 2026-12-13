@@ -81,14 +81,16 @@ const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("fr-F
  *   et suivie du wellness déclaré et des courbes ressenti / mesuré (`bottom`).
  *   Moyennes « 28 j » explicites et score de sommeil des 7 nuits en barres.
  */
-export default function AthleteSantePage({ coachView, top, montreTitle, bottom }: { coachView?: { firstName: string }; top?: ReactNode | ((span: SantePeriod) => ReactNode); montreTitle?: ReactNode; bottom?: ReactNode | ((span: SantePeriod) => ReactNode) } = {}) {
+export default function AthleteSantePage({ coachView, period, top, montreTitle, bottom }: { coachView?: { firstName: string }; period?: SantePeriod; top?: ReactNode | ((span: SantePeriod) => ReactNode); montreTitle?: ReactNode; bottom?: ReactNode | ((span: SantePeriod) => ReactNode) } = {}) {
   const isDesktop = useIsDesktop();
   const { athleteId } = useAthleteContext();
   const day = localIsoDay();
   const { data: days = [], isLoading } = useHealthWindow(athleteId, day);
-  const [span, setSpan] = useState<Span>("day");
+  const [ownSpan, setSpan] = useState<Span>("day");
+  // `period` donné : la période vient de la page coach (Jour / Chronique), pas de sélecteur ici.
+  const span: Span = period ?? ownSpan;
   const [open, setOpen] = useState<HealthMetricDef["key"] | null>(null);
-  const n = span === "28" ? 28 : 7;
+  const n = span === "day" ? 7 : periodDays(span);
   const views = useMemo(() => HEALTH_METRICS.map((m) => viewOf(m, days, day, n)), [days, day, n]);
   const today = days.filter((d) => d.day === day).sort((a) => (a.source === "garmin" ? -1 : 1))[0] ?? null;
   const source = today?.attribution ?? days[days.length - 1]?.attribution ?? null;
@@ -98,7 +100,7 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
   const sleepScoreMean = baselineAt(sleepScores, day)?.mean ?? null;
   const sleepScore7 = seriesTo(sleepScores, day, 7);
   // Période 7 / 28 j : nuits de la montre, ou déclarées dans le wellness sans montre.
-  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -35), includeArchived: false });
+  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -Math.max(35, n + 7)), includeArchived: false });
   const periodList = useMemo(() => lastDays(day, span === "day" ? 7 : periodDays(span)), [day, span]);
   const nights = useMemo(() => watchNights(days, periodList), [days, periodList]);
   const nStats = useMemo(() => nightStats(nights), [nights]);
@@ -115,11 +117,11 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
   const isPeriod = span !== "day";
   const bottomNode = typeof bottom === "function" ? bottom(span) : bottom;
   const topNode = typeof top === "function" ? top(span) : top;
-  const periodLabel = span === "28" ? "28 j" : "7 j";
+  const periodLabel = span === "90" ? "3 mois" : span === "28" ? "28 j" : "7 j";
 
   const tabs = <PeriodTabs value={span} onChange={setSpan} />;
   // Vue coach : une seule bascule pour toute la page (montre, wellness, alimentation).
-  const coachTabs = coachView ? (
+  const coachTabs = coachView && !period ? (
     <div className="flex items-center gap-3">
       <span className="text-[12.5px] text-agon-tx3">Période</span>
       <div className="w-full max-w-[320px]">{tabs}</div>

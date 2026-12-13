@@ -46,10 +46,11 @@ export function DayBars({ pts, color = C.b, h = 44, max = 100, fmt, bare = false
 }
 
 /** Choix de la période « Jour · 7 j · 28 j ». */
-export function PeriodTabs({ value, onChange }: { value: SantePeriod; onChange: (p: SantePeriod) => void }) {
+const PERIOD_OPTIONS: ReadonlyArray<readonly [SantePeriod, string]> = [["day", "Jour"], ["7", "7 j"], ["28", "28 j"]];
+export function PeriodTabs({ value, onChange, options = PERIOD_OPTIONS }: { value: SantePeriod; onChange: (p: SantePeriod) => void; options?: ReadonlyArray<readonly [SantePeriod, string]> }) {
   return (
     <div className="flex rounded-[11px] bg-agon-s2 p-[3px] text-[12px]" role="tablist">
-      {([["day", "Jour"], ["7", "7 j"], ["28", "28 j"]] as const).map(([k, l]) => (
+      {options.map(([k, l]) => (
         <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)}
           className={cn("h-[30px] flex-1 cursor-pointer rounded-[8px] border font-[inherit] text-[12px]", value === k ? "border-agon-brd-l bg-agon-s1 text-agon-tx" : "border-transparent bg-transparent text-agon-tx3")}
         >{l}</button>

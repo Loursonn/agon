@@ -6,7 +6,7 @@ import { useWellnessHistory } from "@/features/shared/hooks/useWellness";
 import { useHealthWindow } from "@/features/athlete/hooks/useHealthWindow";
 import type { HealthDay } from "@/api/health";
 import { dailyValues } from "@/lib/healthView";
-import { lastDays, mean, type SantePeriod } from "@/lib/santePeriod";
+import { lastDays, mean, periodDays, type SantePeriod } from "@/lib/santePeriod";
 import { C } from "@/lib/theme";
 import { MONO } from "@/features/shared/components/seance/seanceUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
@@ -46,8 +46,8 @@ const fmt1 = (v: number | null) => (v == null ? "—" : v.toLocaleString("fr-FR"
  */
 export function WellnessTrend({ athleteId, firstName, n, period }: { athleteId: string; firstName: string; n: number; period: SantePeriod }) {
   const day = localIsoDay();
-  const len = period === "28" ? 28 : 7;
-  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -SANTE_WELLNESS_DAYS), includeArchived: false });
+  const len = period === "day" ? 7 : periodDays(period);
+  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -Math.max(SANTE_WELLNESS_DAYS, len)), includeArchived: false });
   const { data: health = [] } = useHealthWindow(athleteId, day);
   const days = useMemo(() => lastDays(day, len), [day, len]);
   // Items de la montre seulement si elle a fourni la mesure sur la période.

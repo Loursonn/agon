@@ -7,7 +7,8 @@ import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import AthleteSantePage from "@/features/athlete/pages/AthleteSantePage";
 import { NutritionPeriod } from "@/features/coach/components/sante/NutritionPeriod";
 import { WellnessTrend } from "@/features/coach/components/sante/WellnessTrend";
-import { SanteKicker } from "@/features/coach/components/sante/SanteParts";
+import { PeriodTabs, SanteKicker } from "@/features/coach/components/sante/SanteParts";
+import type { SantePeriod } from "@/lib/santePeriod";
 import { CoachWellnessPanel } from "@/features/coach/components/retours/CoachWellnessPanel";
 import {
   format, addMonths, subMonths, startOfMonth, endOfMonth,
@@ -22,7 +23,7 @@ import { linkedActivityIds } from "@/lib/plannedVsDone";
 import { planLinkIndex, retoursWatchRun } from "@/lib/manualPlanLink";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { SectionHead } from "@/features/shared/components/ordi/OrdiUi";
+import { SectionHead, Segmented } from "@/features/shared/components/ordi/OrdiUi";
 
 const RETOURS_TITLE = "agon-display m-0 mb-3 text-[30px] font-medium tracking-[0.06em] text-agon-tx leading-[1.1]";
 const KICK = "agon-mono whitespace-nowrap text-[11px] uppercase tracking-[0.14em]";
@@ -293,22 +294,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
     return (
       <div className={cn(PAGE, "flex flex-col")}>
         <h1 className={RETOURS_TITLE}>Santé</h1>
-        <AthleteSantePage
-          coachView={{ firstName }}
-          top={(period) => (
-            <section className="mb-3 flex flex-col gap-2.5">
-              <SanteKicker n={1}>Ce matin · ressenti et mesures</SanteKicker>
-              <CoachWellnessPanel athleteId={athleteId} firstName={firstName} period={period} />
-            </section>
-          )}
-          montreTitle={<SanteKicker n={2} style={{ marginTop: 14 }}>Sommeil</SanteKicker>}
-          bottom={(period) => (
-            <>
-              <WellnessTrend athleteId={athleteId} firstName={firstName} n={3} period={period} />
-              <NutritionPeriod athleteId={athleteId} firstName={firstName} n={4} period={period} bmr={bmr} />
-            </>
-          )}
-        />
+        <CoachSante athleteId={athleteId} firstName={firstName} bmr={bmr} />
       </div>
     );
   }
@@ -743,5 +729,71 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         />
       )}
     </div>
+  );
+}
+
+type ChroniquePeriod = Extract<SantePeriod, "7" | "28" | "90">;
+const CHRONIQUE_PERIODS: ReadonlyArray<readonly [ChroniquePeriod, string]> = [["7", "7 j"], ["28", "28 j"], ["90", "3 mois"]];
+
+/**
+ * Santé côté coach, en deux temps (?sante=jour|chronique) :
+ * Jour = ce matin (feu, mesures, saisie, nuit, alimentation du jour) ;
+ * Chronique = l'évolution sur une période (VFC, FC de repos, wellness, courbatures, sommeil, alimentation).
+ */
+function CoachSante({ athleteId, firstName, bmr }: { athleteId: string; firstName: string; bmr: number | null }) {
+  const [params, setParams] = useSearchParams();
+  const mode = params.get("sante") === "chronique" ? "chronique" : "jour";
+  // Mode et période dans l'adresse : ils tiennent si la page se recharge.
+  const period: ChroniquePeriod = CHRONIQUE_PERIODS.find(([k]) => k === params.get("periode"))?.[0] ?? "28";
+  const setParam = (k: string, v: string) => setParams((p) => { const n = new URLSearchParams(p); n.set(k, v); return n; }, { replace: true });
+  const setMode = (m: "jour" | "chronique") => setParam("sante", m);
+  const setPeriod = (p: ChroniquePeriod) => setParam("periode", p);
+
+  const head = (
+    <div className="mb-1 flex flex-wrap items-center gap-4">
+      <Segmented<"jour" | "chronique"> value={mode} options={[{ value: "jour", label: "Jour" }, { value: "chronique", label: "Chronique" }]} onChange={setMode} width={96} ariaLabel="Jour ou chronique" />
+      {mode === "chronique" && (
+        <div className="flex items-center gap-3">
+          <span className="text-[12.5px] text-agon-tx3">Période</span>
+          <div className="w-[300px]"><PeriodTabs value={period} onChange={(p) => setPeriod(p as ChroniquePeriod)} options={CHRONIQUE_PERIODS} /></div>
+        </div>
+      )}
+    </div>
+  );
+
+  if (mode === "jour") {
+    return (
+      <>
+        {head}
+        <AthleteSantePage
+          coachView={{ firstName }}
+          period="day"
+          top={
+            <section className="mb-3 flex flex-col gap-2.5">
+              <SanteKicker n={1}>Ce matin · ressenti et mesures</SanteKicker>
+              <CoachWellnessPanel athleteId={athleteId} firstName={firstName} mode="jour" onChronique={() => setMode("chronique")} />
+            </section>
+          }
+          montreTitle={<SanteKicker n={2} style={{ marginTop: 14 }}>Sommeil · cette nuit</SanteKicker>}
+          bottom={<NutritionPeriod athleteId={athleteId} firstName={firstName} n={3} period="day" bmr={bmr} />}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {head}
+      <AthleteSantePage
+        coachView={{ firstName }}
+        period={period}
+        top={
+          <CoachWellnessPanel athleteId={athleteId} firstName={firstName} mode="chronique" span={period}
+            wellnessSlot={<WellnessTrend athleteId={athleteId} firstName={firstName} n={2} period={period} />} />
+        }
+        montreTitle={<SanteKicker n={4} style={{ marginTop: 14 }}>Sommeil</SanteKicker>}
+        bottom={<NutritionPeriod athleteId={athleteId} firstName={firstName} n={5} period={period} bmr={bmr} />}
+      />
+    </>
   );
 }

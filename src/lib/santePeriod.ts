@@ -3,14 +3,14 @@ import type { HourMinute, WellnessHistory } from "@shared/domain/wellness";
 import { addDays, type IsoDay } from "@shared/domain/dates";
 
 /**
- * Onglet Santé sur une période (Jour · 7 j · 28 j) : nuits (montre ou
+ * Onglet Santé sur une période (Jour · 7 j · 28 j · 3 mois côté coach) : nuits (montre ou
  * déclarées dans le wellness) et moyennes. Pur, testé.
  */
 
-export type SantePeriod = "day" | "7" | "28";
+export type SantePeriod = "day" | "7" | "28" | "90";
 
 /** Nombre de jours d'une période (« Jour » = le jour seul). */
-export const periodDays = (p: SantePeriod): number => (p === "28" ? 28 : p === "7" ? 7 : 1);
+export const periodDays = (p: SantePeriod): number => (p === "90" ? 90 : p === "28" ? 28 : p === "7" ? 7 : 1);
 
 /** Les `n` jours jusqu'à `day` compris, du plus ancien au plus récent. */
 export const lastDays = (day: IsoDay, n: number): IsoDay[] => Array.from({ length: n }, (_, i) => addDays(day, i - n + 1));

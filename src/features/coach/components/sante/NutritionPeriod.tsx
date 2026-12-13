@@ -2,7 +2,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ReferenceArea, ReferenceLine, Respo
 import { localIsoDay } from "@shared/domain/dates";
 import { evaluateLoggedDay, nutritionAdherence, type NutritionDailyLog, type NutritionDayEval } from "@shared/domain/nutrition";
 import { useNutritionLog, useNutritionStrategy } from "@/features/shared/hooks/useNutrition";
-import { lastDays, periodMean, type SantePeriod } from "@/lib/santePeriod";
+import { lastDays, periodDays, periodMean, type SantePeriod } from "@/lib/santePeriod";
 import { C } from "@/lib/theme";
 import { MONO } from "@/features/shared/components/seance/seanceUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
@@ -37,7 +37,7 @@ export function NutritionPeriod({ athleteId, firstName, n, period, bmr }: { athl
   const { data: log = {} } = useNutritionLog(athleteId);
   const { data: strategy = null } = useNutritionStrategy(athleteId);
   const isDay = period === "day";
-  const len = period === "28" ? 28 : 7;
+  const len = isDay ? 7 : periodDays(period);
   const days = lastDays(day, len);
   const get = (d: string): NutritionDailyLog | null => log[d] ?? null;
   const has = (l: NutritionDailyLog | null) => (l?.total_calories_consumed ?? 0) > 0;

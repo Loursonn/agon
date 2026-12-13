@@ -26,7 +26,6 @@ import { wellnessTimeline, type TimelineSpan } from "@/lib/wellnessTimeline";
 import { WellnessTimelineCard } from "./WellnessTimelineCard";
 import { Pill, SectionHead, Segmented } from "@/features/shared/components/ordi/OrdiUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
-import type { SantePeriod } from "@/lib/santePeriod";
 
 type Span = "7" | "28" | "90";
 
@@ -137,12 +136,19 @@ function WatchChart({ title, data, zone, unit, color, note }: {
   );
 }
 
-/** `period` donné : la période vient de la page Santé (un seul sélecteur), « Jour » = 7 j pour les détails. */
-export function CoachWellnessPanel({ athleteId, firstName, period }: { athleteId: string; firstName: string; period?: SantePeriod }) {
+/**
+ * Sans `mode` : vue d'ensemble puis page de détails (ancien comportement).
+ * `mode="jour"` : feu, signaux, tuiles et saisie du matin ; « Détails » appelle `onChronique`.
+ * `mode="chronique"` : courbes VFC et FC, `wellnessSlot`, ressenti et courbatures sur la période `span`.
+ */
+export function CoachWellnessPanel({ athleteId, firstName, mode, span: spanProp, onChronique, wellnessSlot }: {
+  athleteId: string; firstName: string; mode?: "jour" | "chronique"; span?: Span; onChronique?: () => void; wellnessSlot?: ReactNode;
+}) {
   const today = localIsoDay();
   const [detail, setDetail] = useState(false);
   const [ownSpan, setSpan] = useState<Span>("28");
-  const spanKey: Span = period ? (period === "day" ? "7" : period) : ownSpan;
+  const spanKey: Span = spanProp ?? ownSpan;
+  const more = onChronique ?? (() => setDetail(true));
   const span = Number(spanKey);
   const light = useWellnessLight(athleteId, today);
   const cycleAttention = useCycleAttention(athleteId, today);
@@ -163,7 +169,7 @@ export function CoachWellnessPanel({ athleteId, firstName, period }: { athleteId
   // Montre : VFC et FC de repos, valeurs brutes de la marque retenue.
   const hrvVals = useMemo(() => dailyValues(health, (d) => d.hrvMs), [health]);
   const rhrVals = useMemo(() => dailyValues(health, (d) => d.restingHr), [health]);
-  const chartDays = Array.from({ length: Math.min(span, 56) }, (_, i) => addDays(today, -(Math.min(span, 56) - 1 - i)));
+  const chartDays = Array.from({ length: span }, (_, i) => addDays(today, -(span - 1 - i)));
   const hrvSeries = chartDays.map((day) => ({ day, v: hrvVals.get(day)?.v ?? null }));
   const rhrSeries = chartDays.map((day) => ({ day, v: rhrVals.get(day)?.v ?? null }));
   const rhrBase = baselineAt(rhrVals, today);
@@ -187,6 +193,24 @@ export function CoachWellnessPanel({ athleteId, firstName, period }: { athleteId
     ["Malade", last.sick == null ? "—" : last.sick ? "oui" : "non"],
   ] : [];
 
+  const signals = r && (
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-3">
+        <div className={cn(CARD, "px-4 py-3.5")}>
+          <div className={cn(KICK, "mb-2")}>Signaux orange</div>
+          {r.orange.length === 0 ? <div className={EMPTY}>Aucun.</div> : r.orange.map((s) => (
+            <div key={s.key} className={cn(ROW_TOP, "flex gap-2 py-1.5 text-[13px] text-agon-tx")}><Check on />{s.text}</div>
+          ))}
+        </div>
+        <div className={cn(CARD, "px-4 py-3.5")}>
+          <div className={cn(KICK, "mb-2")}>Rouge si la charge monte et 2 signes ou plus</div>
+          {r.redSigns.length === 0 ? <div className={EMPTY}>Aucun signe.</div> : r.redSigns.map((s) => (
+            <div key={s.key} className={cn(ROW_TOP, "flex gap-2 py-1.5 text-[13px] text-agon-tx")}><Check on />{s.text}</div>
+          ))}
+          <div className="mt-2 text-[11.5px] text-agon-tx3">{r.redSigns.length} sur 2 · règles {r.version}</div>
+        </div>
+      </div>
+  );
+
   const lightCard = (
     <div className={cn(CARD, "relative flex flex-wrap items-center gap-[22px] overflow-hidden py-[18px] pl-[26px] pr-[22px]")}
       style={lt?.color ? { background: alpha(lt.color, 0.12), border: `1px solid ${alpha(lt.color, 0.42)}` } : undefined}>
@@ -202,39 +226,40 @@ export function CoachWellnessPanel({ athleteId, firstName, period }: { athleteId
           </span>
         )}
       </div>
-      {!detail && <button type="button" onClick={() => setDetail(true)} className={cn(LINK_BTN, "text-[13px]")}>Pourquoi ›</button>}
+      {!detail && !mode && <button type="button" onClick={() => setDetail(true)} className={cn(LINK_BTN, "text-[13px]")}>Pourquoi ›</button>}
     </div>
   );
 
-  const spanSwitch = period ? null : <Segmented<Span> value={spanKey} options={SPANS} onChange={setSpan} ariaLabel="Période" />;
+  const spanSwitch = mode ? null : <Segmented<Span> value={spanKey} options={SPANS} onChange={setSpan} ariaLabel="Période" />;
 
   // Le feu est le seul verdict coloré : les tuiles décrivent (« Bas », « Normale »…) en neutre.
-  if (!detail) {
+  if (mode === "jour" || (!mode && !detail)) {
     return (
       <div className="flex flex-col gap-[18px]">
-        {!period && (
+        {!mode && (
           <div className="flex items-center justify-between gap-3">
             <span className={KICK}>Wellness · {frDate(addDays(today, -(Number(spanKey) - 1)), false)} → {frDate(today, false)}</span>
             {spanSwitch}
           </div>
         )}
         {lightCard}
+        {mode === "jour" && r && r.light !== "green" && signals}
         <CycleAttentionNote items={cycleAttention} forCoach />
         <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-          <Tile title="VFC de nuit" state={hrvState.t} stateColor={C.tx3} value={int(hrvMean)} unit="ms" onMore={() => setDetail(true)}
+          <Tile title="VFC de nuit" state={hrvState.t} stateColor={C.tx3} value={int(hrvMean)} unit="ms" onMore={more}
             line={hrvZone ? <>Zone {int(hrvZone.low)}–{int(hrvZone.high)}{hrv?.belowDays ? ` · ${hrv.belowDays} j dessous` : ""}</> : "Habitude en construction"} />
-          <Tile title="FC de repos" state={rhrState.t} stateColor={C.tx3} value={dec(r?.restingHr.mean7)} unit="bpm" onMore={() => setDetail(true)}
+          <Tile title="FC de repos" state={rhrState.t} stateColor={C.tx3} value={dec(r?.restingHr.mean7)} unit="bpm" onMore={more}
             line={r?.restingHr.baselineMean != null ? <>Habitude {dec(r.restingHr.baselineMean)}</> : "Habitude en construction"} />
-          <Tile title="Ressenti" state={feltState.t} stateColor={C.tx3} value={int(felt.score7)} unit="/ 100" onMore={() => setDetail(true)}
+          <Tile title="Ressenti" state={feltState.t} stateColor={C.tx3} value={int(felt.score7)} unit="/ 100" onMore={more}
             line={<>Habitude {int(felt.scoreHabit)} · envie {dec(felt.envie7)} / 5</>} />
           <Tile title="Courbatures" state={topZone ? DOMS_LEVEL_LABEL[topZone.maxLevel] : "Aucune"} stateColor={C.tx3}
-            value={topZone ? topZone.label : "—"} onMore={() => setDetail(true)}
+            value={topZone ? topZone.label : "—"} onMore={more}
             line={topZone ? <>{topZone.days} jour{topZone.days > 1 ? "s" : ""} sur 7{topZone.workouts[0] ? ` · après ${topZone.workouts[0]}` : ""}</> : "Rien de signalé sur 7 jours"} />
         </div>
         <div className={cn(CARD, "flex flex-col gap-3 px-[18px] py-3.5")}>
           <div className="flex items-center justify-between">
             <span className={KICK}>{lastDay === today ? "Ce matin" : lastDay ? `Dernière saisie · ${frDate(lastDay, false)}` : "Ce matin"}</span>
-            <button type="button" onClick={() => setDetail(true)} className={cn(LINK_BTN, "text-[12.5px]")}>Détails ›</button>
+            <button type="button" onClick={more} className={cn(LINK_BTN, "text-[12.5px]")}>Détails ›</button>
           </div>
           {morning.length === 0 ? (
             <div className={EMPTY}>{firstName} n’a pas encore rempli de wellness.</div>
@@ -258,32 +283,20 @@ export function CoachWellnessPanel({ athleteId, firstName, period }: { athleteId
 
   return (
     <div className="flex flex-col gap-[22px]">
-      <div className="flex items-center justify-between gap-3">
-        <button type="button" onClick={() => setDetail(false)} className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-agon-tx2">‹ Wellness</button>
-        {spanSwitch}
-      </div>
+      {!mode && (
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={() => setDetail(false)} className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-agon-tx2">‹ Wellness</button>
+          {spanSwitch}
+        </div>
+      )}
 
-      <div className={COL}>
-        <span className={KICK}>Feu du jour</span>
-        {lightCard}
-        {r && (
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-3">
-            <div className={cn(CARD, "px-4 py-3.5")}>
-              <div className={cn(KICK, "mb-2")}>Signaux orange</div>
-              {r.orange.length === 0 ? <div className={EMPTY}>Aucun.</div> : r.orange.map((s) => (
-                <div key={s.key} className={cn(ROW_TOP, "flex gap-2 py-1.5 text-[13px] text-agon-tx")}><Check on />{s.text}</div>
-              ))}
-            </div>
-            <div className={cn(CARD, "px-4 py-3.5")}>
-              <div className={cn(KICK, "mb-2")}>Rouge si la charge monte et 2 signes ou plus</div>
-              {r.redSigns.length === 0 ? <div className={EMPTY}>Aucun signe.</div> : r.redSigns.map((s) => (
-                <div key={s.key} className={cn(ROW_TOP, "flex gap-2 py-1.5 text-[13px] text-agon-tx")}><Check on />{s.text}</div>
-              ))}
-              <div className="mt-2 text-[11.5px] text-agon-tx3">{r.redSigns.length} sur 2 · règles {r.version}</div>
-            </div>
-          </div>
-        )}
-      </div>
+      {!mode && (
+        <div className={COL}>
+          <span className={KICK}>Feu du jour</span>
+          {lightCard}
+          {signals}
+        </div>
+      )}
 
       <section className={COL}>
         <SectionHead n={1} title="Montre · VFC et FC de repos" right={attribution ? <span className="agon-mono text-[11px] text-agon-tx3">{attribution}</span> : undefined} />
@@ -296,14 +309,16 @@ export function CoachWellnessPanel({ athleteId, firstName, period }: { athleteId
         <div className="text-[11.5px] text-agon-tx3">VFC lue sur 7 nuits (5 valides au moins), zone = moyenne ± 0,5 écart-type des 28 jours précédents.</div>
       </section>
 
+      {wellnessSlot}
+
       <section className={COL}>
-        <SectionHead n={2} title={`Ressenti, douleur, courbatures · ${SPANS.find((x) => x.value === spanKey)?.label}`} />
+        <SectionHead n={mode ? 3 : 2} title={`Ressenti, douleur, courbatures · ${SPANS.find((x) => x.value === spanKey)?.label}`} />
         <WellnessTimelineCard timeline={timeline} />
       </section>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] items-start gap-[22px]">
         <section className={COL}>
-          <SectionHead n={3} title={`Courbatures après les séances · ${spanLabel}`} />
+          <SectionHead n={mode ? undefined : 3} title={`Courbatures après les séances · ${spanLabel}`} />
           <div className={cn(CARD, "px-4 py-1")}>
             {byWorkout.length === 0 ? <div className={cn(EMPTY, "py-3")}>Aucune séance rattachée à des courbatures.</div> : byWorkout.map((w) => (
               <div key={w.name} className={cn(ROW_TOP, "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-[13px]")}>
@@ -317,7 +332,7 @@ export function CoachWellnessPanel({ athleteId, firstName, period }: { athleteId
           </div>
         </section>
         <section className={COL}>
-          <SectionHead n={4} title={`Courbatures par zone · ${spanLabel}`} />
+          <SectionHead n={mode ? undefined : 4} title={`Courbatures par zone · ${spanLabel}`} />
           <div className={cn(CARD, "flex flex-wrap gap-[18px] px-4 py-3.5")}>
             <BodyRead levels={domsMaxLevels(zonesSpan)} />
             <div className="flex min-w-[180px] flex-1 flex-col">
@@ -332,23 +347,25 @@ export function CoachWellnessPanel({ athleteId, firstName, period }: { athleteId
         </section>
       </div>
 
-      <section className={COL}>
-        <SectionHead n={5} title={lastDay ? `Saisie du jour · ${frDate(lastDay, false)}` : "Saisie du jour"} />
-        {!last ? <div className={EMPTY}>Aucune saisie.</div> : (
-          <div className={cn(CARD, "flex flex-wrap items-center gap-[22px] px-4 py-3.5")}>
-            <div>
-              <span className="agon-mono text-[30px] text-agon-tx">{int(lastScore)}</span><span className="agon-mono text-[12px] text-agon-tx3"> / 100</span>
-              <div className="text-[12.5px] text-agon-tx2">{wellnessBand(lastScore)?.label ?? "—"}</div>
-            </div>
-            {morning.map(([k, v]) => (
-              <div key={k} className="flex flex-col gap-0.5">
-                <span className="text-[11.5px] text-agon-tx3">{k}</span>
-                <span className="agon-mono text-[16px] text-agon-tx">{v}</span>
+      {!mode && (
+        <section className={COL}>
+          <SectionHead n={5} title={lastDay ? `Saisie du jour · ${frDate(lastDay, false)}` : "Saisie du jour"} />
+          {!last ? <div className={EMPTY}>Aucune saisie.</div> : (
+            <div className={cn(CARD, "flex flex-wrap items-center gap-[22px] px-4 py-3.5")}>
+              <div>
+                <span className="agon-mono text-[30px] text-agon-tx">{int(lastScore)}</span><span className="agon-mono text-[12px] text-agon-tx3"> / 100</span>
+                <div className="text-[12.5px] text-agon-tx2">{wellnessBand(lastScore)?.label ?? "—"}</div>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+              {morning.map(([k, v]) => (
+                <div key={k} className="flex flex-col gap-0.5">
+                  <span className="text-[11.5px] text-agon-tx3">{k}</span>
+                  <span className="agon-mono text-[16px] text-agon-tx">{v}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }
