@@ -38,6 +38,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13-accueil-bilan-semaine-choix",
+    date: "2026-12-13",
+    kind: "feature",
+    title: "Accueil : choisissez la semaine du bilan à valider",
+    summary: "Le bloc « Bilan de la semaine » de l'accueil passe à la nouvelle semaine dès le dimanche, et des flèches permettent d'en choisir une autre.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Le dimanche, l'accueil propose déjà la semaine qui se termine : vous pouvez faire le retour et la valider la veille de la semaine suivante.",
+          "Flèches ‹ › à côté des dates : revenez sur une semaine passée, ou avancez jusqu'à la semaine en cours. Sur ordinateur comme sur téléphone.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-13-charge-semaine-seances-decalees",
     date: "2026-12-13",
     kind: "fix",

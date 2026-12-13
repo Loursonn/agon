@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { SESSION_STATUS_LABEL, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { useNavigate } from "react-router-dom";
 import { C, alpha } from "@/lib/theme";
@@ -12,6 +12,7 @@ import { LIGHT_LABEL } from "@/features/shared/components/WellnessLightBadge";
 import { localIsoDay, addDays } from "@shared/domain/dates";
 import { Avatar, CARD, DISPLAY, KICKER, MONO, PhonePage, Section, Tag, dash, rowLine, shortDate } from "./phoneUi";
 import { useCoachDayWorkouts, yesterdayIso } from "./useCoachPhoneDay";
+import { WeekStepper } from "@/features/coach/components/retours/WeekStepper";
 import { useWeekValidations } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { reviewedWeek, weekValidationRows } from "@/lib/weekValidation";
 
@@ -71,7 +72,7 @@ export default function CoachPhoneHome() {
   const yQ = useCoachDayWorkouts(yesterday);
 
   const nameOf = useMemo(() => new Map(athletes.map((a) => [a.id, a.full_name])), [athletes]);
-  const lastWeek = reviewedWeek(today);
+  const [lastWeek, setLastWeek] = useState(() => reviewedWeek(today));
   const { data: validations = [] } = useWeekValidations(ids, lastWeek);
   const weekRows = useMemo(
     () => weekValidationRows(athletes.map((a) => ({ id: a.id, name: a.full_name ?? "Athlète" })), validations),
@@ -266,6 +267,7 @@ export default function CoachPhoneHome() {
           title="Bilan de la semaine"
           right={<span style={KICKER}>{validatedCount}/{weekRows.length} validé{validatedCount > 1 ? "s" : ""}</span>}
         >
+          <WeekStepper week={lastWeek} onChange={setLastWeek} today={today} className="mb-2" />
           <Rows>
             {weekRows.map((r, i) => (
               <button key={r.athleteId} type="button" onClick={() => open(`/coach/athletes/${r.athleteId}/suivi?view=retours&week=${lastWeek}`)} style={{
