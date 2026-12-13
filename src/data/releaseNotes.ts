@@ -38,6 +38,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-13-retours-charge-duree-reelle",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Retours : la charge ne reprend plus la durée prévue",
+    summary: "Dans « Le mois semaine par semaine », la charge d'une séance de course ou d'énergie se calcule uniquement sur sa durée réelle.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "La durée utilisée est celle saisie par l'athlète, sinon celle de sa montre si la sortie est rattachée à la séance.",
+          "Sans durée réelle, la séance n'ajoute plus de charge inventée à partir de la durée prévue. Une semaine sans aucune charge mesurable affiche « — ».",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-13-accueil-bilan-semaine-choix",
     date: "2026-12-13",
     kind: "feature",
