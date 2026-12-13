@@ -24,7 +24,7 @@ import { BODY_ZONES, DOMS_LEVEL_COLOR, DOMS_LEVEL_LABEL } from "@/lib/bodyZones"
 import { domsByWorkout, domsByZone, domsMaxLevels, feltSummary } from "@/lib/coachWellness";
 import { wellnessTimeline, type TimelineSpan } from "@/lib/wellnessTimeline";
 import { WellnessTimelineCard } from "./WellnessTimelineCard";
-import { cycleLines } from "@/features/coach/components/sante/cycleLines";
+import { cycleBands, cycleLines, cycleMeans } from "@/features/coach/components/sante/cycleLines";
 import { useSanteRange, type RangeMark } from "@/features/shared/hooks/useSanteRange";
 import { Pill, SectionHead, Segmented } from "@/features/shared/components/ordi/OrdiUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
@@ -112,6 +112,8 @@ function WatchChart({ title, data, zone, unit, color, note, empty = "Pas de mesu
   title: string; data: { day: IsoDay; v: number | null }[]; zone: { low: number; high: number } | null; unit: string; color: string; note: ReactNode; empty?: string; marks?: readonly RangeMark[];
 }) {
   const vals = data.map((d) => d.v).filter((v): v is number => v != null);
+  const many = (marks?.length ?? 0) > 1;
+  const fmt = (x: number | null) => (unit === "bpm" ? dec(x) : int(x));
   return (
     <div className={cn(CARD, "flex min-w-0 flex-col gap-2 px-4 py-3.5")}>
       <div className="flex justify-between gap-2">
@@ -123,15 +125,23 @@ function WatchChart({ title, data, zone, unit, color, note, empty = "Pas de mesu
       ) : (
         <div className="h-[150px]">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
+            <LineChart data={data} margin={{ top: many ? 18 : 6, right: 6, bottom: 0, left: -18 }}>
+              {many && cycleBands(marks, data[data.length - 1]?.day ?? "")}
               {zone && <ReferenceArea y1={zone.low} y2={zone.high} fill={alpha(C.g, 0.1)} stroke="none" />}
               <XAxis dataKey="day" tickFormatter={(d: string) => d.slice(8)} tick={{ fill: C.tx3, fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={16} />
               <YAxis domain={["auto", "auto"]} tick={{ fill: C.tx3, fontSize: 10 }} axisLine={false} tickLine={false} width={40} />
               <Tooltip contentStyle={{ background: C.s2, border: `1px solid ${C.brdL}`, borderRadius: 8, fontSize: 12 }} labelFormatter={(d) => frDate(String(d), false)} formatter={(v) => [`${Math.round(Number(v))} ${unit}`, title]} />
-              {cycleLines(marks)}
+              {cycleLines(marks, undefined, true)}
               <Line type="monotone" dataKey="v" stroke={color} strokeWidth={2} dot={{ r: 2 }} connectNulls />
             </LineChart>
           </ResponsiveContainer>
+        </div>
+      )}
+      {many && vals.length > 0 && (
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-agon-tx2">
+          {cycleMeans(marks, data).map((c) => (
+            <span key={c.label}>{c.label} <span className="agon-mono text-agon-tx">{fmt(c.mean)}</span></span>
+          ))}
         </div>
       )}
       <div className="text-[12px] leading-[1.45] text-agon-tx2">{note}</div>
