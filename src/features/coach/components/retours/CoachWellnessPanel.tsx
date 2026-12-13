@@ -24,6 +24,8 @@ import { BODY_ZONES, DOMS_LEVEL_COLOR, DOMS_LEVEL_LABEL } from "@/lib/bodyZones"
 import { domsByWorkout, domsByZone, domsMaxLevels, feltSummary } from "@/lib/coachWellness";
 import { wellnessTimeline, type TimelineSpan } from "@/lib/wellnessTimeline";
 import { WellnessTimelineCard } from "./WellnessTimelineCard";
+import { cycleLines } from "@/features/coach/components/sante/cycleLines";
+import { useSanteRange, type RangeMark } from "@/features/shared/hooks/useSanteRange";
 import { Pill, SectionHead, Segmented } from "@/features/shared/components/ordi/OrdiUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
 
@@ -106,8 +108,8 @@ function BodyRead({ levels }: { levels: Record<string, 1 | 2 | 3> }) {
   );
 }
 
-function WatchChart({ title, data, zone, unit, color, note, empty = "Pas de mesure de montre sur la période." }: {
-  title: string; data: { day: IsoDay; v: number | null }[]; zone: { low: number; high: number } | null; unit: string; color: string; note: ReactNode; empty?: string;
+function WatchChart({ title, data, zone, unit, color, note, empty = "Pas de mesure de montre sur la période.", marks }: {
+  title: string; data: { day: IsoDay; v: number | null }[]; zone: { low: number; high: number } | null; unit: string; color: string; note: ReactNode; empty?: string; marks?: readonly RangeMark[];
 }) {
   const vals = data.map((d) => d.v).filter((v): v is number => v != null);
   return (
@@ -126,6 +128,7 @@ function WatchChart({ title, data, zone, unit, color, note, empty = "Pas de mesu
               <XAxis dataKey="day" tickFormatter={(d: string) => d.slice(8)} tick={{ fill: C.tx3, fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={16} />
               <YAxis domain={["auto", "auto"]} tick={{ fill: C.tx3, fontSize: 10 }} axisLine={false} tickLine={false} width={40} />
               <Tooltip contentStyle={{ background: C.s2, border: `1px solid ${C.brdL}`, borderRadius: 8, fontSize: 12 }} labelFormatter={(d) => frDate(String(d), false)} formatter={(v) => [`${Math.round(Number(v))} ${unit}`, title]} />
+              {cycleLines(marks)}
               <Line type="monotone" dataKey="v" stroke={color} strokeWidth={2} dot={{ r: 2 }} connectNulls />
             </LineChart>
           </ResponsiveContainer>
@@ -143,18 +146,19 @@ function WatchChart({ title, data, zone, unit, color, note, empty = "Pas de mesu
  * `part` découpe la chronique : « mesures » (courbes + wellness) ou « courbatures » (frise et courbatures), pour placer les courbatures en dernier.
  */
 export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spanProp, onChronique, wellnessSlot }: {
-  athleteId: string; firstName: string; mode?: "jour" | "chronique"; part?: "mesures" | "courbatures"; span?: Span; onChronique?: () => void; wellnessSlot?: ReactNode;
+  athleteId: string; firstName: string; mode?: "jour" | "chronique"; part?: "mesures" | "courbatures"; span?: Span | "cycle"; onChronique?: () => void; wellnessSlot?: ReactNode;
 }) {
   const today = localIsoDay();
   const [detail, setDetail] = useState(false);
   const [ownSpan, setSpan] = useState<Span>("28");
-  const spanKey: Span = spanProp ?? ownSpan;
+  const spanKey: Span | "cycle" = spanProp ?? ownSpan;
   const more = onChronique ?? (() => setDetail(true));
-  const span = Number(spanKey);
+  const range = useSanteRange(spanKey);
+  const span = range.days;
   const light = useWellnessLight(athleteId, today);
   const cycleAttention = useCycleAttention(athleteId, today);
-  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(today, -125), includeArchived: false });
-  const { data: health = [] } = useHealthWindow(athleteId, today);
+  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(today, -Math.max(125, span + 35)), includeArchived: false });
+  const { data: health = [] } = useHealthWindow(athleteId, today, Math.max(118, span + 28));
 
   const r = light.data ?? null;
   const felt = useMemo(() => feltSummary(wh, today), [wh, today]);
@@ -162,7 +166,7 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spa
   const zonesSpan = useMemo(() => domsByZone(wh, today, span), [wh, today, span]);
   const byWorkout = useMemo(() => domsByWorkout(wh, today, span), [wh, today, span]);
   const timeline = useMemo(() => wellnessTimeline(wh, today, span as TimelineSpan), [wh, today, span]);
-  const spanLabel = SPANS.find((x) => x.value === spanKey)?.label ?? "";
+  const spanLabel = range.label;
   const lastDay = Object.keys(wh).filter((d) => d <= today).sort().pop() ?? null;
   const last = lastDay ? wh[lastDay] : null;
   const lastScore = wellnessScore(last);
@@ -232,7 +236,7 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spa
     </div>
   );
 
-  const spanSwitch = mode ? null : <Segmented<Span> value={spanKey} options={SPANS} onChange={setSpan} ariaLabel="Période" />;
+  const spanSwitch = mode ? null : <Segmented<Span> value={ownSpan} options={SPANS} onChange={setSpan} ariaLabel="Période" />;
 
   // Le feu est le seul verdict coloré : les tuiles décrivent (« Bas », « Normale »…) en neutre.
   if (mode === "jour" || (!mode && !detail)) {
@@ -240,7 +244,7 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spa
       <div className="flex flex-col gap-[18px]">
         {!mode && (
           <div className="flex items-center justify-between gap-3">
-            <span className={KICK}>Wellness · {frDate(addDays(today, -(Number(spanKey) - 1)), false)} → {frDate(today, false)}</span>
+            <span className={KICK}>Wellness · {frDate(addDays(today, -(span - 1)), false)} → {frDate(today, false)}</span>
             {spanSwitch}
           </div>
         )}
@@ -304,12 +308,12 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spa
         <section className={COL}>
           <SectionHead n={1} title={mode ? "Ressenti, VFC et FC de repos" : "Montre · VFC et FC de repos"} right={attribution ? <span className="agon-mono text-[11px] text-agon-tx3">{attribution}</span> : undefined} />
           <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
-            {mode && <WatchChart title="Ressenti" unit="/ 100" color={C.ac} data={feltSeries} zone={null}
+            {mode && <WatchChart title="Ressenti" unit="/ 100" color={C.ac} data={feltSeries} zone={null} marks={range.marks}
               empty="Aucune saisie wellness sur la période."
               note={<>Moyenne 7 j {int(felt.score7)} · habitude {int(felt.scoreHabit)}</>} />}
-            <WatchChart title="VFC de nuit" unit="ms" color={C.b} data={hrvSeries} zone={hrvZone}
+            <WatchChart title="VFC de nuit" unit="ms" color={C.b} data={hrvSeries} zone={hrvZone} marks={mode ? range.marks : undefined}
               note={hrvZone ? <>Moyenne 7 j {int(hrvMean)} ms · zone {int(hrvZone.low)}–{int(hrvZone.high)} ms{hrv?.belowDays ? ` · sous la zone depuis ${hrv.belowDays} jour${hrv.belowDays > 1 ? "s" : ""}` : ""}</> : "Zone normale disponible après 14 nuits de mesure."} />
-            <WatchChart title="FC de repos" unit="bpm" color={C.o} data={rhrSeries} zone={rhrBase ? { low: rhrBase.low, high: rhrBase.high } : null}
+            <WatchChart title="FC de repos" unit="bpm" color={C.o} data={rhrSeries} zone={rhrBase ? { low: rhrBase.low, high: rhrBase.high } : null} marks={mode ? range.marks : undefined}
               note={<>Moyenne 7 j {dec(r?.restingHr.mean7)} bpm · habitude {r?.restingHr.baselineMean != null ? `${dec(r.restingHr.baselineMean)} bpm` : "—"}{rz != null ? ` · z ${rz > 0 ? "+" : ""}${dec(rz)}` : ""}</>} />
           </div>
           <div className="text-[11.5px] text-agon-tx3">VFC lue sur 7 nuits (5 valides au moins), zone = moyenne ± 0,5 écart-type des 28 jours précédents.</div>
@@ -320,8 +324,8 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spa
 
       {part !== "mesures" && (<>
         <section className={COL}>
-          <SectionHead n={mode ? 5 : 2} title={`Ressenti, douleur, courbatures · ${SPANS.find((x) => x.value === spanKey)?.label}`} />
-          <WellnessTimelineCard timeline={timeline} domsDetail={mode ? (c) => {
+          <SectionHead n={mode ? 5 : 2} title={`Ressenti, douleur, courbatures · ${spanLabel}`} />
+          <WellnessTimelineCard timeline={timeline} marks={range.marks} domsDetail={mode ? (c) => {
             const n = Math.round((Date.parse(c.to) - Date.parse(c.from)) / 864e5) + 1;
             const works = domsByWorkout(wh, c.to, n);
             const zones = domsByZone(wh, c.to, n);

@@ -12,6 +12,7 @@ import { GRID_ITEMS, type GridItem } from "@/lib/coachWellness";
 import { PAIN_SIGNAL, type Timeline, type TimelineColumn, type Tone } from "@/lib/wellnessTimeline";
 import { WELLNESS_ITEM_LABEL } from "@shared/domain/wellness";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
+import type { RangeMark } from "@/features/shared/hooks/useSanteRange";
 
 const ITEM_NAME: Record<GridItem, string> = { ...WELLNESS_ITEM_LABEL, envie: "Envie" };
 /** Note 1 → 5 : rouge → vert. */
@@ -118,7 +119,7 @@ function DayDetail({ c, mode }: { c: TimelineColumn; mode: Timeline["mode"] }) {
 }
 
 /** `domsDetail` : contenu du menu dépliant « Courbatures », affiché seulement si le jour (ou la semaine) cliqué en a. */
-export function WellnessTimelineCard({ timeline, domsDetail }: { timeline: Timeline; domsDetail?: (c: TimelineColumn) => ReactNode }) {
+export function WellnessTimelineCard({ timeline, domsDetail, marks = [] }: { timeline: Timeline; domsDetail?: (c: TimelineColumn) => ReactNode; marks?: readonly RangeMark[] }) {
   const [openItems, setOpenItems] = useState(false);
   const { columns: cols, mode } = timeline;
   const n = cols.length;
@@ -141,10 +142,23 @@ export function WellnessTimelineCard({ timeline, domsDetail }: { timeline: Timel
   const pick = (i: number) => () => setSel(i);
   const ring = (i: number): CSSProperties => (i === sel ? { boxShadow: `0 0 0 1.5px ${C.tx}` } : {});
   const cellBase = "flex cursor-pointer items-center justify-center rounded-[4px] border-0 p-0";
+  // Début de chaque cycle : colonne qui le contient, trait pointillé et nom au-dessus.
+  const cycleCols = marks
+    .map((m) => ({ ...m, i: cols.findIndex((c) => c.from <= m.day && m.day <= c.to) }))
+    .filter((m) => m.i >= 0);
 
   return (
     <div className="rounded-[14px] border border-agon-brd bg-agon-s1 px-4 py-3.5">
-      <div className="grid items-center gap-x-[3px] gap-y-[5px]" style={tpl}>
+      <div className="relative grid items-center gap-x-[3px] gap-y-[5px]" style={tpl}>
+        {cycleCols.length > 0 && (<>
+          <div aria-hidden className="pointer-events-none absolute inset-0 grid gap-x-[3px]" style={tpl}>
+            {cycleCols.map((m) => m.i > 0 && <div key={m.day} className="-ml-[2px] border-l border-dashed" style={{ gridColumn: m.i + 2, gridRow: 1, borderColor: C.tx2 }} />)}
+          </div>
+          <span />
+          {cycleCols.map((m, k) => (
+            <span key={m.day} className="truncate pl-1 text-[10.5px] text-agon-tx2" style={{ gridColumn: `${m.i + 2} / ${(cycleCols[k + 1]?.i ?? n) + 2}` }}>{m.label}</span>
+          ))}
+        </>)}
         {/* Ressenti /100 et, dépliées, les 6 questions /5 */}
         <RowLabel onClick={() => setOpenItems((o) => !o)} open={openItems}>Ressenti</RowLabel>
         {cols.map((c, i) => (

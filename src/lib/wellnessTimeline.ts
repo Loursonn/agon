@@ -10,7 +10,8 @@ import { LIGHT_PARAMS } from "@shared/domain/wellnessLight";
 import { bodyZoneLabel } from "./bodyZones";
 import { GRID_ITEMS, itemGrid, painByDay, type GridItem } from "./coachWellness";
 
-export type TimelineSpan = 7 | 28 | 90;
+/** Nombre de jours (7, 28, 90 ou la durée d'un ou plusieurs cycles). */
+export type TimelineSpan = number;
 export type Tone = "green" | "orange" | "red";
 
 export interface TimelineColumn {
@@ -58,8 +59,8 @@ function mondayOf(day: IsoDay): IsoDay {
 
 /** Une colonne par jour sur `span` jours (7, 28), ou par semaine sur 13 semaines (90). */
 export function wellnessTimeline(h: WellnessHistory, today: IsoDay, span: TimelineSpan): Timeline {
-  const weekly = span === 90;
-  const first = weekly ? mondayOf(addDays(today, -(13 * 7 - 1))) : addDays(today, -(span - 1));
+  const weekly = span > 35;
+  const first = weekly ? mondayOf(addDays(today, -(Math.ceil(span / 7) * 7 - 1))) : addDays(today, -(span - 1));
   const last = weekly ? addDays(mondayOf(today), 6) : today;
   const nDays = Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000) + 1;
 

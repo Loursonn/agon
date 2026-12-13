@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { DayBars, PeriodTabs, SleepTunnel } from "@/features/coach/components/sante/SanteParts";
+import { useSanteRange } from "@/features/shared/hooks/useSanteRange";
 import { useHealthWindow } from "@/features/athlete/hooks/useHealthWindow";
 import { useWellnessHistory } from "@/features/shared/hooks/useWellness";
 import { addDays, localIsoDay, type IsoDay, fmtDay } from "@shared/domain/dates";
@@ -85,12 +86,13 @@ export default function AthleteSantePage({ coachView, period, top, montreTitle, 
   const isDesktop = useIsDesktop();
   const { athleteId } = useAthleteContext();
   const day = localIsoDay();
-  const { data: days = [], isLoading } = useHealthWindow(athleteId, day);
   const [ownSpan, setSpan] = useState<Span>("day");
   // `period` donné : la période vient de la page coach (Jour / Chronique), pas de sélecteur ici.
   const span: Span = period ?? ownSpan;
+  const range = useSanteRange(span);
   const [open, setOpen] = useState<HealthMetricDef["key"] | null>(null);
-  const n = span === "day" ? 7 : periodDays(span);
+  const n = span === "day" ? 7 : range.days;
+  const { data: days = [], isLoading } = useHealthWindow(athleteId, day, Math.max(118, n + 28));
   const views = useMemo(() => HEALTH_METRICS.map((m) => viewOf(m, days, day, n)), [days, day, n]);
   const today = days.filter((d) => d.day === day).sort((a) => (a.source === "garmin" ? -1 : 1))[0] ?? null;
   const source = today?.attribution ?? days[days.length - 1]?.attribution ?? null;
@@ -101,7 +103,7 @@ export default function AthleteSantePage({ coachView, period, top, montreTitle, 
   const sleepScore7 = seriesTo(sleepScores, day, 7);
   // Période 7 / 28 j : nuits de la montre, ou déclarées dans le wellness sans montre.
   const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -Math.max(35, n + 7)), includeArchived: false });
-  const periodList = useMemo(() => lastDays(day, span === "day" ? 7 : periodDays(span)), [day, span]);
+  const periodList = useMemo(() => lastDays(day, n), [day, n]);
   const nights = useMemo(() => watchNights(days, periodList), [days, periodList]);
   const nStats = useMemo(() => nightStats(nights), [nights]);
   const dNights = useMemo(() => declaredNights(wh, periodList), [wh, periodList]);
@@ -117,7 +119,7 @@ export default function AthleteSantePage({ coachView, period, top, montreTitle, 
   const isPeriod = span !== "day";
   const bottomNode = typeof bottom === "function" ? bottom(span) : bottom;
   const topNode = typeof top === "function" ? top(span) : top;
-  const periodLabel = span === "90" ? "3 mois" : span === "28" ? "28 j" : "7 j";
+  const periodLabel = range.label;
 
   const tabs = <PeriodTabs value={span} onChange={setSpan} />;
   // Vue coach : une seule bascule pour toute la page (montre, wellness, alimentation).
@@ -213,7 +215,7 @@ export default function AthleteSantePage({ coachView, period, top, montreTitle, 
                     </div>
                     <div className="mt-3">
                       <div className="mb-1.5 text-[11px] text-agon-tx3">Coucher → lever · {isPeriod ? `${periodList.length} nuits` : "7 nuits"}</div>
-                      <SleepTunnel nights={dNights} color={C.ac} avgBed={isPeriod ? dStats.bed : null} avgWake={isPeriod ? dStats.wake : null} />
+                      <SleepTunnel nights={dNights} color={C.ac} avgBed={isPeriod ? dStats.bed : null} avgWake={isPeriod ? dStats.wake : null} marks={range.marks} />
                     </div>
                     {!coachView && (
                       <div className="mt-2.5">
@@ -290,12 +292,12 @@ export default function AthleteSantePage({ coachView, period, top, montreTitle, 
                 <div className="mt-3 flex flex-col gap-2.5">
                   <div>
                     <div className="mb-1.5 text-[11px] text-agon-tx3">Coucher → lever · {periodList.length} nuits</div>
-                    <SleepTunnel nights={nights} avgBed={nStats.bed} avgWake={nStats.wake} />
+                    <SleepTunnel nights={nights} avgBed={nStats.bed} avgWake={nStats.wake} marks={range.marks} />
                   </div>
                   {sleepScores.size > 0 && (
                     <div>
                       <div className="mb-1.5 text-[11px] text-agon-tx3">Score de sommeil · {periodList.length} nuits</div>
-                      <DayBars pts={seriesTo(sleepScores, day, periodList.length)} h={30} />
+                      <DayBars pts={seriesTo(sleepScores, day, periodList.length)} h={30} marks={range.marks} />
                     </div>
                   )}
                 </div>

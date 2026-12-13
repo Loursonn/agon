@@ -6,12 +6,14 @@ import { useWellnessHistory } from "@/features/shared/hooks/useWellness";
 import { useHealthWindow } from "@/features/athlete/hooks/useHealthWindow";
 import type { HealthDay } from "@/api/health";
 import { dailyValues } from "@/lib/healthView";
-import { lastDays, mean, periodDays, type SantePeriod } from "@/lib/santePeriod";
+import { lastDays, mean, type SantePeriod } from "@/lib/santePeriod";
 import { C } from "@/lib/theme";
 import { MONO } from "@/features/shared/components/seance/seanceUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
 import { SANTE_WELLNESS_DAYS } from "./DeclaredWellness";
 import { SanteKicker } from "./SanteParts";
+import { cycleLines } from "./cycleLines";
+import { useSanteRange } from "@/features/shared/hooks/useSanteRange";
 
 /** Un item qu'on peut suivre : note déclarée (1-5 ou /100) et, s'il y en a une, la mesure de la montre qui va avec. */
 interface Item {
@@ -44,9 +46,10 @@ const fmt1 = (v: number | null) => (v == null ? "—" : v.toLocaleString("fr-FR"
  */
 export function WellnessTrend({ athleteId, firstName, n, period }: { athleteId: string; firstName: string; n: number; period: SantePeriod }) {
   const day = localIsoDay();
-  const len = period === "day" ? 7 : periodDays(period);
+  const range = useSanteRange(period);
+  const len = period === "day" ? 7 : range.days;
   const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -Math.max(SANTE_WELLNESS_DAYS, len)), includeArchived: false });
-  const { data: health = [] } = useHealthWindow(athleteId, day);
+  const { data: health = [] } = useHealthWindow(athleteId, day, Math.max(118, len + 28));
   const days = useMemo(() => lastDays(day, len), [day, len]);
   // Items de la montre seulement si elle a fourni la mesure sur la période.
   const items = useMemo(() => ITEMS.filter((it) => it.felt || days.some((d) => dailyValues(health, it.measured!.pick).has(d))), [health, days]);
@@ -116,6 +119,7 @@ export function WellnessTrend({ athleteId, firstName, n, period }: { athleteId: 
                   labelFormatter={(d) => frDate(String(d), false)}
                   formatter={(v, name) => [v == null ? "—" : fmt1(Number(v)), String(name)]}
                 />
+                {cycleLines(range.marks, feltAxis ? "felt" : "measured")}
                 {item.felt && <Line yAxisId="felt" type="monotone" dataKey="felt" name={feltName} stroke={C.ac} strokeWidth={2.5} dot={{ r: 3, fill: C.ac }} connectNulls isAnimationActive={false} />}
                 {item.measured && hasMeasured && <Line yAxisId="measured" type="monotone" dataKey="measured" name={measuredName} stroke={C.b} strokeWidth={2} strokeDasharray={item.felt ? "5 4" : undefined} dot={{ r: 2.5, fill: C.b }} connectNulls isAnimationActive={false} />}
               </LineChart>

@@ -1,10 +1,21 @@
 import type { CSSProperties, ReactNode } from "react";
+import { ReferenceLine } from "recharts";
+import type { RangeMark } from "@/features/shared/hooks/useSanteRange";
 import { C } from "@/lib/theme";
 import { MONO } from "@/features/shared/components/seance/seanceUi";
 import type { IsoDay } from "@shared/domain/dates";
 import { cn } from "@/lib/utils";
 import { fmtMinutes } from "@/lib/healthView";
 import { nightToClock, type Night, type SantePeriod } from "@/lib/santePeriod";
+
+/** Trait pointillé à gauche d'une colonne qui ouvre un cycle (barres, tunnel du sommeil). */
+function MarkLine({ gap, label }: { gap: number; label?: string }) {
+  return (
+    <div aria-hidden style={{ position: "absolute", top: 0, bottom: 0, left: -gap / 2 - 0.5, borderLeft: `1px dashed ${C.tx2}`, pointerEvents: "none" }}>
+      {label && <span style={{ position: "absolute", top: 0, left: 4, fontSize: 10, color: C.tx2, whiteSpace: "nowrap" }}>{label}</span>}
+    </div>
+  );
+}
 
 /** Titre numéroté des sections de l'onglet Santé (« 03 — Wellness déclaré »). */
 export function SanteKicker({ n, children, style }: { n: number; children: ReactNode; style?: CSSProperties }) {
@@ -24,15 +35,17 @@ const barLabel = (d: IsoDay, i: number, n: number) => (n <= 10 ? weekday(d) : (n
  * Barres d'une valeur par jour, valeur au-dessus et jour en dessous ; jour sans
  * valeur = « — ». Au-delà de 10 barres (28 j) : valeurs masquées, sauf la dernière.
  */
-export function DayBars({ pts, color = C.b, h = 44, max = 100, fmt, bare = false }: { pts: Array<{ day: IsoDay; v: number | null }>; color?: string; h?: number; max?: number; fmt?: (v: number) => string; bare?: boolean }) {
+export function DayBars({ pts, color = C.b, h = 44, max = 100, fmt, bare = false, marks }: { pts: Array<{ day: IsoDay; v: number | null }>; color?: string; h?: number; max?: number; fmt?: (v: number) => string; bare?: boolean; marks?: readonly RangeMark[] }) {
   const many = bare || pts.length > 10;
+  const markDays = new Set((marks ?? []).map((m) => m.day));
   const show = (v: number) => (fmt ? fmt(v) : String(Math.round(v)));
   return (
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${pts.length}, minmax(0, 1fr))`, gap: many ? 2 : 6, alignItems: "end" }}>
       {pts.map((p, i) => {
         const last = i === pts.length - 1;
         return (
-          <div key={p.day} title={p.v == null ? undefined : `${p.day.slice(8)}/${p.day.slice(5, 7)} : ${show(p.v)}`} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 0 }}>
+          <div key={p.day} title={p.v == null ? undefined : `${p.day.slice(8)}/${p.day.slice(5, 7)} : ${show(p.v)}`} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 0 }}>
+            {markDays.has(p.day) && i > 0 && <MarkLine gap={many ? 2 : 6} />}
             {!bare && <span style={{ ...MONO, fontSize: 11, color: last ? C.tx : C.tx3, whiteSpace: "nowrap", visibility: many && !last ? "hidden" : "visible" }}>{p.v == null ? "—" : show(p.v)}</span>}
             <div style={{ height: h, width: "100%", display: "flex", alignItems: "flex-end" }}>
               <div style={{ width: "100%", height: p.v == null ? 2 : Math.max(2, (Math.min(p.v, max) / max) * h), borderRadius: many ? 2 : 3, background: p.v == null ? C.brd : color, opacity: last ? 1 : 0.55 }} />
@@ -63,7 +76,7 @@ export function PeriodTabs({ value, onChange, options = PERIOD_OPTIONS }: { valu
  * « Tunnel » du sommeil : une barre par nuit du coucher au lever, heures en
  * ordonnée (soir en haut), coucher et lever moyens en pointillés.
  */
-export function SleepTunnel({ nights, color = C.b, h = 150, avgBed, avgWake }: { nights: readonly Night[]; color?: string; h?: number; avgBed?: number | null; avgWake?: number | null }) {
+export function SleepTunnel({ nights, color = C.b, h = 150, avgBed, avgWake, marks }: { nights: readonly Night[]; color?: string; h?: number; avgBed?: number | null; avgWake?: number | null; marks?: readonly RangeMark[] }) {
   const ts = nights.flatMap((n) => [n.bed, n.wake]).filter((t): t is number => t != null);
   if (!ts.length) return <div style={{ fontSize: 12.5, color: C.tx3 }}>Pas d’heure de coucher ni de lever sur la période.</div>;
   const lo = Math.floor((Math.min(...ts) - 30) / 60) * 60;
@@ -91,6 +104,7 @@ export function SleepTunnel({ nights, color = C.b, h = 150, avgBed, avgWake }: {
               return (
                 <div key={n.day} style={{ position: "relative" }} title={ok ? `${n.day.slice(8)}/${n.day.slice(5, 7)} : ${nightToClock(n.bed!)} → ${nightToClock(n.wake!)}${n.durMin != null ? ` · ${fmtMinutes(n.durMin)}` : ""}${n.quality != null ? ` · qualité ${n.quality}/5` : ""}` : undefined}>
                   {ok && <div style={{ position: "absolute", left: 0, right: 0, top: `${y(n.bed!)}%`, height: `${y(n.wake!) - y(n.bed!)}%`, borderRadius: many ? 2 : 4, background: color, opacity: last ? 1 : 0.6 }} />}
+                  {(() => { const m = marks?.find((x) => x.day === n.day); return m ? <MarkLine gap={many ? 2 : 6} label={m.label} /> : null; })()}
                 </div>
               );
             })}

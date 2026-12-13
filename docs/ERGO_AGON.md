@@ -56,7 +56,8 @@ Fait en local (branche `ergo/barre-gauche`), validé Hugo : ☐
 - [x] Suivi = Retours · Santé · HYROX · Bilan de la semaine.
 - [x] Wellness fusionné dans Santé (nom retenu : Santé) : en haut « Ce matin » (feu, VFC de nuit, FC de repos, ressenti, courbatures, dernière saisie), en dessous sommeil, courbe wellness, alimentation.
 - [x] Santé en deux boutons : **Jour** (feu, VFC et FC de repos du matin, saisie du matin, nuit de la montre, alimentation du jour) et **Chronique** (période 7 j · 28 j · 3 mois : VFC et FC de repos avec la zone habituelle, items wellness, ressenti / douleur / courbatures par séance et par zone, sommeil, alimentation). Chronique remplace l'ancienne page « Détails ».
-- [ ] Ajouter les périodes 60 j, trimestre, cycle.
+- [x] Période **Cycle** dans Chronique : niveau Macro, Méso ou Cycle, et 1 à 4 cycles (le cycle en cours + les précédents). Plusieurs cycles : trait pointillé + nom du cycle à chaque début, sur tous les graphiques et blocs.
+- [ ] Ajouter les périodes 60 j et trimestre.
 - [x] Historique des wellness enlevé de Suivi, rangé dans Profil › Historique (historique global).
 - [x] Historique déplacé dans Profil.
 - [x] HYROX devient une sous-vue de Suivi, seulement si la case HYROX est cochée ; ses 6 vues en boutons dedans. L'ancien onglet HYROX redirige.
