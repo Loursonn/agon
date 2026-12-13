@@ -177,6 +177,14 @@ changent pas.
 (identique pour toutes les séries) ou un tableau (une valeur par série) ;
 `charge_unit` : `"kg"` (défaut), `"%RM"` ou `"PDC"`.
 
+`reps_mode` : `"EC"` (défaut) = des **répétitions** comptées, affichées
+« 4 × 8 » ; `"iso"` = `reps` en **secondes** de maintien, affichées
+« 4 × 30 s ». Il n'y a pas de mode « contacts » : pour la pliométrie, compte
+les contacts en répétitions (`reps_mode` `"EC"` ou absent, `reps` = nombre de
+contacts) et précise-le dans la consigne (`comment`, ex. « 8 contacts, sol
+court »). Ne mets jamais `"iso"` pour des sauts : l'athlète verrait des
+secondes.
+
 `set_exercise_video` pose la vidéo de démo d'un exercice de la banque : c'est
 elle qu'ouvre le bouton vidéo de l'athlète pendant sa séance. Ne mets pas le
 lien dans la consigne (`comment`).
@@ -292,9 +300,13 @@ ce qui est déjà prévu, l'assistant lit `GET /summary` sur la semaine à venir
   `Mixte` (défaut) ou `Cardio`.
 - Une séance énergétique créée est propre à l'athlète (elle n'entre pas dans
   ta banque). `session_kind` : `vo2`, `tempo`, `seuil`, `footing`, `fartlek`,
-  `autre`. `modality` : le sport, qui décide du mode de la montre — `course`
-  (défaut si absent), `velo`, `natation`, `rameur`, `autre` (mêmes valeurs que
-  l'éditeur). Une séance vélo sans `modality` part en course sur la montre.
+  `autre`. `modality` : le sport, qui décide du mode de la montre Garmin —
+  `course`, `velo` (cyclisme), `natation` (piscine), `rameur`, `autre`
+  (« Autre cardio » de l'éditeur ; `autre_cardio` est accepté) ; rameur et
+  autre partent en cardio. Sans `modality`, le sport est déduit de
+  l'`equipment` des étapes : toutes celles qui en précisent un disent `velo`
+  ou `bikeerg` → vélo (home trainer compris), toutes `rameur` → rameur ;
+  sinon course. Donne `modality` dès que ce n'est pas de la course.
   Les séances spécifiques (exercices, format classique) se
   construisent dans Agon.
 - `intensity` : `hard`, `moyen`, `easy`, `recup_active`, `repos`.
@@ -348,6 +360,9 @@ semaine (mêmes règles), plus :
 | `remove_day_theme` | `date` |
 | `stop_recurrence` | `session_id` — séance hebdomadaire du programme |
 | `archive_session` | `session_id` |
+| `update_energy_session` | `energy_session_id`, et les champs à changer : `name?`, `notes?` (`null` les retire), `session_kind?`, `modality?`, `structure_type?`, `intervals?` |
+| `set_week_review` | `semaine_du` (lundi), `texte` (4000 caractères) — le retour coach de la semaine |
+| `validate_week_review` | `semaine_du` (lundi), `valide?` (`false` : remettre « à valider ») |
 | `create_competition` | `name`, `date`, `type?` (`competition`, `match`, `stage`, `off`, `autre`), `priority?` (`A`, `B`, `C`), `location?` |
 | `update_competition` / `delete_competition` | `id` (+ champs à changer) |
 | `create_test` | `title`, `date`, `type?` (`musculation`, `endurance`, `vitesse`, `puissance`, `souplesse`, `autre`), `description?` |
@@ -375,6 +390,43 @@ semaine (mêmes règles), plus :
   liée à une activité de montre. L'annulation recrée les séances retirées et
   remet la récurrence ou désarchive, sauf si le coach a changé ce champ depuis.
 - Les opérations s'appliquent dans l'ordre : créer avant de citer une `ref`.
+
+#### Modifier une séance énergétique posée
+
+`update_energy_session` change une séance énergétique **propre à
+l'athlète** (une séance créée par `create_energy_session`, ou une copie faite
+pour lui dans Agon) : `energy_session_id` est dans `summary` (séances
+prévues). Toutes ses dates prévues suivent ; elles ne bougent pas.
+
+- Une séance de ta bibliothèque (partagée) est refusée : la changer
+  toucherait tous les athlètes qui l'ont. Crée une séance pour l'athlète,
+  retire l'ancienne du jour (`remove_energy_placement`) et place la nouvelle.
+- Une séance déjà **réalisée, commencée ou notée** (même une seule date) ne
+  change plus : son prévu reste celui que l'athlète a fait. Même solution.
+- Nouvelles `intervals` sans `modality` : sport déduit de l'équipement comme
+  à la création ; structure recalculée ; durée et distance totales aussi. La
+  montre reçoit la nouvelle version au prochain envoi.
+- Pas d'étapes pour une séance spécifique (HYROX) : elle se modifie dans
+  Agon.
+- Annuler remet la séance comme avant, sauf si elle a été modifiée dans Agon
+  ou faite, commencée ou notée entre-temps.
+
+#### Bilan de la semaine
+
+`set_week_review` écrit le retour du coach de la semaine (la case « Retour
+coach » de Suivi › Retours) ; `validate_week_review` coche « Valider le bilan
+de la semaine ». `semaine_du` : le lundi de la semaine, en cours ou passée
+(moins d'un an).
+
+- Le retour remplace celui de la semaine, s'il y en avait un. L'athlète le
+  voit dans son app, et doit le revoir (sa réaction est remise à zéro), comme
+  quand le coach l'écrit dans Agon. Écris-le pour l'athlète.
+- Valider ne touche que la validation ; sans retour écrit, la semaine est
+  validée avec un retour vide (l'athlète ne voit rien).
+- Lis d'abord le bilan de l'athlète (`summary`, `bilans_hebdo` : `retour_coach`
+  dit si un retour existe déjà, `reaction_au_retour` s'il l'a vu).
+- Annuler remet le retour d'avant (et sa réaction) et l'état de validation
+  d'avant ; ce que le coach a changé depuis dans Agon reste.
 
 #### Fiches et habitudes
 

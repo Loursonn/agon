@@ -1918,6 +1918,46 @@ $$;
 ALTER FUNCTION "public"."delete_energy_session"("p_session_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."delete_session_chain"("p_chain_id" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_athlete uuid;
+BEGIN
+  SELECT athlete_id INTO v_athlete FROM public.session_chains WHERE id = p_chain_id;
+  IF NOT FOUND THEN RETURN; END IF;
+  IF NOT public.session_chain_can_plan(v_athlete) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+  END IF;
+  DELETE FROM public.session_chains WHERE id = p_chain_id;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."delete_session_chain"("p_chain_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."detach_from_session_chain"("p_chain_id" "uuid", "p_key" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_row public.session_chains;
+BEGIN
+  SELECT * INTO v_row FROM public.session_chains WHERE id = p_chain_id;
+  IF NOT FOUND THEN RETURN; END IF;
+  IF NOT (v_row.athlete_id = auth.uid() OR public.session_chain_can_plan(v_row.athlete_id)) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+  END IF;
+  PERFORM public.session_chain_release(v_row.athlete_id, v_row.day, ARRAY[p_key], NULL);
+END;
+$$;
+
+
+ALTER FUNCTION "public"."detach_from_session_chain"("p_chain_id" "uuid", "p_key" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."doc_for_my_athlete"("doc_uuid" "uuid") RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -3696,6 +3736,47 @@ ALTER FUNCTION "public"."microcycle_for_athlete_date"("p_athlete_id" "uuid", "p_
 
 COMMENT ON FUNCTION "public"."microcycle_for_athlete_date"("p_athlete_id" "uuid", "p_date" "date") IS 'Retourne le microcycle actif pour un athlète à une date donnée (défaut: aujourd''hui).';
 
+
+
+CREATE TABLE IF NOT EXISTS "public"."session_chains" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "athlete_id" "uuid" NOT NULL,
+    "day" "date" NOT NULL,
+    "items" "jsonb" NOT NULL,
+    "created_by" "uuid",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "session_chains_items_len" CHECK ((("jsonb_typeof"("items") = 'array'::"text") AND (("jsonb_array_length"("items") >= 2) AND ("jsonb_array_length"("items") <= 3))))
+);
+
+
+ALTER TABLE "public"."session_chains" OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."move_session_chain"("p_chain_id" "uuid", "p_day" "date") RETURNS "public"."session_chains"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_row public.session_chains;
+  v_keys text[];
+BEGIN
+  SELECT * INTO v_row FROM public.session_chains WHERE id = p_chain_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'chain not found' USING ERRCODE = 'P0002'; END IF;
+  IF NOT (v_row.athlete_id = auth.uid() OR public.session_chain_can_plan(v_row.athlete_id)) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+  END IF;
+  IF p_day IS NULL THEN RAISE EXCEPTION 'day required' USING ERRCODE = '22023'; END IF;
+  IF p_day = v_row.day THEN RETURN v_row; END IF;
+  SELECT array_agg(public.session_chain_item_key(e)) INTO v_keys FROM jsonb_array_elements(v_row.items) AS t(e);
+  PERFORM public.session_chain_release(v_row.athlete_id, p_day, v_keys, p_chain_id);
+  UPDATE public.session_chains SET day = p_day, updated_at = now() WHERE id = p_chain_id RETURNING * INTO v_row;
+  RETURN v_row;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."move_session_chain"("p_chain_id" "uuid", "p_day" "date") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."my_coach_id"() RETURNS "uuid"
@@ -5631,6 +5712,81 @@ $$;
 ALTER FUNCTION "public"."schedule_doc"("p_athlete" "uuid", "p_doc" "uuid", "p_dates" "date"[], "p_note" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."session_chain_can_plan"("p_athlete_id" "uuid") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT auth.uid() IS NOT NULL AND public.i_am_coach()
+     AND (public.is_coach_of(p_athlete_id) OR p_athlete_id = auth.uid());
+$$;
+
+
+ALTER FUNCTION "public"."session_chain_can_plan"("p_athlete_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."session_chain_item_key"("p_item" "jsonb") RETURNS "text"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT CASE p_item->>'kind'
+    WHEN 'workout' THEN 'workout:' || (p_item->>'sessionId')
+    WHEN 'energy' THEN 'energy:' || (p_item->>'assignmentId')
+  END;
+$$;
+
+
+ALTER FUNCTION "public"."session_chain_item_key"("p_item" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."session_chain_normalize"("p_items" "jsonb") RETURNS "jsonb"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT coalesce(jsonb_agg(
+    CASE WHEN o = 1 THEN (e - 'restBeforeMin')
+         ELSE jsonb_set(e, '{warmup}', 'false'::jsonb) END
+    ORDER BY o), '[]'::jsonb)
+  FROM jsonb_array_elements(p_items) WITH ORDINALITY AS t(e, o);
+$$;
+
+
+ALTER FUNCTION "public"."session_chain_normalize"("p_items" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."session_chain_release"("p_athlete_id" "uuid", "p_day" "date", "p_keys" "text"[], "p_except" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  r record;
+  v_left jsonb;
+BEGIN
+  FOR r IN
+    SELECT id, items FROM public.session_chains
+     WHERE athlete_id = p_athlete_id AND day = p_day
+       AND (p_except IS NULL OR id <> p_except)
+     FOR UPDATE
+  LOOP
+    SELECT coalesce(jsonb_agg(e ORDER BY o), '[]'::jsonb) INTO v_left
+      FROM jsonb_array_elements(r.items) WITH ORDINALITY AS t(e, o)
+     WHERE NOT (public.session_chain_item_key(e) = ANY (p_keys));
+    IF jsonb_array_length(v_left) = jsonb_array_length(r.items) THEN
+      CONTINUE;
+    ELSIF jsonb_array_length(v_left) < 2 THEN
+      DELETE FROM public.session_chains WHERE id = r.id;
+    ELSE
+      UPDATE public.session_chains
+         SET items = public.session_chain_normalize(v_left), updated_at = now()
+       WHERE id = r.id;
+    END IF;
+  END LOOP;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."session_chain_release"("p_athlete_id" "uuid", "p_day" "date", "p_keys" "text"[], "p_except" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."set_active_performance_reference"("p_performance_log_id" "uuid", "p_athlete_id" "uuid", "p_metric_name" "text") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -6058,6 +6214,89 @@ $$;
 
 
 ALTER FUNCTION "public"."set_performance_reference"("p_athlete" "uuid", "p_metric" "text", "p_value" numeric, "p_unit" "text", "p_date" "date", "p_validated" boolean) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."set_session_chain"("p_athlete_id" "uuid", "p_day" "date", "p_items" "jsonb", "p_chain_id" "uuid" DEFAULT NULL::"uuid") RETURNS "public"."session_chains"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_row public.session_chains;
+  v_items jsonb := '[]'::jsonb;
+  v_keys text[] := '{}';
+  e jsonb;
+  v_key text;
+  v_rest int;
+BEGIN
+  IF NOT public.session_chain_can_plan(p_athlete_id) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+  END IF;
+  IF p_day IS NULL THEN RAISE EXCEPTION 'day required' USING ERRCODE = '22023'; END IF;
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' OR jsonb_array_length(p_items) NOT BETWEEN 2 AND 3 THEN
+    RAISE EXCEPTION 'a chain links 2 or 3 sessions' USING ERRCODE = '22023';
+  END IF;
+
+  FOR e IN SELECT x FROM jsonb_array_elements(p_items) AS t(x) LOOP
+    IF e->>'kind' = 'workout' THEN
+      IF coalesce(btrim(e->>'sessionId'), '') = '' THEN
+        RAISE EXCEPTION 'sessionId required' USING ERRCODE = '22023';
+      END IF;
+    ELSIF e->>'kind' = 'energy' THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM public.energy_session_assignments a
+         WHERE a.id = (e->>'assignmentId')::uuid
+           AND a.athlete_id = p_athlete_id AND a.scheduled_date = p_day
+      ) THEN
+        RAISE EXCEPTION 'energy session not on this day' USING ERRCODE = '22023';
+      END IF;
+    ELSE
+      RAISE EXCEPTION 'unknown kind' USING ERRCODE = '22023';
+    END IF;
+    v_key := public.session_chain_item_key(e);
+    IF v_key = ANY (v_keys) THEN
+      RAISE EXCEPTION 'same session twice' USING ERRCODE = '22023';
+    END IF;
+    v_keys := v_keys || v_key;
+    v_rest := CASE WHEN jsonb_typeof(e->'restBeforeMin') = 'number' THEN (e->>'restBeforeMin')::int END;
+    IF v_rest IS NOT NULL AND (v_rest < 0 OR v_rest > 120) THEN
+      RAISE EXCEPTION 'rest out of range' USING ERRCODE = '22023';
+    END IF;
+    v_items := v_items || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
+      'kind', e->>'kind',
+      'sessionId', CASE WHEN e->>'kind' = 'workout' THEN btrim(e->>'sessionId') END,
+      'assignmentId', CASE WHEN e->>'kind' = 'energy' THEN e->>'assignmentId' END,
+      'warmup', coalesce((e->>'warmup')::boolean, false),
+      'restBeforeMin', v_rest
+    )));
+  END LOOP;
+  v_items := public.session_chain_normalize(v_items);
+
+  IF p_chain_id IS NOT NULL THEN
+    SELECT * INTO v_row FROM public.session_chains WHERE id = p_chain_id FOR UPDATE;
+    IF NOT FOUND OR v_row.athlete_id <> p_athlete_id THEN
+      RAISE EXCEPTION 'chain not found' USING ERRCODE = 'P0002';
+    END IF;
+  END IF;
+
+  PERFORM public.session_chain_release(p_athlete_id, p_day, v_keys, p_chain_id);
+
+  IF p_chain_id IS NULL THEN
+    INSERT INTO public.session_chains (athlete_id, day, items, created_by)
+    VALUES (p_athlete_id, p_day, v_items, v_uid)
+    RETURNING * INTO v_row;
+  ELSE
+    UPDATE public.session_chains
+       SET day = p_day, items = v_items, updated_at = now()
+     WHERE id = p_chain_id
+    RETURNING * INTO v_row;
+  END IF;
+  RETURN v_row;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."set_session_chain"("p_athlete_id" "uuid", "p_day" "date", "p_items" "jsonb", "p_chain_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."set_updated_at"() RETURNS "trigger"
@@ -10915,6 +11154,11 @@ ALTER TABLE ONLY "public"."seasons"
 
 
 
+ALTER TABLE ONLY "public"."session_chains"
+    ADD CONSTRAINT "session_chains_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."specific_blocks"
     ADD CONSTRAINT "specific_blocks_pkey" PRIMARY KEY ("id");
 
@@ -11793,6 +12037,14 @@ CREATE INDEX "roadmap_votes_user_id_fk_idx" ON "public"."roadmap_votes" USING "b
 
 
 CREATE INDEX "seasons_coach_id_fk_idx" ON "public"."seasons" USING "btree" ("coach_id");
+
+
+
+CREATE INDEX "session_chains_athlete_day_idx" ON "public"."session_chains" USING "btree" ("athlete_id", "day");
+
+
+
+CREATE INDEX "session_chains_created_by_fk_idx" ON "public"."session_chains" USING "btree" ("created_by");
 
 
 
@@ -13030,6 +13282,16 @@ ALTER TABLE ONLY "public"."seasons"
 
 ALTER TABLE ONLY "public"."seasons"
     ADD CONSTRAINT "seasons_coach_id_fkey" FOREIGN KEY ("coach_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."session_chains"
+    ADD CONSTRAINT "session_chains_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."session_chains"
+    ADD CONSTRAINT "session_chains_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
 
 
 
@@ -14677,6 +14939,13 @@ CREATE POLICY "seasons_update" ON "public"."seasons" FOR UPDATE USING ((( SELECT
 
 
 
+ALTER TABLE "public"."session_chains" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "session_chains_select" ON "public"."session_chains" FOR SELECT TO "authenticated" USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))));
+
+
+
 ALTER TABLE "public"."specific_blocks" ENABLE ROW LEVEL SECURITY;
 
 
@@ -14855,6 +15124,10 @@ CREATE POLICY "staff_planning_blocks_read" ON "public"."planning_blocks" FOR SEL
 
 
 CREATE POLICY "staff_seasons_read" ON "public"."seasons" FOR SELECT TO "authenticated" USING ((( SELECT "public"."i_am_staff"() AS "i_am_staff") AND "public"."staff_can"("athlete_id", 'planification'::"text", 'read'::"text")));
+
+
+
+CREATE POLICY "staff_session_chains_read" ON "public"."session_chains" FOR SELECT TO "authenticated" USING ((( SELECT "public"."i_am_staff"() AS "i_am_staff") AND "public"."staff_can"("athlete_id", 'seances'::"text", 'read'::"text")));
 
 
 
@@ -17828,6 +18101,18 @@ GRANT ALL ON FUNCTION "public"."decide_plan_link"("p_link" "uuid", "p_confirm" b
 REVOKE ALL ON FUNCTION "public"."delete_energy_session"("p_session_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."delete_energy_session"("p_session_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."delete_energy_session"("p_session_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."delete_session_chain"("p_chain_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."delete_session_chain"("p_chain_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."delete_session_chain"("p_chain_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."detach_from_session_chain"("p_chain_id" "uuid", "p_key" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."detach_from_session_chain"("p_chain_id" "uuid", "p_key" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."detach_from_session_chain"("p_chain_id" "uuid", "p_key" "text") TO "service_role";
 
 
 
@@ -22059,6 +22344,17 @@ GRANT ALL ON FUNCTION "public"."microcycle_for_athlete_date"("p_athlete_id" "uui
 
 
 
+GRANT ALL ON TABLE "public"."session_chains" TO "authenticated";
+GRANT ALL ON TABLE "public"."session_chains" TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."move_session_chain"("p_chain_id" "uuid", "p_day" "date") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."move_session_chain"("p_chain_id" "uuid", "p_day" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."move_session_chain"("p_chain_id" "uuid", "p_day" "date") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."my_coach_id"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."my_coach_id"() TO "anon";
 GRANT ALL ON FUNCTION "public"."my_coach_id"() TO "authenticated";
@@ -23176,6 +23472,28 @@ GRANT ALL ON FUNCTION "public"."server_privs_are"("name", "name", "name"[], "tex
 
 
 
+REVOKE ALL ON FUNCTION "public"."session_chain_can_plan"("p_athlete_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."session_chain_can_plan"("p_athlete_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."session_chain_item_key"("p_item" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."session_chain_item_key"("p_item" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."session_chain_item_key"("p_item" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."session_chain_normalize"("p_items" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."session_chain_normalize"("p_items" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."session_chain_normalize"("p_items" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."session_chain_release"("p_athlete_id" "uuid", "p_day" "date", "p_keys" "text"[], "p_except" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."session_chain_release"("p_athlete_id" "uuid", "p_day" "date", "p_keys" "text"[], "p_except" "uuid") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."set_active_performance_reference"("p_performance_log_id" "uuid", "p_athlete_id" "uuid", "p_metric_name" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."set_active_performance_reference"("p_performance_log_id" "uuid", "p_athlete_id" "uuid", "p_metric_name" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."set_active_performance_reference"("p_performance_log_id" "uuid", "p_athlete_id" "uuid", "p_metric_name" "text") TO "service_role";
@@ -23323,6 +23641,12 @@ GRANT ALL ON FUNCTION "public"."set_own_coach"("p_coach" "uuid") TO "service_rol
 REVOKE ALL ON FUNCTION "public"."set_performance_reference"("p_athlete" "uuid", "p_metric" "text", "p_value" numeric, "p_unit" "text", "p_date" "date", "p_validated" boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."set_performance_reference"("p_athlete" "uuid", "p_metric" "text", "p_value" numeric, "p_unit" "text", "p_date" "date", "p_validated" boolean) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."set_performance_reference"("p_athlete" "uuid", "p_metric" "text", "p_value" numeric, "p_unit" "text", "p_date" "date", "p_validated" boolean) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."set_session_chain"("p_athlete_id" "uuid", "p_day" "date", "p_items" "jsonb", "p_chain_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."set_session_chain"("p_athlete_id" "uuid", "p_day" "date", "p_items" "jsonb", "p_chain_id" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."set_session_chain"("p_athlete_id" "uuid", "p_day" "date", "p_items" "jsonb", "p_chain_id" "uuid") TO "service_role";
 
 
 

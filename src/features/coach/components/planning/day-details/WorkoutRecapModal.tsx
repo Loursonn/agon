@@ -19,11 +19,14 @@ import { ExoAccordionRow } from "./ExoAccordionRow";
  * Aperçu centré d'une séance muscu du Planning : exercices prévus (et réalisés
  * si elle est faite). `onEdit` : bouton « Modifier la séance » (séance à venir).
  */
-export function WorkoutRecapModal({ event, athleteId, onClose, onEdit }: {
+export function WorkoutRecapModal({ event, athleteId, onClose, onEdit, onChain, chainLabel }: {
   event: CalEvent;
   athleteId: string;
   onClose: () => void;
   onEdit?: () => void;
+  /** Séances enchaînées : « Enchaîner… » ou « Enchaînement ». */
+  onChain?: () => void;
+  chainLabel?: string;
 }) {
   const mods = (event.raw?.athlete_modifications as AthleteModifications | null) ?? null;
   const sessionSets = mods?.sessionSets ?? null;
@@ -179,8 +182,20 @@ export function WorkoutRecapModal({ event, athleteId, onClose, onEdit }: {
           )}
         </div>
 
-        {onEdit && (
-          <div style={{ padding: "12px 20px", borderTop: "1px solid " + C.brd, display: "flex", justifyContent: "flex-end", flexShrink: 0 }}>
+        {(onEdit || onChain) && (
+          <div style={{ padding: "12px 20px", borderTop: "1px solid " + C.brd, display: "flex", justifyContent: "flex-end", gap: 8, flexShrink: 0 }}>
+            {onChain && (
+              <button
+                onClick={onChain}
+                style={{
+                  padding: "10px 18px", borderRadius: 4, border: "1px solid " + C.brdL, background: "transparent",
+                  color: C.tx, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+                }}
+              >
+                {chainLabel ?? "Enchaîner…"}
+              </button>
+            )}
+            {onEdit && (
             <button
               onClick={onEdit}
               style={{
@@ -191,6 +206,7 @@ export function WorkoutRecapModal({ event, athleteId, onClose, onEdit }: {
             >
               <Pencil size={13} /> Modifier la séance
             </button>
+            )}
           </div>
         )}
       </div>

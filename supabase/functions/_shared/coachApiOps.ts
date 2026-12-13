@@ -32,8 +32,10 @@ import { type EnergySessionShape, parseEnergySession } from "./coachApiEnergy.ts
 import { isPlanOpName, PLAN_OPS, parsePlanOp, type PlanCtx, type PlanOp, type PlanState } from "./coachApiPlan.ts";
 import { parseYoutubeId } from "./domain/youtube.ts";
 import { CARE_OPS, type CareCtx, type CareOp, isCareOpName, parseCareOp } from "./coachApiCare.ts";
+import { isReviewOpName, parseReviewOp, REVIEW_OPS, type ReviewOp } from "./coachApiReview.ts";
+import { type EnergyEditOp, type EnergyEditTarget, parseEnergyEdit } from "./coachApiEnergyEdit.ts";
 
-export type { CareOp, PlanOp, PlanState };
+export type { CareOp, EnergyEditOp, EnergyEditTarget, PlanOp, PlanState, ReviewOp };
 
 export { cleanText };
 
@@ -244,7 +246,7 @@ export type WeekOp =
   }
   | NewExerciseOp;
 
-export type DraftOp = ProgOp | PlanningOp | GoalsOp | WeekOp | PlanOp | CareOp;
+export type DraftOp = ProgOp | PlanningOp | GoalsOp | WeekOp | PlanOp | CareOp | ReviewOp | EnergyEditOp;
 
 // Listes du thème du jour, recopiées de `src/lib/dayTheme.ts` (un test
 // vérifie qu'elles restent égales).
@@ -433,6 +435,10 @@ export interface ValidateCtx {
   plan?: PlanState;
   /** Banque d'exercices et droits du coach. Obligatoire pour `set_exercise_video`. */
   videos?: VideoBank;
+  /** Athlète de la proposition. Obligatoire pour `update_energy_session`. */
+  athleteId?: string;
+  /** Séances énergétiques citées par `update_energy_session`, lues en base. */
+  energyEdit?: Map<string, EnergyEditTarget>;
   /**
    * Exercices créés plus haut dans la proposition (`create_exercise`), par
    * `ref`. Tenu par `validateDraft`, pas par l'appelant.
@@ -887,7 +893,7 @@ function weekParser(ctx: ValidateCtx, plan: boolean) {
 
       default:
         return fail(`${path}.op`, plan
-          ? `opération inconnue (attendues : ${[...WEEK_OPS, ...PLAN_OPS, ...CARE_OPS].join(", ")})`
+          ? `opération inconnue (attendues : ${[...WEEK_OPS, ...PLAN_OPS, ...CARE_OPS, ...REVIEW_OPS, "update_energy_session"].join(", ")})`
           : `${WEEK_OPS.join(", ")} attendu`);
     }
   };
@@ -928,11 +934,17 @@ function parsePlanOps(rawOps: Obj[], ctx: ValidateCtx): DraftOp[] {
     energyRef: (r) => week.energyRefs.get(r),
     links: new Map(),
   };
+  const rctx = { today: ctx.today!, seen: new Set<string>() };
+  const ectx = { athleteId: ctx.athleteId ?? "", newId: ctx.newId, targets: ctx.energyEdit ?? new Map(), seen: new Set<string>() };
   return rawOps.map((raw, i) => (
     isPlanOpName(raw.op)
       ? parsePlanOp(raw, `ops[${i}]`, pctx)
       : isCareOpName(raw.op)
       ? parseCareOp(raw, `ops[${i}]`, cctx)
+      : isReviewOpName(raw.op)
+      ? parseReviewOp(raw, `ops[${i}]`, rctx)
+      : raw.op === "update_energy_session"
+      ? parseEnergyEdit(raw, `ops[${i}]`, ectx)
       : week.parse(raw, `ops[${i}]`)
   ));
 }

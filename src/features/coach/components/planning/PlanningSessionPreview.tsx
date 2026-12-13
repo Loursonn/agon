@@ -12,17 +12,37 @@ import { WorkoutEditModal } from "./WorkoutEditModal";
 import { EnergyEditModal } from "./EnergyEditModal";
 import { EnergyQuickEditModal } from "./EnergyQuickEditModal";
 import { isEditableFromPlanning } from "@/lib/sessionEditScope";
+import type { ActiveChain } from "@shared/domain/sessionChains";
+import { SessionChainDialog } from "./chains/SessionChainDialog";
 
-export function PlanningSessionPreview({ event, athleteId, coachId, onClose }: {
+export function PlanningSessionPreview({ event, athleteId, coachId, dayEvents = [], chain, cycleEnd, onClose }: {
   event: CalEvent;
   athleteId: string;
   coachId: string;
+  /** Séances du même jour : « Enchaîner… ». */
+  dayEvents?: CalEvent[];
+  /** Enchaînement actif qui contient la séance. */
+  chain?: ActiveChain;
+  cycleEnd?: string | null;
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [quick, setQuick] = useState(false);
+  const [chaining, setChaining] = useState(false);
   const editable = isEditableFromPlanning(event);
   const onEdit = editable ? () => setEditing(true) : undefined;
+  // Une séance à venir s'enchaîne ; un enchaînement existant s'ouvre toujours (délier).
+  const onChain = editable || chain ? () => setChaining(true) : undefined;
+  const chainLabel = chain ? `Enchaînement (${chain.keys.length})` : "Enchaîner…";
+
+  if (chaining) {
+    return (
+      <SessionChainDialog
+        athleteId={athleteId} event={event} dayEvents={dayEvents} chain={chain} cycleEnd={cycleEnd}
+        onClose={() => setChaining(false)} onSaved={onClose}
+      />
+    );
+  }
 
   if (event.type === "energy") {
     if (editing) return <EnergyEditModal event={event} athleteId={athleteId} onClose={() => setEditing(false)} onSaved={onClose} />;
@@ -35,9 +55,9 @@ export function PlanningSessionPreview({ event, athleteId, coachId, onClose }: {
         />
       );
     }
-    return <EnergyEventPreview event={event} athleteId={athleteId} onClose={onClose} onEdit={onEdit} onQuickEdit={editable ? () => setQuick(true) : undefined} />;
+    return <EnergyEventPreview event={event} athleteId={athleteId} onClose={onClose} onEdit={onEdit} onQuickEdit={editable ? () => setQuick(true) : undefined} onChain={onChain} chainLabel={chainLabel} />;
   }
   return editing
     ? <WorkoutEditModal event={event} athleteId={athleteId} coachId={coachId} onClose={() => setEditing(false)} onSaved={onClose} />
-    : <WorkoutRecapModal event={event} athleteId={athleteId} onClose={onClose} onEdit={onEdit} />;
+    : <WorkoutRecapModal event={event} athleteId={athleteId} onClose={onClose} onEdit={onEdit} onChain={onChain} chainLabel={chainLabel} />;
 }

@@ -27,6 +27,7 @@ import { cleanText, Invalid, isObj, oneOf, onlyKeys, reqText } from "../_shared/
 import { collectDocIds } from "../_shared/fiches.ts";
 import { API_FICHE_CATEGORIES, ficheDeleteRefusal } from "../_shared/coachApiFiches.ts";
 import { INJURY_EXPORT_COLUMNS } from "../_shared/domain/injuries.ts";
+import { assignmentTouched, type EnergyEditTarget } from "../_shared/coachApiEnergyEdit.ts";
 
 const RATE_LIMIT_PER_MINUTE = 60;
 const MAX_BODY_BYTES = 100_000;
@@ -220,6 +221,48 @@ async function videoBank(admin: SupabaseClient, coachId: string): Promise<VideoB
 function hasVideoOp(raw: unknown): boolean {
   const ops = (raw as { ops?: unknown } | null)?.ops;
   return Array.isArray(ops) && ops.some((o) => (o as { op?: unknown } | null)?.op === "set_exercise_video");
+}
+
+/** Séances énergétiques citées par des `update_energy_session` (identifiants bien formés seulement). */
+function energyEditIds(raw: unknown): string[] {
+  const ops = (raw as { ops?: unknown } | null)?.ops;
+  if (!Array.isArray(ops)) return [];
+  const ids = ops.flatMap((o) => {
+    const x = o as { op?: unknown; energy_session_id?: unknown } | null;
+    return x?.op === "update_energy_session" && typeof x.energy_session_id === "string" && UUID.test(x.energy_session_id)
+      ? [x.energy_session_id]
+      : [];
+  });
+  return [...new Set(ids)].slice(0, 50);
+}
+
+/**
+ * État des séances énergétiques à modifier : propriétaire, et séances
+ * programmées (réalisées, commencées ou notées ; chez un autre athlète).
+ */
+async function energyEditState(admin: SupabaseClient, athleteId: string, ids: string[]): Promise<Map<string, EnergyEditTarget>> {
+  const out = new Map<string, EnergyEditTarget>();
+  if (ids.length === 0) return out;
+  const { data: rows, error } = await admin.from("energy_sessions").select("id, name, athlete_id, session_kind").in("id", ids);
+  if (error) throw new Error("energy_sessions: " + error.message);
+  const { data: asg, error: aErr } = await admin
+    .from("energy_session_assignments")
+    .select("energy_session_id, athlete_id, status, block_logs, rpe_score")
+    .in("energy_session_id", ids);
+  if (aErr) throw new Error("energy_session_assignments: " + aErr.message);
+  for (const r of rows ?? []) {
+    // Séance d'un autre athlète : comme si elle n'existait pas.
+    if (r.athlete_id !== null && r.athlete_id !== athleteId) continue;
+    const mine = (asg ?? []).filter((a) => a.energy_session_id === r.id);
+    out.set(r.id as string, {
+      name: r.name as string,
+      athlete_id: (r.athlete_id as string | null) ?? null,
+      session_kind: (r.session_kind as string | null) ?? null,
+      shared: mine.some((a) => a.athlete_id !== athleteId),
+      touched: mine.some((a) => assignmentTouched(a)),
+    });
+  }
+  return out;
 }
 
 /** Noms des exercices que la proposition ajoute à la banque. */
@@ -738,6 +781,8 @@ async function postDraft(admin: SupabaseClient, caller: Caller, athleteId: strin
       ? { ...await planState(admin, athleteId, removalDates(raw)), ...careState(await careData(admin, caller.coachId, athleteId)) }
       : undefined,
     videos: kind === "programme" && hasVideoOp(raw) ? await videoBank(admin, caller.coachId) : undefined,
+    athleteId,
+    energyEdit: kind === "plan" ? await energyEditState(admin, athleteId, energyEditIds(raw)) : undefined,
   });
   if (!result.ok) return fail(400, "proposition_invalide", result.error);
 

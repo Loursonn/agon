@@ -18,7 +18,7 @@ import { WatchCard } from "@/features/shared/components/planning/WatchCard";
 import type { WeekDay, WeekSession } from "@/features/shared/hooks/useActivePlan";
 import { haptic } from "@/features/athlete/components/program/programUtils";
 import { LIFE_EVENT_LABEL, type LifeEventKind } from "@/types/planning";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { standsAlone, watchCardsOfDay } from "@/lib/planningCard";
 
 // ── Day row ───────────────────────────────────────────────────────────────────
@@ -26,8 +26,10 @@ import { standsAlone, watchCardsOfDay } from "@/lib/planningCard";
 export function DayRow({
   day, today, onSessionPress, onReschedule, onStart, onTestPress,
   freeActivities, onAddActivity, onEditActivity, onAddCompetition, onAddEvent, viewOnly,
-  dayTheme, dayFiches = [], watch, vertical = false,
+  dayTheme, dayFiches = [], watch, vertical = false, chainTags,
 }: {
+  /** Séances enchaînées : étiquette par séance (id de la séance), « Enchaînement · 1/2 ». */
+  chainTags?: Map<string, string>;
   day: WeekDay;
   today: string;
   onSessionPress: (s: WeekSession) => void;
@@ -141,7 +143,14 @@ export function DayRow({
 
         {day.sessions.map(s => {
           const c = linkedCard.get(`${s.kind}:${s.id}`);
-          return c ? (
+          const tag = chainTags?.get(s.id);
+          const tagged = (node: ReactNode) => !tag ? node : (
+            <div key={s.id} style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+              <span style={{ ...MONO, fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", color: C.tx2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{tag}</span>
+              {node}
+            </div>
+          );
+          return tagged(c ? (
             // Séance faite avec la montre : la carte de la montre remplace la carte prévue ;
             // l'icône de partage reste en haut à droite (la ligne des pastilles est à gauche).
             <div key={s.id} style={{ position: "relative" }}>
@@ -159,7 +168,7 @@ export function DayRow({
               onReschedule={viewOnly ? undefined : onReschedule}
               onStart={viewOnly ? undefined : onStart}
             />
-          );
+          ));
         })}
 
         {day.tests.map(t => <TestChip key={t.id} test={t} onPress={onTestPress} />)}

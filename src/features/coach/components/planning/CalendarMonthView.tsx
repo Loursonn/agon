@@ -35,6 +35,10 @@ import { findCurrentCycleId, dayCollisionDetection } from "./calendar/calendarUt
 import { DroppableDay } from "./calendar/DroppableDay";
 import { PlanningBank } from "./calendar/PlanningBank";
 import { PlanningBankBand } from "./calendar/PlanningBankBand";
+import { useActiveChainsByDay, useFollowChainMove, useSessionChainsRange } from "@/features/shared/hooks/useSessionChains";
+import { chainSlotsByKey, type ActiveChain } from "@shared/domain/sessionChains";
+import { calEventChainKey } from "@/lib/sessionChainKeys";
+import { ChainMoveDialog } from "@/features/shared/components/ChainMoveDialog";
 
 const WEEK_NAV = "flex size-9 cursor-pointer items-center justify-center rounded-[10px] border border-agon-brd-l bg-transparent text-agon-tx2";
 const MONTH_NAV = "flex size-9 cursor-pointer items-center justify-center rounded-[4px] border border-agon-brd-l bg-transparent text-agon-tx3";
@@ -110,13 +114,13 @@ export function CalendarMonthView({
   const fichesByDate = useMemo(() => groupScheduleByDate(scheduledDocs), [scheduledDocs]);
   const realEvents = useMemo(() => rawEvents.map(toCalEvent), [rawEvents]);
   const { mutate: assignWorkout }       = useAssignWorkout();
-  const { mutate: reschedule }          = useRescheduleWorkout();
+  const { mutate: reschedule, mutateAsync: rescheduleAsync } = useRescheduleWorkout();
   const { data: progSessions = [] }     = useProgrammation(athleteId);
   // Séances archivées : plus proposées au glisser-déposer ni à l'ajout rapide
   const pickableProg = useMemo(() => progSessions.filter((s) => !s.archived_at), [progSessions]);
   const { data: energySessions = [] }   = useEnergySessions({ created_by: coachId });
   const { mutate: assignEnergy }        = useAssignEnergySession();
-  const { mutate: rescheduleEnergy }    = useUpdateEnergyAssignment();
+  const { mutate: rescheduleEnergy, mutateAsync: rescheduleEnergyAsync } = useUpdateEnergyAssignment();
   const { data: testDefinitions = [] }  = useTestDefinitions(coachId);
   const pickableTests = useMemo(() => testDefinitions.filter(isPickableTest), [testDefinitions]);
   const { mutate: createTestSession }   = useCreateTestSession();
@@ -261,10 +265,51 @@ export function CalendarMonthView({
     : `${format(weekStart, "d MMM", { locale: fr })} → ${format(weekEnd, "d MMM", { locale: fr })}`;
 
   // Group events by date
-  const eventsByDate = events.reduce<Record<string, CalEvent[]>>((acc, ev) => {
+  const eventsByDate = useMemo(() => events.reduce<Record<string, CalEvent[]>>((acc, ev) => {
     (acc[ev.date] ??= []).push(ev);
     return acc;
-  }, {});
+  }, {}), [events]);
+
+  // Séances enchaînées de la grille (une lecture), actives selon les séances présentes.
+  const { data: chainRows } = useSessionChainsRange(athleteId, monthRange.start, monthRange.end);
+  const chainsByDay = useActiveChainsByDay(chainRows, eventsByDate);
+  const chainOf = useCallback((ev: CalEvent): ActiveChain | undefined => {
+    const k = calEventChainKey(ev);
+    return k ? chainSlotsByKey(chainsByDay.get(ev.date) ?? []).get(k)?.chain : undefined;
+  }, [chainsByDay]);
+  const cycleEndOf = useCallback((day: string) =>
+    allCycles.find((c) => day >= c.start_date && day <= c.end_date)?.end_date ?? null, [allCycles]);
+
+  // Glisser une séance enchaînée : on demande si les autres suivent.
+  const [pendingMove, setPendingMove] = useState<{ event: CalEvent; to: string; chain: ActiveChain } | null>(null);
+  const [moveBusy, setMoveBusy] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const followChain = useFollowChainMove(athleteId);
+  const moveOne = useCallback((ev: CalEvent, to: string) =>
+    ev.type === "energy"
+      ? rescheduleEnergyAsync({ id: ev.id, athleteId, scheduled_date: to })
+      : rescheduleAsync({ event: ev, newDate: to, athleteId, coachId }),
+  [rescheduleEnergyAsync, rescheduleAsync, athleteId, coachId]);
+  const runPendingMove = useCallback(async (all: boolean) => {
+    if (!pendingMove) return;
+    const { event, to, chain } = pendingMove;
+    setMoveBusy(true); setMoveError(null);
+    try {
+      if (all) {
+        const members = chain.keys.map((k) => (eventsByDate[event.date] ?? []).find((e) => calEventChainKey(e) === k)).filter((e): e is CalEvent => !!e);
+        for (const m of members) await moveOne(m, to);
+        await followChain.mutateAsync({ chainId: chain.id, day: to });
+      } else {
+        await moveOne(event, to);
+        await followChain.mutateAsync({ chainId: chain.id, detachKey: calEventChainKey(event)! });
+      }
+      setPendingMove(null);
+    } catch (e) {
+      setMoveError(e instanceof Error ? e.message : "Déplacement impossible");
+    } finally {
+      setMoveBusy(false);
+    }
+  }, [pendingMove, eventsByDate, moveOne, followChain]);
 
   const handleDragStart = useCallback((e: DragStartEvent) => {
     const data = e.active.data.current as Record<string, unknown> | undefined;
@@ -291,6 +336,8 @@ export function CalendarMonthView({
       if (data?.type === "calendar_event") {
         const event = data.event as CalEvent;
         if (event.date === dateStr) return;
+        const chain = chainOf(event);
+        if (chain) { setMoveError(null); setPendingMove({ event, to: dateStr, chain }); return; }
 
         if (event.type === "energy") {
           rescheduleEnergy({ id: event.id, athleteId, scheduled_date: dateStr });
@@ -335,7 +382,7 @@ export function CalendarMonthView({
         });
       }
     },
-    [assignWorkout, assignEnergy, createTestSession, reschedule, rescheduleEnergy, rescheduleTest, athleteId, coachId],
+    [assignWorkout, assignEnergy, createTestSession, reschedule, rescheduleEnergy, rescheduleTest, athleteId, coachId, chainOf],
   );
 
   const activeDragSession = activeDragId
@@ -543,6 +590,7 @@ export function CalendarMonthView({
                       dayTheme={dayThemesByDate[dateStr] ?? null}
                       dayFiches={fichesByDate.get(dateStr)}
                       watchCards={watchByDate.get(dateStr)}
+                      chains={chainsByDay.get(dateStr)}
                     />
                   );
                 })}
@@ -613,7 +661,25 @@ export function CalendarMonthView({
           event={previewEvent}
           athleteId={athleteId}
           coachId={coachId}
+          dayEvents={eventsByDate[previewEvent.date] ?? []}
+          chain={chainOf(previewEvent)}
+          cycleEnd={cycleEndOf(previewEvent.date)}
           onClose={() => setPreviewEvent(null)}
+        />
+      )}
+
+      {pendingMove && (
+        <ChainMoveDialog
+          title={pendingMove.event.title}
+          others={pendingMove.chain.keys
+            .filter((k) => k !== calEventChainKey(pendingMove.event))
+            .map((k) => (eventsByDate[pendingMove.event.date] ?? []).find((e) => calEventChainKey(e) === k)?.title ?? "Séance")}
+          toLabel={format(parseISO(pendingMove.to), "EEEE d MMMM", { locale: fr })}
+          busy={moveBusy}
+          error={moveError}
+          onAll={() => runPendingMove(true)}
+          onOnly={() => runPendingMove(false)}
+          onCancel={() => setPendingMove(null)}
         />
       )}
 

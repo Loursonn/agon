@@ -11,6 +11,7 @@ import { invalidateDocs } from "@/api/docs";
 import { invalidateProgram } from "@/api/program";
 import { invalidateEnergy } from "@/api/energy";
 import { invalidateTests } from "@/api/tests";
+import { invalidateCoachRetours } from "@/api/coachRetours";
 import {
   callCoachApi, coachKeys, draftTargetHash, invalidateCoachApiDrafts, listDraftHistory, listPendingDrafts, rejectDraft,
   type CoachApiDraft,
@@ -64,6 +65,8 @@ function invalidateAfterWrite(qc: QueryClient, athleteId: string) {
   void invalidateProgram(qc, athleteId);
   void invalidateEnergy(qc, null);
   void invalidateTests(qc, athleteId);
+  // Retour et validation du bilan de la semaine (set_week_review, validate_week_review).
+  void invalidateCoachRetours(qc, athleteId);
   qc.invalidateQueries({ queryKey: QK.dayThemes(athleteId) });
   qc.invalidateQueries({ queryKey: ["day-themes", "recent"] });
   invalidateSessionStatus(qc, athleteId);

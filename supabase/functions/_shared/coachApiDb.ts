@@ -156,7 +156,26 @@ export type UndoStep =
    * Exercices ajoutés à la banque : à supprimer, sauf ceux utilisés ailleurs
    * depuis (programme d'un athlète, retour, tour de montre, record).
    */
-  | { t: "exercise_created"; exercises: { id: string; name: string }[] };
+  | { t: "exercise_created"; exercises: { id: string; name: string }[] }
+  /**
+   * Retour hebdo ou validation du bilan d'une semaine (`weekly_retours`) :
+   * état d'avant (`null` = pas de ligne) et valeurs posées. Un champ ne
+   * revient que s'il a toujours la valeur posée.
+   */
+  | {
+    t: "week_retour";
+    week_start: string;
+    before: {
+      comment: string; athlete_reaction: string | null; reacted_at: string | null;
+      validated_at: string | null; validated_by: string | null;
+    } | null;
+    after: { comment?: string; validated_at?: string | null };
+  }
+  /**
+   * Séance énergétique modifiée : colonnes d'avant, empreinte d'après. Remise
+   * seulement si personne ne l'a changée ni faite depuis.
+   */
+  | { t: "energy_session_fields"; id: string; before: Row; after_hash: string };
 
 export function pick(table: RowTable, r: Row): Row {
   const out: Row = {};
