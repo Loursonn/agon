@@ -285,7 +285,7 @@ export interface PlannedRunInput {
  * en fin de séance ne compte pas.
  */
 export function isPlannedRunSession(p: Pick<PlannedRunInput, "status" | "sessionKind" | "modality">): boolean {
-  if (p.status === "skipped") return false;
+  if (p.status === "skipped" || p.status === "cancelled") return false;
   if (p.sessionKind === "specifique") return false;
   if (p.modality && p.modality !== "course") return false;
   return (!!p.sessionKind && RUNNING_SESSION_KINDS.has(p.sessionKind)) || p.modality === "course";

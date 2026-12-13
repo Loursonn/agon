@@ -34,9 +34,13 @@ export function isWatchLinkedState(state: string | null | undefined): boolean {
   return state === "done" || state === "toConfirm";
 }
 
+/** Statuts d'une séance annulée ou décalée (l'ancienne place reste en `skipped`). */
+export const CANCELLED_STATUSES: ReadonlySet<string> = new Set(["skipped", "cancelled"]);
+export const isCancelledStatus = (status: string | null | undefined): boolean => !!status && CANCELLED_STATUSES.has(status);
+
 export function sessionDisplayStatus(s: SessionStatusInput, today: string = localIsoDay()): SessionDisplayStatus {
   if (s.status === "completed" || s.completed || s.partial || s.watch_run != null) return "done";
-  if (s.status === "skipped" || s.status === "cancelled") return "cancelled";
+  if (isCancelledStatus(s.status)) return "cancelled";
   const day = s.date ? toIsoDay(s.date) : null;
   const t = toIsoDay(today) ?? today;
   if (s.status === "missed" || (day && day < t)) return s.watchHidden ? "unknown" : "missed";

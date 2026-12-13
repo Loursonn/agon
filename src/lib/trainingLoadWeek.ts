@@ -11,6 +11,9 @@
  * - activité libre (sans séance) : FC (course : tours) ; muscu libre ignorée
  *   (déjà comptée par la séance saisie) ;
  * - ni montre exploitable ni prévu chiffrable : `null` (« — »).
+ * - séance annulée ou décalée (`skipped` / `cancelled`) : ni prévue ni
+ *   réalisée ; si une activité de montre y est quand même rattachée, seule la
+ *   charge réalisée de l'activité compte.
  */
 import { addDays, localIsoDay, type IsoDay } from "@shared/domain/dates";
 import { activeModelAt, validBounds } from "@shared/domain/hrZones";
@@ -33,6 +36,7 @@ import {
   type WeekLoad,
   type YoxxMinutes,
 } from "@shared/domain/trainingLoad";
+import { isCancelledStatus } from "@/lib/sessionStatus";
 
 // ── Entrées (formes minimales lues par `src/api/load.ts`) ────────────────────
 
@@ -240,7 +244,28 @@ export function sessionLoads(inp: LoadInputs): SessionLoad[] {
   }
   const out: SessionLoad[] = [];
 
+  /** Séance annulée mais rattachée à une activité : charge réalisée seule, jamais de prévu. */
+  const cancelledWithActivity = (
+    s: { id: string; day: IsoDay; name: string },
+    kind: "energy" | "workout",
+  ): SessionLoad | null => {
+    const act = actById.get(linked.get(`${kind}:${s.id}`) ?? "");
+    if (!act) return null;
+    const minutes = activityMinutes(act, inp);
+    const km = runKm(act);
+    if (!minutes && !km) return null;
+    return {
+      id: s.id, day: s.day, label: s.name, focus: kind === "workout" ? "strength" : "endurance",
+      planned: null, done: minutes ? pointsFromMinutes(minutes) : null, minutes, km,
+    };
+  };
+
   for (const e of inp.energy) {
+    if (isCancelledStatus(e.status)) {
+      const c = cancelledWithActivity(e, "energy");
+      if (c) out.push(c);
+      continue;
+    }
     const mixed = e.sessionKind === "specifique";
     const plannedMin = plannedYoxxMinutes(e.intervals, planCtx(inp, e.day, mixed));
     const planned = plannedMin ? pointsFromMinutes(plannedMin) : null;
@@ -261,6 +286,11 @@ export function sessionLoads(inp: LoadInputs): SessionLoad[] {
   }
 
   for (const w of inp.workouts) {
+    if (isCancelledStatus(w.status)) {
+      const c = cancelledWithActivity(w, "workout");
+      if (c) out.push(c);
+      continue;
+    }
     const r = strengthSessionLoads(w, inp);
     out.push({ id: w.id, day: w.day, label: w.name, focus: "strength", planned: r.planned, done: r.done, missingRir: r.missingRir });
   }
