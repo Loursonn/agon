@@ -23,49 +23,75 @@ export const SHARE_SIZE: Record<ShareFormat, { w: number; h: number }> = {
 export interface ShareChip {
   /** « Course », « Sports portés »… */
   label: string;
-  /** « 3 h 20 · 33,4 km » (km seulement quand la distance a un sens). */
-  value: string;
+  /** « 3 h 20 ». */
+  time: string;
+  /** « 33,4 km », null quand la distance n'a pas de sens (muscu, portés regroupés). */
+  km: string | null;
   color: string;
+  /** Pour le donut de répartition. */
+  minutes: number;
+}
+
+export interface ShareStat {
+  /** « SÉANCES », « RPE MOYEN ». */
+  label: string;
+  value: string;
 }
 
 export interface ShareCardData {
-  /** « MA SEMAINE · 7 → 13 DÉC. » */
+  /** « MA SEMAINE ». */
   label: string;
-  /** Total réalisé, mis en gras : « 7H30 », ou « 5 SÉANCES » sans aucune durée connue. */
+  /** « 7 → 13 DÉC. ». */
+  dates: string;
+  /** Total réalisé, en très gros : « 7H30 », ou « 5 SÉANCES » sans aucune durée connue. */
   big: string;
-  /** Suite de la ligne : « 6 séances · RPE 6,4 » (sans ce que `big` dit déjà). */
-  rest: string;
-  /** Une case par sport (ou « Sports portés » regroupés), retour à la ligne au dessin. */
+  /** Chiffres secondaires à droite du total (séances, RPE…), sans ce que `big` dit déjà. */
+  stats: ShareStat[];
+  /** Une ligne par sport (ou « Sports portés » regroupés), au plus `MAX_ROWS`. */
   chips: ShareChip[];
+  /** Nombre de sports pratiqués (au centre du donut), « Autres » compris. */
+  sportCount: number;
 }
+
+/** Au-delà, les plus petits sports passent dans « Autres » : la légende reste lisible. */
+export const MAX_ROWS = 6;
 
 const km = (v: number) => String(v).replace(".", ",");
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
 export function shareChips(sports: readonly SportShare[] | undefined, view: CarriedView = "detail"): ShareChip[] {
-  return sportRows(sports, view).map((r) => ({
+  const rows = sportRows(sports, view);
+  const chips: ShareChip[] = rows.map((r) => ({
     label: sportRowLabel(r.family),
-    value: r.km != null ? `${tileDuration(r.minutes)} · ${km(r.km)} km` : tileDuration(r.minutes),
+    time: tileDuration(r.minutes),
+    km: r.km != null ? `${km(r.km)} km` : null,
     color: WEEK_SPORT_COLOR[r.family],
+    minutes: r.minutes,
   }));
+  if (chips.length <= MAX_ROWS) return chips;
+  const kept = chips.slice(0, MAX_ROWS - 1);
+  const minutes = chips.slice(MAX_ROWS - 1).reduce((a, c) => a + c.minutes, 0);
+  return [...kept, { label: "Autres", time: tileDuration(minutes), km: null, color: WEEK_SPORT_COLOR.autre, minutes }];
 }
 
 export function shareCardData(summary: WeekSummary, view: CarriedView = "detail"): ShareCardData {
   const done = summary.sessions.done;
   const hasTime = summary.durationMin != null && summary.durationMin > 0;
-  const rest: string[] = [];
-  if (hasTime && done > 0) rest.push(plural(done, "séance"));
-  if (summary.rpeAvg != null) rest.push(`RPE ${km(summary.rpeAvg)}`);
-  // Bilans d'avant le temps par sport : la distance de course reste visible.
+  const stats: ShareStat[] = [];
+  if (hasTime && done > 0) stats.push({ label: done > 1 ? "SÉANCES" : "SÉANCE", value: String(done) });
+  if (summary.rpeAvg != null) stats.push({ label: "RPE MOYEN", value: km(summary.rpeAvg) });
+  // Bilans d'avant le temps par sport : la distance reste visible.
   if (!summary.sports?.length) {
     const run = summary.runKm === undefined ? summary.distanceKm : summary.runKm;
-    if (run != null && run > 0) rest.push(`${km(run)} km`);
+    if (run != null && run > 0) stats.push({ label: "DISTANCE", value: `${km(run)} km` });
   }
   return {
-    label: `MA SEMAINE · ${shareWeekLabel(summary.weekStart)}`,
+    label: "MA SEMAINE",
+    dates: shareWeekLabel(summary.weekStart),
     big: hasTime ? bigDuration(summary.durationMin!) : plural(done, "séance").toUpperCase(),
-    rest: rest.join(" · "),
+    stats,
     chips: shareChips(summary.sports, view),
+    sportCount: sportRows(summary.sports, "detail").length,
   };
 }
 

@@ -13,11 +13,12 @@ describe("familles de sport", () => {
     for (const [raw, fam] of [
       ["road_biking", "velo"], ["INDOOR_CYCLING", "velo"], ["velo", "velo"], ["lap_swimming", "natation"],
       ["indoor_rowing", "rameur"], ["skierg", "skierg"], ["backcountry_skiing", "ski"], ["elliptical", "elliptique"],
-      ["hiking", "rando"], ["walking", "rando"],
     ] as const) {
       expect(sportFamilyOf(raw)).toBe(fam);
       expect(isCarriedFamily(fam)).toBe(true);
     }
+    expect(sportFamilyOf("hiking")).toBe("rando");
+    expect(isCarriedFamily("rando")).toBe(false); // impact au sol : à part (Hugo, 13/12)
     expect(isCarriedFamily("course")).toBe(false);
     expect(isCarriedFamily("muscu")).toBe(false);
   });

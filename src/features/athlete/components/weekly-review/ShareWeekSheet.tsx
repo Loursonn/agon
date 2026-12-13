@@ -96,7 +96,7 @@ export function ShareWeekSheet({ summary, onClose }: { summary: WeekSummary; onC
 
           <div className="flex justify-center">
             <canvas ref={canvasRef} aria-label="Aperçu de l'image à partager" role="img"
-              className={cn("h-auto rounded-[14px] border border-agon-brd", format === "story" ? "w-[56%]" : "w-[72%]")} />
+              className="h-auto w-[60%] rounded-[14px] border border-agon-brd" />
           </div>
 
           <input ref={fileRef} type="file" accept="image/*" className="hidden" aria-label="Choisir une photo"

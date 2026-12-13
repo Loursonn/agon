@@ -9,8 +9,9 @@
  * semaine (« 3 h 20 course · 1 h vélo · 40 min rameur »).
  *
  * Sports PORTÉS (Hugo, 13/12/2026) : sans impact au sol (vélo, natation,
- * rameur, ski, SkiErg, elliptique) plus la randonnée, que l'athlète peut
- * regrouper en un seul total « Sports portés » ou voir sport par sport.
+ * rameur, ski, SkiErg, elliptique), que l'athlète peut regrouper en un seul
+ * total « Sports portés » ou voir sport par sport. La rando reste à part
+ * (impact au sol, décision d'Hugo du 13/12).
  */
 
 // ── Course à pied ─────────────────────────────────────────────────────────────
@@ -77,7 +78,7 @@ export const SPORT_FAMILY_LABEL: Record<SportFamily, string> = {
 
 /** Sports portés : regroupables en un seul total. */
 export const CARRIED_FAMILIES: ReadonlySet<SportFamily> = new Set<SportFamily>([
-  "velo", "natation", "rameur", "skierg", "ski", "elliptique", "rando",
+  "velo", "natation", "rameur", "skierg", "ski", "elliptique",
 ]);
 
 export const isCarriedFamily = (f: SportFamily): boolean => CARRIED_FAMILIES.has(f);

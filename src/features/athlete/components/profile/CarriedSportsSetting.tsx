@@ -13,7 +13,7 @@ export function CarriedSportsSetting() {
   return (
     <div className="rounded-md border border-agon-brd bg-agon-s1 px-3.5 pb-3 pt-3.5">
       <div className="mb-0.5 text-[12px] font-bold text-agon-tx">Sports portés dans le bilan</div>
-      <div className="mb-2.5 text-[11px] text-agon-tx3">Vélo, natation, rameur, ski, rando… détaillés, ou regroupés en « Sports portés ».</div>
+      <div className="mb-2.5 text-[11px] text-agon-tx3">Vélo, natation, rameur, ski, SkiErg… détaillés, ou regroupés en « Sports portés ».</div>
       <div role="radiogroup" aria-label="Affichage des sports portés" className="flex gap-1.5">
         {OPTIONS.map((o) => (
           <button key={o.value} type="button" role="radio" aria-checked={view === o.value} onClick={() => setView(o.value)}

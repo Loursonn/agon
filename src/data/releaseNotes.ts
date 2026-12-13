@@ -151,8 +151,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         title: "Pour l'athlète",
         points: [
           "En haut du bilan : le temps d'entraînement réalisé, puis une case par sport avec sa durée et sa distance (course, muscu, vélo, rameur, ski, natation, rando…).",
-          "Les sports portés (vélo, rameur, ski, natation, rando…) sont comptés à part de la course. Dans Profil › Réglages, l'athlète choisit de les voir sport par sport ou en un seul total « Sports portés ».",
-          "Bouton « Partager ma semaine » : une image story ou post, avec sa photo en fond, le logo Agon et une petite pastille de synthèse en bas, lisible sur n'importe quelle photo.",
+          "Les sports portés (vélo, rameur, ski, natation…) sont comptés à part de la course. Dans Profil › Réglages, l'athlète choisit de les voir sport par sport ou en un seul total « Sports portés ».",
+          "Bouton « Partager ma semaine » : une image story ou post, avec sa photo en fond, le logo Agon et une carte en bas : le temps total, les séances, le RPE, un anneau de répartition par sport et le détail sport par sport. Lisible sur n'importe quelle photo.",
           "La photo reste sur son téléphone : elle n'est pas envoyée à Agon.",
         ],
       },

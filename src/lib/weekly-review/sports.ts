@@ -57,7 +57,7 @@ export const WEEK_SPORT_COLOR: Record<WeekSport | "porte", string> = {
   specifique: "#FF9500",
   porte: "#1FF0B0",
   velo: "#1FF0B0",
-  natation: "#2EE6C5",
+  natation: "#8C7BFF",
   rameur: "#FF7A45",
   skierg: "#F060C0",
   ski: "#E7D3A8",
