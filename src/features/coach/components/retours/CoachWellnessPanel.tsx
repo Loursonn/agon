@@ -106,8 +106,8 @@ function BodyRead({ levels }: { levels: Record<string, 1 | 2 | 3> }) {
   );
 }
 
-function WatchChart({ title, data, zone, unit, color, note }: {
-  title: string; data: { day: IsoDay; v: number | null }[]; zone: { low: number; high: number } | null; unit: string; color: string; note: ReactNode;
+function WatchChart({ title, data, zone, unit, color, note, empty = "Pas de mesure de montre sur la période." }: {
+  title: string; data: { day: IsoDay; v: number | null }[]; zone: { low: number; high: number } | null; unit: string; color: string; note: ReactNode; empty?: string;
 }) {
   const vals = data.map((d) => d.v).filter((v): v is number => v != null);
   return (
@@ -117,7 +117,7 @@ function WatchChart({ title, data, zone, unit, color, note }: {
         <span className="agon-mono text-[11px] text-agon-tx3">{unit}</span>
       </div>
       {vals.length === 0 ? (
-        <div className="py-[30px] text-[12.5px] text-agon-tx3">Pas de mesure de montre sur la période.</div>
+        <div className="py-[30px] text-[12.5px] text-agon-tx3">{empty}</div>
       ) : (
         <div className="h-[150px]">
           <ResponsiveContainer width="100%" height="100%">
@@ -139,10 +139,11 @@ function WatchChart({ title, data, zone, unit, color, note }: {
 /**
  * Sans `mode` : vue d'ensemble puis page de détails (ancien comportement).
  * `mode="jour"` : feu, signaux, tuiles et saisie du matin ; « Détails » appelle `onChronique`.
- * `mode="chronique"` : courbes VFC et FC, `wellnessSlot`, ressenti et courbatures sur la période `span`.
+ * `mode="chronique"` : courbes ressenti, VFC et FC, `wellnessSlot`, ressenti et courbatures sur la période `span`.
+ * `part` découpe la chronique : « mesures » (courbes + wellness) ou « courbatures » (frise et courbatures), pour placer les courbatures en dernier.
  */
-export function CoachWellnessPanel({ athleteId, firstName, mode, span: spanProp, onChronique, wellnessSlot }: {
-  athleteId: string; firstName: string; mode?: "jour" | "chronique"; span?: Span; onChronique?: () => void; wellnessSlot?: ReactNode;
+export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spanProp, onChronique, wellnessSlot }: {
+  athleteId: string; firstName: string; mode?: "jour" | "chronique"; part?: "mesures" | "courbatures"; span?: Span; onChronique?: () => void; wellnessSlot?: ReactNode;
 }) {
   const today = localIsoDay();
   const [detail, setDetail] = useState(false);
@@ -172,6 +173,7 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, span: spanProp,
   const chartDays = Array.from({ length: span }, (_, i) => addDays(today, -(span - 1 - i)));
   const hrvSeries = chartDays.map((day) => ({ day, v: hrvVals.get(day)?.v ?? null }));
   const rhrSeries = chartDays.map((day) => ({ day, v: rhrVals.get(day)?.v ?? null }));
+  const feltSeries = chartDays.map((day) => ({ day, v: wh[day] ? wellnessScore(wh[day]) : null }));
   const rhrBase = baselineAt(rhrVals, today);
   const attribution = health.find((d) => d.hrvMs != null || d.restingHr != null)?.attribution ?? null;
 
@@ -298,54 +300,61 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, span: spanProp,
         </div>
       )}
 
-      <section className={COL}>
-        <SectionHead n={1} title="Montre · VFC et FC de repos" right={attribution ? <span className="agon-mono text-[11px] text-agon-tx3">{attribution}</span> : undefined} />
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
-          <WatchChart title="VFC de nuit" unit="ms" color={C.b} data={hrvSeries} zone={hrvZone}
-            note={hrvZone ? <>Moyenne 7 j {int(hrvMean)} ms · zone {int(hrvZone.low)}–{int(hrvZone.high)} ms{hrv?.belowDays ? ` · sous la zone depuis ${hrv.belowDays} jour${hrv.belowDays > 1 ? "s" : ""}` : ""}</> : "Zone normale disponible après 14 nuits de mesure."} />
-          <WatchChart title="FC de repos" unit="bpm" color={C.o} data={rhrSeries} zone={rhrBase ? { low: rhrBase.low, high: rhrBase.high } : null}
-            note={<>Moyenne 7 j {dec(r?.restingHr.mean7)} bpm · habitude {r?.restingHr.baselineMean != null ? `${dec(r.restingHr.baselineMean)} bpm` : "—"}{rz != null ? ` · z ${rz > 0 ? "+" : ""}${dec(rz)}` : ""}</>} />
-        </div>
-        <div className="text-[11.5px] text-agon-tx3">VFC lue sur 7 nuits (5 valides au moins), zone = moyenne ± 0,5 écart-type des 28 jours précédents.</div>
-      </section>
-
-      {wellnessSlot}
-
-      <section className={COL}>
-        <SectionHead n={mode ? 3 : 2} title={`Ressenti, douleur, courbatures · ${SPANS.find((x) => x.value === spanKey)?.label}`} />
-        <WellnessTimelineCard timeline={timeline} />
-      </section>
-
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] items-start gap-[22px]">
+      {part !== "courbatures" && (<>
         <section className={COL}>
-          <SectionHead n={mode ? undefined : 3} title={`Courbatures après les séances · ${spanLabel}`} />
-          <div className={cn(CARD, "px-4 py-1")}>
-            {byWorkout.length === 0 ? <div className={cn(EMPTY, "py-3")}>Aucune séance rattachée à des courbatures.</div> : byWorkout.map((w) => (
-              <div key={w.name} className={cn(ROW_TOP, "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-[13px]")}>
-                <span className="text-agon-tx">{w.name}</span>
-                <span className="text-agon-tx2">{w.zones.length ? w.zones.map((z) => z.label).join(" · ") : "—"}</span>
-                <span className="agon-mono text-[11px]" style={{ color: w.zones.length ? DOMS_LEVEL_COLOR[Math.max(...w.zones.map((z) => z.level)) as 1 | 2 | 3] : C.tx3 }}>
-                  {w.zones.length ? DOMS_LEVEL_LABEL[Math.max(...w.zones.map((z) => z.level)) as 1 | 2 | 3] : "Aucune"}
-                </span>
-              </div>
-            ))}
+          <SectionHead n={1} title={mode ? "Ressenti, VFC et FC de repos" : "Montre · VFC et FC de repos"} right={attribution ? <span className="agon-mono text-[11px] text-agon-tx3">{attribution}</span> : undefined} />
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-3">
+            {mode && <WatchChart title="Ressenti" unit="/ 100" color={C.ac} data={feltSeries} zone={null}
+              empty="Aucune saisie wellness sur la période."
+              note={<>Moyenne 7 j {int(felt.score7)} · habitude {int(felt.scoreHabit)}</>} />}
+            <WatchChart title="VFC de nuit" unit="ms" color={C.b} data={hrvSeries} zone={hrvZone}
+              note={hrvZone ? <>Moyenne 7 j {int(hrvMean)} ms · zone {int(hrvZone.low)}–{int(hrvZone.high)} ms{hrv?.belowDays ? ` · sous la zone depuis ${hrv.belowDays} jour${hrv.belowDays > 1 ? "s" : ""}` : ""}</> : "Zone normale disponible après 14 nuits de mesure."} />
+            <WatchChart title="FC de repos" unit="bpm" color={C.o} data={rhrSeries} zone={rhrBase ? { low: rhrBase.low, high: rhrBase.high } : null}
+              note={<>Moyenne 7 j {dec(r?.restingHr.mean7)} bpm · habitude {r?.restingHr.baselineMean != null ? `${dec(r.restingHr.baselineMean)} bpm` : "—"}{rz != null ? ` · z ${rz > 0 ? "+" : ""}${dec(rz)}` : ""}</>} />
           </div>
+          <div className="text-[11.5px] text-agon-tx3">VFC lue sur 7 nuits (5 valides au moins), zone = moyenne ± 0,5 écart-type des 28 jours précédents.</div>
         </section>
+
+        {wellnessSlot}
+      </>)}
+
+      {part !== "mesures" && (<>
         <section className={COL}>
-          <SectionHead n={mode ? undefined : 4} title={`Courbatures par zone · ${spanLabel}`} />
-          <div className={cn(CARD, "flex flex-wrap gap-[18px] px-4 py-3.5")}>
-            <BodyRead levels={domsMaxLevels(zonesSpan)} />
-            <div className="flex min-w-[180px] flex-1 flex-col">
-              {zonesSpan.length === 0 ? <span className={EMPTY}>Rien de signalé.</span> : zonesSpan.map((z) => (
-                <div key={z.id} className={cn(ROW_TOP, "py-2")}>
-                  <div className="flex justify-between text-[13px] text-agon-tx"><span>{z.label}</span><span className="agon-mono text-[11px] text-agon-tx2">{z.days} j sur {span}</span></div>
-                  <div className="text-[11.5px] text-agon-tx3">{DOMS_LEVEL_LABEL[z.maxLevel]}{z.workouts.length ? ` · après ${z.workouts.join(", ")}` : ""} · {z.dates.map(shortDay).join(", ")}</div>
+          <SectionHead n={mode ? 5 : 2} title={`Ressenti, douleur, courbatures · ${SPANS.find((x) => x.value === spanKey)?.label}`} />
+          <WellnessTimelineCard timeline={timeline} />
+        </section>
+
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(380px,1fr))] items-start gap-[22px]">
+          <section className={COL}>
+            <SectionHead n={mode ? undefined : 3} title={`Courbatures après les séances · ${spanLabel}`} />
+            <div className={cn(CARD, "px-4 py-1")}>
+              {byWorkout.length === 0 ? <div className={cn(EMPTY, "py-3")}>Aucune séance rattachée à des courbatures.</div> : byWorkout.map((w) => (
+                <div key={w.name} className={cn(ROW_TOP, "grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-center gap-3 py-2.5 text-[13px]")}>
+                  <span className="text-agon-tx">{w.name}</span>
+                  <span className="text-agon-tx2">{w.zones.length ? w.zones.map((z) => z.label).join(" · ") : "—"}</span>
+                  <span className="agon-mono text-[11px]" style={{ color: w.zones.length ? DOMS_LEVEL_COLOR[Math.max(...w.zones.map((z) => z.level)) as 1 | 2 | 3] : C.tx3 }}>
+                    {w.zones.length ? DOMS_LEVEL_LABEL[Math.max(...w.zones.map((z) => z.level)) as 1 | 2 | 3] : "Aucune"}
+                  </span>
                 </div>
               ))}
             </div>
-          </div>
-        </section>
-      </div>
+          </section>
+          <section className={COL}>
+            <SectionHead n={mode ? undefined : 4} title={`Courbatures par zone · ${spanLabel}`} />
+            <div className={cn(CARD, "flex flex-wrap gap-[18px] px-4 py-3.5")}>
+              <BodyRead levels={domsMaxLevels(zonesSpan)} />
+              <div className="flex min-w-[180px] flex-1 flex-col">
+                {zonesSpan.length === 0 ? <span className={EMPTY}>Rien de signalé.</span> : zonesSpan.map((z) => (
+                  <div key={z.id} className={cn(ROW_TOP, "py-2")}>
+                    <div className="flex justify-between text-[13px] text-agon-tx"><span>{z.label}</span><span className="agon-mono text-[11px] text-agon-tx2">{z.days} j sur {span}</span></div>
+                    <div className="text-[11.5px] text-agon-tx3">{DOMS_LEVEL_LABEL[z.maxLevel]}{z.workouts.length ? ` · après ${z.workouts.join(", ")}` : ""} · {z.dates.map(shortDay).join(", ")}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </div>
+      </>)}
 
       {!mode && (
         <section className={COL}>

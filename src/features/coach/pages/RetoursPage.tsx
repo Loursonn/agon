@@ -788,11 +788,16 @@ function CoachSante({ athleteId, firstName, bmr }: { athleteId: string; firstNam
         coachView={{ firstName }}
         period={period}
         top={
-          <CoachWellnessPanel athleteId={athleteId} firstName={firstName} mode="chronique" span={period}
+          <CoachWellnessPanel athleteId={athleteId} firstName={firstName} mode="chronique" part="mesures" span={period}
             wellnessSlot={<WellnessTrend athleteId={athleteId} firstName={firstName} n={2} period={period} />} />
         }
-        montreTitle={<SanteKicker n={4} style={{ marginTop: 14 }}>Sommeil</SanteKicker>}
-        bottom={<NutritionPeriod athleteId={athleteId} firstName={firstName} n={5} period={period} bmr={bmr} />}
+        montreTitle={<SanteKicker n={3} style={{ marginTop: 14 }}>Sommeil</SanteKicker>}
+        bottom={
+          <>
+            <NutritionPeriod athleteId={athleteId} firstName={firstName} n={4} period={period} bmr={bmr} />
+            <CoachWellnessPanel athleteId={athleteId} firstName={firstName} mode="chronique" part="courbatures" span={period} />
+          </>
+        }
       />
     </>
   );
