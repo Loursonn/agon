@@ -3,12 +3,14 @@
  *
  *   « 23 km/h · 2'37/km · 400 m en 1'03 · tour de piste 1'03 · 105 % VMA »
  *
- * L'unité choisie par le coach passe en tête et en gras. Rien ne s'affiche si
- * la cible n'exprime pas une allure.
+ * L'unité choisie par le coach passe en tête et en gras ; une zone d'allure ou
+ * un % VC devient l'allure de l'athlète. Rien ne s'affiche si la cible
+ * n'exprime pas une allure.
  */
 import type { EnergyTarget } from "@/types/energy";
 import { targetPaceEquivalents } from "@/lib/energy/paceEquivalents";
 import { targetNamedPaceHint } from "@/lib/energy/energyRun";
+import { paceOfRelativeTarget } from "@/lib/energy/paceCompat";
 import { H } from "@/lib/theme";
 
 interface Props {
@@ -28,8 +30,10 @@ interface Props {
 export function PaceEquivalents({
   target, repDistanceM, vma, omitPrimary, refs, align = "left", fontSize = 11,
 }: Props) {
-  const all = targetPaceEquivalents(target, { repDistanceM, vma });
-  const parts = omitPrimary ? all.filter((p) => !p.primary) : all;
+  // « Allure EF », « 60–70 % VC » : l'allure de l'athlète passe en tête (la cible ne la montre pas).
+  const relative = paceOfRelativeTarget(target, refs);
+  const all = targetPaceEquivalents(relative ?? target, { repDistanceM, vma });
+  const parts = omitPrimary && !relative ? all.filter((p) => !p.primary) : all;
   const hint = targetNamedPaceHint(target, refs);
   if (parts.length === 0 && !hint) return null;
 

@@ -22,6 +22,7 @@ import { PRLogsSection } from "@/features/coach/components/PRLogsSection";
 import { useActiveReferences, useDeleteMeasurement, useSaveFcZones, useSetReference } from "@/features/shared/hooks/useReferences";
 import { ZoneModelPanel } from "@/features/coach/components/zones/ZoneModelPanel";
 import { CriticalSpeedProposal } from "@/features/coach/components/load/CriticalSpeedProposal";
+import { CsProfileCard } from "@/features/coach/components/profil/CsProfileCard";
 import { defaultFiveZoneMaxes, fiveZoneBounds } from "@shared/domain/hrZones";
 import { storedFcZones as pickFcZones } from "@/api/references";
 import { activeModelAt } from "@shared/domain/hrZones";
@@ -633,6 +634,7 @@ export default function ProfilSportifPage() {
                 saving={upsert.isPending}
                 onUse={(v) => upsert.mutate({ metricName: "VC", value: v, unit: "km/h" })}
               />
+              <CsProfileCard athleteId={athleteId!} />
               <NamedPacesTable
                 athleteId={athleteId!}
                 refs={refs}

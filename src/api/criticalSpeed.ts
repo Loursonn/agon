@@ -17,7 +17,8 @@ import { db, unwrapRows } from "./client";
  *
  * Lit les trois sources : analyses de tests HYROX (`hyrox_test_analyses`,
  * VC et seuil 1 calculés par le moteur des tests), VC active du profil
- * sportif (`performance_logs`, métrique « VC »), courses des 90 derniers
+ * sportif (`performance_logs`, métrique « VC », et « Vitesse seuil 1 » du même
+ * jour quand le profil VC l'a écrite), courses des 90 derniers
  * jours (séries seconde par seconde, meilleurs efforts 3 / 6 / 12 min).
  * Lecture seule : rien n'est écrit, la VC des courses reste une proposition.
  */
@@ -58,9 +59,9 @@ async function retainedCandidates(athleteId: string, day: IsoDay): Promise<Criti
     unwrapRows(
       await db()
         .from("performance_logs")
-        .select("value, date")
+        .select("metric_name, value, date")
         .eq("athlete_id", athleteId)
-        .eq("metric_name", "VC")
+        .in("metric_name", ["VC", "Vitesse seuil 1"])
         .eq("is_active_reference", true)
         .lte("date", day),
       "vitesse critique du profil",
@@ -71,9 +72,16 @@ async function retainedCandidates(athleteId: string, day: IsoDay): Promise<Criti
     const c = candidateFromAnalysis(a);
     if (c) out.push(c);
   }
+  // Seuil 1 écrit le même jour que la VC (profil VC rempli par les tests de course).
+  const s1ByDay = new Map<string, number>();
   for (const r of refs) {
-    const cs = num(r.value);
-    if (cs) out.push({ source: "reference", day: String(r.date).slice(0, 10), csKmh: cs });
+    const s1 = r.metric_name === "Vitesse seuil 1" ? num(r.value) : null;
+    if (s1) s1ByDay.set(String(r.date).slice(0, 10), s1);
+  }
+  for (const r of refs) {
+    const cs = r.metric_name === "VC" ? num(r.value) : null;
+    const refDay = String(r.date).slice(0, 10);
+    if (cs) out.push({ source: "reference", day: refDay, csKmh: cs, s1Kmh: s1ByDay.get(refDay) ?? null });
   }
   return out;
 }

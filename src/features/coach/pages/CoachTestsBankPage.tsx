@@ -59,12 +59,23 @@ interface TestForm {
   fill_mode: TestFillMode;
   description: string;
   protocol: string;
+  /** Effort de vitesse critique : durée en minutes ('' = non). */
+  cs_minutes: string;
   variables: CreateVariableInput[];
 }
 
 const EMPTY_FORM: TestForm = {
-  name: '', category: null, articulation: '', media_url: '', fill_mode: 'self', description: '', protocol: '', variables: [{ ...EMPTY_VAR }],
+  name: '', category: null, articulation: '', media_url: '', fill_mode: 'self', description: '', protocol: '', cs_minutes: '', variables: [{ ...EMPTY_VAR }],
 };
+
+/** Variable lue par le profil de vitesse critique (clé distance_m ou distance, en mètres). */
+const isCsDistance = (v: CreateVariableInput) => v.unit.trim() === 'm' && (v.key === 'distance_m' || v.key === 'distance');
+
+/** Durée de l'effort en secondes (1 à 60 min), null si la case n'est pas cochée ou la durée invalide. */
+function csEffortSeconds(minutes: string): number | null {
+  const n = Number(minutes.replace(',', '.'));
+  return minutes.trim() && Number.isFinite(n) && n >= 1 && n <= 60 ? Math.round(n * 60) : null;
+}
 
 function VariableRow({
   variable, index, total, onChange, onRemove,
@@ -344,7 +355,21 @@ function TestFormPanel({
   const removeVar = (i: number) =>
     setForm(f => ({ ...f, variables: f.variables.filter((_, j) => j !== i) }));
 
-  const isValid = form.name.trim() && form.variables.every(v => v.label.trim() && v.unit.trim());
+  const csOn = form.cs_minutes !== '';
+  const csValid = !csOn || (csEffortSeconds(form.cs_minutes) != null && form.variables.some(isCsDistance));
+  const isValid = form.name.trim() && form.variables.every(v => v.label.trim() && v.unit.trim()) && csValid;
+
+  /** Cocher : durée 6 min par défaut, catégorie endurance, variable Distance (m) ajoutée si absente. */
+  const toggleCs = (on: boolean) => setForm(f => {
+    if (!on) return { ...f, cs_minutes: '' };
+    const blank = f.variables.filter(v => v.label.trim() || v.unit.trim());
+    const variables = blank.some(isCsDistance) ? blank : [
+      { ...EMPTY_VAR, key: 'distance_m', label: 'Distance', unit: 'm' },
+      ...blank,
+      ...(blank.some(v => v.key === 'hr_avg') ? [] : [{ ...EMPTY_VAR, key: 'hr_avg', label: 'FC moyenne', unit: 'bpm' }]),
+    ];
+    return { ...f, cs_minutes: f.cs_minutes || '6', category: f.category ?? 'endurance', variables };
+  });
 
   return (
     <div style={{
@@ -393,6 +418,31 @@ function TestFormPanel({
             <option value="coach">Par le coach (vidéo)</option>
           </select>
         </div>
+      </div>
+
+      {/* Effort de vitesse critique */}
+      <div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: C.tx, cursor: 'pointer' }}>
+          <input type="checkbox" checked={csOn} onChange={e => toggleCs(e.target.checked)} />
+          Effort de vitesse critique (course)
+        </label>
+        {csOn && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+            <label style={{ ...labelStyle, marginBottom: 0 }}>Durée (min)</label>
+            <input
+              aria-label="Durée de l'effort en minutes"
+              inputMode="decimal"
+              value={form.cs_minutes}
+              onChange={e => setForm(f => ({ ...f, cs_minutes: e.target.value.replace(/[^\d.,]/g, '') }))}
+              style={{ ...inputStyle, width: 70 }}
+            />
+            <span style={{ fontSize: 12, color: C.tx2, flex: '1 1 260px' }}>
+              {form.variables.some(isCsDistance)
+                ? 'La distance saisie par l’athlète entre dans son profil de vitesse critique (VC, facteur d’endurance, allures).'
+                : 'Ajoute une variable « Distance » en m.'}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Articulation (uniquement bilan articulaire) */}
@@ -535,6 +585,7 @@ export default function CoachTestsBankPage() {
         name: form.name, category: form.category, articulation: form.articulation || null,
         media_url: form.media_url || null, fill_mode: form.fill_mode,
         description: form.description, protocol: form.protocol, variables: form.variables,
+        cs_effort_s: csEffortSeconds(form.cs_minutes),
       },
       { onSuccess: () => setMode('idle') },
     );
@@ -547,6 +598,7 @@ export default function CoachTestsBankPage() {
         id: editTarget.id, name: form.name, category: form.category, articulation: form.articulation || null,
         media_url: form.media_url || null, fill_mode: form.fill_mode,
         description: form.description, protocol: form.protocol, variables: form.variables,
+        cs_effort_s: csEffortSeconds(form.cs_minutes),
       },
       { onSuccess: () => { setMode('idle'); setEditTarget(null); } },
     );
@@ -561,6 +613,7 @@ export default function CoachTestsBankPage() {
       fill_mode:    t.fill_mode ?? 'self',
       description: t.description ?? '',
       protocol:    t.protocol?.text ?? '',
+      cs_minutes:  t.cs_effort_s ? String(Math.round((t.cs_effort_s / 60) * 100) / 100).replace('.', ',') : '',
       variables:   t.test_variables.map(v => ({
         key: v.key, label: v.label, unit: v.unit,
         value_type: v.value_type, better_when: v.better_when,

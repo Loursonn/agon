@@ -49,6 +49,8 @@ export interface TestDefinition {
   protocol: { text?: string } | null;
   /** Batterie : 'hyrox_v3' (bilan HYROX actuel), 'hyrox_legacy' (anciens presets HYROX, masqués des listes de choix), null sinon. */
   battery?: string | null;
+  /** Effort maximal de course de cette durée (s) : son résultat nourrit le profil de vitesse critique. */
+  cs_effort_s?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -149,6 +151,8 @@ export interface CreateTestDefinitionInput {
   fill_mode: TestFillMode;
   description: string;
   protocol: string;
+  /** Durée (s) si le test est un effort de vitesse critique, sinon null. */
+  cs_effort_s?: number | null;
   variables: CreateVariableInput[];
 }
 
@@ -161,6 +165,8 @@ export interface UpdateTestDefinitionInput {
   fill_mode: TestFillMode;
   description: string;
   protocol: string;
+  /** Durée (s) si le test est un effort de vitesse critique, sinon null. */
+  cs_effort_s?: number | null;
   variables: CreateVariableInput[];
 }
 

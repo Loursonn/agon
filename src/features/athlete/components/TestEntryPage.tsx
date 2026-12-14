@@ -9,6 +9,7 @@ import { useAthleteTestResults } from "@/features/shared/hooks/tests/useAthleteT
 import type { TestDefinitionWithVariables, TestVariable } from "@/features/shared/types/tests";
 import { cn } from "@/lib/utils";
 import { localIsoDay } from "@shared/domain/dates";
+import { distanceFromPace, vmaFromSixMinutes } from "@shared/domain/csProfile";
 import {
   TEST_GROUP_COLOR, TEST_GROUP_LABEL, buildTestValueCards, displayUnit, fmtTestDate, formatTestDelta, formatTestValue, testGroupOf,
   type TestValueCard,
@@ -214,6 +215,9 @@ export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPat
   const [note, setNote] = useState("");
   const [comment, setComment] = useState("");
   const [feeling, setFeeling] = useState<number | null>(null);
+  /** Effort de vitesse critique : la distance se saisit directement ou via l'allure moyenne. */
+  const [byPace, setByPace] = useState(false);
+  const [paceDraft, setPaceDraft] = useState<Draft>(emptyDraft);
   const [date, setDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -223,6 +227,8 @@ export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPat
 
   useEffect(() => {
     setSaved(null);
+    setByPace(false);
+    setPaceDraft(emptyDraft);
     if (!testId) { setTest(null); setDefinition(null); setDrafts({}); setNote(""); setComment(""); setFeeling(null); setDate(""); return; }
     setLoading(true);
     let cancelled = false;
@@ -265,11 +271,22 @@ export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPat
   const groupColor = TEST_GROUP_COLOR[group];
   const first = vars[0];
   const cardOf = (v: TestVariable) => cards.find((c) => c.variableId === v.id);
-  const filled = hasVariables ? vars.some((v) => draftValue(v, drafts[v.key] ?? emptyDraft) != null) : coachFilled || !!note.trim();
+  // Effort de vitesse critique : variable distance (m) remplissable par l'allure moyenne.
+  const effortS = definition?.cs_effort_s ?? null;
+  const distVar = effortS ? vars.find((v) => v.unit === "m" && (v.key === "distance_m" || v.key === "distance")) : undefined;
+  const paceVar: TestVariable | null = distVar ? { ...distVar, label: "Allure moyenne", unit: "s/km", value_type: "pace", better_when: "lower" } : null;
+  const pacedDistance = (): number | null => {
+    const pace = paceVar ? draftValue(paceVar, paceDraft) : null;
+    return effortS && pace ? distanceFromPace(effortS, pace) : null;
+  };
+  const valueOf = (v: TestVariable): number | null =>
+    byPace && distVar && v.key === distVar.key ? pacedDistance() : draftValue(v, drafts[v.key] ?? emptyDraft);
+  const filled = hasVariables ? vars.some((v) => valueOf(v) != null) : coachFilled || !!note.trim();
   const invalid = hasVariables && vars.some((v) => {
-    const d = drafts[v.key] ?? emptyDraft;
+    const paced = byPace && distVar && v.key === distVar.key;
+    const d = paced ? paceDraft : drafts[v.key] ?? emptyDraft;
     const touched = d.text || d.m || d.s || d.h;
-    return !!touched && draftValue(v, d) == null;
+    return !!touched && (paced ? paceVar && draftValue(paceVar, d) == null : draftValue(v, d) == null);
   });
   const coach = coachName ?? "ton coach";
 
@@ -282,7 +299,7 @@ export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPat
       const map: Record<string, number | null> = {};
       const parts: string[] = [];
       for (const v of vars) {
-        const n = draftValue(v, drafts[v.key] ?? emptyDraft);
+        const n = valueOf(v);
         map[v.key] = n;
         if (n != null) parts.push(`${v.label}: ${formatTestValue(n, v.value_type)} ${displayUnit(v.unit, v.value_type)}`.trim());
       }
@@ -306,8 +323,8 @@ export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPat
     }
     setSaving(false);
     void invalidateTests(qc, athleteId);
-    const main = hasVariables ? vars.find((v) => draftValue(v, drafts[v.key] ?? emptyDraft) != null) : undefined;
-    const value = main ? draftValue(main, drafts[main.key] ?? emptyDraft) : null;
+    const main = hasVariables ? vars.find((v) => valueOf(v) != null) : undefined;
+    const value = main ? valueOf(main) : null;
     if (main && value != null) {
       const card = cardOf(main);
       setSaved({ variable: main, value, date, variableId: main.id, outcome: recordOutcome(value, card?.history ?? [], main.better_when, date) });
@@ -356,6 +373,7 @@ export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPat
     const unit = displayUnit(v.unit, v.value_type);
     const tone = outcome.isRecord ? "text-agon-type-fait" : "text-agon-tx";
     const isVma = /\bvma\b/i.test(`${definition?.name} ${v.label}`) && /km\/?h/i.test(v.unit);
+    const sixMinVma = vmaFromSixMinutes(value);
     return shell(
       <>
         {header("Résultat enregistré", "")}
@@ -385,7 +403,19 @@ export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPat
             <UserRound size={16} className="mt-px flex-none text-agon-tx3" strokeWidth={1.75} />
             <span>{coachName ? `${coachName} voit ton résultat.` : "Ton coach voit ton résultat."}</span>
           </div>
-          {isVma && (
+          {effortS != null && distVar && (
+            <div className="flex gap-2.5 text-[13px] leading-[1.45] text-agon-tx2">
+              <Gauge size={16} className="mt-px flex-none text-agon-tx3" strokeWidth={1.75} />
+              <span>Cet effort entre dans ton profil de vitesse critique : tes allures se recalculent toutes seules.</span>
+            </div>
+          )}
+          {effortS === 360 && distVar && v.key === distVar.key && sixMinVma != null && (
+            <div className="flex gap-2.5 text-[13px] leading-[1.45] text-agon-tx2">
+              <Gauge size={16} className="mt-px flex-none text-agon-tx3" strokeWidth={1.75} />
+              <span>Ta VMA passe à {formatNumberFr(sixMinVma)} km/h.</span>
+            </div>
+          )}
+          {isVma && effortS !== 360 && (
             <div className="flex gap-2.5 text-[13px] leading-[1.45] text-agon-tx2">
               <Gauge size={16} className="mt-px flex-none text-agon-tx3" strokeWidth={1.75} />
               <span>Tes allures de course sont recalculées sur {formatNumberFr(value)} km/h.</span>
@@ -401,6 +431,43 @@ export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPat
       </>,
     );
   }
+
+  /** Distance d'un effort de VC : saisie directe, ou allure moyenne convertie en mètres. */
+  const distanceInput = (big: boolean) => {
+    if (!distVar || !paceVar) return null;
+    const paced = pacedDistance();
+    const minutes = effortS ? formatNumberFr(Math.round((effortS / 60) * 100) / 100) : "";
+    const tab = (on: boolean, label: string, onClick: () => void) => (
+      <button type="button" aria-pressed={on} onClick={onClick}
+        className={cn("agon-mono h-6 cursor-pointer whitespace-nowrap rounded-full border px-2.5 text-[11px]",
+          on ? "border-agon-type-test bg-agon-type-test text-agon-bg" : "border-agon-tx/[0.18] bg-transparent text-agon-tx2")}>
+        {label}
+      </button>
+    );
+    return (
+      <>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <span className={cn(LABEL, "min-w-0 truncate text-agon-tx3")}>{byPace ? `Allure sur ${minutes} min` : distVar.label}</span>
+          {!readOnly && (
+            <span className="flex flex-none gap-1" role="group" aria-label="Saisir la distance ou l'allure">
+              {tab(!byPace, "Distance", () => setByPace(false))}
+              {tab(byPace, "Allure", () => setByPace(true))}
+            </span>
+          )}
+        </div>
+        {byPace ? (
+          <>
+            <ValueInput v={paceVar} big={big} readOnly={readOnly} draft={paceDraft} onChange={setPaceDraft} />
+            <div className="mt-1.5 text-[12px] text-agon-tx3">
+              Distance : <span className="agon-mono text-agon-tx2">{paced != null ? `${formatNumberFr(paced)} m` : "—"}</span>
+            </div>
+          </>
+        ) : (
+          <ValueInput v={distVar} big={big} readOnly={readOnly} draft={drafts[distVar.key] ?? emptyDraft} onChange={(d) => setDrafts((cur) => ({ ...cur, [distVar.key]: d }))} />
+        )}
+      </>
+    );
+  };
 
   // ── Saisie ────────────────────────────────────────────────────────────────
   const planned = test ? fmtLongDay(test.date, false) : "";
@@ -459,15 +526,19 @@ export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPat
             vars.length === 1 ? (
               <div>
                 <div className="mb-1.5"><span className={cn(LABEL, "text-agon-tx3")}>Ta valeur · {first.label}</span></div>
-                <ValueInput v={first} big readOnly={readOnly} draft={drafts[first.key] ?? emptyDraft} onChange={(d) => setDrafts((cur) => ({ ...cur, [first.key]: d }))} />
+                {distVar && first.key === distVar.key ? distanceInput(true) : (
+                  <ValueInput v={first} big readOnly={readOnly} draft={drafts[first.key] ?? emptyDraft} onChange={(d) => setDrafts((cur) => ({ ...cur, [first.key]: d }))} />
+                )}
                 {recordText(cardOf(first))}
               </div>
             ) : (
-              <div className={cn("grid gap-2.5", vars.length === 2 ? "grid-cols-[1fr_1fr]" : "grid-cols-[1fr]")}>
+              <div className={cn("grid gap-2.5", vars.length === 2 ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)]")}>
                 {vars.map((v) => (
                   <div key={v.id}>
-                    <div className="mb-1.5"><span className={cn(LABEL, "text-agon-tx3")}>{v.label}</span></div>
-                    <ValueInput v={v} big={false} readOnly={readOnly} draft={drafts[v.key] ?? emptyDraft} onChange={(d) => setDrafts((cur) => ({ ...cur, [v.key]: d }))} />
+                    {distVar && v.key === distVar.key ? distanceInput(false) : <>
+                      <div className="mb-1.5"><span className={cn(LABEL, "text-agon-tx3")}>{v.label}</span></div>
+                      <ValueInput v={v} big={false} readOnly={readOnly} draft={drafts[v.key] ?? emptyDraft} onChange={(d) => setDrafts((cur) => ({ ...cur, [v.key]: d }))} />
+                    </>}
                     {recordText(cardOf(v))}
                   </div>
                 ))}

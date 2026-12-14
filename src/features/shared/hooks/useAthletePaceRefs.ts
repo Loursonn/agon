@@ -28,5 +28,6 @@ export function useAthletePaceRefs(athleteId: string | null | undefined) {
     if (cs.data?.s1Kmh) out[S1_REF_KEY] = cs.data.s1Kmh;
     return out;
   }, [refs.data, cs.data]);
-  return { data, isLoading: refs.isLoading };
+  // Attendre aussi la VC retenue : sinon le seuil 1 passe un instant à VC × 0,84.
+  return { data: cs.isLoading ? undefined : data, isLoading: refs.isLoading || cs.isLoading };
 }
