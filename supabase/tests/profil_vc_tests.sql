@@ -132,6 +132,6 @@ EXCEPTION WHEN insufficient_privilege THEN
 END $$;
 RESET ROLE;
 
-SELECT n, CASE WHEN ok THEN 'OK' ELSE 'ÉCHEC' END AS r, name, detail FROM t_res ORDER BY n;
+SELECT n, ok, name, detail FROM t_res ORDER BY n;
 
 ROLLBACK;
