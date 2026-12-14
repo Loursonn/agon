@@ -1,5 +1,6 @@
 import type { EnergyTarget, ExerciseInterval } from "@/types/energy";
 import { paceBounds } from "./paceCompat";
+import { namedPaceDef } from "@shared/domain/namedPaces";
 
 /** Formate un EnergyTarget en string lisible en français. Retourne "" si les valeurs sont vides/invalides. */
 export function formatTarget(target: EnergyTarget): string {
@@ -47,6 +48,11 @@ export function formatTarget(target: EnergyTarget): string {
     case "pace_test_pct": {
       if (!ok(target.min) && !ok(target.max)) return "";
       return `${fmt(target.min)}–${fmt(target.max)}% ${target.test_metric ?? ""}`;
+    }
+
+    case "pace_zone": {
+      const def = namedPaceDef(target.zone);
+      return def ? `Allure ${def.short}` : "";
     }
 
     case "power": {

@@ -7,7 +7,8 @@
  */
 
 import type { EnergyDuration, EnergyGroup, EnergyInterval, ExerciseInterval, EnergyStep, EnergyTarget } from '@/types/energy';
-import { paceBounds } from './paceCompat';
+import { concreteTarget, paceBounds } from './paceCompat';
+import { NAMED_PACE_VMA_PCT } from '@shared/domain/namedPaces';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types internes
@@ -156,6 +157,7 @@ function _targetToMetersPerSecond(
   const DEFAULT_M_PER_S = 4;
 
   if (!target) return DEFAULT_M_PER_S;
+  target = concreteTarget(target, refs);
 
   if (target.kind === 'pace') {
     // Stocké en s/km — m/s = 1000 / sPerKm
@@ -256,6 +258,13 @@ export function targetToIntensityPct(
 
     case 'pace_test_pct':
       return (target.min + target.max) / 2;
+
+    case 'pace_zone': {
+      // Avec la VMA : l'allure réelle de l'athlète ; sinon l'intensité usuelle de la zone.
+      const pace = concreteTarget(target, refs);
+      if (pace.kind === 'pace' && refs?.VMA && refs.VMA > 0) return targetToIntensityPct(pace, refs);
+      return NAMED_PACE_VMA_PCT[target.zone] ?? null;
+    }
 
     case 'power_test_pct':
       return (target.min + target.max) / 2;

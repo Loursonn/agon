@@ -18,7 +18,7 @@ import {
   useCompleteEnergyAssignment,
 } from "@/features/shared/hooks/useEnergyAssignments";
 import { useSpecificExecution } from "@/features/athlete/hooks/useSpecificExecution";
-import { useAthleteReferences } from "@/features/shared/hooks/useAthleteReferences";
+import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
 import StepTimeline from "@/features/athlete/components/specific/StepTimeline";
 import ExecutionCard from "@/features/athlete/components/specific/ExecutionCard";
 import SessionEndForm, { type SessionEndData } from "@/features/athlete/components/specific/SessionEndForm";
@@ -50,7 +50,7 @@ export default function SpecificExecutionPage() {
   const navigate = useNavigate();
 
   const { data: assignments = [] } = useEnergyAssignments(user?.id);
-  const { data: refs } = useAthleteReferences(user?.id);
+  const { data: refs } = useAthletePaceRefs(user?.id);
   const vma = refs?.VMA ?? null;
   const assignment = assignments.find((a: EnergySessionAssignmentRow) => a.id === assignmentId);
   const session = assignment?.energy_sessions;

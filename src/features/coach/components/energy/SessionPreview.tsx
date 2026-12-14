@@ -20,7 +20,7 @@ import type { EnergyGroup } from "@/types/energy";
 import HatchPattern from "./HatchPattern";
 import { formatTarget, formatS, formatSLong, formatExerciseStep } from "@/lib/energy/formatTarget";
 import { FitText } from "@/features/shared/components/FitText";
-import { useAthleteReferences } from "@/features/shared/hooks/useAthleteReferences";
+import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
 import { formatTargetPaceEquivalents } from "@/lib/energy/paceEquivalents";
 import { useZoneModels } from "@/features/shared/hooks/useZoneModels";
 import { activeModelAt } from "@shared/domain/hrZones";
@@ -89,7 +89,7 @@ export default function SessionPreview({ intervals, athleteId, compact = false }
   const [svgW, setSvgW] = useState(600);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
-  const { data: refs } = useAthleteReferences(athleteId);
+  const { data: refs } = useAthletePaceRefs(athleteId);
   const { data: zoneModels } = useZoneModels(athleteId);
   const zoneModel = zoneModels ? activeModelAt(zoneModels, localIsoDay()) : null;
   const sv = zoneModel?.kind === "three" && zoneModel.bounds.length >= 2 ? zoneModel.bounds : null;

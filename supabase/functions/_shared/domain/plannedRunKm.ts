@@ -28,7 +28,7 @@
  * Pur, sans dépendance : front (`@shared/domain/plannedRunKm`) et Edge Functions.
  */
 import type { IsoDay } from "./dates.ts";
-import { namedPaces, type NamedPace, type NamedPaceKey } from "./namedPaces.ts";
+import { isNamedPaceKey, namedPaces, type NamedPace, type NamedPaceKey } from "./namedPaces.ts";
 import { targetSpeedKmh, targetZone, zoneSpeedKmh, type PlanContext, type PlanStepForLoad } from "./trainingLoad.ts";
 
 /** Ce qu'il faut pour convertir une cible en vitesse (sous-ensemble de `PlanContext`). */
@@ -156,6 +156,8 @@ function exactSpeedKmh(s: PlanStepForLoad, ctx: PlanContext): number | null {
 
 /** Allure nommée estimée d'une étape (voir l'ordre en tête de fichier). */
 function estimatedPace(s: PlanStepForLoad, text: string, sessionKind: string | null, ctx: PlanContext): NamedPaceKey | null {
+  // Zone d'allure écrite par le coach : la plus sûre des indications.
+  if (s.target?.kind === "pace_zone" && isNamedPaceKey(s.target.zone)) return s.target.zone;
   const rpe = rpeInText(text);
   if (rpe !== null) return paceOfRpe(rpe);
   const kw = paceOfText(text);
@@ -226,7 +228,10 @@ export function plannedStepsKm(
     }
     if (d?.kind === "time" && v !== null && v > 0) {
       any = true;
-      const exact = exactSpeedKmh(s, ctx);
+      // Zone d'allure : l'allure de l'athlète (fixée par le coach comprise), sinon estimée.
+      const zone = s.target?.kind === "pace_zone" && isNamedPaceKey(s.target.zone) ? s.target.zone : null;
+      const own = zone ? paces.find((p) => p.key === zone) : null;
+      const exact = own ? (own.minKmh + own.maxKmh) / 2 : exactSpeedKmh(s, ctx);
       if (exact !== null && exact > 0) {
         m += (v / 3600) * exact * 1000 * times;
         return;

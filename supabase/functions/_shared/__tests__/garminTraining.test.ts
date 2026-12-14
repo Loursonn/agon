@@ -82,6 +82,18 @@ describe("cibles calculées par Agon", () => {
     expect(t.targetType).toBeNull();
     expect(t.label).toContain("VMA non renseignée");
   });
+  it("zone d'allure → vitesse de l'athlète (VO2max = 95–100 % VMA)", () => {
+    const t = convertTarget({ kind: "pace_zone", zone: "vo2max" }, "RUNNING", ctx);
+    expect(t.targetType).toBe("PACE");
+    expect(t.low).toBeCloseTo((18 * 0.95) / 3.6, 3);
+    expect(t.high).toBeCloseTo(18 / 3.6, 3);
+    expect(t.label).toMatch(/^Allure VO2max · /);
+  });
+  it("zone d'allure sans VMA ni VC → texte", () => {
+    const t = convertTarget({ kind: "pace_zone", zone: "sv2" }, "RUNNING", empty);
+    expect(t.targetType).toBeNull();
+    expect(t.label).toBe("Allure SV2 (VMA ou VC non renseignée dans Agon)");
+  });
   it("natation : pas de cible principale, consigne en texte", () => {
     const t = convertTarget({ kind: "hr_zone", zone: 2 }, "LAP_SWIMMING", ctx);
     expect(t.targetType).toBeNull();

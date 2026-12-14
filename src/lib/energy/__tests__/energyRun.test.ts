@@ -297,3 +297,26 @@ describe("nombre de zones du modèle FC", () => {
     expect(hrZoneCount(null)).toBeNull();
   });
 });
+
+describe("cible « zone d'allure » (SV2…)", () => {
+  const leaf = (zone: string, kind: "time" | "distance" = "time", value = 600) =>
+    ({ type: "interval", id: "z", role: "work", duration: { kind, value }, target: { kind: "pace_zone", zone } }) as never;
+
+  it("allure de l'athlète en grand, la zone dessous", async () => {
+    const { mainTarget } = await import("../energyRun");
+    expect(mainTarget(leaf("sv2"), { VMA: 18, VC: 15 })).toEqual({ value: "3:55–4:05", unit: "/km", secondary: "Allure SV2" });
+  });
+
+  it("sans VMA ni VC : le nom seul, jamais une allure inventée", async () => {
+    const { mainTarget } = await import("../energyRun");
+    expect(mainTarget(leaf("tempo"), {})).toEqual({ value: "tempo", unit: "", secondary: null });
+  });
+
+  it("durée d'un bloc en distance et couleur de zone depuis l'allure de l'athlète", async () => {
+    const { aimedSeconds, stepTint } = await import("../energyRun");
+    // 1000 m en SV2 (15 km/h en moyenne) = 240 s
+    expect(aimedSeconds(leaf("sv2", "distance", 1000), { VMA: 18, VC: 15 })).toBe(240);
+    expect(stepTint(leaf("vo2max"), { VMA: 18 })).toEqual({ kind: "zone", zone: 5 });
+    expect(stepTint(leaf("ef"), {})).toEqual({ kind: "zone", zone: 1 });
+  });
+});

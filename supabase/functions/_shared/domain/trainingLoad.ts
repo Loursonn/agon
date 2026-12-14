@@ -23,6 +23,7 @@
 import type { IsoDay } from "./dates.ts";
 import { addDays } from "./dates.ts";
 import { timeInZones } from "./hrZones.ts";
+import { isNamedPaceKey, namedPaceInputsFromRefs, namedPaces, type NamedPaceKey } from "./namedPaces.ts";
 
 // ── Réglages (versionnés, à recalibrer après 3 à 6 mois) ─────────────────────
 
@@ -306,10 +307,18 @@ export function targetZone(t: PlanStepForLoad["target"], ctx: PlanContext): 1 | 
     case "pace":
     case "pace_test_pct":
       return zoneOfSpeed(targetSpeedKmh(t, ctx), ctx);
+    case "pace_zone": {
+      // Avec seuil 1 et VC : la vitesse de l'athlète ; sinon la zone usuelle de l'allure.
+      const z = zoneOfSpeed(targetSpeedKmh(t, ctx), ctx);
+      return z ?? (isNamedPaceKey(t.zone) ? PACE_YOXX_ZONE[t.zone] : null);
+    }
     default:
       return null;
   }
 }
+
+/** Zone YOXX usuelle d'une allure nommée (SV2 ≈ VC, donc encore en Z2). */
+const PACE_YOXX_ZONE: Record<NamedPaceKey, 1 | 2 | 3> = { ef: 1, z2: 1, sv1: 1, tempo: 2, sv2: 2, vo2max: 3, vma: 3 };
 
 function zoneOfBpm(bpm: number | null, ctx: PlanContext): 1 | 2 | 3 | null {
   if (bpm === null || !ctx.bounds || ctx.bounds.length === 0) return null;
@@ -344,6 +353,12 @@ export function targetSpeedKmh(t: NonNullable<PlanStepForLoad["target"]>, ctx: P
     const ref = ctx.speedRefs[String(t.test_metric)] ?? (t.test_metric === "VC" ? ctx.csKmh : null);
     const pct = midOfPositive(t.min, t.max);
     return ref && Number.isFinite(pct) ? (ref * pct) / 100 : null;
+  }
+  if (t.kind === "pace_zone" && isNamedPaceKey(t.zone)) {
+    const refs: Record<string, number> = {};
+    for (const [k, v] of Object.entries(ctx.speedRefs)) if (typeof v === "number") refs[k] = v;
+    const p = namedPaces(namedPaceInputsFromRefs(refs, { csKmh: ctx.csKmh, s1Kmh: ctx.s1Kmh })).find((x) => x.key === t.zone);
+    return p ? (p.minKmh + p.maxKmh) / 2 : null;
   }
   return null;
 }

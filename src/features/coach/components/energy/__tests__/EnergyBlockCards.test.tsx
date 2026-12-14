@@ -1,8 +1,13 @@
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { EnergyBlockCards } from "../EnergyBlockCards";
 import type { EnergyGroup, EnergyInterval } from "@/types/energy";
+
+// Références de l'athlète de la séance : VMA 18 km/h, VC 15 km/h.
+vi.mock("@/features/shared/hooks/useAthletePaceRefs", () => ({
+  useAthletePaceRefs: (aid?: string) => ({ data: aid ? { VMA: 18, VC: 15 } : undefined, isLoading: false }),
+}));
 
 // Carte « intervalles » : 3 × 100 m à 4'15-4'25 /km, récup 2 min (capture d'Hugo du 2026-11-15).
 const start = {
@@ -18,10 +23,10 @@ const start = {
 } as unknown as EnergyGroup;
 
 let current: EnergyGroup = start;
-function Host() {
+function Host({ athleteId }: { athleteId?: string }) {
   const [root, setRoot] = useState(start);
   current = root;
-  return <EnergyBlockCards root={root} onChange={setRoot} />;
+  return <EnergyBlockCards root={root} onChange={setRoot} athleteId={athleteId} />;
 }
 const group = () => current.children[0] as EnergyGroup;
 const target = () => (group().children[0] as EnergyInterval).target;
@@ -31,8 +36,8 @@ const type = (label: string, value: string) => {
   fireEvent.blur(input(label));
 };
 
-function open() {
-  render(<Host />);
+function open(athleteId?: string) {
+  render(<Host athleteId={athleteId} />);
   fireEvent.click(screen.getByLabelText("Déplier"));
 }
 
@@ -72,5 +77,35 @@ describe("cartes de blocs : saisie des allures", () => {
     expect(group().repeat).toBe(8);
     type("Répétitions", "0");
     expect(group().repeat).toBe(8);
+  });
+});
+
+describe("cartes de blocs : % VMA/VC et zone d'allure", () => {
+  it("« % VMA/VC » : fourchette et référence, allure de l'athlète affichée", () => {
+    open("ath");
+    fireEvent.click(screen.getByRole("radio", { name: "% VMA/VC" }));
+    expect(target()).toEqual({ kind: "pace_test_pct", test_metric: "VMA", min: 90, max: 95 });
+    fireEvent.change(screen.getByLabelText("Vitesse de référence"), { target: { value: "VC" } });
+    expect(target()).toMatchObject({ test_metric: "VC" });
+    type("Pourcentage haut", "105");
+    expect(target()).toMatchObject({ min: 90, max: 105 });
+    // 90–105 % de 15 km/h → 3:49–4:27 /km
+    expect(screen.getByText(/Pour l.athlète/).textContent).toContain("3:49–4:27 /km");
+  });
+
+  it("« Zone allure » : SV2 par défaut, allure de l'athlète ; en banque, la règle", () => {
+    open("ath");
+    fireEvent.click(screen.getByRole("radio", { name: "Zone allure" }));
+    expect(target()).toEqual({ kind: "pace_zone", zone: "sv2" });
+    // SV2 = 98–102 % de la VC 15 km/h → 3:55–4:05 /km
+    expect(screen.getByText(/Pour l.athlète/).textContent).toContain("3:55–4:05 /km");
+    fireEvent.change(screen.getByLabelText("Zone d'allure"), { target: { value: "vo2max" } });
+    expect(target()).toEqual({ kind: "pace_zone", zone: "vo2max" });
+  });
+
+  it("séance de banque (sans athlète) : allure propre à chaque athlète", () => {
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: "Zone allure" }));
+    expect(screen.getByText(/Allure propre à chaque athlète \(SV2\)/)).toBeTruthy();
   });
 });

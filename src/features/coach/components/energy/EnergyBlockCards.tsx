@@ -16,13 +16,17 @@ import { zoneColor } from "@/lib/seance";
 import { deleteStep, duplicateStep, makeRootGroup, reorderChildren } from "@/lib/energy/treeUtils";
 import { formatTarget } from "@/lib/energy/formatTarget";
 import {
-  CARD_TARGET_LABEL, NEW_BLOCK_LABEL, blockCardKind, blockSummary, blockTitle, blockZone, cardTargetOf, defaultTarget,
+  CARD_PCT_METRICS, CARD_TARGET_LABEL, NEW_BLOCK_LABEL, blockCardKind, blockSummary, blockTitle, blockZone, cardTargetOf, defaultTarget,
   fmtPace, formatDuration, mainInterval, newBlock, orderedRange, parseClock, parseDistance, parsePace, parseSpeedKmh, parseWhole,
   patchMain, setRepeat, setRest,
   type CardTarget, type NewBlock,
 } from "@/lib/energy/blockCards";
 import type { EnergyDuration, EnergyGroup, EnergyInterval, EnergyStep, EnergyTarget, SessionKind } from "@/types/energy";
 import { Segmented } from "@/features/shared/components/ordi/OrdiUi";
+import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
+import type { AthleteReferences } from "@/features/shared/hooks/useAthleteReferences";
+import { mainTarget } from "@/lib/energy/energyRun";
+import { NAMED_PACES, namedPaceDef } from "@shared/domain/namedPaces";
 import IntervalBuilder from "./IntervalBuilder";
 import { CommitInput } from "./CommitInput";
 
@@ -35,6 +39,8 @@ interface Props {
 
 export function EnergyBlockCards({ root, onChange, athleteId, sessionKind }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
+  // Séance d'un athlète : son allure s'affiche sous les cibles en % ou en zone d'allure.
+  const { data: refs } = useAthletePaceRefs(athleteId);
   const [detailId, setDetailId] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -82,6 +88,7 @@ export function EnergyBlockCards({ root, onChange, athleteId, sessionKind }: Pro
               onDuplicate={() => onChange(duplicateStep(root, step.id))}
               onDelete={() => onChange(deleteStep(root, step.id))}
               onDetail={() => setDetailId(step.id)}
+              refs={athleteId ? refs ?? null : undefined}
             />
           ))}
         </SortableContext>
@@ -120,9 +127,13 @@ export function EnergyBlockCards({ root, onChange, athleteId, sessionKind }: Pro
 
 // ── Carte ───────────────────────────────────────────────────────────────────
 
-function BlockCard({ step, index, open, onToggle, onChange, onDuplicate, onDelete, onDetail }: {
+/** `undefined` : séance sans athlète (banque) ; `null` : athlète sans références chargées. */
+type CardRefs = AthleteReferences | null | undefined;
+
+function BlockCard({ step, index, open, onToggle, onChange, onDuplicate, onDelete, onDetail, refs }: {
   step: EnergyStep; index: number; open: boolean;
   onToggle: () => void; onChange: (s: EnergyStep) => void; onDuplicate: () => void; onDelete: () => void; onDetail: () => void;
+  refs: CardRefs;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
   const kind = blockCardKind(step);
@@ -163,12 +174,12 @@ function BlockCard({ step, index, open, onToggle, onChange, onDuplicate, onDelet
           </button>
         )}
       </div>
-      {open && kind !== "advanced" && <CardBody step={step} onChange={onChange} />}
+      {open && kind !== "advanced" && <CardBody step={step} onChange={onChange} refs={refs} />}
     </div>
   );
 }
 
-function CardBody({ step, onChange }: { step: EnergyStep; onChange: (s: EnergyStep) => void }) {
+function CardBody({ step, onChange, refs }: { step: EnergyStep; onChange: (s: EnergyStep) => void; refs: CardRefs }) {
   const main = mainInterval(step)!;
   const group = step.type === "group" ? step : null;
   const rest = group?.rest_between ?? null;
@@ -197,7 +208,7 @@ function CardBody({ step, onChange }: { step: EnergyStep; onChange: (s: EnergySt
         <DurationField value={main.duration} onChange={(d) => onChange(patchMain(step, { duration: d }))} />
       </Row>
       <Row label="Cible">
-        <TargetField target={main.target} role={main.role} onChange={(t) => onChange(patchMain(step, { target: t }))} />
+        <TargetField target={main.target} role={main.role} refs={refs} onChange={(t) => onChange(patchMain(step, { target: t }))} />
       </Row>
       {group && (
         <Row label="Récup entre">
@@ -290,7 +301,9 @@ function DurationField({ value, onChange, allowNone = false }: {
   );
 }
 
-function TargetField({ target, role, onChange }: { target: EnergyTarget; role: EnergyInterval["role"]; onChange: (t: EnergyTarget) => void }) {
+function TargetField({ target, role, refs, onChange }: {
+  target: EnergyTarget; role: EnergyInterval["role"]; refs: CardRefs; onChange: (t: EnergyTarget) => void;
+}) {
   const kind = cardTargetOf(target);
   return (
     <div className="flex flex-col gap-2">
@@ -298,7 +311,7 @@ function TargetField({ target, role, onChange }: { target: EnergyTarget; role: E
         <Segmented<CardTarget>
           value={(kind ?? "") as CardTarget}
           options={(Object.keys(CARD_TARGET_LABEL) as CardTarget[]).map((k) => ({ value: k, label: CARD_TARGET_LABEL[k] }))}
-          width={64}
+          width={78}
           ariaLabel="Type de cible"
           onChange={(k) => { if (k !== kind) onChange(defaultTarget(k, role)); }}
         />
@@ -312,7 +325,19 @@ function TargetField({ target, role, onChange }: { target: EnergyTarget; role: E
           </span>
         )}
         {target.kind === "hr_zone" && <ZoneSelect zone={target.zone} onChange={(z) => onChange({ kind: "hr_zone", zone: z })} />}
+        {kind === "pct" && target.kind === "pace_test_pct" && <PctRange target={target} onChange={onChange} />}
+        {target.kind === "pace_zone" && (
+          <select
+            value={target.zone}
+            aria-label="Zone d'allure"
+            onChange={(e) => onChange({ kind: "pace_zone", zone: e.target.value as typeof target.zone })}
+            className={cn(FIELD, "w-[190px]")}
+          >
+            {NAMED_PACES.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+          </select>
+        )}
       </div>
+      <AthletePace target={target} refs={refs} />
       {!kind && target.kind !== "none" && (
         <span className="text-[12px] text-agon-tx3">Cible actuelle : {formatTarget(target) || "—"} (choisis un type pour la remplacer)</span>
       )}
@@ -338,6 +363,50 @@ function PaceRange({ target, onChange }: { target: Extract<EnergyTarget, { kind:
       <span className="text-[12px] text-agon-tx3">à</span>
       <TextCommit key={`hi-${hi}`} initial={show(hi)} parse={parse} onCommit={(n) => set(lo, n)} width={80} label="Allure haute" example={kmh ? "16" : "4'25"} />
       <span className="text-[12px] text-agon-tx3">{kmh ? "km/h" : "/km"}</span>
+    </span>
+  );
+}
+
+/** « 90 à 95 % VMA » : la vitesse de référence et la fourchette en %. */
+function PctRange({ target, onChange }: { target: Extract<EnergyTarget, { kind: "pace_test_pct" }>; onChange: (t: EnergyTarget) => void }) {
+  const set = (a: number, b: number) => { const [min, max] = orderedRange(a, b); onChange({ ...target, min, max }); };
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <NumCommit value={target.min} label="Pourcentage bas" onCommit={(n) => set(n, target.max)} />
+      <span className="text-[12px] text-agon-tx3">à</span>
+      <NumCommit value={target.max} label="Pourcentage haut" onCommit={(n) => set(target.min, n)} />
+      <span className="text-[12px] text-agon-tx3">%</span>
+      <select
+        value={target.test_metric}
+        aria-label="Vitesse de référence"
+        onChange={(e) => onChange({ ...target, test_metric: e.target.value })}
+        className={cn(FIELD, "w-[80px]")}
+      >
+        {CARD_PCT_METRICS.map((m) => <option key={m} value={m}>{m}</option>)}
+      </select>
+    </span>
+  );
+}
+
+/**
+ * Sous une cible en % ou en zone d'allure : l'allure de l'athlète de la séance
+ * (« Pour l'athlète : 4:05–4:12 /km »), ou la règle de la zone en banque.
+ */
+function AthletePace({ target, refs }: { target: EnergyTarget; refs: CardRefs }) {
+  if (target.kind !== "pace_zone" && target.kind !== "pace_test_pct") return null;
+  if (refs === undefined) {
+    if (target.kind !== "pace_zone") return null;
+    return <span className="text-[12px] text-agon-tx3">Allure propre à chaque athlète ({namedPaceDef(target.zone)?.label ?? "zone"}), calculée depuis sa VMA et sa VC.</span>;
+  }
+  const t = mainTarget({ type: "interval", id: "", role: "work", duration: { kind: "time", value: 60 }, target }, refs ?? undefined);
+  if (!t || t.unit !== "/km") {
+    const what = target.kind === "pace_zone" ? "VMA ou VC" : target.test_metric;
+    return <span className="text-[12px] text-agon-tx3">{what} de l’athlète non renseignée : l’allure s’affichera dès qu’elle le sera.</span>;
+  }
+  return (
+    <span className="text-[12px] text-agon-tx2">
+      Pour l’athlète : <span className={cn(MONO_CLS, "text-agon-tx")}>{t.value} /km</span>
+      {t.secondary ? <span className="text-agon-tx3"> · {t.secondary}</span> : null}
     </span>
   );
 }

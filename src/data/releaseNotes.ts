@@ -38,6 +38,31 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-14-course-zones-allure",
+    date: "2026-12-14",
+    kind: "feature",
+    title: "Course : programmez en % VMA, % VC ou en zone d'allure",
+    summary: "Écrivez « 90 % VC » ou « SV2 » dans un bloc : chaque athlète voit directement son allure au kilomètre, calculée depuis sa VMA et sa vitesse critique.",
+    sections: [
+      {
+        title: "Dans l'éditeur de séance",
+        points: [
+          "La cible d'un bloc propose deux nouveaux types : « % VMA/VC » (par exemple 90 à 95 % VMA) et « Zone allure » (endurance fondamentale, zone 2, SV1, tempo, SV2, VO2max, VMA / sprint).",
+          "Pour une séance d'athlète, l'allure correspondante s'affiche sous la cible : « Pour l'athlète : 4:27–4:38 /km ». En banque, la séance reste valable pour tous : chacun aura sa propre allure.",
+          "Over-under : enchaînez par exemple 95 % VC puis 105 % VC pour passer un peu sous la SV2, puis un peu au-dessus.",
+        ],
+      },
+      {
+        title: "Côté athlète",
+        points: [
+          "Dans sa séance, l'athlète voit l'allure en grand et la zone dessous (« 4:27–4:38 /km · Allure SV2 »), au minuteur comme dans l'aperçu. Sans VMA ni VC renseignée, seul le nom de la zone s'affiche, jamais une allure inventée.",
+          "Dans « Mes seuils et mes zones », l'athlète retrouve ses 7 allures de course en lecture seule. Vous seul pouvez les modifier, depuis son profil sportif.",
+          "La vitesse critique retenue est la plus récente entre son dernier test et celle saisie au profil, partout la même.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-13-muscu-serie-bonus-retiree",
     date: "2026-12-13",
     kind: "fix",

@@ -168,13 +168,24 @@ export function setRest(step: EnergyStep, patch: Partial<Pick<EnergyInterval, "d
 
 // ── Cibles proposées par la carte ───────────────────────────────────────────
 
-export type CardTarget = "pace" | "hr" | "zone" | "watts";
+export type CardTarget = "pace" | "pct" | "pzone" | "hr" | "zone" | "watts";
 
-export const CARD_TARGET_LABEL: Record<CardTarget, string> = { pace: "Allure", hr: "FC", zone: "Zone", watts: "Watts" };
+/**
+ * Types de cible d'une carte. « % VMA/VC » et « Zone d'allure » (SV2…) se
+ * traduisent en allure propre à chaque athlète (chantier zones d'allure, 14/12).
+ */
+export const CARD_TARGET_LABEL: Record<CardTarget, string> = {
+  pace: "Allure", pct: "% VMA/VC", pzone: "Zone allure", hr: "FC", zone: "Zone FC", watts: "Watts",
+};
+
+/** Vitesses de référence proposées dans la carte « % VMA/VC ». */
+export const CARD_PCT_METRICS = ["VMA", "VC"] as const;
 
 export function cardTargetOf(t: EnergyTarget): CardTarget | null {
   switch (t.kind) {
     case "pace": return "pace";
+    case "pace_test_pct": return (CARD_PCT_METRICS as readonly string[]).includes(t.test_metric) ? "pct" : null;
+    case "pace_zone": return "pzone";
     case "hr_bpm": return "hr";
     case "hr_zone": return "zone";
     case "power": return "watts";
@@ -189,6 +200,8 @@ export function defaultTarget(kind: CardTarget, role: IntervalRole): EnergyTarge
     case "pace": return easy
       ? { kind: "pace", min_s_per_unit: 360, max_s_per_unit: 390, unit: "min_per_km" }
       : { kind: "pace", min_s_per_unit: 255, max_s_per_unit: 265, unit: "min_per_km" };
+    case "pct": return easy ? { kind: "pace_test_pct", test_metric: "VMA", min: 60, max: 65 } : { kind: "pace_test_pct", test_metric: "VMA", min: 90, max: 95 };
+    case "pzone": return { kind: "pace_zone", zone: easy ? "ef" : "sv2" };
     case "hr": return easy ? { kind: "hr_bpm", min: 120, max: 145 } : { kind: "hr_bpm", min: 165, max: 175 };
     case "zone": return { kind: "hr_zone", zone: easy ? 1 : 3 };
     case "watts": return easy ? { kind: "power", min: 120, max: 160 } : { kind: "power", min: 250, max: 280 };

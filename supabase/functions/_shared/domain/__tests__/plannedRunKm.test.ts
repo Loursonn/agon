@@ -197,3 +197,16 @@ describe("runPlanNeeds", () => {
     expect(runPlanNeeds([row([time(600)])])).toEqual({ speeds: true, bounds: false });
   });
 });
+
+describe("plannedStepsKm · zone d'allure (« SV2 »)", () => {
+  it("allure de l'athlète : 60 min en SV2 avec VC 15 km/h = 15 km, exacts", () => {
+    const r = plannedStepsKm([time(3600, { kind: "pace_zone", zone: "sv2" })], refs);
+    expect(r?.km).toBeCloseTo(15, 5);
+    expect(r?.estimatedKm).toBe(0);
+  });
+
+  it("sans VMA ni VC : allure de la zone d'un coureur loisir, estimée", () => {
+    const r = plannedStepsKm([time(3600, { kind: "pace_zone", zone: "z2" })], noRefs);
+    expect(r).toEqual({ km: 10.5, estimatedKm: 10.5, complete: true });
+  });
+});

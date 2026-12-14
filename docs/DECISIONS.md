@@ -2891,3 +2891,14 @@ Décisions d'Hugo (canvas « séances enchaînées », 13/12) :
 - **Athlète** : carte unique « Enchaînement » sur Aujourd'hui (variante B), étiquette « 1/2 » dans Programme.
 - **Montre** : un entraînement par séance, « 1/2 », « 2/2 » devant le nom (`garminTraining/sync.ts`). Une lecture qui échoue n'empêche pas l'envoi.
 - Non fait : vues coach au téléphone, API coach, charge de la semaine (reste calculée par séance).
+
+## 2026-12-14 — Programmer la course en zones d'allure (% VMA, % VC, « SV2 »)
+
+Décisions d'Hugo (questions du 14/12), sans migration :
+- **Zones** : on garde les 7 allures validées le 29/11 (`_shared/domain/namedPaces.ts`), pas de « supramax » : au-delà de la VMA, le coach programme en % VMA.
+- **Nouvelle cible** `{ kind: "pace_zone", zone: "sv2" }` (EF, zone 2, SV1, tempo, SV2, VO2max, VMA), résolue avec les allures de l'athlète (fixées par le coach comprises). Dans les cartes de l'éditeur : types « % VMA/VC » et « Zone allure », allure de l'athlète affichée sous la cible.
+- **Over-under** : en % VC (95 puis 105 %), pas de nuance sur les zones.
+- **Athlète** : allure en grand, zone dessous ; sans VMA ni VC, le nom seul. Section « Mes allures de course » en lecture seule dans « Mes seuils et mes zones ».
+- **VC des séances** : la VC retenue (test ou profil, la plus récente) et son seuil 1 (`getAthleteRetainedCriticalSpeed`, sans lire les séries des courses), glissés dans les références par `useAthletePaceRefs` (clé interne `S1_REF_KEY`).
+- Calculs : durée, couleur, km prévus, charge YOXX et montre Garmin lisent la zone comme l'allure de l'athlète ; sans référence, intensité usuelle de la zone (`NAMED_PACE_VMA_PCT`).
+- Non fait : API coach (`coachApiEnergy`, n'accepte pas encore `pace_zone`), import YOXX en texte. L'envoi Garmin d'une cible « zone » demande de redéployer `provider-garmin-push-workout` après la mise en prod.
