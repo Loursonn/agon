@@ -37,15 +37,57 @@ export function visibleSuiviViews(isHyroxAthlete: boolean | null | undefined) {
   return SUIVI_VIEWS.filter((v) => !("hyroxOnly" in v) || !!isHyroxAthlete);
 }
 
+// Chantier ergo 3 (13/12) : 6 sous-vues → 3. Athlète remplace Profil général
+// et Profil sportif ; Performance a son sommaire à gauche ; Dossier regroupe
+// Fiches, Coachs & staff et Historique.
 export const PROFIL_VIEWS = [
-  { key: "sportif", label: "Profil sportif" },
-  { key: "general", label: "Profil général" },
-  { key: "testing", label: "Tests" },
+  { key: "athlete", label: "Athlète" },
+  { key: "performance", label: "Performance" },
+  { key: "dossier", label: "Dossier" },
+] as const;
+export type ProfilView = (typeof PROFIL_VIEWS)[number]["key"];
+
+/** Sections de Performance (`?s=`), sommaire à gauche. */
+export const PERF_SECTIONS = [
+  { key: "cardio", label: "Cardio", sub: "Seuils, zones FC, allures" },
+  { key: "force", label: "Force", sub: "1RM et records" },
+  { key: "puissance", label: "Puissance", sub: "Explosivité, vitesse" },
+  { key: "tests", label: "Tests", sub: "À remplir, historique" },
+  { key: "metriques", label: "Mes métriques", sub: "Métriques personnalisées" },
+] as const;
+export type PerfSection = (typeof PERF_SECTIONS)[number]["key"];
+
+/** Boutons de Dossier (`?s=`). */
+export const DOSSIER_SECTIONS = [
   { key: "fiches", label: "Fiches" },
   { key: "staff", label: "Coachs & staff" },
   { key: "historique", label: "Historique" },
 ] as const;
-export type ProfilView = (typeof PROFIL_VIEWS)[number]["key"];
+export type DossierSection = (typeof DOSSIER_SECTIONS)[number]["key"];
+
+/** Anciennes sous-vues de Profil → nouvelle sous-vue et section. */
+const OLD_PROFIL_VIEWS: Record<string, { view: ProfilView; s?: string }> = {
+  general: { view: "athlete" },
+  strategie: { view: "athlete" },
+  sportif: { view: "performance", s: "cardio" },
+  testing: { view: "performance", s: "tests" },
+  fiches: { view: "dossier", s: "fiches" },
+  staff: { view: "dossier", s: "staff" },
+  historique: { view: "dossier", s: "historique" },
+};
+
+/** Ancienne sous-vue de Profil (`?view=`) : sa nouvelle place, sinon null. */
+export function oldProfilTarget(raw: string | null | undefined): { view: ProfilView; s?: string } | null {
+  return raw ? OLD_PROFIL_VIEWS[raw] ?? null : null;
+}
+
+export function perfSection(raw: string | null | undefined): PerfSection {
+  return PERF_SECTIONS.some((v) => v.key === raw) ? (raw as PerfSection) : "cardio";
+}
+
+export function dossierSection(raw: string | null | undefined): DossierSection {
+  return DOSSIER_SECTIONS.some((v) => v.key === raw) ? (raw as DossierSection) : "fiches";
+}
 
 /** Sous-vue de Suivi lue dans `?view=` (Retours par défaut). */
 export function suiviView(raw: string | null | undefined): SuiviView {
@@ -53,10 +95,11 @@ export function suiviView(raw: string | null | undefined): SuiviView {
   return SUIVI_VIEWS.some((v) => v.key === raw) ? (raw as SuiviView) : "retours";
 }
 
-/** Sous-vue de Profil lue dans `?view=` (Profil sportif par défaut ; l'ancien `strategie` vit dans Profil général). */
+/** Sous-vue de Profil lue dans `?view=` (Athlète par défaut ; les anciennes sont converties). */
 export function profilView(raw: string | null | undefined): ProfilView {
-  if (raw === "strategie") return "general";
-  return PROFIL_VIEWS.some((v) => v.key === raw) ? (raw as ProfilView) : "sportif";
+  const old = oldProfilTarget(raw);
+  if (old) return old.view;
+  return PROFIL_VIEWS.some((v) => v.key === raw) ? (raw as ProfilView) : "athlete";
 }
 
 /** Sous-vues de l'onglet (vide pour Planning, Programmation, HYROX : ils gardent les leurs). */
@@ -86,6 +129,7 @@ export function legacyAthleteTabTarget(segment: LegacyAthleteSegment, search: st
 
   let tab: "suivi" | "profil";
   let view: string;
+  let section: string | undefined;
   switch (segment) {
     case "retours":
       tab = "suivi";
@@ -93,16 +137,21 @@ export function legacyAthleteTabTarget(segment: LegacyAthleteSegment, search: st
       break;
     case "wellness": tab = "suivi"; view = "sante"; break;
     case "sante": tab = "suivi"; view = "sante"; break;
-    case "donnees": tab = "profil"; view = "historique"; break;
+    case "donnees": tab = "profil"; view = "dossier"; section = "historique"; break;
     case "review": tab = "suivi"; view = "bilan"; break;
-    case "tests": tab = "profil"; view = "testing"; break;
-    case "profil-sportif": tab = "profil"; view = profilView(oldView); break;
-    case "fiches": tab = "profil"; view = "fiches"; break;
-    case "staff": tab = "profil"; view = "staff"; break;
+    case "tests": tab = "profil"; view = "performance"; section = "tests"; break;
+    case "profil-sportif": {
+      const old = oldProfilTarget(oldView ?? "sportif");
+      tab = "profil"; view = old?.view ?? profilView(oldView); section = old?.s;
+      break;
+    }
+    case "fiches": tab = "profil"; view = "dossier"; section = "fiches"; break;
+    case "staff": tab = "profil"; view = "dossier"; section = "staff"; break;
   }
 
+  if (section) params.set("s", section);
   const rest = params.toString();
-  const defaultView = tab === "suivi" ? "retours" : "sportif";
+  const defaultView = tab === "suivi" ? "retours" : "athlete";
   const query = [view === defaultView ? "" : `view=${view}`, rest].filter(Boolean).join("&");
   return query ? `${tab}?${query}` : tab;
 }

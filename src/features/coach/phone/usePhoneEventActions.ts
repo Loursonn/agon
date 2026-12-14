@@ -106,7 +106,7 @@ export function usePhoneEventActions(athleteId: string, onDone: () => void) {
       return {
         onMove: e.completed ? undefined : (date) => moveTest.mutate({ id: e.id, date, athleteId }, after),
         onRemove: e.completed ? undefined : () => del.mutate({ id: e.id, type: e.type, athleteId }, after),
-        onOpen: () => navigate(`/coach/athletes/${athleteId}/profil?view=testing`),
+        onOpen: () => navigate(`/coach/athletes/${athleteId}/profil?view=performance&s=tests`),
         openLabel: "Tests de l’athlète",
       };
     }

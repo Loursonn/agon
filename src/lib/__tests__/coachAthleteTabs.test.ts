@@ -19,10 +19,14 @@ describe("sous-vues", () => {
     expect(suiviView("bilan")).toBe("bilan");
     expect(suiviView("wellness")).toBe("sante");
   });
-  it("Profil : Profil sportif par défaut, strategie → général", () => {
-    expect(profilView(null)).toBe("sportif");
-    expect(profilView("strategie")).toBe("general");
-    expect(profilView("fiches")).toBe("fiches");
+  it("Profil : Athlète par défaut, anciennes sous-vues converties", () => {
+    expect(profilView(null)).toBe("athlete");
+    expect(profilView("strategie")).toBe("athlete");
+    expect(profilView("general")).toBe("athlete");
+    expect(profilView("sportif")).toBe("performance");
+    expect(profilView("testing")).toBe("performance");
+    expect(profilView("fiches")).toBe("dossier");
+    expect(profilView("dossier")).toBe("dossier");
   });
 });
 
@@ -34,14 +38,14 @@ describe("legacyAthleteTabTarget", () => {
     ["retours", "?detail=wellness", "suivi?detail=wellness"],
     ["wellness", "", "suivi?view=sante"],
     ["sante", "", "suivi?view=sante"],
-    ["donnees", "", "profil?view=historique"],
+    ["donnees", "", "profil?view=dossier&s=historique"],
     ["review", "?week=2026-11-23", "suivi?view=bilan&week=2026-11-23"],
-    ["tests", "", "profil?view=testing"],
-    ["profil-sportif", "", "profil"],
-    ["profil-sportif", "?view=testing", "profil?view=testing"],
-    ["profil-sportif", "?view=strategie", "profil?view=general"],
-    ["fiches", "", "profil?view=fiches"],
-    ["staff", "", "profil?view=staff"],
+    ["tests", "", "profil?view=performance&s=tests"],
+    ["profil-sportif", "", "profil?view=performance&s=cardio"],
+    ["profil-sportif", "?view=testing", "profil?view=performance&s=tests"],
+    ["profil-sportif", "?view=strategie", "profil"],
+    ["fiches", "", "profil?view=dossier&s=fiches"],
+    ["staff", "", "profil?view=dossier&s=staff"],
   ] as const)("%s%s → %s", (seg, search, expected) => {
     expect(legacyAthleteTabTarget(seg, search)).toBe(expected);
   });

@@ -1,6 +1,6 @@
 /**
  * AthleteFichesPage — onglet Fiches de l'espace athlète (coach).
- * Route : /coach/athletes/:athleteId/profil?view=fiches
+ * Route : /coach/athletes/:athleteId/profil?view=dossier&s=fiches
  * Attributions (programmation / énergie / manuel) + vu / non vu, fiches
  * personnelles, ajouts de l'athlète, commentaires.
  */

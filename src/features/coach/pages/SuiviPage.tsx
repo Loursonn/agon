@@ -22,7 +22,7 @@ export default function SuiviPage() {
   const isPhone = useIsPhone();
 
   // Historique a rejoint Profil (chantier ergo 1, 13/12).
-  if (params.get("view") === "historique") return <Navigate to="../profil?view=historique" relative="path" replace />;
+  if (params.get("view") === "historique") return <Navigate to="../profil?view=dossier&s=historique" relative="path" replace />;
   // Wellness a fusionné dans Santé.
   if (params.get("view") === "wellness") return <Navigate to="?view=sante" replace />;
 

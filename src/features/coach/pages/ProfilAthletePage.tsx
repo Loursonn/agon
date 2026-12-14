@@ -1,17 +1,19 @@
 /**
  * ProfilAthletePage — onglet « Profil » de la fiche athlète (route `profil`).
- * Sous-vues (?view=), les mêmes sur ordinateur et téléphone :
- *   - sportif  : Profil sportif actuel
- *   - general  : Profil général (profil + blessures + stratégie)
- *   - testing  : Tests (suivi des tests ; écran téléphone dédié)
- *   - fiches   : Fiches de l'athlète
- *   - staff    : Coachs & staff
- *   - historique : séances, sorties de montre et wellness (venu de Suivi, chantier ergo 1)
+ * Forme C validée le 13/12 (chantier ergo 3). Sous-vues (?view=) :
+ *   - athlete     : identité, corps, nutrition, réglages repliés
+ *   - performance : sommaire à gauche (?s=) Cardio · Force · Puissance · Tests · Mes métriques
+ *   - dossier     : boutons (?s=) Fiches · Coachs & staff · Historique
+ * Les anciennes adresses (?view=sportif, testing, fiches…) sont redirigées.
  */
 import { lazy, Suspense } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { useIsPhone } from "@/hooks/useIsPhone";
-import { profilView, type ProfilView } from "@/lib/coachAthleteTabs";
+import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { C, alpha } from "@/lib/theme";
+import {
+  profilView, oldProfilTarget, perfSection, dossierSection, PERF_SECTIONS, DOSSIER_SECTIONS,
+} from "@/lib/coachAthleteTabs";
 import ProfilSportifPage from "./ProfilSportifPage";
 import { ProfilGeneralTab } from "@/features/coach/components/donnees/ProfilGeneralTab";
 import { WellnessHistory } from "@/features/coach/components/donnees/HistoriqueTab";
@@ -22,45 +24,94 @@ const CoachStaffPage = lazy(() => import("@/features/staff/pages/CoachStaffPage"
 const CoachPhoneTests = lazy(() => import("../phone/CoachPhoneTests"));
 const DonneesPage = lazy(() => import("./DonneesPage"));
 
-const HEADERS: Partial<Record<ProfilView, { title: string; subtitle: string }>> = {
-  general: {
-    title: "Profil général",
-    subtitle: "Informations personnelles, blessures et stratégie de suivi.",
-  },
-  testing: {
-    title: "Tests",
-    subtitle: "Tests à remplir, évolution par catégorie et historique des résultats.",
-  },
-};
+/** Boutons en pastilles (même style que les sous-vues HYROX). */
+function Pills({ items, value, onChange }: { items: readonly { key: string; label: string }[]; value: string; onChange: (k: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5 px-4 pt-4 md:px-6">
+      {items.map((x) => {
+        const on = x.key === value;
+        return (
+          <button key={x.key} type="button" onClick={() => onChange(x.key)} aria-current={on ? "page" : undefined}
+            className="cursor-pointer rounded-full border px-3 py-1 text-[12.5px]"
+            style={{ borderColor: on ? C.ac : C.brd, color: on ? C.ac : C.tx2, background: on ? alpha(C.ac, 0.08) : "transparent" }}>
+            {x.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function ProfilAthletePage() {
-  const [searchParams] = useSearchParams();
-  const view = profilView(searchParams.get("view"));
+  const [searchParams, setSearchParams] = useSearchParams();
   const isPhone = useIsPhone();
+  const isDesktop = useIsDesktop();
+  const raw = searchParams.get("view");
 
-  // Écrans complets, avec leur propre en-tête.
-  if (view === "fiches") return <Suspense fallback={null}><AthleteFichesPage /></Suspense>;
-  if (view === "staff") return <Suspense fallback={null}><CoachStaffPage /></Suspense>;
-  if (view === "historique") return (
-    <Suspense fallback={null}>
-      <DonneesPage />
-      <div className="px-4 pb-10"><WellnessHistory /></div>
-    </Suspense>
-  );
-  if (view === "testing" && isPhone) return <Suspense fallback={null}><CoachPhoneTests /></Suspense>;
+  // Ancienne adresse → nouvel onglet (la barre du haut lit ?view).
+  const old = oldProfilTarget(raw);
+  if (old && raw !== old.view) {
+    const p = new URLSearchParams(searchParams);
+    p.set("view", old.view);
+    if (old.s) p.set("s", old.s); else p.delete("s");
+    return <Navigate replace to={{ search: "?" + p.toString() }} />;
+  }
 
-  const header = HEADERS[view];
+  const view = profilView(raw);
+  const setS = (s: string) => {
+    const p = new URLSearchParams(searchParams);
+    p.set("view", view);
+    p.set("s", s);
+    setSearchParams(p, { replace: true });
+  };
+
+  if (view === "dossier") {
+    const s = dossierSection(searchParams.get("s"));
+    return (
+      <Suspense fallback={null}>
+        <Pills items={DOSSIER_SECTIONS} value={s} onChange={setS} />
+        {s === "fiches" && <AthleteFichesPage />}
+        {s === "staff" && <CoachStaffPage />}
+        {s === "historique" && <><DonneesPage /><div className="px-4 pb-10"><WellnessHistory /></div></>}
+      </Suspense>
+    );
+  }
+
+  if (view === "performance") {
+    const s = perfSection(searchParams.get("s"));
+    const body = s === "tests"
+      ? (isPhone ? <CoachPhoneTests /> : <TestPage embedded />)
+      : <ProfilSportifPage section={s} />;
+    if (!isDesktop) return (
+      <Suspense fallback={null}>
+        <Pills items={PERF_SECTIONS} value={s} onChange={setS} />
+        <div className={s === "tests" && isPhone ? "" : "px-4 pb-[60px] pt-5"}>{body}</div>
+      </Suspense>
+    );
+    return (
+      <div className="px-6 pb-[60px] pt-6" style={{ display: "grid", gridTemplateColumns: "220px minmax(0, 1fr)", gap: 28, alignItems: "start" }}>
+        <nav aria-label="Sections de performance" style={{ display: "flex", flexDirection: "column", gap: 4, position: "sticky", top: 24 }}>
+          {PERF_SECTIONS.map((x) => {
+            const on = x.key === s;
+            return (
+              <button key={x.key} type="button" onClick={() => setS(x.key)} aria-current={on ? "page" : undefined}
+                style={{ display: "block", width: "100%", textAlign: "left", padding: "10px 14px", borderRadius: 10, border: "none", cursor: "pointer", fontFamily: "inherit",
+                  background: on ? alpha(C.ac, 0.12) : "transparent", boxShadow: on ? `inset 2px 0 ${C.ac}` : "none" }}>
+                <span style={{ display: "block", fontSize: 14, fontWeight: 500, color: on ? C.ac : C.tx }}>{x.label}</span>
+                <span style={{ display: "block", fontSize: 12, color: C.tx3, marginTop: 2 }}>{x.sub}</span>
+              </button>
+            );
+          })}
+        </nav>
+        <div className="min-w-0"><Suspense fallback={null}>{body}</Suspense></div>
+      </div>
+    );
+  }
+
+  // Athlète : identité, corps (biométrie, morpho, articulaire), nutrition, réglages repliés.
   return (
-    <div className="px-4 pb-[60px] md:px-6">
-      {/* « Profil sportif » a son propre titre (planche). */}
-      {header && <div className="pb-4 pt-5">
-        <div className="text-[20px] font-extrabold text-agon-tx">{header.title}</div>
-        <div className="mt-1 text-[12px] text-agon-tx3">{header.subtitle}</div>
-      </div>}
-
-      {view === "sportif" && <div className="pt-6"><ProfilSportifPage /></div>}
-      {view === "general" && <ProfilGeneralTab />}
-      {view === "testing" && <Suspense fallback={null}><TestPage embedded /></Suspense>}
+    <div className="px-4 pb-[60px] pt-5 md:px-6">
+      <ProfilGeneralTab corps={<ProfilSportifPage section="corps" />} />
     </div>
   );
 }

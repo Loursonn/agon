@@ -25,6 +25,7 @@ import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { linkedActivityIds } from "@/lib/plannedVsDone";
 import { planLinkIndex, retoursWatchRun } from "@/lib/manualPlanLink";
 import { C } from "@/lib/theme";
+import CoachPerfNotification from "@/components/coach/CoachPerfNotification";
 import { cn } from "@/lib/utils";
 import { SectionHead, Segmented } from "@/features/shared/components/ordi/OrdiUi";
 
@@ -722,6 +723,14 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
 
       {/* ── Volume de course (venu de Profil général, chantier ergo 3) ── */}
       {athleteId && <RetoursRunVolume athleteId={athleteId} n={modifications.length > 0 ? 4 : 3} />}
+
+      {/* ── Performances à valider (venues de Profil général, chantier ergo 3) ── */}
+      {athleteId && (
+        <div className="mt-6 flex flex-col gap-3">
+          <SectionHead n={modifications.length > 0 ? 5 : 4} title="Performances à valider" />
+          <CoachPerfNotification coachId={athleteId} athleteId={athleteId} C={C} />
+        </div>
+      )}
 
       {/* ── Bilan de la semaine validé (côté coach) : tout en bas ── */}
       {viewMode === "week" && athleteId && (

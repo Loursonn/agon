@@ -79,7 +79,7 @@ function SeancePreviewDialog({ athleteId, activityId, plannedEnergyId, onClose }
               role="coach"
               athleteFirstName={first}
               back={{ to: "", label: "Fermer", onClose }}
-              thresholdsLink={`/coach/athletes/${athleteId}/profil?view=testing`}
+              thresholdsLink={`/coach/athletes/${athleteId}/profil?view=performance&s=tests`}
               plannedEnergyId={plannedEnergyId}
               plannedActions={(link) => {
                 const assignmentId = plannedEnergyOf(link, state);

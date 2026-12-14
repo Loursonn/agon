@@ -65,16 +65,16 @@ Fait en local (branche `ergo/barre-gauche`), validé Hugo : ☑ (13/12)
 Code : `src/lib/coachAthleteTabs.ts`, `pages/SuiviPage.tsx`, `RetoursPage.tsx` (section sante), `HyroxPage.tsx` (prop embedded), `ProfilAthletePage.tsx` (vue historique), `components/ContextBar.tsx`, `phone/CoachPhoneAthleteHeader.tsx`. `components/FeltVsMeasured.tsx` n'est plus utilisé côté coach.
 
 ### Vue Profil
-- [ ] Le poids à un seul endroit.
-- [ ] Taille et envergure à un seul endroit.
-- [ ] Sortir Blessures de Profil général (déjà dans Suivi › Retours).
+- [x] Le poids à un seul endroit (Athlète › Biométrie).
+- [x] Taille et envergure à un seul endroit (Athlète › Bilan morpho).
+- [x] Sortir Blessures de Profil général (déjà dans Suivi › Retours).
 - [x] Volume de course : sorti de Profil général, mis dans Suivi › Retours sous Blessures (présentation à revoir).
 
-- [ ] Profil passe de 6 sous-vues à 3, dans la même barre que Suivi : **Athlète** · **Performance** · **Dossier** (Dossier = Fiches, Coachs & staff, Historique, en boutons dedans).
-- [ ] Athlète (remplace Profil général et Profil sportif) : Identité et corps (nom, âge, genre, poids, taille, envergure, morpho), Nutrition (stratégie, macros), Réglages repliés.
-- [ ] Performance : sommaire à gauche (comme Paramètres), une section à la fois : Cardio (seuils, zones FC, allures) · Force (1RM, records) · Puissance (profil explosif ; force-vitesse plus tard) · Tests (à remplir, historique ; l'ancien onglet Tests y redirige) · Mes métriques.
-- [ ] Les réglages (HYROX, Suivi de la femme, Accueil de l'athlète, tracker d'habitudes, objectifs de sommeil) dans un bloc replié en bas : « Réglages de l'athlète ».
-- [ ] Performances à valider : vont dans Suivi › Retours (avec les blessures).
+- [x] Profil passe de 6 sous-vues à 3, dans la même barre que Suivi : **Athlète** · **Performance** · **Dossier** (Dossier = Fiches, Coachs & staff, Historique, en boutons dedans).
+- [x] Athlète (remplace Profil général et Profil sportif) : Identité et corps (nom, âge, genre, poids, taille, envergure, morpho), Nutrition (stratégie, macros), Réglages repliés. Le bilan articulaire y est aussi (rangé là par Claude, à confirmer).
+- [x] Performance : sommaire à gauche (comme Paramètres), une section à la fois : Cardio (seuils, zones FC, allures) · Force (1RM, records) · Puissance (profil explosif ; force-vitesse plus tard) · Tests (à remplir, historique ; l'ancien onglet Tests y redirige) · Mes métriques.
+- [x] Les réglages (HYROX, Suivi de la femme, Accueil de l'athlète, tracker d'habitudes, objectifs de sommeil) dans un bloc replié en bas : « Réglages de l'athlète ».
+- [x] Performances à valider : vont dans Suivi › Retours (avec les blessures).
 
 Code : `ProfilSportifPage.tsx`, `ProfilAthletePage.tsx`, `components/profil/`.
 
