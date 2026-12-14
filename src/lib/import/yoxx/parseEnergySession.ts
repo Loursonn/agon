@@ -27,6 +27,7 @@ import type {
   SessionKind,
   StructureType,
 } from "@/types/energy";
+import type { NamedPaceKey } from "@shared/domain/namedPaces";
 import {
   A_SAISIR,
   cleanTypography,
@@ -115,6 +116,28 @@ const PCT_METRICS: Record<string, { kind: "hr_pct" | "pace_test_pct" | "power_te
   pc30: { kind: "power_test_pct", metric: "PC30" },
   pc5: { kind: "power_test_pct", metric: "PC5" },
 };
+
+/**
+ * Zone d'allure (cible `pace_zone`, clé compacte) : « SV2 », « allure tempo »…
+ * « Z2 » / « zone 2 » restent la zone FC ; la zone 2 d'allure s'écrit
+ * « allure Z2 ».
+ */
+const PACE_ZONE_WORDS: Record<string, NamedPaceKey> = {
+  ef: "ef", endurancefondamentale: "ef",
+  sv1: "sv1", seuil1: "sv1",
+  tempo: "tempo",
+  sv2: "sv2", seuil2: "sv2",
+  vo2max: "vo2max", vo2: "vo2max",
+  vma: "vma",
+};
+const PACE_ZONE_AFTER_ALLURE: Record<string, NamedPaceKey> = { ...PACE_ZONE_WORDS, z2: "z2", zone2: "z2" };
+
+/** « SV2 », « allure SV2 », « allure Z2 » → clé de zone d'allure, sinon `null`. */
+export function paceZoneOf(compact: string): NamedPaceKey | null {
+  const m = compact.match(/^allure(.+)$/);
+  if (m) return PACE_ZONE_AFTER_ALLURE[m[1]] ?? null;
+  return PACE_ZONE_WORDS[compact] ?? null;
+}
 
 const OTHER_FORMATS: [RegExp, string][] = [
   [/^seance (muscu|musculation|force)/, "une séance MUSCU"],
@@ -510,7 +533,7 @@ function parseStepLine(
     } else if (t.kind === "loose") {
       target = { kind: "text", value: targetRaw };
       add(lineNo, raw, "warning",
-        `Cible « ${targetRaw} » non reconnue → gardée en texte libre. Si c'est voulu, écris-la entre guillemets ; sinon utilise une unité (Z2, 4'40/km, 95% VMA, 250W…).`, id);
+        `Cible « ${targetRaw} » non reconnue → gardée en texte libre. Si c'est voulu, écris-la entre guillemets ; sinon utilise une unité (Z2, 4'40/km, 95% VMA, SV2, 250W…).`, id);
     } else {
       target = t.target;
     }
@@ -569,6 +592,9 @@ export function parseTarget(raw: string, distanceM?: number | null): TargetParse
   if (zone) return { kind: "ok", target: { kind: "hr_zone", zone: Number(zone[1]) as 1 | 2 | 3 | 4 | 5 } };
   if (/^z(?:one)?\d/.test(c))
     return { kind: "error", message: `Zone « ${t} » invalide (une seule zone, de Z1 à Z5)` };
+
+  const paceZone = paceZoneOf(c);
+  if (paceZone) return { kind: "ok", target: { kind: "pace_zone", zone: paceZone } };
 
   const rpe = c.match(/^rpe([\d.,]+(?:-[\d.,]+)?)(?:\/10)?$/);
   if (rpe) return { kind: "rpe", label: `RPE ${rpe[1].replace(".", ",")}` };

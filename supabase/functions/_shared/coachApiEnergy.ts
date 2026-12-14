@@ -12,6 +12,7 @@
  * pas proprement en JSON se construit dans l'éditeur d'Agon.
  */
 import { cleanText, fail, int, isObj, num, type Obj, oneOf, onlyKeys, reqText } from "./coachApiCheck.ts";
+import { NAMED_PACES, type NamedPaceKey } from "./domain/namedPaces.ts";
 
 export const ENERGY_KINDS = ["vo2", "tempo", "seuil", "footing", "fartlek", "autre"] as const;
 export type EnergyKind = typeof ENERGY_KINDS[number];
@@ -35,6 +36,12 @@ export const ENERGY_EQUIPMENT = ["course", "rameur", "skierg", "bikeerg", "velo"
 export const PACE_TEST_METRICS = ["VMA", "VC", "Allure 10K", "Allure semi", "Allure marathon"] as const;
 export const POWER_TEST_METRICS = ["PMA", "FTP", "PC30", "PC5"] as const;
 
+/**
+ * Zones d'allure (cible `pace_zone`) : les 7 allures de l'athlète
+ * (`domain/namedPaces.ts`), mêmes clés que l'éditeur.
+ */
+export const PACE_ZONES = NAMED_PACES.map((p) => p.key) as readonly NamedPaceKey[];
+
 export const ENERGY_LIMITS = {
   name: 80,
   notes: 1000,
@@ -57,6 +64,7 @@ export type EnergyTargetShape =
   | { kind: "hr_bpm"; min: number; max: number }
   | { kind: "pace"; min_s_per_unit: number; max_s_per_unit: number; unit: "min_per_km" | "kmh" }
   | { kind: "pace_test_pct"; test_metric: string; min: number; max: number }
+  | { kind: "pace_zone"; zone: NamedPaceKey }
   | { kind: "power"; min: number; max: number }
   | { kind: "power_test_pct"; test_metric: string; min: number; max: number }
   | { kind: "cadence"; min: number; max: number; unit: "spm" | "rpm" }
@@ -126,7 +134,7 @@ function target(v: unknown, path: string): EnergyTargetShape {
   if (v === undefined) return { kind: "none" };
   if (!isObj(v)) fail(path, "objet attendu");
   const kinds = [
-    "none", "hr_zone", "hr_pct", "hr_bpm", "pace", "pace_test_pct",
+    "none", "hr_zone", "hr_pct", "hr_bpm", "pace", "pace_test_pct", "pace_zone",
     "power", "power_test_pct", "cadence", "x_per_y", "text",
   ] as const;
   const kind = oneOf(v.kind, kinds, `${path}.kind`);
@@ -156,6 +164,10 @@ function target(v: unknown, path: string): EnergyTargetShape {
     case "pace_test_pct":
       onlyKeys(v, ["kind", "test_metric", "min", "max"], path);
       return { kind, test_metric: oneOf(v.test_metric, PACE_TEST_METRICS, `${path}.test_metric`), ...range(v, 30, 150, path) };
+    case "pace_zone":
+      // Allure propre à chaque athlète, calculée depuis sa VMA et sa VC.
+      onlyKeys(v, ["kind", "zone"], path);
+      return { kind, zone: oneOf(v.zone, PACE_ZONES, `${path}.zone`) };
     case "power":
       onlyKeys(v, ["kind", "min", "max"], path);
       return { kind, ...range(v, 0, 3000, path) };

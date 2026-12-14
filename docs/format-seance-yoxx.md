@@ -82,6 +82,7 @@ FIN
 | Allure (`pace`, min/km) | `4'40-4'50/km` |
 | Vitesse (`pace`, km/h) | `14-15km/h` |
 | % test allure (`pace_test_pct`) | `95-100% VMA` · `98% VC` · `90% Allure 10K` · `% Allure semi` · `% Allure marathon` |
+| Zone d'allure (`pace_zone`, allure propre à chaque athlète) | `EF` · `allure Z2` · `SV1` · `tempo` · `SV2` · `VO2max` · `VMA` (aussi `allure SV2`, `seuil 1`, `seuil 2`) — `Z2` seul reste la zone FC |
 | Puissance (`power`) | `250-280W` |
 | % test puissance (`power_test_pct`) | `110% PMA` · `90% FTP` · `% PC30` · `% PC5` |
 | Cadence (`cadence`) | `170-180spm` (pas/min, course) · `85-90rpm` (tours/min, vélo/rameur) |

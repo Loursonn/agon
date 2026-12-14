@@ -130,6 +130,7 @@ describe("totaux d'une séance énergétique côté serveur", () => {
       { type: "group", id: "2", role: "work", repeat: 6, rest_between: { type: "interval", id: "r", role: "rest", duration: { kind: "time", value: 90 }, target: { kind: "none" } }, children: [
         { type: "interval", id: "3", role: "work", duration: { kind: "distance", value: 400 }, target: { kind: "pace", unit: "min_per_km", min_s_per_unit: 200, max_s_per_unit: 210 } },
         { type: "interval", id: "4", role: "recovery", duration: { kind: "distance", value: 200 }, target: { kind: "hr_zone", zone: 1 } },
+        { type: "interval", id: "4b", role: "work", duration: { kind: "distance", value: 300 }, target: { kind: "pace_zone", zone: "sv2" } },
         { type: "group", id: "5", role: "work", repeat: 2, children: [
           { type: "interval", id: "6", role: "work", duration: { kind: "calories", value: 15 }, target: { kind: "none" } },
         ] },

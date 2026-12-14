@@ -22,6 +22,7 @@ import { addedExerciseNames } from "./domain/athleteMods.ts";
 import { exportableInjuries } from "./domain/injuries.ts";
 import { wellnessEntries, wellnessScore } from "./domain/wellness.ts";
 import type { SummaryHealth } from "./coachApiHealth.ts";
+import { athletePaces, paceTargetsOf } from "./coachApiPaces.ts";
 import { buildHealthDetails, type HealthDetailsInput } from "./coachApiHealthDetails.ts";
 import { cleanText, type ExerciceParamsShape, isWeekRecord, type ProgSessionShape } from "./coachApiOps.ts";
 
@@ -150,6 +151,11 @@ export function readProgram(prog: unknown, nextOccurrence: Map<string, number>) 
 
 // ─────────────────────────────── Synthèse ───────────────────────────────────
 
+/** `{ [key]: list }`, ou rien pour une liste vide : la sortie ne change pas sans données. */
+function withList<K extends string, T>(key: K, list: T[]): Partial<Record<K, T[]>> {
+  return list.length > 0 ? ({ [key]: list } as Record<K, T[]>) : {};
+}
+
 export interface SummaryInput {
   athlete: { id: string; first_name: string | null; full_name: string | null };
   from: string;
@@ -206,8 +212,15 @@ export interface SummaryInput {
       session_kind: string | null;
       total_duration_s: number | null;
       total_distance_m: number | null;
+      /** Étapes : seules les cibles d'allure en sortent (`cibles_allure`). */
+      intervals?: unknown;
     } | null;
   }>;
+  /**
+   * Références de course de l'athlète (`paceRefsFrom`) : VMA, VC retenue,
+   * seuil 1, allures fixées. Absentes : ni `allures`, ni allure sous les cibles.
+   */
+  paceRefs?: Record<string, number>;
 }
 
 /** Prénom seul : l'assistant n'a pas besoin du nom de famille pour analyser. */
@@ -391,6 +404,8 @@ export function buildSummary(input: SummaryInput) {
           rpe: num(l.rpe_score, 1, 10),
           duree_min: num(l.actual_duration_min, 0, 2000),
           distance_km: num(l.distance_km, 0, 1000),
+          // Cibles « zone d'allure » (SV2…) et « % VMA / VC », avec l'allure de l'athlète.
+          ...withList("cibles_allure", paceTargetsOf(l.energy_sessions?.intervals, input.paceRefs ?? null)),
         };
       }),
     records: input.prs
@@ -424,6 +439,8 @@ export function buildSummary(input: SummaryInput) {
         })),
       ...montreExclusions(input.excludedSources),
     },
+    // Les 7 allures de course de l'athlète (EF → VMA), pour lire et écrire ses cibles.
+    ...(input.paceRefs ? { allures: athletePaces(input.paceRefs) } : {}),
     ...(input.healthDetails ? { details_sante: buildHealthDetails(wellness, input.healthDetails, from, to) } : {}),
   };
 }

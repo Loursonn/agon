@@ -38,6 +38,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-14-zones-allure-assistant-import",
+    date: "2026-12-14",
+    kind: "feature",
+    title: "Zones d'allure : aussi dans l'import texte et l'assistant IA",
+    summary: "Écrivez « @ SV2 » ou « @ 95 % VC » dans une séance importée en texte : la cible devient l'allure propre à chaque athlète. Votre assistant IA connecté sait aussi lire et programmer ces zones.",
+    sections: [
+      {
+        title: "Import texte (format YOXX)",
+        points: [
+          "Les cibles « EF », « allure Z2 », « SV1 », « tempo », « SV2 », « VO2max » et « VMA » sont reconnues et deviennent une zone d'allure : chaque athlète verra sa propre allure au kilomètre.",
+          "« 90 % VMA » ou « 95 % VC » restent des pourcentages de la VMA ou de la vitesse critique de l'athlète.",
+          "« Z2 » seul reste la zone 2 de fréquence cardiaque : pour la zone 2 d'allure, écrivez « allure Z2 ».",
+        ],
+      },
+      {
+        title: "Assistant IA connecté à Agon",
+        points: [
+          "L'assistant peut créer ou modifier une séance de course en zones d'allure (SV2, tempo…) ou en % VMA / VC, comme dans l'éditeur.",
+          "Quand il lit le bilan d'un athlète, il voit ses 7 allures de course et, sous chaque séance, l'allure que l'athlète doit tenir.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-14-course-zones-allure",
     date: "2026-12-14",
     kind: "feature",

@@ -21,6 +21,7 @@ import {
 import { ApplyConflict, applyDraft, parseUndo, UndoConflict, undoSteps } from "../_shared/coachApiApply.ts";
 import { readSummaryHealth } from "../_shared/coachApiHealth.ts";
 import { readHealthDetails } from "../_shared/coachApiHealthDetails.ts";
+import { type PaceAnalysisRow, type PaceRefRow, paceRefsFrom, paceTargetsOf } from "../_shared/coachApiPaces.ts";
 import { buildFiches, buildHabits, buildPeriodisation, buildSummary, firstName, parsePeriod, readProgram, type SummaryInput } from "../_shared/coachApiRead.ts";
 import type { CareState } from "../_shared/coachApiCare.ts";
 import { cleanText, Invalid, isObj, oneOf, onlyKeys, reqText } from "../_shared/coachApiCheck.ts";
@@ -441,7 +442,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
 
   await logAccess(admin, caller, "GET /athletes/:id/summary", athlete.id);
 
-  const [{ values }, health, details, logs, prs, acts, days, themes, energy, comps, tests, life, injuries, excluded] = await Promise.all([
+  const [{ values }, health, details, logs, prs, acts, days, themes, energy, comps, tests, life, injuries, excluded, paceRefs] = await Promise.all([
     appData(admin, athlete.id, ["asp:goals", "asp:prog"]),
     // Wellness (archives comprises), pesées, objectif de poids : tables santé.
     readSummaryHealth(admin, athlete.id, from, to),
@@ -471,7 +472,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
       .eq("athlete_id", athlete.id).gte("date", from).lte("date", to)
       .order("date").limit(500),
     admin.from("energy_session_assignments")
-      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, energy_sessions(name, session_kind, total_duration_s, total_distance_m)")
+      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, energy_sessions(name, session_kind, total_duration_s, total_distance_m, intervals)")
       .eq("athlete_id", athlete.id).gte("scheduled_date", from).lte("scheduled_date", to)
       .order("scheduled_date").limit(500),
     // Pas `athlete_comment` ni `notes` : texte libre. Annulées exclues.
@@ -497,6 +498,8 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     // d'athlète) : pour que l'assistant ne lise pas une liste vide comme
     // « aucune sortie ».
     admin.from("data_source_policies").select("source").eq("ai_allowed", false),
+    // VMA, VC retenue, seuil 1 : les allures de course de l'athlète.
+    readPaceRefs(admin, athlete.id),
   ]);
   for (const r of [logs, prs, acts, days, themes, energy, comps, tests, life, injuries, excluded]) if (r.error) throw new Error(r.error.message);
 
@@ -519,7 +522,31 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     tests: tests.data ?? [],
     lifeEvents: life.data ?? [],
     injuries: injuries.data ?? [],
+    paceRefs,
   }));
+}
+
+/**
+ * Références de course de l'athlète au jour (même calcul que les écrans de
+ * séance, `useAthletePaceRefs`) : deux lectures légères, aucune série.
+ */
+async function readPaceRefs(admin: SupabaseClient, athleteId: string): Promise<Record<string, number>> {
+  const day = todayParis();
+  const [refs, analyses] = await Promise.all([
+    admin.from("performance_logs")
+      .select("metric_name, value, date")
+      .eq("athlete_id", athleteId).eq("is_active_reference", true).limit(500),
+    admin.from("hyrox_test_analyses")
+      .select("date, running:outputs->scores->running")
+      .eq("athlete_id", athleteId).lte("date", day).limit(200),
+  ]);
+  if (refs.error) throw new Error("performance_logs: " + refs.error.message);
+  if (analyses.error) throw new Error("hyrox_test_analyses: " + analyses.error.message);
+  return paceRefsFrom(
+    (refs.data ?? []) as PaceRefRow[],
+    (analyses.data ?? []) as unknown as PaceAnalysisRow[],
+    day,
+  );
 }
 
 async function getPeriodisation(admin: SupabaseClient, caller: Caller, athleteId: string) {
@@ -568,13 +595,18 @@ async function getExercices(admin: SupabaseClient, caller: Caller, url: URL) {
   return json({ exercices: rows.map((e) => ({ name: e.name, video: !!e.youtube_id })) });
 }
 
+/** `cibles_allure` d'une séance, absent quand elle n'en a pas. */
+function withPaceTargets<T>(list: T[]): { cibles_allure?: T[] } {
+  return list.length > 0 ? { cibles_allure: list } : {};
+}
+
 /** Banque de séances énergétiques du coach, pour en placer une dans une semaine. */
 async function getEnergyBank(admin: SupabaseClient, caller: Caller, url: URL) {
   const q = (url.searchParams.get("q") ?? "").trim();
   if (q && (q.length < 2 || q.length > 60)) return fail(400, "recherche_invalide", "q : entre 2 et 60 caractères");
   let query = admin
     .from("energy_sessions")
-    .select("id, name, session_kind, modality, total_duration_s, total_distance_m")
+    .select("id, name, session_kind, modality, total_duration_s, total_distance_m, intervals")
     .is("archived_at", null)
     .is("athlete_id", null)
     .or(`is_public.eq.true,created_by.eq.${caller.coachId}`)
@@ -591,6 +623,8 @@ async function getEnergyBank(admin: SupabaseClient, caller: Caller, url: URL) {
       sport: e.modality ?? "course",
       duree_min: e.total_duration_s ? Math.round(Number(e.total_duration_s) / 60) : null,
       distance_km: e.total_distance_m ? Math.round(Number(e.total_distance_m) / 10) / 100 : null,
+      // Séance de banque : la cible seule (« SV2 »), l'allure dépend de l'athlète.
+      ...withPaceTargets(paceTargetsOf(e.intervals, null)),
     })),
   });
 }

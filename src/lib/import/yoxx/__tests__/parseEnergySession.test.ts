@@ -57,6 +57,34 @@ describe("parseTarget", () => {
     expect(ok('"footing très lent"')).toEqual({ kind: "text", value: "footing très lent" });
     expect(ok("« footing »")).toEqual({ kind: "text", value: "footing" });
   });
+  it("zones d'allure de l'athlète (SV2, EF, tempo…) et % VMA / VC", () => {
+    const zone = (z: string) => ({ kind: "pace_zone", zone: z });
+    expect(ok("SV2")).toEqual(zone("sv2"));
+    expect(ok("sv1")).toEqual(zone("sv1"));
+    expect(ok("EF")).toEqual(zone("ef"));
+    expect(ok("Tempo")).toEqual(zone("tempo"));
+    expect(ok("VO2max")).toEqual(zone("vo2max"));
+    expect(ok("VO2 max")).toEqual(zone("vo2max"));
+    expect(ok("VMA")).toEqual(zone("vma"));
+    expect(ok("allure SV2")).toEqual(zone("sv2"));
+    expect(ok("Allure Z2")).toEqual(zone("z2"));
+    expect(ok("allure zone 2")).toEqual(zone("z2"));
+    expect(ok("endurance fondamentale")).toEqual(zone("ef"));
+    expect(ok("seuil 2")).toEqual(zone("sv2"));
+    // « Z2 » seul reste la zone FC.
+    expect(ok("Z2")).toEqual({ kind: "hr_zone", zone: 2 });
+    expect(ok("90 % VMA")).toEqual({ kind: "pace_test_pct", test_metric: "VMA", min: 90, max: 90 });
+    expect(ok("95 % VC")).toEqual({ kind: "pace_test_pct", test_metric: "VC", min: 95, max: 95 });
+    expect(parseTarget("allure SV3").kind).toBe("loose");
+  });
+  it("une séance écrite en zones d'allure", () => {
+    const r = parse("SÉANCE ÉNERGÉTIQUE : Seuil\nTYPE : SEUIL\nGROUPE x3\n  EFFORT 2km [Course] @ SV2\n  RÉCUP 2' [Course] @ EF\nFIN");
+    const g = r.session.intervals.find((s) => s.type === "group") as EnergyGroup;
+    const [work, rec] = g.children as EnergyInterval[];
+    expect(work.target).toEqual({ kind: "pace_zone", zone: "sv2" });
+    expect(rec.target).toEqual({ kind: "pace_zone", zone: "ef" });
+    expect(r.issues.filter((i) => i.level !== "info")).toEqual([]);
+  });
   it("RPE → consigne, inconnu → texte libre, erreurs explicites", () => {
     expect(parseTarget("RPE 8")).toEqual({ kind: "rpe", label: "RPE 8" });
     expect(parseTarget("footing très lent").kind).toBe("loose");
