@@ -10,6 +10,7 @@ import { WellnessTrend } from "@/features/coach/components/sante/WellnessTrend";
 import { PeriodTabs, SanteKicker } from "@/features/coach/components/sante/SanteParts";
 import type { SantePeriod } from "@/lib/santePeriod";
 import { CYCLE_LEVEL_NAME, SanteRangeContext, useCycleRange, type CycleLevel } from "@/features/shared/hooks/useSanteRange";
+import { CyclePicker } from "@/features/coach/components/sante/CyclePicker";
 import { CoachWellnessPanel } from "@/features/coach/components/retours/CoachWellnessPanel";
 import {
   format, addMonths, subMonths, startOfMonth, endOfMonth,
@@ -770,8 +771,7 @@ function RetoursRunVolume({ athleteId, n }: { athleteId: string; n: number }) {
 
 type ChroniquePeriod = Extract<SantePeriod, "7" | "28" | "90" | "cycle">;
 const CHRONIQUE_PERIODS: ReadonlyArray<readonly [ChroniquePeriod, string]> = [["7", "7 j"], ["28", "28 j"], ["90", "3 mois"], ["cycle", "Cycle"]];
-const CYCLE_LEVELS: { value: CycleLevel; label: string }[] = [{ value: "macro", label: "Macro" }, { value: "meso", label: "Méso" }, { value: "cycle", label: "Cycle" }];
-const CYCLE_COUNTS = ["1", "2", "3", "4"] as const;
+const CYCLE_LEVELS: CycleLevel[] = ["macro", "meso", "cycle"];
 
 /**
  * Santé côté coach, en deux temps (?sante=jour|chronique) :
@@ -785,11 +785,21 @@ function CoachSante({ athleteId, firstName, bmr }: { athleteId: string; firstNam
   const period: ChroniquePeriod = CHRONIQUE_PERIODS.find(([k]) => k === params.get("periode"))?.[0] ?? "28";
   const setParam = (k: string, v: string) => setParams((p) => { const n = new URLSearchParams(p); n.set(k, v); return n; }, { replace: true });
   const setMode = (m: "jour" | "chronique") => setParam("sante", m);
-  const setPeriod = (p: ChroniquePeriod) => setParam("periode", p);
-  // Période « Cycle » : le cycle en cours et les précédents, au niveau choisi (?niveau=macro|meso|cycle&n=1..4).
-  const level: CycleLevel = CYCLE_LEVELS.find((l) => l.value === params.get("niveau"))?.value ?? "cycle";
-  const count = CYCLE_COUNTS.find((c) => c === params.get("n")) ?? "1";
-  const cyc = useCycleRange(period === "cycle" ? athleteId : "", level, Number(count));
+  // Période « Cycle » : les cycles cochés dans le menu (?niveau=macro|meso|cycle&cycles=id,id), sinon le cycle en cours.
+  const level: CycleLevel = CYCLE_LEVELS.find((l) => l === params.get("niveau")) ?? "cycle";
+  const cycleIds = (params.get("cycles") ?? "").split(",").filter(Boolean);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const setPeriod = (p: ChroniquePeriod) => {
+    setParam("periode", p);
+    if (p === "cycle") setPickerOpen(true);
+  };
+  const applyCycles = (l: CycleLevel, ids: string[]) => setParams((p) => {
+    const n = new URLSearchParams(p);
+    n.set("niveau", l);
+    if (ids.length) n.set("cycles", ids.join(",")); else n.delete("cycles");
+    return n;
+  }, { replace: true });
+  const cyc = useCycleRange(period === "cycle" ? athleteId : "", level, cycleIds);
   const cycRange = period === "cycle" ? cyc.data ?? null : null;
 
   const head = (
@@ -803,9 +813,9 @@ function CoachSante({ athleteId, firstName, bmr }: { athleteId: string; firstNam
       )}
       {mode === "chronique" && period === "cycle" && (
         <div className="flex items-center gap-3">
-          <Segmented<CycleLevel> value={level} options={CYCLE_LEVELS} onChange={(v) => setParam("niveau", v)} width={64} ariaLabel="Niveau du cycle" />
-          <Segmented<(typeof CYCLE_COUNTS)[number]> value={count} options={CYCLE_COUNTS.map((c) => ({ value: c, label: c }))} onChange={(v) => setParam("n", v)} width={34} ariaLabel="Nombre de cycles" />
-          {cycRange && <span className="text-[12.5px] text-agon-tx2">{cycRange.label} · {cycRange.days} jours</span>}
+          <CyclePicker athleteId={athleteId} level={level} ids={cycleIds} label={cycRange?.label ?? null}
+            open={pickerOpen} onOpenChange={setPickerOpen} onApply={applyCycles} />
+          {cycRange && <span className="text-[12.5px] text-agon-tx2">{cycRange.days} jours</span>}
         </div>
       )}
     </div>

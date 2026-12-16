@@ -165,17 +165,19 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spa
   const more = onChronique ?? (() => setDetail(true));
   const range = useSanteRange(spanKey);
   const span = range.days;
+  // Fin de la période (fin d'un cycle terminé choisi) ; la saisie du jour reste sur aujourd'hui.
+  const end = range.end ?? today;
   const light = useWellnessLight(athleteId, today);
   const cycleAttention = useCycleAttention(athleteId, today);
-  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(today, -Math.max(125, span + 35)), includeArchived: false });
-  const { data: health = [] } = useHealthWindow(athleteId, today, Math.max(118, span + 28));
+  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(end, -Math.max(125, span + 35)), includeArchived: false });
+  const { data: health = [] } = useHealthWindow(athleteId, end, Math.max(118, span + 28));
 
   const r = light.data ?? null;
   const felt = useMemo(() => feltSummary(wh, today), [wh, today]);
   const zones7 = useMemo(() => domsByZone(wh, today, 7), [wh, today]);
-  const zonesSpan = useMemo(() => domsByZone(wh, today, span), [wh, today, span]);
-  const byWorkout = useMemo(() => domsByWorkout(wh, today, span), [wh, today, span]);
-  const timeline = useMemo(() => wellnessTimeline(wh, today, span as TimelineSpan), [wh, today, span]);
+  const zonesSpan = useMemo(() => domsByZone(wh, end, span), [wh, end, span]);
+  const byWorkout = useMemo(() => domsByWorkout(wh, end, span), [wh, end, span]);
+  const timeline = useMemo(() => wellnessTimeline(wh, end, span as TimelineSpan), [wh, end, span]);
   const spanLabel = range.label;
   const lastDay = Object.keys(wh).filter((d) => d <= today).sort().pop() ?? null;
   const last = lastDay ? wh[lastDay] : null;
@@ -184,11 +186,11 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spa
   // Montre : VFC et FC de repos, valeurs brutes de la marque retenue.
   const hrvVals = useMemo(() => dailyValues(health, (d) => d.hrvMs), [health]);
   const rhrVals = useMemo(() => dailyValues(health, (d) => d.restingHr), [health]);
-  const chartDays = Array.from({ length: span }, (_, i) => addDays(today, -(span - 1 - i)));
+  const chartDays = Array.from({ length: span }, (_, i) => addDays(end, -(span - 1 - i)));
   const hrvSeries = chartDays.map((day) => ({ day, v: hrvVals.get(day)?.v ?? null }));
   const rhrSeries = chartDays.map((day) => ({ day, v: rhrVals.get(day)?.v ?? null }));
   const feltSeries = chartDays.map((day) => ({ day, v: wh[day] ? wellnessScore(wh[day]) : null }));
-  const rhrBase = baselineAt(rhrVals, today);
+  const rhrBase = baselineAt(rhrVals, end);
   const attribution = health.find((d) => d.hrvMs != null || d.restingHr != null)?.attribution ?? null;
 
   const hrv = r?.hrv;
@@ -254,7 +256,7 @@ export function CoachWellnessPanel({ athleteId, firstName, mode, part, span: spa
       <div className="flex flex-col gap-[18px]">
         {!mode && (
           <div className="flex items-center justify-between gap-3">
-            <span className={KICK}>Wellness · {frDate(addDays(today, -(span - 1)), false)} → {frDate(today, false)}</span>
+            <span className={KICK}>Wellness · {frDate(addDays(end, -(span - 1)), false)} → {frDate(end, false)}</span>
             {spanSwitch}
           </div>
         )}

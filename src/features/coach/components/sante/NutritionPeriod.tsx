@@ -36,11 +36,11 @@ function Tile({ label, value, unit, sub, color }: { label: string; value: string
  * calories jour par jour avec la zone visée par le plan.
  */
 export function NutritionPeriod({ athleteId, firstName, n, period, bmr }: { athleteId: string; firstName: string; n: number; period: SantePeriod; bmr: number | null }) {
-  const day = localIsoDay();
   const { data: log = {} } = useNutritionLog(athleteId);
   const { data: strategy = null } = useNutritionStrategy(athleteId);
   const isDay = period === "day";
   const range = useSanteRange(period);
+  const day = range.end ?? localIsoDay();
   const len = isDay ? 7 : range.days;
   const days = lastDays(day, len);
   const get = (d: string): NutritionDailyLog | null => log[d] ?? null;

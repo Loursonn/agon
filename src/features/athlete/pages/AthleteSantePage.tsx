@@ -85,11 +85,12 @@ const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("fr-F
 export default function AthleteSantePage({ coachView, period, top, montreTitle, bottom }: { coachView?: { firstName: string }; period?: SantePeriod; top?: ReactNode | ((span: SantePeriod) => ReactNode); montreTitle?: ReactNode; bottom?: ReactNode | ((span: SantePeriod) => ReactNode) } = {}) {
   const isDesktop = useIsDesktop();
   const { athleteId } = useAthleteContext();
-  const day = localIsoDay();
   const [ownSpan, setSpan] = useState<Span>("day");
   // `period` donné : la période vient de la page coach (Jour / Chronique), pas de sélecteur ici.
   const span: Span = period ?? ownSpan;
   const range = useSanteRange(span);
+  // Cycle déjà terminé choisi côté coach : la page s'arrête à sa fin.
+  const day = range.end ?? localIsoDay();
   const [open, setOpen] = useState<HealthMetricDef["key"] | null>(null);
   const n = span === "day" ? 7 : range.days;
   const { data: days = [], isLoading } = useHealthWindow(athleteId, day, Math.max(118, n + 28));

@@ -46,8 +46,8 @@ const fmt1 = (v: number | null) => (v == null ? "—" : v.toLocaleString("fr-FR"
  * tels quels, sans calcul).
  */
 export function WellnessTrend({ athleteId, firstName, n, period }: { athleteId: string; firstName: string; n: number; period: SantePeriod }) {
-  const day = localIsoDay();
   const range = useSanteRange(period);
+  const day = range.end ?? localIsoDay();
   const len = period === "day" ? 7 : range.days;
   const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -Math.max(SANTE_WELLNESS_DAYS, len)), includeArchived: false });
   const { data: health = [] } = useHealthWindow(athleteId, day, Math.max(118, len + 28));
