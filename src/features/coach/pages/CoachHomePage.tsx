@@ -20,7 +20,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/features/shared/components/EmptyState";
 import { useCoachDashboard, type SessionStatus } from "@/features/shared/hooks/useCoachDashboard";
 import { usePlanningMargin } from "@/features/shared/hooks/usePlanningMargin";
-import { useRecentRecords } from "@/features/shared/hooks/useRecentRecords";
+import { usePerformanceReviews, useReviewMeasurement } from "@/features/shared/hooks/useReferences";
+import type { PerformanceReview } from "@/api/references";
+import { toast } from "sonner";
 import { useUpcomingCompetitions } from "@/features/shared/hooks/useUpcomingCompetitions";
 import { useRecentActivity } from "@/features/shared/hooks/useRecentActivity";
 import { useUnfinishedWorkouts } from "@/features/shared/hooks/useUnfinishedWorkouts";
@@ -180,7 +182,23 @@ export default function CoachHomePage() {
 
   const { todayAthletes, missedSessions, upcomingTests, isLoadingToday, isLoadingMissed, isLoadingTests } = useCoachDashboard();
   const { cycles: endingSoon, isLoading: loadMargin }   = usePlanningMargin(14);
-  const { records, isLoading: loadRecords }             = useRecentRecords(8);
+  // Valeurs envoyées par les athlètes (VMA, FC max…) qui attendent l'accord du
+  // coach : validées, elles deviennent la référence qui calcule allures et zones.
+  const { data: reviews, isLoading: loadReviews }       = usePerformanceReviews({ coachId: user?.id ?? "" });
+  const pendingReviews = useMemo(() => (reviews ?? []).filter((r) => r.status === "pending"), [reviews]);
+  const reviewMeasurement = useReviewMeasurement();
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const decideReview = async (r: PerformanceReview, approve: boolean) => {
+    setReviewing(r.id);
+    try {
+      await reviewMeasurement.mutateAsync({ notificationId: r.id, logId: r.performanceLogId, athleteId: r.athleteId, approve });
+      toast.success(approve ? "Valeur validée : elle sert maintenant de référence" : "Valeur refusée");
+    } catch {
+      toast.error("Choix non enregistré : vérifie ta connexion");
+    } finally {
+      setReviewing(null);
+    }
+  };
   const { competitions, isLoading: loadCompet }         = useUpcomingCompetitions(30);
   const { activities, isLoading: loadActivity }         = useRecentActivity(8);
   const { alerts: wellnessAlerts, injuries: wellnessInjuries } = useWellnessAlerts();
@@ -476,34 +494,53 @@ export default function CoachHomePage() {
               )}
             </Section>
 
-            <Section n={nx()} title="Records & tests">
-              {loadRecords ? <Loading /> : records.length === 0 ? (
-                <Empty>Aucun résultat récent</Empty>
+            <Section n={nx()} title="Valeurs à valider">
+              {loadReviews ? <Loading /> : pendingReviews.length === 0 ? (
+                <Empty>Rien à valider : aucune valeur envoyée par tes athlètes</Empty>
               ) : (
                 <div className="overflow-hidden rounded-[14px] border border-agon-amethyste/30 bg-agon-amethyste/10">
-                  {records.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => navigate(`/coach/athletes/${r.athleteId}/profil?view=performance&s=tests`)}
-                      className={cn(ROW_BTN, ROW_LINE, "gap-3.5 px-4 py-[13px] text-agon-tx")}
-                    >
-                      {r.coachValidated === true ? (
-                        <span aria-label="Validé" className="flex size-[26px] flex-none items-center justify-center rounded-[8px] bg-agon-succes">
-                          <Check size={15} strokeWidth={2.5} className="text-agon-ink" />
-                        </span>
-                      ) : (
-                        <span aria-label="À valider" className="size-[26px] flex-none rounded-[8px] border-[1.5px] border-dashed border-agon-amethyste bg-agon-amethyste/10" />
-                      )}
-                      <TwoLines title={r.metricName} sub={<span className="text-agon-tx3">{r.athleteName}</span>} />
-                      <div className="flex-none text-right">
-                        <div className="agon-mono whitespace-nowrap text-[20px] leading-[1.15] text-agon-accent">
-                          {r.value}<span className="text-[11px] text-agon-tx2"> {r.unit}</span>
+                  {pendingReviews.map((r) => {
+                    const busy = reviewing === r.id;
+                    return (
+                      <div key={r.id} className={cn(ROW_LINE, "flex items-center gap-3.5 px-4 py-[13px] text-agon-tx")}>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/coach/athletes/${r.athleteId}/profil?view=performance&s=tests`)}
+                          className={cn(ROW_BTN, "min-w-0 flex-1 gap-3.5 text-agon-tx")}
+                        >
+                          <TwoLines
+                            title={r.metricName ?? "Mesure"}
+                            sub={<span className="text-agon-tx3">{r.athleteName ?? "Athlète"}{r.testTitle ? ` · ${r.testTitle}` : ""}</span>}
+                          />
+                          <div className="flex-none text-right">
+                            <div className="agon-mono whitespace-nowrap text-[20px] leading-[1.15] text-agon-accent">
+                              {r.value}<span className="text-[11px] text-agon-tx2"> {r.unit}</span>
+                            </div>
+                            {r.date && <div className="agon-mono text-[11px] text-agon-tx3">{format(parseISO(r.date), "dd/MM")}</div>}
+                          </div>
+                        </button>
+                        <div className="flex flex-none gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => decideReview(r, false)}
+                            className="cursor-pointer rounded-[8px] border border-agon-sable/20 bg-transparent px-3 py-1.5 text-[12px] font-medium text-agon-tx2 disabled:cursor-default disabled:opacity-50"
+                          >
+                            Refuser
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => decideReview(r, true)}
+                            className="flex cursor-pointer items-center gap-1.5 rounded-[8px] border-0 bg-agon-succes px-3 py-1.5 text-[12px] font-semibold text-agon-ink disabled:cursor-default disabled:opacity-50"
+                          >
+                            <Check size={13} strokeWidth={2.5} />
+                            Valider
+                          </button>
                         </div>
-                        <div className="agon-mono text-[11px] text-agon-tx3">{format(parseISO(r.date), "dd/MM")}</div>
                       </div>
-                    </button>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </Section>
