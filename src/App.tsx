@@ -127,8 +127,8 @@ const SuiviPage                 = lazy(() => import("./features/coach/pages/Suiv
 const ProfilAthletePage         = lazy(() => import("./features/coach/pages/ProfilAthletePage.tsx"));
 const EnergyLibraryPage         = lazy(() => import("./features/coach/pages/EnergyLibraryPage.tsx"));
 const CoachHyroxPage            = lazy(() => import("./features/coach/pages/HyroxPage.tsx"));
-const FichesPage                = lazy(() => import("./features/coach/pages/FichesPage.tsx"));
 const CoachUpdatesPage          = lazy(() => import("./features/coach/pages/CoachUpdatesPage.tsx"));
+const CommunityPage             = lazy(() => import("./features/coach/pages/CommunityPage.tsx"));
 const CoachSeancePage           = lazy(() => import("./features/coach/pages/SeancePage.tsx"));
 // Coach sur téléphone (planches « Coach tél. ») : écrans à part, même route
 const CoachPhoneHome     = lazy(CHUNKS.CoachPhoneHome);
@@ -315,12 +315,13 @@ function AppRoutes() {
             <Route path="athletes" element={<Page><PhoneOr phone={<CoachPhoneAthletes />} desktop={<AthletesListPage />} /></Page>} />
             <Route path="plus"     element={<Page><PhoneOr phone={<CoachPhonePlus />} desktop={<Navigate to="/coach/settings" replace />} /></Page>} />
             <Route path="library"  element={<Page><PhoneOr phone={<CoachPhoneBanque />} desktop={<LibraryPage />} /></Page>} />
-            <Route path="tests"    element={<Page><CoachTestsBankPage /></Page>} />
-            <Route path="fiches"   element={<Page><PhoneOr phone={<CoachPhoneFiches />} desktop={<FichesPage />} /></Page>} />
-            <Route path="nouveautes" element={<Page><CoachUpdatesPage /></Page>} />
-            <Route path="coaches"  element={<Page><CoachesListPage /></Page>} />
+            <Route path="tests"    element={<Page><PhoneOr phone={<CoachTestsBankPage />} desktop={<Navigate to="/coach/library?tab=tests" replace />} /></Page>} />
+            <Route path="fiches"   element={<Page><PhoneOr phone={<CoachPhoneFiches />} desktop={<Navigate to="/coach/library?tab=fiches" replace />} /></Page>} />
+            <Route path="community" element={<Page><PhoneOr phone={<Navigate to="/coach/nouveautes" replace />} desktop={<CommunityPage />} /></Page>} />
+            <Route path="nouveautes" element={<Page><PhoneOr phone={<CoachUpdatesPage />} desktop={<Navigate to="/coach/community?tab=nouveautes" replace />} /></Page>} />
+            <Route path="coaches"  element={<Page><PhoneOr phone={<CoachesListPage />} desktop={<Navigate to="/coach/community?tab=coachs" replace />} /></Page>} />
             <Route path="roadmap"  element={<Navigate to="/coach" replace />} />
-            <Route path="avis"     element={<Page><AthleteFeedbackPage /></Page>} />
+            <Route path="avis"     element={<Page><PhoneOr phone={<AthleteFeedbackPage />} desktop={<Navigate to="/coach/community?tab=avis" replace />} /></Page>} />
             <Route path="settings"     element={<Page><SettingsPage /></Page>} />
 {/* Banque séances énergie (sans contexte athlète) */}
             <Route path="energy-library"                  element={<Page><EnergyLibraryPage /></Page>} />

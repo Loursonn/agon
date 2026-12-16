@@ -319,13 +319,14 @@ function ArticularProfile({ athleteId }: { athleteId: string }) {
   );
 }
 
-export default function CategoryProfiles({ athleteId }: { athleteId: string }) {
+/** `categories` : celles à montrer (toutes par défaut ; chantier ergo 3, une section de Performance n'en montre que quelques-unes). */
+export default function CategoryProfiles({ athleteId, categories = TEST_CATEGORY_ORDER }: { athleteId: string; categories?: TestCategory[] }) {
   const { data: items = [], isLoading } = useProfileItems(athleteId);
   const createM = useCreateProfileItem(athleteId);
   const updateM = useUpdateProfileItem(athleteId);
   const deleteM = useDeleteProfileItem(athleteId);
 
-  const [selectedCat, setSelectedCat] = useState<TestCategory>('bilan_articulaire');
+  const [selectedCat, setSelectedCat] = useState<TestCategory>(categories[0]);
   // active form : { mode:'add', category } ou { mode:'edit', item }
   const [active, setActive] = useState<{ mode: 'add'; category: TestCategory } | { mode: 'edit'; item: ProfileItem } | null>(null);
 
@@ -346,10 +347,10 @@ export default function CategoryProfiles({ athleteId }: { athleteId: string }) {
       {/* Header : titre + boutons filtres (1 catégorie à la fois) */}
       <div className={cn('flex flex-wrap items-center gap-3 border-b border-agon-brd px-[18px] py-3', cc.head)}>
         <span className="mr-auto text-[13px] font-extrabold uppercase tracking-[0.06em] text-agon-tx">
-          Profil par catégorie
+          {categories.length === 1 ? `Profil ${TEST_CATEGORY_LABEL[categories[0]].toLowerCase()}` : 'Profil par catégorie'}
         </span>
-        <div className="flex flex-wrap gap-1.5">
-          {TEST_CATEGORY_ORDER.map(cat => {
+        {categories.length > 1 && <div className="flex flex-wrap gap-1.5">
+          {categories.map(cat => {
             const on = cat === selectedCat;
             return (
               <button
@@ -364,7 +365,7 @@ export default function CategoryProfiles({ athleteId }: { athleteId: string }) {
               </button>
             );
           })}
-        </div>
+        </div>}
       </div>
 
       <div className="p-[18px]">

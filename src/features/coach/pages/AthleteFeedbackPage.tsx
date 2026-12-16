@@ -37,7 +37,7 @@ function fmtDate(iso: string): string {
 
 const FILTER_LABEL: Record<Filter, string> = { new: "Nouveaux", in_progress: "En cours", done: "Faits", all: "Tous" };
 
-export default function AthleteFeedbackPage() {
+export default function AthleteFeedbackPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { data = [], isLoading, error } = useAppFeedbackList();
   const updateStatus = useUpdateAppFeedbackStatus();
   const remove       = useDeleteAppFeedback();
@@ -52,10 +52,10 @@ export default function AthleteFeedbackPage() {
   const rows = filter === "all" ? data : data.filter(r => r.status === filter);
 
   return (
-    <div style={{ padding: "24px 20px 48px", maxWidth: 920, margin: "0 auto", boxSizing: "border-box", width: "100%" }}>
+    <div style={embedded ? { padding: "20px 40px 60px", maxWidth: 1000, boxSizing: "border-box", width: "100%" } : { padding: "24px 20px 48px", maxWidth: 920, margin: "0 auto", boxSizing: "border-box", width: "100%" }}>
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 20, flexWrap: "wrap" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <h1 style={{ ...DISPLAY, fontWeight: 500, fontSize: 30, lineHeight: 1.1, letterSpacing: "0.06em", color: C.tx, margin: 0 }}>Avis athlètes</h1>
+          {!embedded && <h1 style={{ ...DISPLAY, fontWeight: 500, fontSize: 30, lineHeight: 1.1, letterSpacing: "0.06em", color: C.tx, margin: 0 }}>Avis athlètes</h1>}
           {!isLoading && !error && (
             <span style={{ ...MONO, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: C.ac }}>
               {data.length} retour{data.length > 1 ? "s" : ""} · {counts.new} nouveau{counts.new > 1 ? "x" : ""}

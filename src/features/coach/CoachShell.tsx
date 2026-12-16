@@ -50,11 +50,7 @@ const NAV_ITEMS = [
   { icon: AgonIcons.groupe,      label: "Athlètes",      path: "/coach/athletes",   exact: false, certified: false, avis: false },
   { icon: AgonIcons.message,     label: "Bilans",        path: "/coach/reviews",    exact: false, certified: false, avis: false },
   { icon: AgonIcons.barre,       label: "Banque",         path: "/coach/library",    exact: false, certified: false, avis: false },
-  { icon: AgonIcons.test,        label: "Tests",          path: "/coach/tests",      exact: false, certified: false, avis: false },
-  { icon: AgonIcons.fiche,       label: "Fiches",         path: "/coach/fiches",     exact: false, certified: false, avis: false },
-  { icon: AgonIcons.coach,       label: "Coachs",         path: "/coach/coaches",    exact: false, certified: true,  avis: false },
-  { icon: AgonIcons.message,     label: "Avis athlètes",  path: "/coach/avis",       exact: false, certified: false, avis: true  },
-  { icon: AgonIcons.nouveautes, label: "Nouveautés",     path: "/coach/nouveautes", exact: false, certified: false, avis: false },
+  { icon: AgonIcons.nouveautes,  label: "Communauté",     path: "/coach/community",  exact: false, certified: false, avis: false },
   { icon: AgonIcons.reglages,   label: "Paramètres",     path: "/coach/settings",   exact: false, certified: false, avis: false },
 ];
 
@@ -62,7 +58,7 @@ const NAV_ITEMS = [
 
 const SIDEBAR_STYLE: React.CSSProperties = {
   "--sidebar-width": "240px",
-  "--sidebar-width-icon": "64px",
+  "--sidebar-width-icon": "76px",
   "--sidebar-background": C.bg,
   "--sidebar-foreground": C.tx3,
   "--sidebar-border": C.brd,
@@ -93,8 +89,12 @@ function CoachSidebar() {
   function isActive(path: string, exact: boolean) {
     if (exact) return location.pathname === path;
     // Banque muscu = library only (energy-library has its own nav item)
+    // Banque regroupe aussi Tests et Fiches ; Communauté, Nouveautés, Avis athlètes et Coachs.
     if (path === "/coach/library") {
-      return location.pathname.startsWith("/coach/library");
+      return ["/coach/library", "/coach/tests", "/coach/fiches"].some(p => location.pathname.startsWith(p));
+    }
+    if (path === "/coach/community") {
+      return ["/coach/community", "/coach/avis", "/coach/nouveautes", "/coach/coaches"].some(p => location.pathname.startsWith(p));
     }
     return location.pathname.startsWith(path);
   }
@@ -152,14 +152,16 @@ function CoachSidebar() {
                         ? "bg-agon-accent/[0.12] text-agon-accent shadow-[inset_2px_0_0_var(--agon-accent)] hover:bg-agon-accent/[0.12] hover:text-agon-accent active:bg-agon-accent/[0.12] active:text-agon-accent data-[active=true]:bg-agon-accent/[0.12] data-[active=true]:text-agon-accent"
                         : "bg-transparent text-agon-tx2 shadow-none hover:bg-transparent hover:text-agon-tx active:bg-transparent active:text-agon-tx",
                       "leading-5",
+                      // Barre repliée : le nom s'écrit sous l'icône.
+                      "group-data-[collapsible=icon]:!h-auto group-data-[collapsible=icon]:!w-full group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1 group-data-[collapsible=icon]:!px-0 group-data-[collapsible=icon]:!py-2",
                     )}
                   >
                     <span className="flex flex-shrink-0 items-center">{item.icon}</span>
-                    <span className="flex-1 group-data-[collapsible=icon]:hidden">{item.label}</span>
-                    {item.path === "/coach/nouveautes" && unseenUpdates > 0 && (
+                    <span className="flex-1 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:text-[10px] group-data-[collapsible=icon]:leading-3">{item.label}</span>
+                    {item.path === "/coach/community" && unseenUpdates > 0 && (
                       <span
                         aria-label={`${unseenUpdates} nouveauté(s) non vue(s)`}
-                        className="agon-mono inline-flex items-center justify-center rounded-full bg-agon-accent px-[9px] py-1 text-[11px] font-medium leading-[1.3] text-agon-ink"
+                        className="agon-mono inline-flex items-center justify-center rounded-full bg-agon-accent px-[9px] py-1 group-data-[collapsible=icon]:hidden text-[11px] font-medium leading-[1.3] text-agon-ink"
                       >
                         {unseenUpdates}
                       </span>

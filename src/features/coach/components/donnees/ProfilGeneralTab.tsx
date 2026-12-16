@@ -9,25 +9,19 @@
  */
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { User, Flame, Moon, ListChecks, Award, Zap, Footprints, LayoutDashboard, Lock, CalendarHeart } from "lucide-react";
+import { User, Flame, Moon, ListChecks, Zap, LayoutDashboard, Lock, CalendarHeart } from "lucide-react";
 import {
   HOME_LOCKED_SECTIONS, HOME_OPT_IN_SECTIONS, HOME_SECTIONS, isOptedIn, useHomeHiddenSections, useSetHomeHiddenSections, withOptIn,
 } from "@/features/shared/hooks/useHomeSections";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
-import CoachPerfNotification from "@/components/coach/CoachPerfNotification";
 import { useAuth, type Profile } from "@/hooks/useAuth";
 import { coachBirthDateHint } from "@/lib/aiBirthDateNotice";
 import type { Goals, Habit } from "@/features/shared/types/athlete";
 import { useHyroxFlag } from "@/features/shared/hooks/hyrox/useHyroxFlag";
 import { useHyroxResults } from "@/features/shared/hooks/hyrox/useHyroxResults";
 import { formatMmSs } from "@/lib/time";
-import { MedicalEntriesSection } from "@/features/shared/components/medical/MedicalEntriesSection";
-import { RunningVolumeCard } from "@/features/shared/components/RunningVolumeCard";
-import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
-import { runningWeeksRange } from "@/lib/runningVolume";
-import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
 import { localISO } from "@/lib/date";
 import { FemaleTrackingBody } from "./FemaleTrackingBody";
 
@@ -243,20 +237,17 @@ const STRAT_TONE: Record<string, Tone> = { maintenance: "info", seche: "erreur",
 const STRAT_LABEL: Record<string, string> = { maintenance: "Maintenance", seche: "Sèche", prise_de_masse: "Prise de masse" };
 const NAP_L: Record<number, string> = { 1.2: "Sédentaire", 1.375: "Légère", 1.55: "Modérée", 1.725: "Intense", 1.9: "Très intense" };
 
-export function ProfilGeneralTab() {
+/** `corps` : biométrie, morpho et bilan articulaire, placés sous l'identité (onglet Athlète, chantier ergo 3). */
+export function ProfilGeneralTab({ corps }: { corps?: React.ReactNode } = {}) {
   const {
     athleteId, athleteProfile, onEditProfile,
     nutritionStrategy, goals, setGoals,
     habits, habitLogs, habitEnabled, habitToggling, habitToggleErr, toggleHabitEnabled,
-    freeSessions,
   } = useAthleteContext();
 
   const navigate = useNavigate();
   const { athleteId: urlAthleteId } = useParams<{ athleteId: string }>();
   const ap = athleteProfile as Profile | null;
-  const { volume: runVolume, outings: runOutings, others: otherActivities, isLoading: runLoading } = useRunningVolume(athleteId ?? undefined, freeSessions);
-  const runRange = runningWeeksRange();
-  const { runs: runPlanned } = usePlannedRunKm(athleteId, runRange.from, runRange.to);
   const { enabled: hyroxEnabled, toggling: hyroxToggling, toggle: toggleHyrox } = useHyroxFlag(athleteId);
   const { data: hyroxRaces = [] } = useHyroxResults(hyroxEnabled ? athleteId : undefined);
 
@@ -278,7 +269,7 @@ export function ProfilGeneralTab() {
     <div className="flex flex-col gap-4">
 
       {/* ── 1. Identité ── */}
-      <Section icon={User} title="Identité" subtitle="Informations personnelles et blessures" tone={COL.identity} motif>
+      <Section icon={User} title="Identité" subtitle="Informations personnelles" tone={COL.identity} motif>
         {ap ? (
           <>
             <div className="mb-3 flex items-center gap-3">
@@ -289,9 +280,9 @@ export function ProfilGeneralTab() {
               </div>
               {editBtn("Modifier l'identité", "profil")}
             </div>
+            {/* Taille : seulement dans Biométrie (chantier ergo 3). */}
             <div className="grid grid-cols-2 gap-2">
               <Tile label="Âge" value={ap.age ? ap.age + " ans" : null} tone={COL.identity} />
-              <Tile label="Taille" value={ap.height_cm ? ap.height_cm + " cm" : null} tone={COL.identity} />
             </div>
             {coachBirthDateHint(ap) && (
               <div className="mt-2 text-[11px] text-agon-tx3">{coachBirthDateHint(ap)}</div>
@@ -304,38 +295,14 @@ export function ProfilGeneralTab() {
           </div>
         )}
 
-        {/* Blessures */}
-        <div className="mt-3.5 border-t border-agon-brd pt-3.5">
-          <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.5px] text-agon-tx3">
-            Blessures <span className="font-normal normal-case">— modifiables par l'athlète et par toi</span>
-          </div>
-          {athleteId && <MedicalEntriesSection athleteId={athleteId} canEdit />}
-        </div>
       </Section>
 
-      {/* ── 1a. Accueil de l'athlète (sections visibles) ── */}
-      {athleteId && (
-        <Section icon={LayoutDashboard} title="Accueil de l'athlète" subtitle="Sections visibles sur sa page Aujourd'hui — masquer ne supprime rien" tone="accent">
-          <HomeSectionsEditor athleteId={athleteId} />
-        </Section>
-      )}
-
-      {/* ── 1b. Volume de course à pied ── */}
-      <Section icon={Footprints} title="Volume de course à pied" subtitle="Km réalisés (et prévus) : semaine, 7 jours glissants, 12 dernières semaines — touche une semaine pour ses sorties" tone="accent">
-        <RunningVolumeCard
-          volume={runVolume}
-          outings={runOutings}
-          others={otherActivities}
-          isLoading={runLoading}
-          planned={runPlanned}
-          activityHref={athleteId ? (id) => `/coach/athletes/${athleteId}/seance/${id}` : undefined}
-        />
-      </Section>
+      {corps}
 
       {/* ── 2. Composition & Nutrition ── */}
       <Section icon={Flame} title="Composition & Nutrition" subtitle="Références corporelles et stratégie alimentaire" tone={COL.nutrition}>
-        <div className={cn("grid grid-cols-3 gap-2", ns && "mb-3.5")}>
-          <Tile label="Poids réf." value={ap?.weight_kg ? ap.weight_kg + " kg" : null} tone={COL.nutrition} />
+        {/* Poids : seulement dans Biométrie (chantier ergo 3). */}
+        <div className={cn("grid grid-cols-2 gap-2", ns && "mb-3.5")}>
           <Tile label="Masse grasse" value={ap?.body_fat_pct ? ap.body_fat_pct + " %" : null} tone={COL.nutrition} />
           <Tile label="Métabolisme de base" value={ap?.base_metabolism ? ap.base_metabolism.toLocaleString("fr-FR") + " kcal" : null} tone={COL.nutrition} />
         </div>
@@ -397,82 +364,94 @@ export function ProfilGeneralTab() {
         )}
       </Section>
 
-      {/* ── 3. Objectifs de sommeil ── */}
-      <Section icon={Moon} title="Objectifs de sommeil" subtitle="Visibles dans le tunnel de sommeil (retours)" tone={COL.sleep}>
-        <SleepGoalsBody goals={goals} setGoals={setGoals} />
-      </Section>
+      {/* ── Réglages de l'athlète, repliés (chantier ergo 3) ── */}
+      <details className="group rounded-[6px] border border-agon-brd bg-agon-s1">
+        <summary className="cursor-pointer list-none px-4 py-3 text-[13px] font-bold text-agon-tx">
+          <span className="mr-2 inline-block text-agon-accent transition-transform group-open:rotate-90">›</span>
+          Réglages de l'athlète
+          <span className="ml-2 text-[11px] font-normal text-agon-tx3">HYROX, suivi de la femme, accueil, habitudes, sommeil</span>
+        </summary>
+        <div className="flex flex-col gap-4 px-3 pb-3">
+        {/* ── 1a. Accueil de l'athlète (sections visibles) ── */}
+        {athleteId && (
+          <Section icon={LayoutDashboard} title="Accueil de l'athlète" subtitle="Sections visibles sur sa page Aujourd'hui — masquer ne supprime rien" tone="accent">
+            <HomeSectionsEditor athleteId={athleteId} />
+          </Section>
+        )}
 
-      {/* ── 3b. Suivi HYROX ── */}
-      <Section icon={Zap} title="Suivi HYROX" subtitle="Active l'onglet HYROX : courses, stations, Roxzone, radar, tests" tone="hyrox">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-[13px] font-bold text-agon-tx">Athlète HYROX</div>
-            <div className="mt-0.5 text-[11px] text-agon-tx3">Activer le suivi HYROX pour cet athlète</div>
-          </div>
-          <button
-            disabled={hyroxToggling}
-            onClick={toggleHyrox}
-            className={cn(SWITCH, hyroxEnabled ? "border-agon-type-hyrox bg-agon-type-hyrox" : "border-agon-brd-l bg-agon-s2", hyroxToggling ? "cursor-default opacity-60" : "cursor-pointer")}
-          >
-            <div className={cn(KNOB, hyroxEnabled ? "left-6" : "left-0.5")} />
-          </button>
-        </div>
-        {hyroxEnabled && (
-          <div className="mt-3 flex flex-col gap-2">
-            <div className="text-[12px] text-agon-tx2">
-              {hyroxRaces.length} course{hyroxRaces.length !== 1 ? "s" : ""} saisie{hyroxRaces.length !== 1 ? "s" : ""}
-              {hyroxRaces.length > 0 && (() => {
-                const last = hyroxRaces[0];
-                return ` · dernier chrono ${formatMmSs(last.total_s, { hours: true })} (${last.event_name}, ${last.date})`;
-              })()}
+        {/* ── 3. Objectifs de sommeil ── */}
+        <Section icon={Moon} title="Objectifs de sommeil" subtitle="Visibles dans le tunnel de sommeil (retours)" tone={COL.sleep}>
+          <SleepGoalsBody goals={goals} setGoals={setGoals} />
+        </Section>
+
+        {/* ── 3b. Suivi HYROX ── */}
+        <Section icon={Zap} title="Suivi HYROX" subtitle="Active l'onglet HYROX : courses, stations, Roxzone, radar, tests" tone="hyrox">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[13px] font-bold text-agon-tx">Athlète HYROX</div>
+              <div className="mt-0.5 text-[11px] text-agon-tx3">Activer le suivi HYROX pour cet athlète</div>
             </div>
             <button
-              onClick={() => navigate(`/coach/athletes/${urlAthleteId ?? athleteId}/hyrox`)}
-              className="cursor-pointer self-start rounded-[4px] border border-agon-accent/25 bg-agon-accent-doux px-3.5 py-1.5 text-[11px] font-semibold text-agon-accent"
+              disabled={hyroxToggling}
+              onClick={toggleHyrox}
+              className={cn(SWITCH, hyroxEnabled ? "border-agon-type-hyrox bg-agon-type-hyrox" : "border-agon-brd-l bg-agon-s2", hyroxToggling ? "cursor-default opacity-60" : "cursor-pointer")}
             >
-              Ouvrir l'onglet HYROX
+              <div className={cn(KNOB, hyroxEnabled ? "left-6" : "left-0.5")} />
             </button>
           </div>
-        )}
-      </Section>
-
-      {/* ── 3c. Suivi de la femme (pas proposé pour un athlète homme) ── */}
-      {ap?.gender !== "male" && (
-        <Section icon={CalendarHeart} title="Suivi de la femme" subtitle="Cycle dans le wellness, bilan d'entrée, alertes à orienter" tone={COL.nutrition}>
-          <FemaleTrackingBody athleteId={athleteId} />
+          {hyroxEnabled && (
+            <div className="mt-3 flex flex-col gap-2">
+              <div className="text-[12px] text-agon-tx2">
+                {hyroxRaces.length} course{hyroxRaces.length !== 1 ? "s" : ""} saisie{hyroxRaces.length !== 1 ? "s" : ""}
+                {hyroxRaces.length > 0 && (() => {
+                  const last = hyroxRaces[0];
+                  return ` · dernier chrono ${formatMmSs(last.total_s, { hours: true })} (${last.event_name}, ${last.date})`;
+                })()}
+              </div>
+              <button
+                onClick={() => navigate(`/coach/athletes/${urlAthleteId ?? athleteId}/suivi?view=hyrox`)}
+                className="cursor-pointer self-start rounded-[4px] border border-agon-accent/25 bg-agon-accent-doux px-3.5 py-1.5 text-[11px] font-semibold text-agon-accent"
+              >
+                Ouvrir l'onglet HYROX
+              </button>
+            </div>
+          )}
         </Section>
-      )}
 
-      {/* ── 4. Tracker d'habitudes ── */}
-      <Section icon={ListChecks} title="Tracker d'habitudes" subtitle="Habitudes de l'athlète et adhérence" tone={COL.habits}>
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-[13px] font-bold text-agon-tx">Suivi activé</div>
-            <div className={cn("mt-0.5 text-[11px]", habitToggleErr ? "text-agon-erreur" : "text-agon-tx3")}>{habitToggleErr || "Activer le suivi d'habitudes pour cet athlète"}</div>
-          </div>
-          <button
-            disabled={habitToggling}
-            onClick={toggleHabitEnabled}
-            className={cn(SWITCH, habitEnabled ? "border-agon-succes bg-agon-succes" : "border-agon-brd-l bg-agon-s2", habitToggling ? "cursor-default opacity-60" : "cursor-pointer")}
-          >
-            <div className={cn(KNOB, habitEnabled ? "left-6" : "left-0.5")} />
-          </button>
-        </div>
-        {habitEnabled && (
-          <div className="mt-3 flex flex-col gap-2">
-            {habits.length === 0 ? (
-              <div className="py-2 text-[12px] text-agon-tx3">Aucune habitude créée par l'athlète pour l'instant.</div>
-            ) : (
-              habits.map((h) => <HabitRow key={h.id} habit={h} dates={habitLogs[h.id] ?? []} />)
-            )}
-          </div>
+        {/* ── 3c. Suivi de la femme (pas proposé pour un athlète homme) ── */}
+        {ap?.gender !== "male" && (
+          <Section icon={CalendarHeart} title="Suivi de la femme" subtitle="Cycle dans le wellness, bilan d'entrée, alertes à orienter" tone={COL.nutrition}>
+            <FemaleTrackingBody athleteId={athleteId} />
+          </Section>
         )}
-      </Section>
 
-      {/* ── 5. Validations de performances ── */}
-      <Section icon={Award} title="Validations de performances" subtitle="Performances déclarées par l'athlète à valider" tone={COL.perfs}>
-        <CoachPerfNotification coachId={athleteId} athleteId={athleteId} C={C} />
-      </Section>
+        {/* ── 4. Tracker d'habitudes ── */}
+        <Section icon={ListChecks} title="Tracker d'habitudes" subtitle="Habitudes de l'athlète et adhérence" tone={COL.habits}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[13px] font-bold text-agon-tx">Suivi activé</div>
+              <div className={cn("mt-0.5 text-[11px]", habitToggleErr ? "text-agon-erreur" : "text-agon-tx3")}>{habitToggleErr || "Activer le suivi d'habitudes pour cet athlète"}</div>
+            </div>
+            <button
+              disabled={habitToggling}
+              onClick={toggleHabitEnabled}
+              className={cn(SWITCH, habitEnabled ? "border-agon-succes bg-agon-succes" : "border-agon-brd-l bg-agon-s2", habitToggling ? "cursor-default opacity-60" : "cursor-pointer")}
+            >
+              <div className={cn(KNOB, habitEnabled ? "left-6" : "left-0.5")} />
+            </button>
+          </div>
+          {habitEnabled && (
+            <div className="mt-3 flex flex-col gap-2">
+              {habits.length === 0 ? (
+                <div className="py-2 text-[12px] text-agon-tx3">Aucune habitude créée par l'athlète pour l'instant.</div>
+              ) : (
+                habits.map((h) => <HabitRow key={h.id} habit={h} dates={habitLogs[h.id] ?? []} />)
+              )}
+            </div>
+          )}
+        </Section>
+        </div>
+      </details>
     </div>
   );
 }

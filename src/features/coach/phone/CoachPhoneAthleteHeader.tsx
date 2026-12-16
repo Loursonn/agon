@@ -58,7 +58,7 @@ export default function CoachPhoneAthleteHeader() {
   const seance = pathname.includes("/seance/");
   // Sous-vues de Suivi et Profil (?view=), comme à l'ordinateur.
   const tabSeg = pathname.split("/")[4] ?? "";
-  const subViews = subViewsOf(tabSeg);
+  const subViews = subViewsOf(tabSeg, selectedAthlete?.is_hyrox_athlete);
   const activeView = search.get("view") ?? subViews[0]?.key;
   const subNav = subViews.length > 0 && (
     <nav aria-label="Sous-onglets" style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", margin: "0 -20px", padding: "10px 20px 12px" }}>
@@ -131,7 +131,7 @@ export default function CoachPhoneAthleteHeader() {
           <Chevron dir="left" color={C.tx2} size={20} />
         </button>
         <span style={{ ...MONO, fontSize: 11, color: C.tx3 }}>{shortDate(localIsoDay())}</span>
-        <button type="button" aria-label="Fiches et staff de l’athlète" onClick={() => navigate(`/coach/athletes/${athleteId}/profil?view=fiches`)} style={{ background: "none", border: "none", padding: 4, margin: -4, cursor: "pointer", display: "flex" }}>
+        <button type="button" aria-label="Fiches et staff de l’athlète" onClick={() => navigate(`/coach/athletes/${athleteId}/profil?view=dossier&s=fiches`)} style={{ background: "none", border: "none", padding: 4, margin: -4, cursor: "pointer", display: "flex" }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.tx2} strokeWidth="1.5" strokeLinecap="square"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
         </button>
       </div>

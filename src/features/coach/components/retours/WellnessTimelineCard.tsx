@@ -12,6 +12,7 @@ import { GRID_ITEMS, type GridItem } from "@/lib/coachWellness";
 import { PAIN_SIGNAL, type Timeline, type TimelineColumn, type Tone } from "@/lib/wellnessTimeline";
 import { WELLNESS_ITEM_LABEL } from "@shared/domain/wellness";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
+import type { RangeMark } from "@/features/shared/hooks/useSanteRange";
 
 const ITEM_NAME: Record<GridItem, string> = { ...WELLNESS_ITEM_LABEL, envie: "Envie" };
 /** Note 1 → 5 : rouge → vert. */
@@ -117,7 +118,8 @@ function DayDetail({ c, mode }: { c: TimelineColumn; mode: Timeline["mode"] }) {
   );
 }
 
-export function WellnessTimelineCard({ timeline }: { timeline: Timeline }) {
+/** `domsDetail` : contenu du menu dépliant « Courbatures », affiché seulement si le jour (ou la semaine) cliqué en a. */
+export function WellnessTimelineCard({ timeline, domsDetail, marks = [] }: { timeline: Timeline; domsDetail?: (c: TimelineColumn) => ReactNode; marks?: readonly RangeMark[] }) {
   const [openItems, setOpenItems] = useState(false);
   const { columns: cols, mode } = timeline;
   const n = cols.length;
@@ -140,10 +142,33 @@ export function WellnessTimelineCard({ timeline }: { timeline: Timeline }) {
   const pick = (i: number) => () => setSel(i);
   const ring = (i: number): CSSProperties => (i === sel ? { boxShadow: `0 0 0 1.5px ${C.tx}` } : {});
   const cellBase = "flex cursor-pointer items-center justify-center rounded-[4px] border-0 p-0";
+  // Début de chaque cycle : colonne qui le contient, trait pointillé et nom au-dessus.
+  const cycleCols = marks
+    .map((m) => ({ ...m, i: cols.findIndex((c) => c.from <= m.day && m.day <= c.to) }))
+    .filter((m) => m.i >= 0);
 
   return (
     <div className="rounded-[14px] border border-agon-brd bg-agon-s1 px-4 py-3.5">
-      <div className="grid items-center gap-x-[3px] gap-y-[5px]" style={tpl}>
+      <div className="relative grid items-center gap-x-[3px] gap-y-[5px]" style={tpl}>
+        {cycleCols.length > 0 && (<>
+          <div aria-hidden className="pointer-events-none absolute inset-0 grid gap-x-[3px]" style={tpl}>
+            {cycleCols.map((m, k) => k % 2 === 1 && <div key={`b${m.day}`} className="-mx-[1.5px]" style={{ gridColumn: `${m.i + 2} / ${(cycleCols[k + 1]?.i ?? n) + 2}`, gridRow: 1, background: alpha(C.tx, 0.05) }} />)}
+            {cycleCols.map((m) => m.i > 0 && <div key={m.day} className="-ml-[2px] border-l border-dashed" style={{ gridColumn: m.i + 2, gridRow: 1, borderColor: C.tx2 }} />)}
+          </div>
+          <span />
+          {cycleCols.map((m, k) => (
+            <span key={m.day} className="truncate pl-1 text-[10.5px] text-agon-tx2" style={{ gridColumn: `${m.i + 2} / ${(cycleCols[k + 1]?.i ?? n) + 2}` }}>
+              {m.label}
+              {cycleCols.length > 1 && (() => {
+                // Moyennes du cycle : ressenti et douleur sur ses colonnes.
+                const part = cols.slice(m.i, cycleCols[k + 1]?.i ?? n);
+                const avg = (xs: Array<number | null>) => { const v = xs.filter((x): x is number => x != null); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; };
+                const sc = avg(part.map((c) => c.score)); const pn = avg(part.map((c) => c.pain));
+                return <span className="text-agon-tx3"> · ressenti <span className="agon-mono text-agon-tx">{sc == null ? "—" : Math.round(sc)}</span> · douleur <span className="agon-mono text-agon-tx">{pn == null ? "—" : pn.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}</span></span>;
+              })()}
+            </span>
+          ))}
+        </>)}
         {/* Ressenti /100 et, dépliées, les 6 questions /5 */}
         <RowLabel onClick={() => setOpenItems((o) => !o)} open={openItems}>Ressenti</RowLabel>
         {cols.map((c, i) => (
@@ -239,6 +264,12 @@ export function WellnessTimelineCard({ timeline }: { timeline: Timeline }) {
       </div>
 
       {selected && <DayDetail c={selected} mode={mode} />}
+      {selected && selected.domsLevel != null && domsDetail && (
+        <details className="mt-2 rounded-[12px] border border-agon-brd bg-agon-bg px-3.5 py-2.5">
+          <summary className="cursor-pointer text-[12.5px] text-agon-tx">Courbatures · {colTitle(selected, mode)} : après la séance et par zone</summary>
+          <div className="mt-3">{domsDetail(selected)}</div>
+        </details>
+      )}
 
       <div className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-agon-tx3">
         <span>Cliquez sur un jour pour son détail.</span>

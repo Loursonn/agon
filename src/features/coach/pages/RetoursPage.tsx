@@ -7,8 +7,10 @@ import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import AthleteSantePage from "@/features/athlete/pages/AthleteSantePage";
 import { NutritionPeriod } from "@/features/coach/components/sante/NutritionPeriod";
 import { WellnessTrend } from "@/features/coach/components/sante/WellnessTrend";
-import { SanteKicker } from "@/features/coach/components/sante/SanteParts";
-import { FeltVsMeasured } from "@/features/coach/components/FeltVsMeasured";
+import { PeriodTabs, SanteKicker } from "@/features/coach/components/sante/SanteParts";
+import type { SantePeriod } from "@/lib/santePeriod";
+import { CYCLE_LEVEL_NAME, SanteRangeContext, useCycleRange, type CycleLevel } from "@/features/shared/hooks/useSanteRange";
+import { CyclePicker } from "@/features/coach/components/sante/CyclePicker";
 import { CoachWellnessPanel } from "@/features/coach/components/retours/CoachWellnessPanel";
 import {
   format, addMonths, subMonths, startOfMonth, endOfMonth,
@@ -18,12 +20,15 @@ import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Heart, Dumbbell, FlaskConical, Trophy, UtensilsCrossed, MessageSquare, Footprints } from "lucide-react";
 import { sessionCompletion } from "@/lib/retoursCompletion";
 import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
+import { RunningVolumeCard } from "@/features/shared/components/RunningVolumeCard";
+import { runningWeeksRange } from "@/lib/runningVolume";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { linkedActivityIds } from "@/lib/plannedVsDone";
 import { planLinkIndex, retoursWatchRun } from "@/lib/manualPlanLink";
 import { C } from "@/lib/theme";
+import CoachPerfNotification from "@/components/coach/CoachPerfNotification";
 import { cn } from "@/lib/utils";
-import { SectionHead } from "@/features/shared/components/ordi/OrdiUi";
+import { SectionHead, Segmented } from "@/features/shared/components/ordi/OrdiUi";
 
 const RETOURS_TITLE = "agon-display m-0 mb-3 text-[30px] font-medium tracking-[0.06em] text-agon-tx leading-[1.1]";
 const KICK = "agon-mono whitespace-nowrap text-[11px] uppercase tracking-[0.14em]";
@@ -54,7 +59,6 @@ import { WeekValidationCard } from "@/features/coach/components/retours/WeekVali
 import { useWeeklyCoachRetour, useUpsertWeeklyRetour, reactionEmoji } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { useAuth } from "@/hooks/useAuth";
 import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
-import { WellnessHistory } from "@/features/coach/components/donnees/HistoriqueTab";
 import { isIsoDay } from "@shared/domain/dates";
 import type { SuiviView } from "@/lib/coachAthleteTabs";
 import { useMedicalEntries } from "@/features/shared/hooks/useMedicalEntries";
@@ -79,7 +83,7 @@ function detailFromParam(raw: string | null): DetailView {
   return DETAIL_VIEWS.includes(raw as (typeof DETAIL_VIEWS)[number]) ? (raw as DetailView) : null;
 }
 
-type RetoursSection = Extract<SuiviView, "retours" | "wellness" | "sante">;
+type RetoursSection = Extract<SuiviView, "retours" | "sante">;
 
 /**
  * Suivi › Retours, Wellness ou Santé (ordinateur). La sous-vue vient de
@@ -291,38 +295,11 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
     : null;
 
   const firstName = ((athleteProfile as { full_name?: string | null } | null)?.full_name ?? "").trim().split(/\s+/)[0] || "L’athlète";
-  if (section === "wellness" && athleteId) {
-    return (
-      <div className={cn(PAGE, "flex flex-col")}>
-        <h1 className={RETOURS_TITLE}>Wellness</h1>
-        <CoachWellnessPanel athleteId={athleteId} firstName={firstName} />
-        {/* L'historique wellness (avec suppression d'une saisie) vit ici, plus dans Historique. */}
-        <div className="mt-6"><WellnessHistory /></div>
-      </div>
-    );
-  }
-
   if (section === "sante" && athleteId) {
     return (
       <div className={cn(PAGE, "flex flex-col")}>
         <h1 className={RETOURS_TITLE}>Santé</h1>
-        <AthleteSantePage
-          coachView={{ firstName }}
-          top={
-            <section className="mb-3 flex flex-col gap-2.5">
-              <SanteKicker n={1}>Ressenti / mesuré · ce matin</SanteKicker>
-              <div className="text-[12.5px] text-agon-tx3">Ce que {firstName} déclare face à ce que mesure sa montre.</div>
-              <FeltVsMeasured athleteId={athleteId} firstName={firstName} />
-            </section>
-          }
-          montreTitle={<SanteKicker n={2} style={{ marginTop: 14 }}>Sommeil</SanteKicker>}
-          bottom={(period) => (
-            <>
-              <WellnessTrend athleteId={athleteId} firstName={firstName} n={3} period={period} />
-              <NutritionPeriod athleteId={athleteId} firstName={firstName} n={4} period={period} bmr={bmr} />
-            </>
-          )}
-        />
+        <CoachSante athleteId={athleteId} firstName={firstName} bmr={bmr} />
       </div>
     );
   }
@@ -745,6 +722,17 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         )}
       </div>
 
+      {/* ── Volume de course (venu de Profil général, chantier ergo 3) ── */}
+      {athleteId && <RetoursRunVolume athleteId={athleteId} n={modifications.length > 0 ? 4 : 3} />}
+
+      {/* ── Performances à valider (venues de Profil général, chantier ergo 3) ── */}
+      {athleteId && (
+        <div className="mt-6 flex flex-col gap-3">
+          <SectionHead n={modifications.length > 0 ? 5 : 4} title="Performances à valider" />
+          <CoachPerfNotification coachId={athleteId} athleteId={athleteId} C={C} />
+        </div>
+      )}
+
       {/* ── Bilan de la semaine validé (côté coach) : tout en bas ── */}
       {viewMode === "week" && athleteId && (
         <WeekValidationCard
@@ -757,5 +745,131 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         />
       )}
     </div>
+  );
+}
+
+/** Volume de course à pied : semaine, 7 jours glissants, 12 dernières semaines. */
+function RetoursRunVolume({ athleteId, n }: { athleteId: string; n: number }) {
+  const { freeSessions } = useAthleteContext();
+  const { volume, outings, others, isLoading } = useRunningVolume(athleteId, freeSessions);
+  const range = runningWeeksRange();
+  const { runs: planned } = usePlannedRunKm(athleteId, range.from, range.to);
+  return (
+    <div className="mt-6 flex flex-col gap-3">
+      <SectionHead n={n} title="Volume de course à pied" />
+      <RunningVolumeCard
+        volume={volume}
+        outings={outings}
+        others={others}
+        isLoading={isLoading}
+        planned={planned}
+        activityHref={(id) => `/coach/athletes/${athleteId}/seance/${id}`}
+      />
+    </div>
+  );
+}
+
+type ChroniquePeriod = Extract<SantePeriod, "7" | "28" | "90" | "cycle">;
+const CHRONIQUE_PERIODS: ReadonlyArray<readonly [ChroniquePeriod, string]> = [["7", "7 j"], ["28", "28 j"], ["90", "3 mois"], ["cycle", "Cycle"]];
+const CYCLE_LEVELS: CycleLevel[] = ["macro", "meso", "cycle"];
+
+/**
+ * Santé côté coach, en deux temps (?sante=jour|chronique) :
+ * Jour = ce matin (feu, mesures, saisie, nuit, alimentation du jour) ;
+ * Chronique = l'évolution sur une période (VFC, FC de repos, wellness, courbatures, sommeil, alimentation).
+ */
+function CoachSante({ athleteId, firstName, bmr }: { athleteId: string; firstName: string; bmr: number | null }) {
+  const [params, setParams] = useSearchParams();
+  const mode = params.get("sante") === "chronique" ? "chronique" : "jour";
+  // Mode et période dans l'adresse : ils tiennent si la page se recharge.
+  const period: ChroniquePeriod = CHRONIQUE_PERIODS.find(([k]) => k === params.get("periode"))?.[0] ?? "28";
+  const setParam = (k: string, v: string) => setParams((p) => { const n = new URLSearchParams(p); n.set(k, v); return n; }, { replace: true });
+  const setMode = (m: "jour" | "chronique") => setParam("sante", m);
+  // Période « Cycle » : les cycles cochés dans le menu (?niveau=macro|meso|cycle&cycles=id,id), sinon le cycle en cours.
+  const level: CycleLevel = CYCLE_LEVELS.find((l) => l === params.get("niveau")) ?? "cycle";
+  const cycleIds = (params.get("cycles") ?? "").split(",").filter(Boolean);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const setPeriod = (p: ChroniquePeriod) => {
+    setParam("periode", p);
+    if (p === "cycle") setPickerOpen(true);
+  };
+  const applyCycles = (l: CycleLevel, ids: string[]) => setParams((p) => {
+    const n = new URLSearchParams(p);
+    n.set("niveau", l);
+    if (ids.length) n.set("cycles", ids.join(",")); else n.delete("cycles");
+    return n;
+  }, { replace: true });
+  const cyc = useCycleRange(period === "cycle" ? athleteId : "", level, cycleIds);
+  const cycRange = period === "cycle" ? cyc.data ?? null : null;
+
+  const head = (
+    <div className="mb-1 flex flex-wrap items-center gap-4">
+      <Segmented<"jour" | "chronique"> value={mode} options={[{ value: "jour", label: "Jour" }, { value: "chronique", label: "Chronique" }]} onChange={setMode} width={96} ariaLabel="Jour ou chronique" />
+      {mode === "chronique" && (
+        <div className="flex items-center gap-3">
+          <span className="text-[12.5px] text-agon-tx3">Période</span>
+          <div className="w-[400px]"><PeriodTabs value={period} onChange={(p) => setPeriod(p as ChroniquePeriod)} options={CHRONIQUE_PERIODS} /></div>
+        </div>
+      )}
+      {mode === "chronique" && period === "cycle" && (
+        <div className="flex items-center gap-3">
+          <CyclePicker athleteId={athleteId} level={level} ids={cycleIds} label={cycRange?.label ?? null}
+            open={pickerOpen} onOpenChange={setPickerOpen} onApply={applyCycles} />
+          {cycRange && <span className="text-[12.5px] text-agon-tx2">{cycRange.days} jours</span>}
+        </div>
+      )}
+    </div>
+  );
+
+  if (mode === "jour") {
+    return (
+      <>
+        {head}
+        <AthleteSantePage
+          coachView={{ firstName }}
+          period="day"
+          top={
+            <section className="mb-3 flex flex-col gap-2.5">
+              <SanteKicker n={1}>Ce matin · ressenti et mesures</SanteKicker>
+              <CoachWellnessPanel athleteId={athleteId} firstName={firstName} mode="jour" onChronique={() => setMode("chronique")} />
+            </section>
+          }
+          montreTitle={<SanteKicker n={2} style={{ marginTop: 14 }}>Sommeil · cette nuit</SanteKicker>}
+          bottom={<NutritionPeriod athleteId={athleteId} firstName={firstName} n={3} period="day" bmr={bmr} />}
+        />
+      </>
+    );
+  }
+
+  if (period === "cycle" && !cycRange) {
+    return (
+      <>
+        {head}
+        <div className="py-6 text-[13px] text-agon-tx3">
+          {cyc.isLoading ? "Chargement des cycles…" : `Aucun ${CYCLE_LEVEL_NAME[level][0]} commencé pour ${firstName} : à créer dans Planning.`}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <SanteRangeContext.Provider value={cycRange}>
+      {head}
+      <AthleteSantePage
+        coachView={{ firstName }}
+        period={period}
+        top={
+          <CoachWellnessPanel athleteId={athleteId} firstName={firstName} mode="chronique" part="mesures" span={period}
+            wellnessSlot={<WellnessTrend athleteId={athleteId} firstName={firstName} n={2} period={period} />} />
+        }
+        montreTitle={<SanteKicker n={3} style={{ marginTop: 14 }}>Sommeil</SanteKicker>}
+        bottom={
+          <>
+            <NutritionPeriod athleteId={athleteId} firstName={firstName} n={4} period={period} bmr={bmr} />
+            <CoachWellnessPanel athleteId={athleteId} firstName={firstName} mode="chronique" part="courbatures" span={period} />
+          </>
+        }
+      />
+    </SanteRangeContext.Provider>
   );
 }

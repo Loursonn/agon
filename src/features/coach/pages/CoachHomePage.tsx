@@ -485,7 +485,7 @@ export default function CoachHomePage() {
                     <button
                       key={r.id}
                       type="button"
-                      onClick={() => navigate(`/coach/athletes/${r.athleteId}/profil?view=testing`)}
+                      onClick={() => navigate(`/coach/athletes/${r.athleteId}/profil?view=performance&s=tests`)}
                       className={cn(ROW_BTN, ROW_LINE, "gap-3.5 px-4 py-[13px] text-agon-tx")}
                     >
                       {r.coachValidated === true ? (

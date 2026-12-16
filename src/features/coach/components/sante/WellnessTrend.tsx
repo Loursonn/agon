@@ -12,6 +12,9 @@ import { MONO } from "@/features/shared/components/seance/seanceUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
 import { SANTE_WELLNESS_DAYS } from "./DeclaredWellness";
 import { SanteKicker } from "./SanteParts";
+import { cycleBands, cycleLines } from "./cycleLines";
+import { CycleMeans } from "./CycleMeans";
+import { useSanteRange } from "@/features/shared/hooks/useSanteRange";
 
 /** Un item qu'on peut suivre : note déclarée (1-5 ou /100) et, s'il y en a une, la mesure de la montre qui va avec. */
 interface Item {
@@ -31,8 +34,6 @@ const ITEMS: Item[] = [
   { key: "stress", label: "Sérénité", felt: (e) => e.items.stress, max: 5, measured: { label: "Stress montre (haut = stressé)", unit: "/100", pick: (d) => d.stressAvg } },
   { key: "doms", label: "Fraîcheur musc.", felt: (e) => e.items.doms, max: 5 },
   { key: "envie", label: "Envie", felt: (e) => e.envie, max: 5 },
-  { key: "hrv", label: "VFC", measured: { label: "VFC de la nuit", unit: "ms", pick: (d) => d.hrvMs } },
-  { key: "rhr", label: "FC de repos", measured: { label: "FC de repos", unit: "bpm", pick: (d) => d.restingHr } },
 ];
 
 const avgOfList = (xs: Array<number | null>) => mean(xs.filter((x): x is number => x != null));
@@ -45,10 +46,11 @@ const fmt1 = (v: number | null) => (v == null ? "—" : v.toLocaleString("fr-FR"
  * tels quels, sans calcul).
  */
 export function WellnessTrend({ athleteId, firstName, n, period }: { athleteId: string; firstName: string; n: number; period: SantePeriod }) {
-  const day = localIsoDay();
-  const len = period === "28" ? 28 : 7;
-  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -SANTE_WELLNESS_DAYS), includeArchived: false });
-  const { data: health = [] } = useHealthWindow(athleteId, day);
+  const range = useSanteRange(period);
+  const day = range.end ?? localIsoDay();
+  const len = period === "day" ? 7 : range.days;
+  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -Math.max(SANTE_WELLNESS_DAYS, len)), includeArchived: false });
+  const { data: health = [] } = useHealthWindow(athleteId, day, Math.max(118, len + 28));
   const days = useMemo(() => lastDays(day, len), [day, len]);
   // Items de la montre seulement si elle a fourni la mesure sur la période.
   const items = useMemo(() => ITEMS.filter((it) => it.felt || days.some((d) => dailyValues(health, it.measured!.pick).has(d))), [health, days]);
@@ -102,7 +104,8 @@ export function WellnessTrend({ athleteId, firstName, n, period }: { athleteId: 
         ) : (
           <div style={{ height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={series} margin={{ top: 8, right: 4, bottom: 0, left: -14 }}>
+              <LineChart data={series} margin={{ top: range.marks.length > 1 ? 20 : 8, right: 4, bottom: 0, left: -14 }}>
+                {range.marks.length > 1 && cycleBands(range.marks, series[series.length - 1]?.day ?? "", feltAxis ? "felt" : "measured")}
                 <CartesianGrid stroke={C.brd} strokeDasharray="2 4" vertical={false} />
                 <XAxis dataKey="day" tickFormatter={(d: string) => `${d.slice(8)}/${d.slice(5, 7)}`} tick={{ fill: C.tx3, fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={18} />
                 {feltAxis ? (
@@ -118,12 +121,14 @@ export function WellnessTrend({ athleteId, firstName, n, period }: { athleteId: 
                   labelFormatter={(d) => frDate(String(d), false)}
                   formatter={(v, name) => [v == null ? "—" : fmt1(Number(v)), String(name)]}
                 />
+                {cycleLines(range.marks, feltAxis ? "felt" : "measured", true)}
                 {item.felt && <Line yAxisId="felt" type="monotone" dataKey="felt" name={feltName} stroke={C.ac} strokeWidth={2.5} dot={{ r: 3, fill: C.ac }} connectNulls isAnimationActive={false} />}
                 {item.measured && hasMeasured && <Line yAxisId="measured" type="monotone" dataKey="measured" name={measuredName} stroke={C.b} strokeWidth={2} strokeDasharray={item.felt ? "5 4" : undefined} dot={{ r: 2.5, fill: C.b }} connectNulls isAnimationActive={false} />}
               </LineChart>
             </ResponsiveContainer>
           </div>
         )}
+        <CycleMeans marks={range.marks} data={series.map((p) => ({ day: p.day, v: item.felt ? p.felt : p.measured }))} fmt={(x) => fmt1(item.max === 100 || !item.felt ? Math.round(x) : x)} />
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 11.5, color: C.tx3 }}>
           {item.felt && <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span aria-hidden style={{ width: 14, height: 2.5, background: C.ac }} />{feltName}</span>}
           {item.measured && hasMeasured && <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span aria-hidden style={{ width: 14, height: 0, borderTop: `2px ${item.felt ? "dashed" : "solid"} ${C.b}` }} />{measuredName}{item.felt ? " · axe de droite" : ""}</span>}
