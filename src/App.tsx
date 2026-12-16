@@ -125,6 +125,7 @@ const AthleteViewPage           = lazy(() => import("./features/coach/pages/Athl
 const EnergySessionEditorPage   = lazy(() => import("./features/coach/pages/EnergySessionEditorPage.tsx"));
 const SuiviPage                 = lazy(() => import("./features/coach/pages/SuiviPage.tsx"));
 const ProfilAthletePage         = lazy(() => import("./features/coach/pages/ProfilAthletePage.tsx"));
+const DossierAthletePage        = lazy(() => import("./features/coach/pages/DossierAthletePage.tsx"));
 const EnergyLibraryPage         = lazy(() => import("./features/coach/pages/EnergyLibraryPage.tsx"));
 const CoachHyroxPage            = lazy(() => import("./features/coach/pages/HyroxPage.tsx"));
 const CoachUpdatesPage          = lazy(() => import("./features/coach/pages/CoachUpdatesPage.tsx"));
@@ -336,6 +337,7 @@ function AppRoutes() {
               {/* Chantier 5 (audit 29/11) : 5 onglets — Planning, Programmation, Suivi, Profil, HYROX. */}
               <Route path="suivi"         element={<Page><SuiviPage /></Page>} />
               <Route path="profil"        element={<Page><ProfilAthletePage /></Page>} />
+              <Route path="dossier"       element={<Page><DossierAthletePage /></Page>} />
               {/* Anciennes adresses → onglet et sous-vue qui les remplacent (src/lib/coachAthleteTabs.ts). */}
               {LEGACY_ATHLETE_SEGMENTS.map((seg) => (
                 <Route key={seg} path={seg} element={<LegacyAthleteTab segment={seg} />} />

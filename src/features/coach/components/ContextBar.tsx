@@ -7,7 +7,7 @@ import { AthleteChangesBadge } from "@/features/coach/components/AthleteChangesB
 import { useCoachApiDrafts, useCoachApiHistory } from "@/features/coach/hooks/useCoachApiDrafts";
 import { ClaudeDraftsSheet } from "@/features/coach/components/ClaudeDraftsSheet";
 import { cn } from "@/lib/utils";
-import { ATHLETE_TABS, PROFIL_VIEWS, visibleAthleteTabs, visibleSuiviViews } from "@/lib/coachAthleteTabs";
+import { ATHLETE_TABS, DOSSIER_VIEWS, PROFIL_VIEWS, visibleAthleteTabs, visibleSuiviViews } from "@/lib/coachAthleteTabs";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import ClaimLinkButton from "@/features/coach/components/ClaimLinkButton";
 import {
@@ -37,6 +37,7 @@ const SUB_TABS: Record<string, { key: string; label: string }[]> = {
     { key: "competitions", label: "Compétitions"  },
   ],
   profil: [...PROFIL_VIEWS],
+  dossier: [...DOSSIER_VIEWS],
   programmation: [],
 };
 
@@ -200,8 +201,10 @@ export default function ContextBar() {
 
       {/* Main tabs */}
       <div className="flex items-end gap-0 overflow-x-auto px-2.5">
-        {TABS.map((tab) => {
+        {TABS.map((tab, i) => {
           const active = tab.key === activeTab;
+          // Premier onglet « à droite » (Dossier) : poussé au bout de la barre.
+          const pushRight = tab.right && !TABS[i - 1]?.right;
           return (
             <button
               key={tab.key}
@@ -209,6 +212,7 @@ export default function ContextBar() {
               className={cn(
                 TAB_BASE,
                 "h-[42px] px-2.5 text-[13px] xl:px-3.5",
+                pushRight && "ml-auto",
                 active ? "text-agon-tx shadow-[inset_0_-2px_0_var(--agon-accent)]" : "text-agon-tx3 hover:text-agon-tx2",
               )}
             >

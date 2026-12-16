@@ -13,7 +13,7 @@ import {
 } from "@shared/domain/wellness";
 import { useDeleteWellnessEntry, useWellnessHistory } from "@/features/shared/hooks/useWellness";
 import { useHistorique, useDeleteWorkoutLog, useCopySessionAsType, type HistoLog } from "./useHistorique";
-import type { Cycle, Mesocycle, Macrocycle } from "@/features/coach/components/planning/hooks/useTimelineData";
+import type { Cycle } from "@/features/coach/components/planning/hooks/useTimelineData";
 import { localISO } from "@/lib/date";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -38,9 +38,7 @@ const ICON_BTN = "flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center ju
 const CANCEL_BTN = "cursor-pointer rounded-[6px] border border-agon-brd-l bg-transparent px-2 py-1 text-[10px] font-semibold text-agon-tx2";
 const DELETE_BTN = "cursor-pointer rounded-[6px] border-none bg-agon-erreur-vif px-2 py-1 text-[10px] font-bold text-agon-ink";
 const EMPTY_CARD = "rounded-[6px] border px-4 py-3.5 text-[12px] bg-agon-s1";
-const TITLE = "mb-1 text-[16px] font-bold";
 const SUBTITLE = "mb-3 text-[12px] text-agon-tx2";
-const NESTED_EMPTY = "pb-1 pl-1.5 pr-0 pt-0.5 text-[11px] text-agon-tx3";
 const PICK_BTN = "cursor-pointer rounded border border-agon-brd-l bg-agon-s2 px-3 py-2.5 text-left text-[13px] font-semibold text-agon-tx";
 
 function fmtDate(d: string): string {
@@ -289,7 +287,8 @@ export function WellnessHistory() {
   // Suppression d'UN jour par RPC : ne réécrit plus tout l'historique depuis
   // la copie en mémoire du coach (qui pouvait effacer une saisie de l'athlète).
   const del = useDeleteWellnessEntry(athleteId);
-  const [openMonths, setOpenMonths] = useState<Set<string>>(new Set());
+  // null = pas encore touché : le mois le plus récent est ouvert.
+  const [openMonthsState, setOpenMonths] = useState<Set<string> | null>(null);
 
   // Groupé par mois, plus récent en premier
   const byMonth = useMemo(() => {
@@ -304,20 +303,18 @@ export function WellnessHistory() {
     return [...m.entries()];
   }, [history]);
 
+  const openMonths = openMonthsState ?? new Set(byMonth[0] ? [byMonth[0][0]] : []);
   const toggle = (month: string) => {
-    setOpenMonths((prev) => {
-      const n = new Set(prev);
+    setOpenMonths(() => {
+      const n = new Set(openMonths);
       if (n.has(month)) n.delete(month); else n.add(month);
       return n;
     });
   };
 
   return (
-    <div className="mt-6">
-      <div className={TITLE}>Historique wellness</div>
-      <div className={SUBTITLE}>
-        Check-ins quotidiens · score global /100 + détail /5
-      </div>
+    <div>
+      <div className={SUBTITLE}>Un check-in par jour : score sur 100, détail sur 5.</div>
 
       {del.error && (
         <div className="mb-2 text-[11px] text-agon-erreur">{(del.error as Error).message}</div>
@@ -368,21 +365,32 @@ export function WellnessHistory() {
 
 // ── HistoriqueTab ─────────────────────────────────────────────────────────────
 
+/**
+ * Historique d'entraînement, simplifié le 16/12 : une seule liste de cycles,
+ * le plus récent en haut (plus d'arbre macro → méso → cycle à déplier).
+ * Le cycle en cours est ouvert d'office.
+ */
 export function HistoriqueTab() {
   const { athleteId } = useAthleteContext();
   const { data, isLoading } = useHistorique(athleteId);
   const del = useDeleteWorkoutLog(athleteId);
   const copy = useCopySessionAsType();
 
-  const [openMacros, setOpenMacros] = useState<Set<string>>(new Set());
-  const [openMesos, setOpenMesos]   = useState<Set<string>>(new Set());
-  const [openCycles, setOpenCycles] = useState<Set<string>>(new Set());
+  const today = localISO(new Date());
+  const cycles = useMemo(
+    () => [...(data?.cycles ?? [])].sort((a, b) => b.start_date.localeCompare(a.start_date)),
+    [data],
+  );
+  // null = pas encore touché : le cycle en cours (sinon le plus récent) est ouvert.
+  const [openCycles, setOpenCycles] = useState<Set<string> | null>(null);
+  const defaultOpen = (cycles.find((c) => c.start_date <= today && today <= c.end_date) ?? cycles[0])?.id;
+  const opened = openCycles ?? new Set(defaultOpen ? [defaultOpen] : []);
   const [copyLog, setCopyLog] = useState<HistoLog | null>(null);
 
-  const toggle = (set: Set<string>, setter: (v: Set<string>) => void, id: string) => {
-    const n = new Set(set);
+  const toggle = (id: string) => {
+    const n = new Set(opened);
     if (n.has(id)) n.delete(id); else n.add(id);
-    setter(n);
+    setOpenCycles(n);
   };
 
   const logsInRange = (start: string, end: string): HistoLog[] =>
@@ -390,9 +398,9 @@ export function HistoriqueTab() {
 
   // Logs hors de tout cycle
   const orphanLogs = useMemo(() => {
-    const cycles = data?.cycles ?? [];
+    const all = data?.cycles ?? [];
     return (data?.logs ?? []).filter(
-      (l) => !cycles.some((c) => l.scheduled_date >= c.start_date && l.scheduled_date <= c.end_date),
+      (l) => !all.some((c) => l.scheduled_date >= c.start_date && l.scheduled_date <= c.end_date),
     );
   }, [data]);
   const [orphansOpen, setOrphansOpen] = useState(false);
@@ -400,108 +408,42 @@ export function HistoriqueTab() {
   const cycleStats = (c: Cycle) => {
     const logs = logsInRange(c.start_date, c.end_date);
     const done = logs.filter((l) => l.status === "completed").length;
-    return `${done}/${logs.length}`;
+    return `${done}/${logs.length} faites`;
   };
-
-  const renderCycle = (c: Cycle) => (
-    <div key={c.id} className="flex flex-col gap-1">
-      <AccordionHeader
-        open={openCycles.has(c.id)}
-        onToggle={() => toggle(openCycles, setOpenCycles, c.id)}
-        level="cycle"
-        title={c.name}
-        subtitle={fmtRange(c.start_date, c.end_date)}
-        badge={cycleStats(c)}
-        tone="alerte"
-      />
-      {openCycles.has(c.id) && (
-        <CycleContent
-          cycle={c}
-          logs={logsInRange(c.start_date, c.end_date)}
-          onCopy={(l) => setCopyLog(l)}
-          onDelete={(id) => del.mutate(id)}
-        />
-      )}
-    </div>
-  );
-
-  const renderMeso = (m: Mesocycle) => {
-    const mesoCycles = (data?.cycles ?? []).filter((c) => c.mesocycle_id === m.id);
-    return (
-      <div key={m.id} className="flex flex-col gap-1">
-        <AccordionHeader
-          open={openMesos.has(m.id)}
-          onToggle={() => toggle(openMesos, setOpenMesos, m.id)}
-          level="meso"
-          title={m.name}
-          subtitle={fmtRange(m.start_date, m.end_date)}
-          badge={`${mesoCycles.length} cycle${mesoCycles.length > 1 ? "s" : ""}`}
-          tone="amethyste"
-        />
-        {openMesos.has(m.id) && (
-          <div className="flex flex-col gap-1 pl-4">
-            {mesoCycles.length === 0
-              ? <div className={NESTED_EMPTY}>Aucun cycle dans ce méso.</div>
-              : mesoCycles.map(renderCycle)}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const renderMacro = (mc: Macrocycle) => {
-    const macroMesos = (data?.mesos ?? []).filter((m) => m.macrocycle_id === mc.id);
-    return (
-      <div key={mc.id} className="flex flex-col gap-1">
-        <AccordionHeader
-          open={openMacros.has(mc.id)}
-          onToggle={() => toggle(openMacros, setOpenMacros, mc.id)}
-          level="macro"
-          title={mc.name}
-          subtitle={fmtRange(mc.start_date, mc.end_date)}
-          badge={`${macroMesos.length} méso${macroMesos.length > 1 ? "s" : ""}`}
-          tone="accent"
-        />
-        {openMacros.has(mc.id) && (
-          <div className="flex flex-col gap-1 pl-4">
-            {macroMesos.length === 0
-              ? <div className={NESTED_EMPTY}>Aucun mésocycle dans ce macro.</div>
-              : macroMesos.map(renderMeso)}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const standaloneCycles = (data?.cycles ?? []).filter((c) => !c.mesocycle_id);
 
   return (
     <div>
-      <div className={TITLE}>Historique d'entraînement</div>
-      <div className={SUBTITLE}>
-        Macros → mésos → cycles · séances par semaine · ✓ faite, ✗ manquée, ○ prévue
-      </div>
-
       {isLoading ? (
         <div className="py-4 text-[12px] text-agon-tx3">Chargement…</div>
       ) : (
         <div className="mb-5 flex flex-col gap-1.5">
-          {(data?.macros ?? []).length === 0 && standaloneCycles.length === 0 && (
+          {cycles.length === 0 && orphanLogs.length === 0 && (
             <div className={cn(EMPTY_CARD, "border-agon-brd text-agon-tx3")}>
-              Aucune planification pour cet athlète — crée un macro/cycle dans l'onglet Planning.
+              Aucun cycle pour cet athlète : crée-le dans l'onglet Planning.
             </div>
           )}
 
-          {(data?.macros ?? []).map(renderMacro)}
-
-          {standaloneCycles.length > 0 && (
-            <>
-              <div className="mb-0.5 mt-2.5 text-[10px] font-bold uppercase tracking-[0.5px] text-agon-tx3">
-                Cycles indépendants
-              </div>
-              {standaloneCycles.map(renderCycle)}
-            </>
-          )}
+          {cycles.map((c) => (
+            <div key={c.id} className="flex flex-col gap-1">
+              <AccordionHeader
+                open={opened.has(c.id)}
+                onToggle={() => toggle(c.id)}
+                level="macro"
+                title={c.name}
+                subtitle={fmtRange(c.start_date, c.end_date)}
+                badge={cycleStats(c)}
+                tone={c.start_date <= today && today <= c.end_date ? "accent" : "tx3"}
+              />
+              {opened.has(c.id) && (
+                <CycleContent
+                  cycle={c}
+                  logs={logsInRange(c.start_date, c.end_date)}
+                  onCopy={(l) => setCopyLog(l)}
+                  onDelete={(id) => del.mutate(id)}
+                />
+              )}
+            </div>
+          ))}
 
           {orphanLogs.length > 0 && (
             <div className="mt-2.5 flex flex-col gap-1">
@@ -524,7 +466,6 @@ export function HistoriqueTab() {
           )}
         </div>
       )}
-
 
       {copyLog && (
         <CopyDialog

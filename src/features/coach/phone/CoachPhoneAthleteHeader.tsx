@@ -131,7 +131,7 @@ export default function CoachPhoneAthleteHeader() {
           <Chevron dir="left" color={C.tx2} size={20} />
         </button>
         <span style={{ ...MONO, fontSize: 11, color: C.tx3 }}>{shortDate(localIsoDay())}</span>
-        <button type="button" aria-label="Fiches et staff de l’athlète" onClick={() => navigate(`/coach/athletes/${athleteId}/profil?view=dossier&s=fiches`)} style={{ background: "none", border: "none", padding: 4, margin: -4, cursor: "pointer", display: "flex" }}>
+        <button type="button" aria-label="Dossier de l’athlète" onClick={() => navigate(`/coach/athletes/${athleteId}/dossier`)} style={{ background: "none", border: "none", padding: 4, margin: -4, cursor: "pointer", display: "flex" }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={C.tx2} strokeWidth="1.5" strokeLinecap="square"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
         </button>
       </div>
