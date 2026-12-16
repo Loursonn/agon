@@ -84,7 +84,8 @@ function detailFromParam(raw: string | null): DetailView {
   return DETAIL_VIEWS.includes(raw as (typeof DETAIL_VIEWS)[number]) ? (raw as DetailView) : null;
 }
 
-type RetoursSection = Extract<SuiviView, "retours" | "sante">;
+// "retours" = calendrier unique, affiché par Planning depuis le 16/12.
+type RetoursSection = "retours" | Extract<SuiviView, "sante">;
 
 /**
  * Suivi › Retours, Wellness ou Santé (ordinateur). La sous-vue vient de
@@ -310,7 +311,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       <div className={PAGE}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className={cn(RETOURS_TITLE, "mb-1.5")}>Retours</h1>
+            <h1 className={cn(RETOURS_TITLE, "mb-1.5")}>Planning</h1>
             <div className={cn(KICK, "text-agon-accent")}>Évolution sur un cycle</div>
           </div>
           <div className="flex rounded-[4px] bg-agon-s2 p-0.5">
@@ -335,7 +336,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className={cn(RETOURS_TITLE, "mb-1.5")}>Retours</h1>
+          <h1 className={cn(RETOURS_TITLE, "mb-1.5")}>Planning</h1>
           <div className={cn(KICK, "text-agon-accent")}>{periodLabel}</div>
         </div>
 

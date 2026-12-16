@@ -30,8 +30,8 @@ import {
 // Suivi et Profil ont leurs sous-vues ; Planning et HYROX gardent les leurs ci-dessous.
 const SUB_TABS: Record<string, { key: string; label: string }[]> = {
   planning: [
-    { key: "month",        label: "Mois"          },
-    { key: "week",         label: "Semaine"       },
+    // Calendrier unique (16/12) : l'ancienne vue Retours (Semaine / Mois / Cycle) remplace Mois et Semaine.
+    { key: "retours",      label: "Calendrier"    },
     { key: "timeline",     label: "Frise"         },
     { key: "summary",      label: "Synthèse"      },
     { key: "competitions", label: "Compétitions"  },
@@ -72,7 +72,7 @@ export default function ContextBar() {
   const subTabs = activeTab === "suivi" ? [...visibleSuiviViews(selectedAthlete?.is_hyrox_athlete)] : activeTab ? SUB_TABS[activeTab] ?? [] : [];
   const isDesktop = useIsDesktop();
   // Planning : la semaine pleine largeur est la vue par défaut à l'ordinateur (P24), le mois au téléphone.
-  const defaultSubView = activeTab === "planning" && isDesktop ? "week" : subTabs[0]?.key ?? null;
+  const defaultSubView = activeTab === "planning" && isDesktop ? "retours" : subTabs[0]?.key ?? null;
   const activeSubTab = activeSubView ?? defaultSubView;
 
   function goTab(key: string) {

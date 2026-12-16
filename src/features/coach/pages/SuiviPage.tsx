@@ -23,14 +23,20 @@ export default function SuiviPage() {
 
   // Historique a rejoint Profil (chantier ergo 1, 13/12).
   if (params.get("view") === "historique") return <Navigate to="../dossier?view=entrainements" relative="path" replace />;
+  // Calendrier unique (16/12) : Retours est passé dans Planning (ordinateur) ; le téléphone garde le sien.
+  if (params.get("view") === "retours" && !isPhone) {
+    const rest = new URLSearchParams(params);
+    rest.delete("view");
+    const q = rest.toString();
+    return <Navigate to={`../planning${q ? `?${q}` : ""}`} relative="path" replace />;
+  }
   // Wellness a fusionné dans Santé.
   if (params.get("view") === "wellness") return <Navigate to="?view=sante" replace />;
 
   let body: ReactNode;
-  switch (view) {
-    case "retours":
-      body = isPhone ? <CoachPhoneRetours /> : <RetoursPage section="retours" />;
-      break;
+  if (params.get("view") === "retours") {
+    body = <CoachPhoneRetours />;
+  } else switch (view) {
     case "sante":
       // Wellness et Santé fusionnés : le matin en haut, les tendances en dessous.
       body = isPhone ? <><CoachPhoneWellness /><CoachPhoneSante /></> : <RetoursPage section="sante" />;

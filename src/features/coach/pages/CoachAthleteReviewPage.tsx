@@ -21,7 +21,7 @@ export default function CoachAthleteReviewPage() {
   const { data: retour } = useWeeklyCoachRetour(athleteId, week);
 
   if (!athleteId) return null;
-  const goRetours = () => navigate(`/coach/athletes/${athleteId}/suivi?view=retours&week=${week}`);
+  const goRetours = () => navigate(`/coach/athletes/${athleteId}/planning?week=${week}`);
 
   return (
     <div className="grid items-start gap-6 px-4 pb-10 pt-5 md:px-7 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
