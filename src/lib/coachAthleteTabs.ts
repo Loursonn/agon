@@ -18,7 +18,7 @@ export const ATHLETE_TABS: { key: AthleteTabKey; label: string; hyroxOnly?: bool
   { key: "programmation", label: "Programmation" },
   { key: "suivi", label: "Suivi" },
   { key: "profil", label: "Profil" },
-  { key: "dossier", label: "Dossier", right: true },
+  { key: "dossier", label: "Paramètres de l'athlète", right: true },
 ];
 
 /** Onglets affichés : HYROX seulement si l'athlète est suivi en HYROX. */
