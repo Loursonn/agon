@@ -41,6 +41,10 @@ export default function SuiviPage() {
       // Wellness et Santé fusionnés : le matin en haut, les tendances en dessous.
       body = isPhone ? <><CoachPhoneWellness /><CoachPhoneSante /></> : <RetoursPage section="sante" />;
       break;
+    case "performance":
+      // Volume muscu et course, performances à valider (sortis du calendrier, 16/12).
+      body = <RetoursPage section="performance" />;
+      break;
     case "hyrox":
       body = <HyroxPage embedded />;
       break;

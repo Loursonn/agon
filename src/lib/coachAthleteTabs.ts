@@ -30,6 +30,7 @@ export function visibleAthleteTabs(isHyroxAthlete: boolean | null | undefined) {
 // Calendrier unique (16/12) : Retours devient la vue par défaut de l'onglet Planning.
 export const SUIVI_VIEWS = [
   { key: "sante", label: "Santé" },
+  { key: "performance", label: "Performance" },
   { key: "hyrox", label: "HYROX", hyroxOnly: true },
   { key: "bilan", label: "Bilan de la semaine", short: "Bilan" },
 ] as const;

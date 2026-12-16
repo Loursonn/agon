@@ -85,7 +85,7 @@ function detailFromParam(raw: string | null): DetailView {
 }
 
 // "retours" = calendrier unique, affiché par Planning depuis le 16/12.
-type RetoursSection = "retours" | Extract<SuiviView, "sante">;
+type RetoursSection = "retours" | Extract<SuiviView, "sante" | "performance">;
 
 /**
  * Suivi › Retours, Wellness ou Santé (ordinateur). La sous-vue vient de
@@ -302,6 +302,60 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       <div className={cn(PAGE, "flex flex-col")}>
         <h1 className={RETOURS_TITLE}>Santé</h1>
         <CoachSante athleteId={athleteId} firstName={firstName} bmr={bmr} />
+        {/* ── Blessures ── */}
+        {/* Lues dans `medical_entries` : ce que le coach voit ici est exactement ce
+            que l'athlète a déclaré, détail compris. */}
+        <div className="mt-6 flex flex-col gap-3">
+          <SectionHead title="Blessures" />
+          {injuries.length > 0 ? (
+            <div className="rounded-[6px] border border-agon-erreur/[0.188] bg-agon-s1 p-3.5">
+              <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.5px] text-agon-erreur">
+                Blessures ({activeCount} active{activeCount > 1 ? "s" : ""})
+              </div>
+              {injuries.map(inj => {
+                const ongoing = inj.status === "en_cours";
+                return (
+                  <div key={inj.id} className={cn("mb-1 rounded-[4px] border bg-agon-s2 px-3 py-2", ongoing ? "border-agon-erreur/[0.188]" : "border-agon-succes/[0.188]")}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[12px] font-semibold text-agon-tx">{inj.title}</div>
+                        <div className="text-[10px] text-agon-tx3">
+                          {[injurySummary(inj), fmtInjuryDate(inj.date), inj.declared_by ? DECLARED_BY_LABEL[inj.declared_by] : null]
+                            .filter(Boolean).join(" · ")}
+                        </div>
+                      </div>
+                      <span className={cn(
+                        "flex-none rounded-[5px] px-2 py-0.5 text-[10px] font-bold",
+                        ongoing ? "bg-agon-erreur/[0.082] text-agon-erreur" : "bg-agon-succes/[0.082] text-agon-succes",
+                      )}>
+                        {RECOVERY_STAGE_LABEL[stageOf(inj)]}
+                      </span>
+                    </div>
+                    {ongoing && (
+                      <div className="mt-2">
+                        <InjuryStageTrack entry={inj} athleteId={inj.athlete_id} canEdit />
+                      </div>
+                    )}
+                    {injuryFacts(inj).length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {injuryFacts(inj).map(({ l, v }) => (
+                          <span key={l} className="rounded-[4px] border border-agon-brd bg-agon-s1 px-[7px] py-0.5 text-[9px] text-agon-tx2">
+                            {l} : {v}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-[6px] border border-agon-succes/[0.188] bg-agon-s1 p-3.5 text-center">
+              <span className="text-[12px] font-semibold text-agon-succes">Aucune blessure</span>
+            </div>
+          )}
+        </div>
+
       </div>
     );
   }
@@ -336,7 +390,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className={cn(RETOURS_TITLE, "mb-1.5")}>Planning</h1>
+          <h1 className={cn(RETOURS_TITLE, "mb-1.5")}>{section === "performance" ? "Performance" : "Planning"}</h1>
           <div className={cn(KICK, "text-agon-accent")}>{periodLabel}</div>
         </div>
 
@@ -344,7 +398,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         <div className="flex items-center gap-2">
           {/* Month/Week toggle */}
           <div className="flex rounded-[4px] bg-agon-s2 p-0.5">
-            {(["week", "month", "cycle"] as ViewMode[]).map((m) => (
+            {((section === "performance" ? ["week", "month"] : ["week", "month", "cycle"]) as ViewMode[]).map((m) => (
               <button key={m} onClick={() => setViewMode(m)} className={cn(
                 "cursor-pointer rounded-[6px] border-none px-2.5 py-1 text-[11px] [transition:all_120ms]",
                 viewMode === m ? "bg-agon-s1 font-bold text-agon-tx" : "bg-transparent font-medium text-agon-tx3",
@@ -383,6 +437,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       </div>
 
 
+      {section === "retours" && (<>
       {/* Feu du matin calculé (règles du 07/11) */}
       <div className="mb-4">
         <WellnessLightBadge result={light.data} loading={light.isLoading} detail />
@@ -671,10 +726,14 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         </div>
       )}
 
+      </>)}
+
+      {/* ── Suivi › Performance : volume muscu et course, perfs à valider (sortis du calendrier, 16/12) ── */}
+      {section === "performance" && (<>
       {/* ── Volume : semaine consultée, ou comparatif des semaines du mois ── */}
       <div className="mt-6 flex flex-col gap-3">
         <SectionHead
-          n={modifications.length > 0 ? 2 : 1}
+          n={1}
           title={viewMode === "month" ? "Le mois semaine par semaine" : "Volume de la semaine : séries et course"}
         />
         {viewMode === "month" && monthData ? (
@@ -690,73 +749,21 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         )}
       </div>
 
-      {/* ── Blessures ── */}
-      {/* Lues dans `medical_entries` : ce que le coach voit ici est exactement ce
-          que l'athlète a déclaré, détail compris. */}
-      <div className="mt-6 flex flex-col gap-3">
-        <SectionHead n={modifications.length > 0 ? 3 : 2} title="Blessures" />
-        {injuries.length > 0 ? (
-          <div className="rounded-[6px] border border-agon-erreur/[0.188] bg-agon-s1 p-3.5">
-            <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.5px] text-agon-erreur">
-              Blessures ({activeCount} active{activeCount > 1 ? "s" : ""})
-            </div>
-            {injuries.map(inj => {
-              const ongoing = inj.status === "en_cours";
-              return (
-                <div key={inj.id} className={cn("mb-1 rounded-[4px] border bg-agon-s2 px-3 py-2", ongoing ? "border-agon-erreur/[0.188]" : "border-agon-succes/[0.188]")}>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[12px] font-semibold text-agon-tx">{inj.title}</div>
-                      <div className="text-[10px] text-agon-tx3">
-                        {[injurySummary(inj), fmtInjuryDate(inj.date), inj.declared_by ? DECLARED_BY_LABEL[inj.declared_by] : null]
-                          .filter(Boolean).join(" · ")}
-                      </div>
-                    </div>
-                    <span className={cn(
-                      "flex-none rounded-[5px] px-2 py-0.5 text-[10px] font-bold",
-                      ongoing ? "bg-agon-erreur/[0.082] text-agon-erreur" : "bg-agon-succes/[0.082] text-agon-succes",
-                    )}>
-                      {RECOVERY_STAGE_LABEL[stageOf(inj)]}
-                    </span>
-                  </div>
-                  {ongoing && (
-                    <div className="mt-2">
-                      <InjuryStageTrack entry={inj} athleteId={inj.athlete_id} canEdit />
-                    </div>
-                  )}
-                  {injuryFacts(inj).length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {injuryFacts(inj).map(({ l, v }) => (
-                        <span key={l} className="rounded-[4px] border border-agon-brd bg-agon-s1 px-[7px] py-0.5 text-[9px] text-agon-tx2">
-                          {l} : {v}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="rounded-[6px] border border-agon-succes/[0.188] bg-agon-s1 p-3.5 text-center">
-            <span className="text-[12px] font-semibold text-agon-succes">Aucune blessure</span>
-          </div>
-        )}
-      </div>
-
       {/* ── Volume de course (venu de Profil général, chantier ergo 3) ── */}
-      {athleteId && <RetoursRunVolume athleteId={athleteId} n={modifications.length > 0 ? 4 : 3} />}
+      {athleteId && <RetoursRunVolume athleteId={athleteId} n={2} />}
 
       {/* ── Performances à valider (venues de Profil général, chantier ergo 3) ── */}
       {athleteId && (
         <div className="mt-6 flex flex-col gap-3">
-          <SectionHead n={modifications.length > 0 ? 5 : 4} title="Performances à valider" />
+          <SectionHead n={3} title="Performances à valider" />
           <CoachPerfNotification coachId={athleteId} athleteId={athleteId} C={C} />
         </div>
       )}
 
+      </>)}
+
       {/* ── Bilan de la semaine validé (côté coach) : tout en bas ── */}
-      {viewMode === "week" && athleteId && (
+      {section === "retours" && viewMode === "week" && athleteId && (
         <WeekValidationCard
           athleteId={athleteId}
           weekStart={weekStartStr}
