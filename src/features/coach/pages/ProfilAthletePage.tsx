@@ -3,8 +3,8 @@
  * Forme C validée le 13/12 (chantier ergo 3). Sous-vues (?view=) :
  *   - athlete     : identité, corps, nutrition, réglages repliés
  *   - performance : sommaire à gauche (?s=) Cardio · Force · Puissance · Tests · Mes métriques
- *   - dossier     : boutons (?s=) Fiches · Coachs & staff · Historique
- * Les anciennes adresses (?view=sportif, testing, fiches…) sont redirigées.
+ * Le dossier (fiches, staff, historiques) est un onglet à part depuis le 16/12
+ * (DossierAthletePage) : ses anciennes adresses ici y sont redirigées.
  */
 import { lazy, Suspense } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
@@ -12,17 +12,13 @@ import { useIsPhone } from "@/hooks/useIsPhone";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { C, alpha } from "@/lib/theme";
 import {
-  profilView, oldProfilTarget, perfSection, dossierSection, PERF_SECTIONS, DOSSIER_SECTIONS,
+  profilView, oldProfilTarget, oldProfilDossierTarget, perfSection, PERF_SECTIONS,
 } from "@/lib/coachAthleteTabs";
 import ProfilSportifPage from "./ProfilSportifPage";
 import { ProfilGeneralTab } from "@/features/coach/components/donnees/ProfilGeneralTab";
-import { WellnessHistory } from "@/features/coach/components/donnees/HistoriqueTab";
 
 const TestPage = lazy(() => import("./TestPage"));
-const AthleteFichesPage = lazy(() => import("./AthleteFichesPage"));
-const CoachStaffPage = lazy(() => import("@/features/staff/pages/CoachStaffPage"));
 const CoachPhoneTests = lazy(() => import("../phone/CoachPhoneTests"));
-const DonneesPage = lazy(() => import("./DonneesPage"));
 
 /** Boutons en pastilles (même style que les sous-vues HYROX). */
 function Pills({ items, value, onChange }: { items: readonly { key: string; label: string }[]; value: string; onChange: (k: string) => void }) {
@@ -48,6 +44,16 @@ export default function ProfilAthletePage() {
   const isDesktop = useIsDesktop();
   const raw = searchParams.get("view");
 
+  // Ancienne adresse du dossier → onglet Dossier.
+  const dossier = oldProfilDossierTarget(raw, searchParams.get("s"));
+  if (dossier) {
+    const p = new URLSearchParams(searchParams);
+    p.delete("s");
+    if (dossier === "fiches") p.delete("view"); else p.set("view", dossier);
+    const q = p.toString();
+    return <Navigate replace to={{ pathname: "../dossier", search: q ? "?" + q : "" }} relative="path" />;
+  }
+
   // Ancienne adresse → nouvel onglet (la barre du haut lit ?view).
   const old = oldProfilTarget(raw);
   if (old && raw !== old.view) {
@@ -64,18 +70,6 @@ export default function ProfilAthletePage() {
     p.set("s", s);
     setSearchParams(p, { replace: true });
   };
-
-  if (view === "dossier") {
-    const s = dossierSection(searchParams.get("s"));
-    return (
-      <Suspense fallback={null}>
-        <Pills items={DOSSIER_SECTIONS} value={s} onChange={setS} />
-        {s === "fiches" && <AthleteFichesPage />}
-        {s === "staff" && <CoachStaffPage />}
-        {s === "historique" && <><DonneesPage /><div className="px-4 pb-10"><WellnessHistory /></div></>}
-      </Suspense>
-    );
-  }
 
   if (view === "performance") {
     const s = perfSection(searchParams.get("s"));
