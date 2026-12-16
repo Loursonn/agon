@@ -8,6 +8,9 @@ import { useProgrammation } from "@/features/coach/components/programmation/hook
 import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Dumbbell, Zap, FlaskConical, Ruler } from "lucide-react";
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import { WeekView } from "@/features/coach/components/retours/WeekView";
+import type { WeeklyRetourData } from "@/features/shared/types/retours.types";
+import { RetoursDragItem, RetoursDropDay } from "./calendar/RetoursDnd";
 import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { WeekLoadPanel } from "@/features/coach/components/load/WeekLoadPanel";
@@ -65,6 +68,8 @@ interface CalendarMonthViewProps {
   onAnchorChange?: (d: Date) => void;
   /** Sans sa propre barre « ‹ semaine › » : la page hôte a déjà la sienne. */
   hideNav?: boolean;
+  /** Semaine : cases jour du Suivi (wellness, montre, Lier/Délier), glissables. */
+  retoursWeek?: { data: WeeklyRetourData; prev?: WeeklyRetourData | null };
 }
 
 export function CalendarMonthView({
@@ -83,6 +88,7 @@ export function CalendarMonthView({
   anchor,
   onAnchorChange,
   hideNav = false,
+  retoursWeek,
 }: CalendarMonthViewProps) {
   const isWeek = layout === "week";
   const [monthState, setMonthState]         = useState(new Date());
@@ -282,6 +288,7 @@ export function CalendarMonthView({
     : `${format(weekStart, "d MMM", { locale: fr })} → ${format(weekEnd, "d MMM", { locale: fr })}`;
 
   // Group events by date
+  const eventsById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
   const eventsByDate = useMemo(() => events.reduce<Record<string, CalEvent[]>>((acc, ev) => {
     (acc[ev.date] ??= []).push(ev);
     return acc;
@@ -579,7 +586,19 @@ export function CalendarMonthView({
             </div>}
 
             {/* Day cells */}
-            {isLoading ? (
+            {isWeek && retoursWeek ? (
+              <WeekView
+                weekData={retoursWeek.data}
+                prevWeekData={retoursWeek.prev}
+                athleteId={athleteId}
+                onDayClick={(d) => { setDrawerDay(parseISO(d)); setDrawerInitialEvent(null); }}
+                wrapDay={(d, node) => <RetoursDropDay key={d} date={d}>{node}</RetoursDropDay>}
+                renderItem={(_kind, id, node) => {
+                  const ev = eventsById.get(id);
+                  return ev ? <RetoursDragItem key={id} event={ev}>{node}</RetoursDragItem> : node;
+                }}
+              />
+            ) : isLoading ? (
               <div className="p-10 text-center">
                 <div className="mx-auto size-6 animate-[spin_0.7s_linear_infinite] rounded-full border-2 border-agon-brd-l border-t-agon-accent" />
               </div>

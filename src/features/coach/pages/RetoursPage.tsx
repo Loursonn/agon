@@ -426,6 +426,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
           <CalendarMonthView
             layout="week"
             hideNav
+            retoursWeek={weekCurrent ? { data: weekCurrent, prev: weekData?.previous_week } : undefined}
             anchor={selectedWeek}
             onAnchorChange={(d) => setSelectedWeek(startOfWeek(d, { weekStartsOn: 1 }))}
             athleteId={athleteId}
