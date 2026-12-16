@@ -31,7 +31,7 @@ export function visibleAthleteTabs(isHyroxAthlete: boolean | null | undefined) {
 export const SUIVI_VIEWS = [
   { key: "sante", label: "Santé" },
   { key: "performance", label: "Performance" },
-  { key: "hyrox", label: "HYROX", hyroxOnly: true },
+  { key: "hyrox", label: "Hyrox", hyroxOnly: true },
   { key: "bilan", label: "Bilan de la semaine", short: "Bilan" },
 ] as const;
 export type SuiviView = (typeof SUIVI_VIEWS)[number]["key"];

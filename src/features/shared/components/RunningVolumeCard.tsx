@@ -87,6 +87,7 @@ export function RunningVolumeCard({
   isLoading,
   activityHref,
   planned = [],
+  monday,
 }: {
   volume: RunningVolume;
   outings?: RunOuting[];
@@ -96,6 +97,8 @@ export function RunningVolumeCard({
   planned?: PlannedRun[];
   /** Lien vers le détail d'une sortie de montre ; absent = lignes non cliquables */
   activityHref?: (activityId: string) => string;
+  /** Semaine imposée par la page (Suivi › Performance) : seulement cette semaine, sans l'historique ni ses flèches. */
+  monday?: string;
 }) {
   const uid = useId().replace(/:/g, "");
   const lastIndex = volume.weeks.length - 1;
@@ -126,9 +129,10 @@ export function RunningVolumeCard({
   const done = volume.weeks.slice(0, -1);
   const avgKm = done.length ? Math.round((done.reduce((s, w) => s + w.km, 0) / done.length) * 10) / 10 : 0;
 
+  const weekMonday = monday ?? volume.weeks[sel]?.monday;
   const week = useMemo(
-    () => (volume.weeks[sel] ? weekDetail(outings, others, volume.weeks[sel].monday, iso(new Date())) : null),
-    [outings, others, volume.weeks, sel],
+    () => (weekMonday ? weekDetail(outings, others, weekMonday, iso(new Date())) : null),
+    [outings, others, weekMonday],
   );
 
   const plannedText = useMemo(
@@ -161,7 +165,8 @@ export function RunningVolumeCard({
             <WeekHero
               week={week}
               planned={plannedText}
-              isCurrent={sel === lastIndex}
+              isCurrent={weekMonday === volume.weeks[lastIndex]?.monday}
+              hideNav={!!monday}
               isLoading={isLoading}
               canPrev={sel > 0}
               canNext={sel < lastIndex}
@@ -170,6 +175,7 @@ export function RunningVolumeCard({
             />
           )}
 
+          {!monday && (<>
           <div
             data-testid="running-volume-chart"
             className="px-2 [&_.recharts-surface:focus]:outline-none [&_.recharts-wrapper:focus]:outline-none [&_svg:focus]:outline-none"
@@ -296,6 +302,8 @@ export function RunningVolumeCard({
             ))}
           </div>
 
+          </>)}
+
           {week && <WeekList week={week} activityHref={activityHref} />}
 
           {/* Provenance : d'où viennent les km (décision « la provenance des chiffres est affichée ») */}
@@ -320,6 +328,7 @@ function WeekHero({
   canNext,
   onPrev,
   onNext,
+  hideNav = false,
 }: {
   week: RunningWeekDetail;
   planned: PlannedKmText | null;
@@ -329,6 +338,7 @@ function WeekHero({
   canNext: boolean;
   onPrev: () => void;
   onNext: () => void;
+  hideNav?: boolean;
 }) {
   const n = week.runs.length;
   const facts = [
@@ -358,12 +368,14 @@ function WeekHero({
           {" · "}
           {weekRange(week.monday, week.sunday)}
         </div>
+        {!hideNav && (<>
         <button type="button" onClick={onPrev} disabled={!canPrev} aria-label="Semaine précédente" className={navBtn}>
           <ChevronLeft size={15} />
         </button>
         <button type="button" onClick={onNext} disabled={!canNext} aria-label="Semaine suivante" className={navBtn}>
           <ChevronRight size={15} />
         </button>
+        </>)}
       </div>
 
       <div className="mt-2 flex items-end justify-between gap-3">

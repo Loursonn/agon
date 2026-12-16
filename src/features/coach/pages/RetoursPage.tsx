@@ -730,32 +730,37 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
 
       {/* ── Suivi › Performance : volume muscu et course, perfs à valider (sortis du calendrier, 16/12) ── */}
       {section === "performance" && (<>
-      {/* ── Volume : semaine consultée, ou comparatif des semaines du mois ── */}
-      <div className="mt-6 flex flex-col gap-3">
-        <SectionHead
-          n={1}
-          title={viewMode === "month" ? "Le mois semaine par semaine" : "Volume de la semaine : séries et course"}
-        />
-        {viewMode === "month" && monthData ? (
-          <RetoursPeriodSection
-            athleteId={athleteId}
-            from={format(selectedMonth, "yyyy-MM-dd")}
-            to={format(endOfMonth(selectedMonth), "yyyy-MM-dd")}
-            data={monthData}
-            runSummary={summaryBetween}
-          />
-        ) : (
-          <RetoursWeekFocus athleteId={athleteId} monday={weekStartStr} runSummary={summaryBetween} outings={outings} />
-        )}
-      </div>
-
-      {/* ── Volume de course (venu de Profil général, chantier ergo 3) ── */}
-      {athleteId && <RetoursRunVolume athleteId={athleteId} n={2} />}
+      {/* Semaine : séries par muscle puis course, de la semaine choisie. Mois : le comparatif semaine par semaine. */}
+      {viewMode === "month" ? (
+        <div className="mt-6 flex flex-col gap-3">
+          <SectionHead n={1} title="Le mois semaine par semaine" />
+          {monthData ? (
+            <RetoursPeriodSection
+              athleteId={athleteId}
+              from={format(selectedMonth, "yyyy-MM-dd")}
+              to={format(endOfMonth(selectedMonth), "yyyy-MM-dd")}
+              data={monthData}
+              runSummary={summaryBetween}
+              hideHealth
+            />
+          ) : (
+            <div className="py-4 text-center text-[12px] text-agon-tx3">Chargement du mois…</div>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="mt-6 flex flex-col gap-3">
+            <SectionHead n={1} title="Musculation" />
+            <RetoursWeekFocus athleteId={athleteId} monday={weekStartStr} />
+          </div>
+          {athleteId && <RetoursRunVolume athleteId={athleteId} n={2} monday={weekStartStr} />}
+        </>
+      )}
 
       {/* ── Performances à valider (venues de Profil général, chantier ergo 3) ── */}
       {athleteId && (
         <div className="mt-6 flex flex-col gap-3">
-          <SectionHead n={3} title="Performances à valider" />
+          <SectionHead n={viewMode === "month" ? 2 : 3} title="Performances à valider" />
           <CoachPerfNotification coachId={athleteId} athleteId={athleteId} C={C} />
         </div>
       )}
@@ -777,15 +782,15 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   );
 }
 
-/** Volume de course à pied : semaine, 7 jours glissants, 12 dernières semaines. */
-function RetoursRunVolume({ athleteId, n }: { athleteId: string; n: number }) {
+/** Course à pied de la semaine choisie (km, sorties, autres activités). */
+function RetoursRunVolume({ athleteId, n, monday }: { athleteId: string; n: number; monday: string }) {
   const { freeSessions } = useAthleteContext();
   const { volume, outings, others, isLoading } = useRunningVolume(athleteId, freeSessions);
   const range = runningWeeksRange();
   const { runs: planned } = usePlannedRunKm(athleteId, range.from, range.to);
   return (
     <div className="mt-6 flex flex-col gap-3">
-      <SectionHead n={n} title="Volume de course à pied" />
+      <SectionHead n={n} title="Course à pied" />
       <RunningVolumeCard
         volume={volume}
         outings={outings}
@@ -793,6 +798,7 @@ function RetoursRunVolume({ athleteId, n }: { athleteId: string; n: number }) {
         isLoading={isLoading}
         planned={planned}
         activityHref={(id) => `/coach/athletes/${athleteId}/seance/${id}`}
+        monday={monday}
       />
     </div>
   );
