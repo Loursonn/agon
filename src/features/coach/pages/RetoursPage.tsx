@@ -42,8 +42,9 @@ import { plannedKmText } from "@shared/domain/plannedRunKm";
 import { useMonthlyRetours } from "@/features/shared/hooks/useMonthlyRetours";
 import { useWeeklyRetours } from "@/features/shared/hooks/useWeeklyRetours";
 import { useAthleteModifications } from "@/features/shared/hooks/useAthleteModifications";
-import { MonthCalendarView } from "../components/retours/MonthCalendarView";
-import { WeekView } from "../components/retours/WeekView";
+// Calendrier unique (ergo 16/12) : la grille du Planning (glisser-déposer, banque,
+// aperçu, « Modifier ») remplace WeekView / MonthCalendarView dans les Retours.
+import { CalendarMonthView } from "../components/planning/CalendarMonthView";
 import { WellnessDetailView } from "../components/retours/WellnessDetailView";
 import { WellnessLightBadge } from "@/features/shared/components/WellnessLightBadge";
 import { useWellnessLight } from "@/features/shared/hooks/useWellnessLight";
@@ -109,7 +110,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   const navigate = useNavigate();
   const { athleteId } = useParams<{ athleteId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { goals, freeSessions, athleteProfile } = useAthleteContext();
+  const { goals, freeSessions, athleteProfile, sessions, blockConfig, setBlockConfig, exos, sets, completedSessions, currentWeek, wellnessHistory, nutritionLog } = useAthleteContext();
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const [selectedWeek, setSelectedWeek]   = useState(() => weekFromParam(searchParams.get("week")));
   const [selectedMonth, setSelectedMonth] = useState(() => startOfMonth(selectedWeek));
@@ -419,12 +420,26 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       )}
 
       {/* Main content */}
-      {viewMode === "week" && weekCurrent && (
-        <WeekView
-          weekData={weekCurrent}
-          prevWeekData={weekData?.previous_week}
-          athleteId={athleteId}
-        />
+      {viewMode === "week" && athleteId && (
+        <SeancePreviewProvider athleteId={athleteId}>
+          <CalendarMonthView
+            layout="week"
+            hideNav
+            anchor={selectedWeek}
+            onAnchorChange={(d) => setSelectedWeek(startOfWeek(d, { weekStartsOn: 1 }))}
+            athleteId={athleteId}
+            coachId={user?.id ?? ""}
+            sessions={sessions}
+            blockConfig={blockConfig}
+            setBlockConfig={setBlockConfig}
+            exos={exos as Record<string, unknown[]>}
+            sets={sets as Record<string, unknown[]>}
+            completedSessions={completedSessions}
+            currentWeek={currentWeek}
+            wellnessHistory={wellnessHistory}
+            nutritionLog={nutritionLog}
+          />
+        </SeancePreviewProvider>
       )}
 
       {/* Coach retour */}
@@ -489,21 +504,26 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         </div>
       )}
 
-      {viewMode === "month" && monthData && (
-        <MonthCalendarView
-          month={selectedMonth}
-          dailyData={monthData.daily_data}
-          workouts={monthData.workouts}
-          energySessions={monthData.energy_sessions}
-          energyByDate={Object.fromEntries(
-            monthData.energy_sessions.reduce((acc, e) => {
-              acc.set(e.date, (acc.get(e.date) ?? 0) + 1);
-              return acc;
-            }, new Map<string, number>())
-          )}
-          freeActivities={monthData.free_activities ?? []}
-          athleteId={athleteId}
-        />
+      {viewMode === "month" && athleteId && (
+        <SeancePreviewProvider athleteId={athleteId}>
+          <CalendarMonthView
+            layout="month"
+            hideNav
+            anchor={selectedMonth}
+            onAnchorChange={(d) => setSelectedMonth(startOfMonth(d))}
+            athleteId={athleteId}
+            coachId={user?.id ?? ""}
+            sessions={sessions}
+            blockConfig={blockConfig}
+            setBlockConfig={setBlockConfig}
+            exos={exos as Record<string, unknown[]>}
+            sets={sets as Record<string, unknown[]>}
+            completedSessions={completedSessions}
+            currentWeek={currentWeek}
+            wellnessHistory={wellnessHistory}
+            nutritionLog={nutritionLog}
+          />
+        </SeancePreviewProvider>
       )}
 
       {/* Detail overlays */}

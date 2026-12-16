@@ -60,6 +60,11 @@ interface CalendarMonthViewProps {
   nutritionLog?: Record<string, unknown>;
   /** "week" : semaine pleine largeur, banque en bandeau, charge dessous (P24). */
   layout?: "month" | "week";
+  /** Calendrier unique (ergo 16/12) : date pilotée par la page qui l'affiche (Suivi › Retours). */
+  anchor?: Date;
+  onAnchorChange?: (d: Date) => void;
+  /** Sans sa propre barre « ‹ semaine › » : la page hôte a déjà la sienne. */
+  hideNav?: boolean;
 }
 
 export function CalendarMonthView({
@@ -75,10 +80,22 @@ export function CalendarMonthView({
   wellnessHistory,
   nutritionLog,
   layout = "month",
+  anchor,
+  onAnchorChange,
+  hideNav = false,
 }: CalendarMonthViewProps) {
   const isWeek = layout === "week";
-  const [month, setMonth]               = useState(new Date());
-  const [weekStart, setWeekStart]       = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
+  const [monthState, setMonthState]         = useState(new Date());
+  const [weekStartState, setWeekStartState] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
+  // Piloté par la page hôte (`anchor`) ou autonome (état interne).
+  const month     = anchor ? startOfMonth(anchor) : monthState;
+  const weekStart = anchor ? startOfWeek(anchor, { weekStartsOn: 1 }) : weekStartState;
+  const setMonth = useCallback((fn: (m: Date) => Date) => {
+    if (onAnchorChange) onAnchorChange(fn(month)); else setMonthState(fn);
+  }, [onAnchorChange, month]);
+  const setWeekStart = useCallback((fn: (w: Date) => Date) => {
+    if (onAnchorChange) onAnchorChange(fn(weekStart)); else setWeekStartState(fn);
+  }, [onAnchorChange, weekStart]);
   const [drawerDay, setDrawerDay]       = useState<Date | null>(null);
   const [drawerInitialEvent, setDrawerInitialEvent] = useState<CalEvent | null>(null);
   const [previewEvent, setPreviewEvent] = useState<CalEvent | null>(null);
@@ -405,7 +422,7 @@ export function CalendarMonthView({
     >
       <div className="flex flex-col gap-3">
 
-          {isWeek ? (
+          {hideNav ? null : isWeek ? (
             <div className="flex flex-wrap items-center gap-2.5">
               <button type="button" aria-label="Semaine précédente" onClick={() => setWeekStart((w) => addDays(w, -7))} className={WEEK_NAV}>
                 <ChevronLeft size={18} />
@@ -418,7 +435,7 @@ export function CalendarMonthView({
                 <ChevronRight size={18} />
               </button>
               {!isSameDay(weekStart, startOfWeek(new Date(), { weekStartsOn: 1 })) && (
-                <button type="button" onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))} className="h-8 cursor-pointer rounded-[10px] border border-agon-brd-l bg-transparent px-3 text-[12px] text-agon-tx2">
+                <button type="button" onClick={() => setWeekStart(() => startOfWeek(new Date(), { weekStartsOn: 1 }))} className="h-8 cursor-pointer rounded-[10px] border border-agon-brd-l bg-transparent px-3 text-[12px] text-agon-tx2">
                   Cette semaine
                 </button>
               )}
