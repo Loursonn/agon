@@ -31,7 +31,7 @@ En-tête : SÉANCE ÉNERGÉTIQUE : titre · TYPE : VO2 | Tempo | Seuil | Footing
 - Rôles : ÉCHAUFFEMENT · EFFORT · RÉCUP (active) · REPOS (passive) · RETOUR · LIBRE
 - Durées : 10' · 1'30 · 30" · 1h20 · 400m · 1,5km · 15cal · LAP (fin au bouton)
 - Matériel : [Course] [Rameur] [SkiErg] [BikeErg] [Vélo] [Elliptique] [Corde] [Autre]
-- Cibles : Z2 · 80-85% FCmax · 150-160bpm · 4'40-4'50/km · 14-15km/h · 95-100% VMA · 90% Allure 10K · 250-280W · 90% FTP · 85-90rpm · chrono 1:37-1:40 · "texte libre"
+- Cibles : Z2 · 80-85% FCmax · 150-160bpm · 4'40-4'50/km · 14-15km/h · 95-100% VMA · 95% VC · SV2 (zones d'allure : EF · allure Z2 · SV1 · tempo · SV2 · VO2max · VMA) · 90% Allure 10K · 250-280W · 90% FTP · 85-90rpm · chrono 1:37-1:40 · "texte libre"
 - RPE : dans la consigne → | RPE 8
 - Répétitions : GROUPE x6 (départ 4'30 si départ fixe) | consigne … puis FIN
 

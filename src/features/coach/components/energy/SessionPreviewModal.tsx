@@ -11,7 +11,7 @@ import { formatTarget, formatS, formatExerciseStep } from "@/lib/energy/formatTa
 import { FicheLinks } from "@/features/shared/components/fiches/FicheLinks";
 import { PaceEquivalents } from "@/features/shared/components/PaceEquivalents";
 import { stepDistanceM } from "@/lib/energy/paceEquivalents";
-import { useAthleteReferences } from "@/features/shared/hooks/useAthleteReferences";
+import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
 import { KIND_LABEL, KIND_COLOR, ROLE_COLOR, ROLE_LABEL_FR, buildRootGroup } from "./energyLabels";
 
 // ── Shared constants ──────────────────────────────────────────────────────────
@@ -265,7 +265,7 @@ export function SessionPreviewModal({ session, athleteId, onEdit, onQuickEdit, o
   const rootGroup = buildRootGroup(session);
   const isClassique = session.format === "classique";
   const blocks = isClassique ? session.classique_structure?.blocks ?? [] : [];
-  const { data: refs } = useAthleteReferences(athleteId);
+  const { data: refs } = useAthletePaceRefs(athleteId);
   const vma = refs?.VMA ?? null;
 
   return (

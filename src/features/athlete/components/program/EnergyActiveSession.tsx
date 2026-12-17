@@ -4,7 +4,7 @@ import { StepCheckRow } from "@/features/athlete/components/program/StepCheckRow
 import type { StepState, StepStatus } from "@/features/athlete/components/program/programTypes";
 import { TYPE_COLOR } from "@/lib/peps";
 import { X, Zap } from "lucide-react";
-import { useAthleteReferences } from "@/features/shared/hooks/useAthleteReferences";
+import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
 import { useState } from "react";
 
 // ── Energy active session — interactive step validation ───────────────────────
@@ -19,7 +19,7 @@ export function EnergyActiveSession({
 }) {
   const steps = session.intervals ?? [];
   const [stepStates, setStepStates] = useState<Map<string, StepState>>(new Map());
-  const { data: refs } = useAthleteReferences(athleteId);
+  const { data: refs } = useAthletePaceRefs(athleteId);
   const vma = refs?.VMA ?? null;
 
   const kc = session.session_kind === "specifique" ? TYPE_COLOR.hyrox : TYPE_COLOR.energie;

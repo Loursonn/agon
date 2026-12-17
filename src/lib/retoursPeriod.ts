@@ -43,7 +43,7 @@ export interface WeekStats {
   km: number;
   watchKm: number;
   rpeAvg: number | null;
-  /** Charge interne : RPE × durée (min), séances terminées. */
+  /** Charge interne : RPE × durée réalisée (min), séances terminées ; 0 si aucune mesurable (affiché « — »). */
   load: number;
   wellness: number | null;
   sommeil: number | null;
@@ -58,6 +58,17 @@ const avg = (xs: (number | null | undefined)[]) => {
 };
 
 const done = (status: string) => status === "completed";
+
+/**
+ * Durée réalisée d'une séance énergie (min) : saisie de l'athlète, sinon montre
+ * rattachée, sinon inconnue (`null`). Jamais la durée prévue : une séance sans
+ * durée mesurée n'invente pas de charge.
+ */
+export function energyDoneMinutes(e: Pick<EnergySessionDetail, "actual_duration_min" | "watch_run">): number | null {
+  if (e.actual_duration_min != null && e.actual_duration_min > 0) return e.actual_duration_min;
+  const s = e.watch_run?.watchDurationS;
+  return s != null && s > 0 ? s / 60 : null;
+}
 const counted = (status: string) => status !== "skipped";
 
 export function weekStats(
@@ -79,7 +90,7 @@ export function weekStats(
     const rpes = [...wDone.map((x) => x.rpe_score), ...eDone.map((x) => x.rpe_score)];
     const load = Math.round(
       wDone.reduce((s, x) => s + (x.rpe_score ?? 0) * ((x.duration_s ?? 0) / 60), 0)
-      + eDone.reduce((s, x) => s + (x.rpe_score ?? 0) * (x.actual_duration_min ?? x.duration_min ?? 0), 0),
+      + eDone.reduce((s, x) => s + (x.rpe_score ?? 0) * (energyDoneMinutes(x) ?? 0), 0),
     );
 
     const days = Object.values(data.daily_data).filter((d) => inWeek(d.date) && d.wellness);

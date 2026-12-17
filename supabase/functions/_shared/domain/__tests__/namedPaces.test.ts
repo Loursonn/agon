@@ -97,3 +97,22 @@ describe("namedPaceOfSpeed", () => {
     expect(namedPaceOfSpeed(12, [])).toBeNull();
   });
 });
+
+describe("namedPaceSpeedRange (cible « zone d'allure »)", () => {
+  it("fourchette de la zone pour l'athlète, seuil 1 glissé dans les références", async () => {
+    const { namedPaceSpeedRange, S1_REF_KEY } = await import("../namedPaces");
+    const sv2 = namedPaceSpeedRange("sv2", { VMA: 17, VC: 15 });
+    expect(sv2?.minKmh).toBeCloseTo(14.7);
+    expect(sv2?.maxKmh).toBeCloseTo(15.3);
+    const z2 = namedPaceSpeedRange("z2", { VC: 15, [S1_REF_KEY]: 13 });
+    expect(z2?.maxKmh).toBeCloseTo(13);
+  });
+
+  it("null pour une clé inconnue ou sans donnée", async () => {
+    const { namedPaceSpeedRange, isNamedPaceKey } = await import("../namedPaces");
+    expect(namedPaceSpeedRange("sv2", {})).toBeNull();
+    expect(namedPaceSpeedRange("z9", { VMA: 17 })).toBeNull();
+    expect(isNamedPaceKey("tempo")).toBe(true);
+    expect(isNamedPaceKey("Tempo")).toBe(false);
+  });
+});

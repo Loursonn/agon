@@ -31,3 +31,35 @@ describe("getAthleteCriticalSpeed", () => {
     expect(await getAthleteCriticalSpeed("ath", "2026-11-13")).toEqual({ current: null, proposal: null, s1Kmh: null });
   });
 });
+
+describe("getAthleteRetainedCriticalSpeed", () => {
+  it("VC retenue et seuil 1, sans lire les courses", async () => {
+    const { getAthleteRetainedCriticalSpeed } = await import("@/api/criticalSpeed");
+    const { db } = fakeDb({
+      hyrox_test_analyses: [{ athlete_id: "ath", date: "2026-10-20", outputs: { scores: { running: { cs_kmh: 14.2 } } } }],
+      performance_logs: [{ athlete_id: "ath", metric_name: "VC", value: 15, date: "2026-11-01", is_active_reference: true }],
+    });
+    setDbForTests(db);
+    const r = await getAthleteRetainedCriticalSpeed("ath", "2026-11-13");
+    expect(r.csKmh).toBe(15);
+    expect(r.s1Kmh).toBeCloseTo(12.6);
+  });
+});
+
+describe("VC du profil rempli par les tests de course", () => {
+  it("prend la vitesse au seuil 1 écrite le même jour que la VC", async () => {
+    const { getAthleteRetainedCriticalSpeed } = await import("@/api/criticalSpeed");
+    const { db } = fakeDb({
+      hyrox_test_analyses: [],
+      performance_logs: [
+        { athlete_id: "ath", metric_name: "VC", value: 13.93, date: "2026-12-12", is_active_reference: true },
+        { athlete_id: "ath", metric_name: "Vitesse seuil 1", value: 11.42, date: "2026-12-12", is_active_reference: true },
+        { athlete_id: "ath", metric_name: "Vitesse seuil 1", value: 9, date: "2026-10-01", is_active_reference: true },
+      ],
+    });
+    setDbForTests(db);
+    const r = await getAthleteRetainedCriticalSpeed("ath", "2026-12-14");
+    expect(r.csKmh).toBe(13.93);
+    expect(r.s1Kmh).toBe(11.42);
+  });
+});

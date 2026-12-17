@@ -124,3 +124,21 @@ describe("targetPaceEquivalents", () => {
     expect(targetPaceEquivalents(null)).toEqual([]);
   });
 });
+
+describe("paceOfRelativeTarget", () => {
+  const refs = { VC: 13.86, VMA: 17, __s1_kmh: 11.36 };
+  it("zone d'allure → allure de l'athlète (EF = 80–90 % du seuil 1)", async () => {
+    const { paceOfRelativeTarget } = await import("@/lib/energy/paceCompat");
+    const p = paceOfRelativeTarget({ kind: "pace_zone", zone: "ef" }, refs);
+    expect(p?.kind).toBe("pace");
+    expect(3600 / p!.min_s_per_unit).toBeCloseTo(11.36 * 0.9, 1);
+    expect(3600 / p!.max_s_per_unit).toBeCloseTo(11.36 * 0.8, 1);
+  });
+  it("% VC → allure ; % VMA et allure : rien (équivalences propres)", async () => {
+    const { paceOfRelativeTarget } = await import("@/lib/energy/paceCompat");
+    const p = paceOfRelativeTarget({ kind: "pace_test_pct", test_metric: "VC", min: 60, max: 70 }, refs);
+    expect(3600 / p!.min_s_per_unit).toBeCloseTo(13.86 * 0.7, 2);
+    expect(paceOfRelativeTarget({ kind: "pace_test_pct", test_metric: "VMA", min: 90, max: 95 }, refs)).toBeNull();
+    expect(paceOfRelativeTarget({ kind: "pace_test_pct", test_metric: "VC", min: 60, max: 70 }, {})).toBeNull();
+  });
+});

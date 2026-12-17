@@ -13,8 +13,8 @@
  */
 import type { EnergyGroup, EnergyInterval, EnergyStep, EnergyTarget, ExerciseInterval } from "@/types/energy";
 import { estimateIntervalDuration, targetToIntensityPct } from "@/lib/energy";
-import { paceBounds } from "./paceCompat";
-import { namedPaceInputsFromRefs, namedPaceOfSpeed, namedPaces } from "@shared/domain/namedPaces";
+import { concreteTarget, paceBounds, paceZoneAsPace } from "./paceCompat";
+import { namedPaceDef, namedPaceInputsFromRefs, namedPaceOfSpeed, namedPaces, NAMED_PACE_VMA_PCT } from "@shared/domain/namedPaces";
 
 export const DASH = "—";
 
@@ -151,6 +151,15 @@ export function mainTarget(step: Leaf, refs?: Refs): MainTarget | null {
       if (t.unit === "kmh") return { value: range(3600 / max, 3600 / min, (x) => nf(x, 1)), unit: " km/h", secondary };
       return { value: range(min, max, fmtPace), unit: "/km", secondary };
     }
+    case "pace_zone": {
+      // Allure de l'athlète en grand, la zone dessous (décision d'Hugo, 14/12) ;
+      // sans VMA ni VC : le nom seul, jamais une allure inventée.
+      const def = namedPaceDef(t.zone);
+      if (!def) return null;
+      const p = paceZoneAsPace(t, refs);
+      if (!p) return { value: def.short, unit: "", secondary: null };
+      return { value: range(p.min_s_per_unit, p.max_s_per_unit, fmtPace), unit: "/km", secondary: `Allure ${def.short}` };
+    }
     case "pace_test_pct": {
       const pMin = t.min > 0 ? t.min : NaN, pMax = t.max > 0 ? t.max : NaN;
       const pct = range(pMin, pMax, (x) => nf(x, 0));
@@ -224,6 +233,12 @@ export function stepTint(step: Leaf, refs?: Refs): Tint {
     case "hr_zone": return ok(t.zone) ? { kind: "zone", zone: Math.max(1, Math.min(5, t.zone)) as 1 | 2 | 3 | 4 | 5 } : { kind: "libre" };
     case "hr_pct": return z(mid(t.min, t.max), FCMAX_BOUNDS);
     case "pace_test_pct": return z(mid(t.min, t.max), VMA_BOUNDS);
+    case "pace_zone": {
+      const vma = refOf(refs, "VMA");
+      const p = paceZoneAsPace(t, refs);
+      if (vma && p) return z((3600 / mid(p.min_s_per_unit, p.max_s_per_unit) / vma) * 100, VMA_BOUNDS);
+      return z(NAMED_PACE_VMA_PCT[t.zone] ?? null, VMA_BOUNDS);
+    }
     case "power_test_pct": return z(mid(t.min, t.max), FTP_BOUNDS);
     case "pace": {
       const vma = refOf(refs, "VMA");
@@ -314,7 +329,7 @@ export function estimatedSeconds(step: Leaf, refs?: Refs): number {
 /** Temps visé pour un pas en distance si la cible donne une allure : 400 m à 3:42/km → 89 s. */
 export function aimedSeconds(step: Leaf, refs?: Refs): number | null {
   if (step.duration?.kind !== "distance") return null;
-  const t = step.target;
+  const t = concreteTarget(step.target, refs);
   if (t.kind === "pace" || (t.kind === "pace_test_pct" && refOf(refs, t.test_metric))) {
     const s = estimatedSeconds(step, refs);
     return s > 0 ? s : null;

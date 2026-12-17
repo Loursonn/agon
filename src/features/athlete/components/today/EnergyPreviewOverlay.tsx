@@ -11,7 +11,7 @@ import { useCompleteEnergyAssignment, useUpdateEnergyAssignment, useUpsertEnergy
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useEnergySession } from "@/features/shared/hooks/useEnergySessions";
-import { useAthleteReferences } from "@/features/shared/hooks/useAthleteReferences";
+import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
 import { useZoneModels } from "@/features/shared/hooks/useZoneModels";
 import { activeModelAt } from "@shared/domain/hrZones";
 import { localIsoDay } from "@shared/domain/dates";
@@ -67,7 +67,7 @@ export function EnergyPreviewOverlay({
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const { data: session, isLoading, isError } = useEnergySession(sessionId);
-  const { data: refs } = useAthleteReferences(athleteId);
+  const { data: refs } = useAthletePaceRefs(athleteId);
   const navigate = useNavigate();
   // Séance faite avec une montre : activité rattachée à cette séance prévue.
   const day = (event.date ?? undefined) as IsoDay | undefined;

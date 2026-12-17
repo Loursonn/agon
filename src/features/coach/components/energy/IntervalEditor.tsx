@@ -16,6 +16,7 @@ import { PaceEquivalents } from "@/features/shared/components/PaceEquivalents";
 import { paceFromTimeOverDistance, timeForDistance, LAP_M } from "@/lib/energy/paceEquivalents";
 import { orderedRange, parseClock, parsePace, parseSpeedKmh, parseWhole } from "@/lib/energy/blockCards";
 import { CommitInput } from "./CommitInput";
+import { NAMED_PACES, type NamedPaceKey } from "@shared/domain/namedPaces";
 
 /** Unités de saisie d'une allure dans l'éditeur. Toutes stockées en s/km. */
 type PaceInputUnit = "min_per_km" | "kmh" | "lap_400" | "rep_distance";
@@ -45,6 +46,7 @@ const TARGET_KINDS = [
   { value: "hr_bpm",          label: "FC (bpm)" },
   { value: "pace",            label: "Allure" },
   { value: "pace_test_pct",   label: "% d'un test (allure)" },
+  { value: "pace_zone",       label: "Zone d'allure (EF, SV2…)" },
   { value: "power",           label: "Puissance (W)" },
   { value: "power_test_pct",  label: "% d'un test (puissance)" },
   { value: "cadence",         label: "Cadence" },
@@ -182,6 +184,7 @@ export default function IntervalEditor({ open, onOpenChange, interval, onSave, t
   const [paceUnit, setPaceUnit] = useState<PaceInputUnit>("min_per_km");
   const [cadenceUnit, setCadenceUnit] = useState<"spm"|"rpm">("spm");
   const [testMetric, setTestMetric] = useState("VMA");
+  const [paceZone, setPaceZone] = useState<NamedPaceKey>("sv2");
   const [textValue, setTextValue] = useState("");
 
   // Sync from prop
@@ -215,6 +218,7 @@ export default function IntervalEditor({ open, onOpenChange, interval, onSave, t
       setRangeMin(t.min); setRangeMax(t.max); setCadenceUnit(t.unit);
     }
     if (t.kind === "text") setTextValue(t.value);
+    if (t.kind === "pace_zone") setPaceZone(t.zone);
   }, [interval, open]);
 
   const repDistanceM = durKind === "distance" ? Number(durValue) || null : null;
@@ -236,6 +240,7 @@ export default function IntervalEditor({ open, onOpenChange, interval, onSave, t
       case "hr_bpm":  return { kind: "hr_bpm", min: lo, max: hi };
       case "pace":    return { kind: "pace", min_s_per_unit: lo, max_s_per_unit: hi, unit: paceInput === "kmh" ? "kmh" : "min_per_km" };
       case "pace_test_pct":  return { kind: "pace_test_pct", test_metric: testMetric, min: lo, max: hi };
+      case "pace_zone":      return { kind: "pace_zone", zone: paceZone };
       case "power":          return { kind: "power", min: lo, max: hi };
       case "power_test_pct": return { kind: "power_test_pct", test_metric: testMetric, min: lo, max: hi };
       case "cadence":        return { kind: "cadence", min: lo, max: hi, unit: cadenceUnit };
@@ -424,6 +429,21 @@ export default function IntervalEditor({ open, onOpenChange, interval, onSave, t
               <div className="mt-1.5">
                 <RangeInputs min={rangeMin} max={rangeMax} unit="%" onMin={setRangeMin} onMax={setRangeMax} />
               </div>
+            </>
+          )}
+          {targetKind === "pace_zone" && (
+            <>
+              <Select value={paceZone} onValueChange={(v) => setPaceZone(v as NamedPaceKey)}>
+                <SelectTrigger className={TRIGGER}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {NAMED_PACES.map((p) => (
+                    <SelectItem key={p.key} value={p.key}>{p.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="mt-1 text-[11px] text-muted-foreground">Allure propre à chaque athlète, calculée depuis sa VMA et sa VC.</div>
             </>
           )}
           {targetKind === "power" && (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { exerciseTrends, weekStats, weeksBetween } from "@/lib/retoursPeriod";
-import type { WorkoutDetail } from "@/features/shared/types/retours.types";
+import { energyDoneMinutes, exerciseTrends, weekStats, weeksBetween } from "@/lib/retoursPeriod";
+import type { EnergySessionDetail, WorkoutDetail } from "@/features/shared/types/retours.types";
+import type { RunMatch } from "@/lib/watchRunMatching";
 
 const workout = (p: Partial<WorkoutDetail>): WorkoutDetail => ({
   id: "w", session_name: "Bas", scheduled_date: "2026-11-10", status: "completed", session_type: "muscu",
@@ -12,6 +13,21 @@ const workout = (p: Partial<WorkoutDetail>): WorkoutDetail => ({
   ] }],
   ...p,
 } as WorkoutDetail);
+
+const energy = (p: Partial<EnergySessionDetail>): EnergySessionDetail => ({
+  id: "e", session_label: "Seuil", date: "2026-11-11", status: "completed", completed: true, partial: false,
+  duration_min: 60, actual_duration_min: null, distance_m: null, session_kind: "course", note: null,
+  rpe_score: 6, intervals: [], step_log: null, block_logs: null, activity_url: null,
+  ...p,
+});
+
+const watch = (watchDurationS: number | null): RunMatch => ({
+  plannedId: "e", plannedLabel: "Seuil", activityId: "a", activitySource: "coros", activityDevice: null,
+  date: "2026-11-11", watchKm: 10, watchDurationS, countedKm: 10, countedSource: null,
+});
+
+const loadOf = (energy_sessions: EnergySessionDetail[]) =>
+  weekStats(["2026-11-09"], { workouts: [], energy_sessions, daily_data: {} }, () => ({ km: 0, watchKm: 0 }))[0].load;
 
 describe("retoursPeriod", () => {
   it("liste les lundis des semaines qui touchent la période", () => {
@@ -39,5 +55,24 @@ describe("retoursPeriod", () => {
     expect(t).toHaveLength(1);
     expect(t[0]).toMatchObject({ name: "Squat", first: 87.5, last: 96.3, deltaPct: 10.1 });
     expect(t[0].points[1].best).toBe("5 × 82.5 kg");
+  });
+
+  describe("charge des séances énergie", () => {
+    it("prend la durée saisie par l'athlète", () => {
+      expect(energyDoneMinutes(energy({ actual_duration_min: 45, watch_run: watch(3000) }))).toBe(45);
+      expect(loadOf([energy({ actual_duration_min: 45 })])).toBe(270);
+    });
+
+    it("prend la durée de la montre rattachée si rien n'est saisi", () => {
+      expect(energyDoneMinutes(energy({ watch_run: watch(3000) }))).toBe(50);
+      expect(loadOf([energy({ watch_run: watch(3000) })])).toBe(300);
+    });
+
+    it("ne reprend jamais la durée prévue : sans durée réelle, charge inconnue", () => {
+      expect(energyDoneMinutes(energy({}))).toBeNull();
+      expect(energyDoneMinutes(energy({ watch_run: watch(null) }))).toBeNull();
+      expect(loadOf([energy({})])).toBe(0);
+      expect(loadOf([energy({}), energy({ id: "e2", actual_duration_min: 30 })])).toBe(180);
+    });
   });
 });

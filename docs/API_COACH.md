@@ -332,9 +332,23 @@ ce qui est déjà prévu, l'assistant lit `GET /summary` sur la semaine à venir
 |---|---|
 | `role` | `warmup`, `work`, `recovery`, `rest`, `cooldown`, `open` |
 | `duration` | `{ kind: "time", value: secondes }`, `"distance"` (mètres), `"calories"`, ou `{ kind: "lap_button" }` |
-| `target` | `none` · `hr_zone` (`zone` 1–5) · `hr_pct` / `hr_bpm` / `power` (`min`, `max`) · `pace` (`min_s_per_unit`, `max_s_per_unit` en secondes par km, `unit` `min_per_km` ou `kmh`) · `pace_test_pct` (`test_metric` `VMA`, `VC`, `Allure 10K`, `Allure semi`, `Allure marathon`) · `power_test_pct` (`PMA`, `FTP`, `PC30`, `PC5`) · `cadence` (`unit` `spm` ou `rpm`) · `text` (`value`) |
+| `target` | `none` · `hr_zone` (`zone` 1–5) · `hr_pct` / `hr_bpm` / `power` (`min`, `max`) · `pace` (`min_s_per_unit`, `max_s_per_unit` en secondes par km, `unit` `min_per_km` ou `kmh`) · `pace_test_pct` (`test_metric` `VMA`, `VC`, `Allure 10K`, `Allure semi`, `Allure marathon`) · `pace_zone` (`zone` `ef`, `z2`, `sv1`, `tempo`, `sv2`, `vo2max`, `vma` : allure propre à chaque athlète) · `power_test_pct` (`PMA`, `FTP`, `PC30`, `PC5`) · `cadence` (`unit` `spm` ou `rpm`) · `text` (`value`) |
 | `equipment` | `course`, `rameur`, `skierg`, `bikeerg`, `velo`, `elliptique`, `corde`, `autre` |
 | groupe | `repeat` (1–50), `children`, `rest_between?`, `departure_every_s?`, `instructions?` ; 3 niveaux au plus |
+
+**Zones d'allure.** `{ "kind": "pace_zone", "zone": "sv2" }` programme « allure
+SV2 » : chaque athlète la court à sa propre allure, calculée depuis sa VMA et
+sa VC (ou fixée par le coach dans son profil). Préfère `pace_zone` ou
+`pace_test_pct` (% VMA, % VC) à une allure en dur : la séance reste juste quand
+la VMA change. Zones : `ef` (endurance fondamentale), `z2`, `sv1`, `tempo`,
+`sv2`, `vo2max`, `vma` (VMA / sprint ; au-delà, programme en % VMA).
+
+`/summary` renvoie `allures` (les zones calculables de l'athlète :
+`zone`, `nom`, `allure_min_km` lente → rapide, `vitesse_kmh`, `regle`) et,
+pour chaque séance énergétique qui en a, `cibles_allure` : `cible` (telle
+qu'enregistrée), `libelle` (« SV2 », « 90–95 % VMA »), `allure_min_km` et
+`vitesse_kmh` (`null` sans VMA ni VC). `GET /seances-energie` donne les mêmes
+`cibles_allure`, sans allure (séances de banque, sans athlète).
 
 Si une application est interrompue (réseau), un nouveau clic sur
 « Appliquer » termine la semaine sans rien poser en double.

@@ -126,6 +126,13 @@ export function namedPaces(inp: NamedPaceInputs): NamedPace[] {
   return out;
 }
 
+/**
+ * Clé interne (jamais une référence du profil) : vitesse au seuil 1 (km/h) de
+ * la VC retenue, glissée dans la map des références par `useAthletePaceRefs`
+ * pour que tous les écrans calculent les allures comme le profil sportif.
+ */
+export const S1_REF_KEY = "__s1_kmh";
+
 /** Entrées du calcul tirées des références actives (VMA, VC, « Allure … »). */
 export function namedPaceInputsFromRefs(
   refs: Readonly<Record<string, number>> | null | undefined,
@@ -140,7 +147,7 @@ export function namedPaceInputsFromRefs(
   return {
     vmaKmh: pos(r.VMA),
     csKmh: pos(extra?.csKmh) ?? pos(r.VC),
-    s1Kmh: pos(extra?.s1Kmh),
+    s1Kmh: pos(extra?.s1Kmh) ?? pos(r[S1_REF_KEY]),
     overrides,
   };
 }
@@ -171,4 +178,35 @@ export function namedPaceOfSpeed(kmh: number | null | undefined, paces: readonly
     }
   }
   return best;
+}
+
+/**
+ * Intensité usuelle de chaque allure en % VMA (milieu du repli sans VC, 102 %
+ * pour VMA / sprint) : sert quand l'athlète n'a ni VMA ni VC (charge, couleur).
+ */
+export const NAMED_PACE_VMA_PCT: Readonly<Record<NamedPaceKey, number>> = {
+  ef: 64, z2: 72, sv1: 78, tempo: 84, sv2: 90, vo2max: 97, vma: 105,
+};
+
+/** Vrai pour une clé d'allure connue (« sv2 »…), utile pour lire une cible enregistrée. */
+export function isNamedPaceKey(v: unknown): v is NamedPaceKey {
+  return typeof v === "string" && NAMED_PACES.some((p) => p.key === v);
+}
+
+/** Définition d'une allure (libellés), `null` pour une clé inconnue. */
+export function namedPaceDef(key: string | null | undefined): NamedPaceDef | null {
+  return NAMED_PACES.find((p) => p.key === key) ?? null;
+}
+
+/**
+ * Fourchette de vitesse (km/h) d'une allure nommée pour un athlète : cible
+ * « zone d'allure » d'une séance (« SV2 »). `null` sans donnée suffisante :
+ * l'écran affiche alors le nom seul, jamais une allure inventée.
+ */
+export function namedPaceSpeedRange(
+  key: string | null | undefined,
+  refs: Readonly<Record<string, number>> | null | undefined,
+): NamedPace | null {
+  if (!isNamedPaceKey(key)) return null;
+  return namedPaces(namedPaceInputsFromRefs(refs)).find((p) => p.key === key) ?? null;
 }

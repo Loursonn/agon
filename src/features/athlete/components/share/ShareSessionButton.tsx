@@ -10,7 +10,7 @@ import { useWorkoutSession } from "@/features/shared/hooks/useWorkoutSession";
 import { usePRLogs, usePRsByRef, useRecordLinks } from "@/features/shared/hooks/usePRLogs";
 import { useEnergySession } from "@/features/shared/hooks/useEnergySessions";
 import { useEnergyAssignment } from "@/features/shared/hooks/useEnergyAssignment";
-import { useAthleteReferences } from "@/features/shared/hooks/useAthleteReferences";
+import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import type { AthleteModifications } from "@/features/shared/types/athlete";
 import { addedExercisesOf, withAddedBloc } from "@/lib/addedExercises";
@@ -120,7 +120,7 @@ function EnergyShareLoader({ id, onClose }: { id: string; onClose: () => void })
   const { athleteId } = useAthleteContext();
   const { data: assignment, isLoading, isError } = useEnergyAssignment(athleteId, id);
   const { data: session, isLoading: loadingSession, isError: sessionError } = useEnergySession(assignment?.energy_session_id);
-  const { data: refs } = useAthleteReferences(athleteId);
+  const { data: refs } = useAthletePaceRefs(athleteId);
   const day = (assignment?.scheduled_date ?? undefined) as IsoDay | undefined;
   const { data: pvd } = usePlannedVsDone(athleteId ?? undefined, day, day);
   const activity = pvd?.flatMap((d) => d.planned).find((p) => p.kind === "energy" && p.id === id)?.activity ?? null;

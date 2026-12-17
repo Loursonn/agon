@@ -8,6 +8,7 @@
  * chiffre inventé.
  */
 import { REFERENCE_UNITS, normalizeMetricName, type ReferenceKey } from "../domain/performance.ts";
+import { NAMED_PACES, namedPaceDef, namedPaceSpeedRange } from "../domain/namedPaces.ts";
 import type { AgonTarget, AthleteTrainingContext, GarminSport, GarminTargetType } from "./types.ts";
 
 export interface StepTarget {
@@ -90,6 +91,10 @@ export function targetLabel(t: AgonTarget): string | null {
     case "pace_test_pct":
     case "power_test_pct":
       return `${t.min}–${t.max} % ${t.test_metric}`;
+    case "pace_zone": {
+      const def = namedPaceDef(t.zone);
+      return def ? `Allure ${def.short}` : null;
+    }
     case "power":
       return `${t.min}–${t.max} W`;
     case "cadence":
@@ -138,6 +143,20 @@ export function convertTarget(t: AgonTarget | undefined, sport: GarminSport, ctx
       if (!ok(lo) || !ok(hi)) return textOnly;
       const [fast, slow] = sorted(lo, hi);
       return { targetType: speedType(sport), low: speedFromSecPerKm(slow), high: speedFromSecPerKm(fast), label };
+    }
+    case "pace_zone": {
+      // Allure de l'athlète calculée comme au profil sportif (VMA, VC, allures fixées par le coach).
+      const refs: Record<string, number> = {};
+      for (const m of ["VMA", "VC", ...NAMED_PACES.map((p) => p.refName)]) {
+        const r = refOf(ctx, m);
+        if (r && (r.unit === null || r.unit === "km/h")) refs[m] = r.value;
+      }
+      const p = namedPaceSpeedRange(t.zone, refs);
+      if (!p || !label) return { ...textOnly, label: `${label ?? "Allure"} (VMA ou VC non renseignée dans Agon)` };
+      const low = round3(p.minKmh / 3.6);
+      const high = round3(p.maxKmh / 3.6);
+      const pace = (ms: number) => fmtPace(1000 / ms);
+      return { targetType: speedType(sport), low, high, label: low === high ? `${label} · ${pace(high)}` : `${label} · ${pace(high)}–${pace(low)}` };
     }
     case "pace_test_pct": {
       const ref = refOf(ctx, t.test_metric);

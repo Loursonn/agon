@@ -47,3 +47,40 @@ export function zoneBarScale(bounds: readonly number[], fcMax: number | null): {
   const edges = [min, ...bounds, max].map(at);
   return { min, max, widths: edges.slice(1).map((e, i) => e - edges[i]), at };
 }
+
+// ── Mes allures de course ────────────────────────────────────────────────────
+
+export interface PaceRow {
+  key: string;
+  label: string;
+  /** « 5:56–5:19 » (lente → rapide), une seule valeur si fixée par le coach. */
+  pace: string;
+  /** « 10,1–11,3 » km/h. */
+  speed: string;
+  /** « 80–90 % du seuil 1 », « fixée par ton coach ». */
+  rule: string;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const paceOf = (kmh: number) => {
+  const t = Math.round(3600 / kmh);
+  return `${Math.floor(t / 60)}:${pad2(t % 60)}`;
+};
+const kmhOf = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Lignes du tableau « Mes allures » (téléphone, lecture seule), de l'EF à la VMA. */
+export function paceRows(
+  paces: ReadonlyArray<{ key: string; label: string; minKmh: number; maxKmh: number; source: string; rule: string }>,
+): PaceRow[] {
+  return paces.map((p) => {
+    const slow = paceOf(p.minKmh), fast = paceOf(p.maxKmh);
+    const a = kmhOf(p.minKmh), b = kmhOf(p.maxKmh);
+    return {
+      key: p.key,
+      label: p.label,
+      pace: slow === fast ? slow : `${slow}–${fast}`,
+      speed: a === b ? a : `${a}–${b}`,
+      rule: p.source === "coach" ? "fixée par ton coach" : p.rule,
+    };
+  });
+}

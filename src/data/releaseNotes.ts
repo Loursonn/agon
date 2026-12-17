@@ -57,6 +57,119 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: "2026-12-14-tests-profil-vc",
+    date: "2026-12-14",
+    kind: "feature",
+    title: "Tests de course : la VC, le facteur d'endurance et la VMA se calculent seuls",
+    summary: "Planifiez « Course 3 min », « Course 6 min » et « Course 12 min » : dès que l'athlète a saisi deux durées, son profil (VC, facteur d'endurance, seuil 1, VMA) et ses allures se mettent à jour, sans ressaisie.",
+    sections: [
+      {
+        title: "Pour l'athlète",
+        points: [
+          "Sur son téléphone, il note la distance parcourue, ou son allure moyenne : Agon la convertit en distance (3:20 /km sur 3 min = 900 m). La FC moyenne reste facultative.",
+          "Ses allures de course (« Mes seuils et mes zones », séances en % VC ou en zone d'allure) suivent aussitôt le nouveau profil.",
+        ],
+      },
+      {
+        title: "Pour vous",
+        points: [
+          "Profil sportif de l'athlète, carte « Profil VC » : VC, D′, facteur d'endurance, seuil 1, et la liste de ses efforts. Par défaut, le plus récent de chaque durée compte ; cochez ou décochez n'importe quel effort, le calcul suit.",
+          "Le 6 min donne aussi la VMA (distance ÷ 100).",
+          "D'autres durées ? Dans votre banque de tests, créez par exemple « Course 9 min » et cochez « Effort de vitesse critique » : ses résultats entrent dans le même profil.",
+          "Dans l'aperçu d'une séance, une cible « Allure SV2 » ou « 60–70 % VC » affiche maintenant l'allure chiffrée de l'athlète.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-14-saisie-test-telephone",
+    date: "2026-12-14",
+    kind: "fix",
+    title: "Saisie d'un test au téléphone : les cases restent dans l'écran",
+    summary: "Pour un test à plusieurs valeurs (distance, FC moyenne, FC max…), les cases de saisie dépassaient à droite de l'écran. Elles tiennent maintenant dans la largeur du téléphone.",
+    sections: [],
+  },
+  {
+    id: "2026-12-14-zones-allure-assistant-import",
+    date: "2026-12-14",
+    kind: "feature",
+    title: "Zones d'allure : aussi dans l'import texte et l'assistant IA",
+    summary: "Écrivez « @ SV2 » ou « @ 95 % VC » dans une séance importée en texte : la cible devient l'allure propre à chaque athlète. Votre assistant IA connecté sait aussi lire et programmer ces zones.",
+    sections: [
+      {
+        title: "Import texte (format YOXX)",
+        points: [
+          "Les cibles « EF », « allure Z2 », « SV1 », « tempo », « SV2 », « VO2max » et « VMA » sont reconnues et deviennent une zone d'allure : chaque athlète verra sa propre allure au kilomètre.",
+          "« 90 % VMA » ou « 95 % VC » restent des pourcentages de la VMA ou de la vitesse critique de l'athlète.",
+          "« Z2 » seul reste la zone 2 de fréquence cardiaque : pour la zone 2 d'allure, écrivez « allure Z2 ».",
+        ],
+      },
+      {
+        title: "Assistant IA connecté à Agon",
+        points: [
+          "L'assistant peut créer ou modifier une séance de course en zones d'allure (SV2, tempo…) ou en % VMA / VC, comme dans l'éditeur.",
+          "Quand il lit le bilan d'un athlète, il voit ses 7 allures de course et, sous chaque séance, l'allure que l'athlète doit tenir.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-14-course-zones-allure",
+    date: "2026-12-14",
+    kind: "feature",
+    title: "Course : programmez en % VMA, % VC ou en zone d'allure",
+    summary: "Écrivez « 90 % VC » ou « SV2 » dans un bloc : chaque athlète voit directement son allure au kilomètre, calculée depuis sa VMA et sa vitesse critique.",
+    sections: [
+      {
+        title: "Dans l'éditeur de séance",
+        points: [
+          "La cible d'un bloc propose deux nouveaux types : « % VMA/VC » (par exemple 90 à 95 % VMA) et « Zone allure » (endurance fondamentale, zone 2, SV1, tempo, SV2, VO2max, VMA / sprint).",
+          "Pour une séance d'athlète, l'allure correspondante s'affiche sous la cible : « Pour l'athlète : 4:27–4:38 /km ». En banque, la séance reste valable pour tous : chacun aura sa propre allure.",
+          "Over-under : enchaînez par exemple 95 % VC puis 105 % VC pour passer un peu sous la SV2, puis un peu au-dessus.",
+        ],
+      },
+      {
+        title: "Côté athlète",
+        points: [
+          "Dans sa séance, l'athlète voit l'allure en grand et la zone dessous (« 4:27–4:38 /km · Allure SV2 »), au minuteur comme dans l'aperçu. Sans VMA ni VC renseignée, seul le nom de la zone s'affiche, jamais une allure inventée.",
+          "Dans « Mes seuils et mes zones », l'athlète retrouve ses 7 allures de course en lecture seule. Vous seul pouvez les modifier, depuis son profil sportif.",
+          "La vitesse critique retenue est la plus récente entre son dernier test et celle saisie au profil, partout la même.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-muscu-serie-bonus-retiree",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Muscu : une série bonus retirée ne revient plus",
+    summary: "Quand un athlète ajoutait une série bonus puis la retirait aussitôt, elle pouvait réapparaître quelques secondes plus tard et finir dans ses retours.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Une série bonus retirée par l'athlète reste retirée, même si son ajout était encore en cours d'enregistrement : vos retours n'affichent plus de série vide en trop.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-13-retours-charge-duree-reelle",
+    date: "2026-12-13",
+    kind: "fix",
+    title: "Retours : la charge ne reprend plus la durée prévue",
+    summary: "Dans « Le mois semaine par semaine », la charge d'une séance de course ou d'énergie se calcule uniquement sur sa durée réelle.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "La durée utilisée est celle saisie par l'athlète, sinon celle de sa montre si la sortie est rattachée à la séance.",
+          "Sans durée réelle, la séance n'ajoute plus de charge inventée à partir de la durée prévue. Une semaine sans aucune charge mesurable affiche « — ».",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-13-accueil-bilan-semaine-choix",
     date: "2026-12-13",
     kind: "feature",

@@ -68,6 +68,8 @@ const ATHLETE_SCOPED_ELSEWHERE: readonly (readonly string[])[] = [
   ["calendar-events"],
   ["week-schedule"],
   ["hyrox"],                 // batterie HYROX (résultats et calendrier) — src/api/hyrox.ts
+  ["csProfile"],             // profil de vitesse critique (efforts de course) — src/api/csProfile.ts
+  ["criticalSpeed"],         // VC retenue (références écrites par le profil VC)
   ["pendingCoachTests"], ["athleteTestResults"], ["athleteCurrentValues"], ["categoryTestSeries"], // anciennes clés
 ];
 
@@ -160,6 +162,7 @@ const definitionFields = (input: CreateTestDefinitionInput) => ({
   fill_mode: input.fill_mode ?? "self",
   description: input.description.trim() || null,
   protocol: input.protocol.trim() ? { text: input.protocol.trim() } : null,
+  cs_effort_s: input.cs_effort_s ?? null,
 });
 
 /** Crée un test du coach et ses variables (la définition est retirée si les variables échouent). */

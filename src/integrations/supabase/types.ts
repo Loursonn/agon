@@ -899,6 +899,7 @@ export type Database = {
           athlete_id: string
           comment: string | null
           created_at: string | null
+          cs_included: boolean | null
           feeling: number | null
           id: string
           notes: string | null
@@ -910,6 +911,7 @@ export type Database = {
           athlete_id: string
           comment?: string | null
           created_at?: string | null
+          cs_included?: boolean | null
           feeling?: number | null
           id?: string
           notes?: string | null
@@ -921,6 +923,7 @@ export type Database = {
           athlete_id?: string
           comment?: string | null
           created_at?: string | null
+          cs_included?: boolean | null
           feeling?: number | null
           id?: string
           notes?: string | null
@@ -5416,6 +5419,7 @@ export type Database = {
           category: string | null
           created_at: string | null
           created_by: string | null
+          cs_effort_s: number | null
           description: string | null
           fill_mode: string
           id: string
@@ -5434,6 +5438,7 @@ export type Database = {
           category?: string | null
           created_at?: string | null
           created_by?: string | null
+          cs_effort_s?: number | null
           description?: string | null
           fill_mode?: string
           id?: string
@@ -5452,6 +5457,7 @@ export type Database = {
           category?: string | null
           created_at?: string | null
           created_by?: string | null
+          cs_effort_s?: number | null
           description?: string | null
           fill_mode?: string
           id?: string
@@ -6746,6 +6752,18 @@ export type Database = {
         }
         Returns: Json
       }
+      cs_efforts: {
+        Args: { p_athlete: string }
+        Returns: {
+          created_at: string
+          cs_included: boolean
+          distance_m: number
+          duration_s: number
+          performed_at: string
+          result_id: string
+          used: boolean
+        }[]
+      }
       current_user_is_admin: { Args: never; Returns: boolean }
       cycle_athlete_id: { Args: { p_cycle_id: string }; Returns: string }
       cycle_athlete_id_fast: { Args: { p_cycle_id: string }; Returns: string }
@@ -7491,6 +7509,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_cs_effort_included: {
+        Args: { p_included: boolean; p_result_id: string }
+        Returns: Json
       }
       set_cycle_dates: {
         Args: {

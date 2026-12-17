@@ -98,6 +98,8 @@ export type AgonTarget =
   | { kind: "hr_bpm"; min: number; max: number }
   | { kind: "pace"; min_s_per_unit?: number; max_s_per_unit?: number; min?: number; max?: number; unit?: string }
   | { kind: "pace_test_pct"; test_metric: string; min: number; max: number }
+  /** Zone d'allure de l'athlète (« sv2 »…), `domain/namedPaces.ts`. */
+  | { kind: "pace_zone"; zone: string }
   | { kind: "power"; min: number; max: number }
   | { kind: "power_test_pct"; test_metric: string; min: number; max: number }
   | { kind: "cadence"; min: number; max: number; unit?: string }

@@ -33,6 +33,8 @@ export type EnergyTarget =
   | { kind: 'pace'; min_s_per_unit: number; max_s_per_unit: number; unit: 'min_per_km' | 'kmh' }
   /** % d'une métrique test (ex. % VMA, % VC) : fourchette */
   | { kind: 'pace_test_pct'; test_metric: string; min: number; max: number }
+  /** Zone d'allure de l'athlète (« SV2 », « tempo »…), résolue avec ses 7 allures (`@shared/domain/namedPaces`) */
+  | { kind: 'pace_zone'; zone: 'ef' | 'z2' | 'sv1' | 'tempo' | 'sv2' | 'vo2max' | 'vma' }
   /** Puissance en watts : fourchette */
   | { kind: 'power'; min: number; max: number }
   /** % de la puissance test : fourchette */

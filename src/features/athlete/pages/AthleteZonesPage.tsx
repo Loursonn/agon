@@ -10,7 +10,9 @@ import { useRestingHr } from "@/features/athlete/hooks/useRestingHr";
 import { localIsoDay, fmtDay } from "@shared/domain/dates";
 import { activeModelAt } from "@shared/domain/hrZones";
 import { zoneColor } from "@/lib/seance";
-import { zoneBarScale, zoneRows } from "@/lib/athleteZones";
+import { paceRows, zoneBarScale, zoneRows } from "@/lib/athleteZones";
+import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
+import { namedPaceInputsFromRefs, namedPaces } from "@shared/domain/namedPaces";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 
 const fmtShort = (d: string) => fmtDay(d.slice(0, 10));
@@ -58,6 +60,8 @@ export default function AthleteZonesPage() {
   const { data: refs } = useActiveReferences(athleteId);
   const { data: resting } = useRestingHr(athleteId);
   const current = useMemo(() => activeModelAt(rows, today), [rows, today]);
+  const { data: paceRefs } = useAthletePaceRefs(athleteId);
+  const paces = useMemo(() => paceRows(namedPaces(namedPaceInputsFromRefs(paceRefs))), [paceRefs]);
 
   const whoId = current?.decidedBy ?? current?.createdBy ?? null;
   const who = whoId && coaches?.coCoach?.id === whoId ? coaches.coCoach.full_name : coaches?.referent?.full_name ?? "ton coach";
@@ -142,6 +146,30 @@ export default function AthleteZonesPage() {
             ) : (
               <div className="text-[14px] leading-normal text-agon-tx2">
                 Ton coach n'a pas encore fixé tes zones de fréquence cardiaque. Elles apparaîtront ici, et dans tes séances, dès qu'il les aura réglées.
+              </div>
+            )}
+            <SectionTitle n="03">Mes allures de course</SectionTitle>
+            {paces.length ? (
+              <>
+                <div className="rounded-[14px] border border-agon-brd bg-agon-s1 px-3.5 py-1">
+                  {paces.map((p, i) => (
+                    <div key={p.key} className={cn("flex min-h-[52px] items-center gap-2.5 py-1.5", i > 0 && "border-t border-agon-brd")}>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[13.5px] text-agon-tx">{p.label}</div>
+                        <div className="truncate text-[11.5px] text-agon-tx3">{p.rule}</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="agon-mono whitespace-nowrap text-[14px] text-agon-tx">{p.pace}<span className="text-[11px] text-agon-tx3"> /km</span></div>
+                        <div className="agon-mono whitespace-nowrap text-[11px] text-agon-tx3">{p.speed} km/h</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="text-[12.5px] leading-normal text-agon-tx3">Calculées depuis ta VMA et ta vitesse critique. Quand ton coach programme « SV2 » ou « 90 % VC », ta séance affiche l’allure correspondante.</div>
+              </>
+            ) : (
+              <div className="text-[14px] leading-normal text-agon-tx2">
+                Ta VMA et ta vitesse critique ne sont pas encore renseignées. Tes allures apparaîtront ici dès qu'un test les aura mesurées.
               </div>
             )}
             <div className="text-[12.5px] leading-normal text-agon-tx2">Une valeur te semble fausse ? Parles-en à ton coach : lui seul peut la changer.</div>

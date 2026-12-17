@@ -17,7 +17,8 @@ import { db, unwrapRows } from "./client";
  *
  * Lit les trois sources : analyses de tests HYROX (`hyrox_test_analyses`,
  * VC et seuil 1 calculés par le moteur des tests), VC active du profil
- * sportif (`performance_logs`, métrique « VC »), courses des 90 derniers
+ * sportif (`performance_logs`, métrique « VC », et « Vitesse seuil 1 » du même
+ * jour quand le profil VC l'a écrite), courses des 90 derniers
  * jours (séries seconde par seconde, meilleurs efforts 3 / 6 / 12 min).
  * Lecture seule : rien n'est écrit, la VC des courses reste une proposition.
  */
@@ -25,6 +26,7 @@ import { db, unwrapRows } from "./client";
 export const criticalSpeedKeys = {
   all: (aid: string) => ["criticalSpeed", aid] as const,
   current: (aid: string, day: IsoDay) => ["criticalSpeed", aid, day] as const,
+  retained: (aid: string, day: IsoDay) => ["criticalSpeed", aid, "retained", day] as const,
 };
 
 /** Après un test, une VC saisie ou une nouvelle course. */
@@ -47,10 +49,9 @@ export function candidateFromAnalysis(row: { date: string; outputs: unknown }): 
   return { source: "test", day: row.date.slice(0, 10), csKmh: cs, s1Kmh: num(running?.s1_kmh) };
 }
 
-/** VC retenue au jour `day` (sources datées au plus tard ce jour-là). */
-export async function getAthleteCriticalSpeed(athleteId: string, day: IsoDay): Promise<AthleteCriticalSpeed> {
-  const from = addDays(day, -RUN_WINDOW_DAYS);
-  const [analyses, refs, runs] = await Promise.all([
+/** Analyses de tests et VC du profil : les sources de la VC retenue. */
+async function retainedCandidates(athleteId: string, day: IsoDay): Promise<CriticalSpeedCandidate[]> {
+  const [analyses, refs] = await Promise.all([
     unwrapRows(
       await db().from("hyrox_test_analyses").select("date, outputs").eq("athlete_id", athleteId).lte("date", day),
       "analyses de tests",
@@ -58,33 +59,61 @@ export async function getAthleteCriticalSpeed(athleteId: string, day: IsoDay): P
     unwrapRows(
       await db()
         .from("performance_logs")
-        .select("value, date")
+        .select("metric_name, value, date")
         .eq("athlete_id", athleteId)
-        .eq("metric_name", "VC")
+        .in("metric_name", ["VC", "Vitesse seuil 1"])
         .eq("is_active_reference", true)
         .lte("date", day),
       "vitesse critique du profil",
     ),
-    unwrapRows(
-      await db()
-        .from("provider_activities")
-        .select("id, sport")
-        .eq("athlete_id", athleteId)
-        .gte("local_date", from)
-        .lte("local_date", day),
-      "courses récentes",
-    ),
   ]);
-
-  const candidates: CriticalSpeedCandidate[] = [];
+  const out: CriticalSpeedCandidate[] = [];
   for (const a of analyses) {
     const c = candidateFromAnalysis(a);
-    if (c) candidates.push(c);
+    if (c) out.push(c);
+  }
+  // Seuil 1 écrit le même jour que la VC (profil VC rempli par les tests de course).
+  const s1ByDay = new Map<string, number>();
+  for (const r of refs) {
+    const s1 = r.metric_name === "Vitesse seuil 1" ? num(r.value) : null;
+    if (s1) s1ByDay.set(String(r.date).slice(0, 10), s1);
   }
   for (const r of refs) {
-    const cs = num(r.value);
-    if (cs) candidates.push({ source: "reference", day: String(r.date).slice(0, 10), csKmh: cs });
+    const cs = r.metric_name === "VC" ? num(r.value) : null;
+    const refDay = String(r.date).slice(0, 10);
+    if (cs) out.push({ source: "reference", day: refDay, csKmh: cs, s1Kmh: s1ByDay.get(refDay) ?? null });
   }
+  return out;
+}
+
+/**
+ * VC retenue seule (test ou profil, la plus récente) et sa vitesse au seuil 1,
+ * sans lire les séries des courses : assez léger pour chaque écran de séance.
+ */
+export async function getAthleteRetainedCriticalSpeed(
+  athleteId: string,
+  day: IsoDay,
+): Promise<{ csKmh: number | null; s1Kmh: number | null }> {
+  const { current } = chooseCriticalSpeed(await retainedCandidates(athleteId, day));
+  return { csKmh: current?.csKmh ?? null, s1Kmh: s1SpeedKmh(current) };
+}
+
+/** VC retenue au jour `day` (sources datées au plus tard ce jour-là). */
+export async function getAthleteCriticalSpeed(athleteId: string, day: IsoDay): Promise<AthleteCriticalSpeed> {
+  const from = addDays(day, -RUN_WINDOW_DAYS);
+  const [candidates, runs] = await Promise.all([
+    retainedCandidates(athleteId, day),
+    (async () =>
+      unwrapRows(
+        await db()
+          .from("provider_activities")
+          .select("id, sport")
+          .eq("athlete_id", athleteId)
+          .gte("local_date", from)
+          .lte("local_date", day),
+        "courses récentes",
+      ))(),
+  ]);
 
   const runIds = runs.filter((r) => isStepSport(r.sport) && !/walk|hik/i.test(r.sport ?? "")).map((r) => r.id as string);
   if (runIds.length > 0) {
