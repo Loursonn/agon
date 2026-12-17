@@ -41,6 +41,16 @@ const SUB_TABS: Record<string, { key: string; label: string }[]> = {
   programmation: [],
 };
 
+// Ordinateur : Semaine / Mois / Cycle remontent ici, une seule rangée de boutons pour le Planning (17/12).
+const PLANNING_DESKTOP = [
+  { key: "week",         label: "Semaine"       },
+  { key: "month",        label: "Mois"          },
+  { key: "cycle",        label: "Cycle"         },
+  { key: "timeline",     label: "Frise"         },
+  { key: "summary",      label: "Synthèse"      },
+  { key: "competitions", label: "Compétitions"  },
+];
+
 const OUTLINE_BTN = "h-[30px] flex-shrink-0 cursor-pointer rounded-[8px] border border-agon-brd-l bg-transparent px-3 text-[12px] text-agon-tx2";
 const TAB_BASE = "cursor-pointer whitespace-nowrap border-0 bg-transparent font-normal transition-[color,border-color] duration-150";
 
@@ -69,11 +79,15 @@ export default function ContextBar() {
   // Active sub-tab from ?view= param
   const searchParams = new URLSearchParams(location.search);
   const activeSubView = searchParams.get("view");
-  const subTabs = activeTab === "suivi" ? [...visibleSuiviViews(selectedAthlete?.is_hyrox_athlete)] : activeTab ? SUB_TABS[activeTab] ?? [] : [];
   const isDesktop = useIsDesktop();
+  const subTabs = activeTab === "suivi" ? [...visibleSuiviViews(selectedAthlete?.is_hyrox_athlete)]
+    : activeTab === "planning" && isDesktop ? PLANNING_DESKTOP
+    : activeTab ? SUB_TABS[activeTab] ?? [] : [];
   // Planning : la semaine pleine largeur est la vue par défaut à l'ordinateur (P24), le mois au téléphone.
-  const defaultSubView = activeTab === "planning" && isDesktop ? "retours" : subTabs[0]?.key ?? null;
-  const activeSubTab = activeSubView ?? defaultSubView;
+  const defaultSubView = activeTab === "planning" && isDesktop ? "week" : subTabs[0]?.key ?? null;
+  const rawSubTab = activeSubView ?? defaultSubView;
+  // Anciens liens `?view=retours` : c'est la semaine.
+  const activeSubTab = activeTab === "planning" && isDesktop && rawSubTab === "retours" ? "week" : rawSubTab;
 
   function goTab(key: string) {
     navigate(`/coach/athletes/${athleteId}/${key}`);

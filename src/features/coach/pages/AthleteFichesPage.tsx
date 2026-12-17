@@ -96,7 +96,7 @@ export default function AthleteFichesPage() {
   );
 
   return (
-    <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 24, maxWidth: 960 }}>
+    <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 24 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <h1 style={{ fontSize: 18, fontWeight: 800, color: C.tx, margin: 0, flex: 1 }}>Fiches de {athleteName}</h1>
         <button style={btnGhost} onClick={() => setImportOpen(true)}>Importer une fiche pour cet athlète</button>

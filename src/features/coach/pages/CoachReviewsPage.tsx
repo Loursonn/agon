@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { C } from "@/lib/theme";
+import { DISPLAY, KICK } from "@/features/shared/components/ordi/OrdiUi";
 import { addDays, localIsoDay, fmtDay as fmtDayFr } from "@shared/domain/dates";
 import { useAuth } from "@/hooks/useAuth";
 import { useCoachWeekReviews } from "@/features/shared/hooks/useWeeklyReview";
@@ -47,9 +48,13 @@ export default function CoachReviewsPage() {
   const td = { padding: "10px", fontSize: 13.5, borderTop: `1px solid ${C.brd}`, whiteSpace: "nowrap" as const };
 
   return (
-    <div style={{ padding: "28px 32px", maxWidth: 1100 }}>
-      <h1 style={{ fontSize: 24, margin: 0 }}>Bilans de la semaine</h1>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14 }}>
+    <div style={{ padding: "36px 40px 48px" }}>
+      {/* Même en-tête que Paramètres, Communauté et Banque : petit mot en jaune, titre en grand. */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
+        <span style={{ ...KICK, color: C.ac }}>Bilans</span>
+        <h1 style={{ ...DISPLAY, fontSize: 32, fontWeight: 300, lineHeight: 1.1, letterSpacing: "0.06em", textTransform: "uppercase", color: C.tx, margin: 0 }}>Bilans de la semaine</h1>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <button type="button" style={btn} onClick={() => nav(-1)} aria-label="Semaine précédente"><ChevronLeft size={16} /></button>
         <div style={{ fontSize: 14, minWidth: 200, textAlign: "center" }}>Semaine du {fmtDay(week)} au {fmtDay(addDays(week, 6))}</div>
         <button type="button" style={btn} onClick={() => nav(1)} disabled={week >= lastReviewWeek(today)} aria-label="Semaine suivante"><ChevronRight size={16} /></button>

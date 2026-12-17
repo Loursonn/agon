@@ -8,10 +8,10 @@ const LABEL = LIGHT_LABEL;
 export const LIGHT_COLOR: Record<Light, string> = { green: C.g, orange: C.o, red: C.r };
 
 /** Couleurs de marque du feu : pastille, texte, cadre (bord 40 %, fond 10 %). */
-const TONE: Record<Light, { dot: string; text: string; box: string }> = {
-  green: { dot: "bg-agon-succes", text: "text-agon-succes", box: "border-agon-succes/[0.4] bg-agon-succes/[0.1]" },
-  orange: { dot: "bg-agon-alerte", text: "text-agon-alerte", box: "border-agon-alerte/[0.4] bg-agon-alerte/[0.1]" },
-  red: { dot: "bg-agon-erreur", text: "text-agon-erreur", box: "border-agon-erreur/[0.4] bg-agon-erreur/[0.1]" },
+const TONE: Record<Light, { dot: string; text: string; box: string; soft: string }> = {
+  green: { dot: "bg-agon-succes", text: "text-agon-succes", box: "border-agon-succes/[0.4] bg-agon-succes/[0.1]", soft: "bg-agon-succes/[0.06]" },
+  orange: { dot: "bg-agon-alerte", text: "text-agon-alerte", box: "border-agon-alerte/[0.4] bg-agon-alerte/[0.1]", soft: "bg-agon-alerte/[0.06]" },
+  red: { dot: "bg-agon-erreur", text: "text-agon-erreur", box: "border-agon-erreur/[0.4] bg-agon-erreur/[0.1]", soft: "bg-agon-erreur/[0.06]" },
 };
 
 /**
@@ -23,10 +23,13 @@ export function WellnessLightBadge({
   result,
   loading = false,
   detail = false,
+  plain = false,
 }: {
   result: LightResult | null | undefined;
   loading?: boolean;
   detail?: boolean;
+  /** Sans cadre : fond très léger de la couleur du feu (Planning coach, 17/12). */
+  plain?: boolean;
 }) {
   if (loading) return null;
   if (!result) {
@@ -44,7 +47,7 @@ export function WellnessLightBadge({
   return (
     <div
       role="status"
-      className={cn("flex flex-col gap-1 rounded-[10px] border px-3 py-2", tone.box)}
+      className={cn("flex flex-col gap-1", plain ? cn("rounded-[10px] px-3 py-2", tone.soft) : cn("rounded-[10px] border px-3 py-2", tone.box))}
     >
       <div className="flex min-w-0 items-center gap-2">
         <span aria-hidden className={cn("size-2.5 flex-none rounded-full", tone.dot)} />

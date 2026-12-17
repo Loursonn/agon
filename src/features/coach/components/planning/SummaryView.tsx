@@ -35,7 +35,7 @@ export function SummaryView({ athleteId }: Props) {
   }
 
   return (
-    <div className="max-w-4xl">
+    <div className="w-full">
       <h2 className="text-white text-xl font-bold mb-5">Planification Synthétique</h2>
 
       <Accordion type="multiple" className="flex flex-col gap-4">

@@ -118,7 +118,8 @@ function RatioGauge({ ratio }: { ratio: number | null }) {
  * Une ligne compacte (séances, course, charge, ratio) ; le détail en cartes se
  * déplie au clic (audit C7 : 5 grandes cartes à zéro quand rien n'est fait).
  */
-export function WeekLoadPanel({ athleteId, weekStart, defaultOpen = false }: { athleteId: string; weekStart: string; defaultOpen?: boolean }) {
+/** `loadOnly` (Planning › Semaine) : séances et km sont déjà dans la bande du haut, on ne garde que la charge. */
+export function WeekLoadPanel({ athleteId, weekStart, defaultOpen = false, loadOnly = false }: { athleteId: string; weekStart: string; defaultOpen?: boolean; loadOnly?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   const { data, isLoading, isError } = useLoadWeeks(athleteId, weekStart, 6);
   const weekEnd = addDays(weekStart, 6);
@@ -139,31 +140,44 @@ export function WeekLoadPanel({ athleteId, weekStart, defaultOpen = false }: { a
   const NOTE = "text-[11px] text-agon-tx2";
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className={cn("flex flex-col gap-2.5", loadOnly && "rounded-[14px] border border-agon-brd bg-agon-s1 p-4")}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 rounded-[10px] border border-agon-brd bg-agon-s1 px-3.5 py-2.5 text-left text-[13px]"
+        className={cn(
+          "flex w-full cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 text-left text-[13px]",
+          loadOnly ? "border-none bg-transparent p-0" : "rounded-[10px] border border-agon-brd bg-agon-s1 px-3.5 py-2.5",
+        )}
       >
-        <span className="flex items-center gap-1.5 font-medium text-agon-tx">
-          {open ? <ChevronDown size={14} className="text-agon-tx3" /> : <ChevronRight size={14} className="text-agon-tx3" />}
-          Charge de la semaine en cours
-        </span>
-        <span className="text-agon-tx2">Séances <span className="agon-mono text-agon-tx">{sessionsDone}{sessionsPlanned ? ` / ${sessionsPlanned}` : ""}</span></span>
-        <span className="text-agon-tx2">Course <span className="agon-mono text-agon-tx">{w.km.total > 0 ? `${dec(w.km.total, 1)} km` : DASH}</span></span>
-        <span className="text-agon-tx2">Charge <span className="agon-mono text-agon-tx">{w.done > 0 ? `${int(w.done)} pts` : DASH}</span>{w.planned ? <span className="text-agon-tx3"> · prévu {int(w.planned)}</span> : null}</span>
-        <span className="text-agon-tx2">Ratio <span className={cn("agon-mono", ratioTone)}>{dec(w.ratio)}</span></span>
+        {loadOnly ? (
+          <span className="flex min-w-0 basis-full items-start gap-1.5 sm:basis-auto">
+            {open ? <ChevronDown size={16} className="mt-0.5 text-agon-tx3" /> : <ChevronRight size={16} className="mt-0.5 text-agon-tx3" />}
+            <span>
+              <span className="agon-display block text-[18px] font-medium leading-tight tracking-[0.06em] text-agon-tx">Charge de la semaine</span>
+              <span className="mt-1 block text-[12.5px] text-agon-tx3">Charge réalisée, prévue et ratio</span>
+            </span>
+          </span>
+        ) : (
+          <span className="flex items-center gap-1.5 font-medium text-agon-tx">
+            {open ? <ChevronDown size={14} className="text-agon-tx3" /> : <ChevronRight size={14} className="text-agon-tx3" />}
+            Charge de la semaine en cours
+          </span>
+        )}
+        {!loadOnly && <span className="text-agon-tx2">Séances <span className="agon-mono text-agon-tx">{sessionsDone}{sessionsPlanned ? ` / ${sessionsPlanned}` : ""}</span></span>}
+        {!loadOnly && <span className="text-agon-tx2">Course <span className="agon-mono text-agon-tx">{w.km.total > 0 ? `${dec(w.km.total, 1)} km` : DASH}</span></span>}
+        <span className="text-agon-tx2">Charge <span className={cn(loadOnly ? "tabular-nums" : "agon-mono", "text-agon-tx")}>{w.done > 0 ? `${int(w.done)} pts` : DASH}</span>{w.planned ? <span className="text-agon-tx3"> · prévu {int(w.planned)}</span> : null}</span>
+        <span className="text-agon-tx2">Ratio <span className={cn(loadOnly ? "tabular-nums" : "agon-mono", ratioTone)}>{dec(w.ratio)}</span></span>
         <span className="ml-auto text-[12px] text-agon-tx3">{open ? "Masquer le détail" : "Détail"}</span>
       </button>
       {open && <>
       <div className="text-[12px] text-agon-tx3">Points YOXX : 1 pt = 1 min en zone 1</div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-2.5">
-        <Card tone="gold">
+        {!loadOnly && <Card tone="gold">
           <Kicker>Séances</Kicker>
           <Big value={String(sessionsDone)} unit={sessionsPlanned ? `/ ${sessionsPlanned} prévues` : undefined} className="text-agon-accent" />
           <div className={NOTE}>{w.keySessions} séance{w.keySessions > 1 ? "s" : ""} clé{w.keySessions > 1 ? "s" : ""}</div>
-        </Card>
+        </Card>}
         <Card tone="blue">
           <Kicker>Volume course</Kicker>
           <Big value={w.km.total > 0 ? dec(w.km.total, 1) : DASH} unit={plannedText ? `/ ${plannedText.total}` : "km"} className="text-agon-info" />

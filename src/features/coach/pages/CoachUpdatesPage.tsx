@@ -36,7 +36,7 @@ export default function CoachUpdatesPage({ embedded = false }: { embedded?: bool
   const totalCoaches = stats[0]?.total_coaches ?? null;
 
   return (
-    <div style={embedded ? { padding: "20px 40px 60px", width: "100%", maxWidth: 1000, boxSizing: "border-box" } : { padding: "24px 20px 60px", width: "100%", maxWidth: 920, margin: "0 auto", boxSizing: "border-box" }}>
+    <div style={embedded ? { padding: "20px 40px 60px", width: "100%", boxSizing: "border-box" } : { padding: "24px 20px 60px", width: "100%", maxWidth: 920, margin: "0 auto", boxSizing: "border-box" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6, flexWrap: "wrap" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           {!embedded && <h1 style={{ ...DISPLAY, fontWeight: 500, fontSize: 30, lineHeight: 1.1, letterSpacing: "0.06em", color: C.tx, margin: 0 }}>Nouveautés</h1>}

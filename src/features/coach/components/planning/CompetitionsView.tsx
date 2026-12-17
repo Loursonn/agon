@@ -89,7 +89,7 @@ export function CompetitionsView({ athleteId, coachId }: Props) {
 
   return (
     <>
-      <div className="mx-auto max-w-[740px]">
+      <div className="w-full">
         {/* Header */}
         <div className="mb-5 flex items-center justify-between">
           <div>
