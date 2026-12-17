@@ -63,7 +63,7 @@ function PainMini({ levels }: { levels?: Record<string, number> | null }) {
 const CHECK_DONE = "text-[8px] font-bold text-agon-succes";
 const CHECK_PARTIAL = "text-[8px] font-bold text-agon-alerte";
 
-interface DayColumnProps {
+export interface DayColumnProps {
   date:                   string;
   workouts:               DayWorkout[];
   energy:                 DayEnergy[];
@@ -75,6 +75,10 @@ interface DayColumnProps {
   freeActivities?:        FreeActivityDetail[];
   /** Pour ouvrir la vue évolutive (Prévu / Réalisé / Séance +1) */
   athleteId?:             string;
+  /** Habille une séance (ex. la rendre glissable dans le Planning). Garder `key={id}`. */
+  renderItem?:            (kind: "workout" | "energy" | "test", id: string, node: React.ReactElement) => React.ReactNode;
+  /** Clic sur l'en-tête du jour (ex. ouvrir le panneau du jour dans le Planning). */
+  onHeaderClick?:         () => void;
 }
 
 // ── Status color helper ───────────────────────────────────────────────────────
@@ -737,7 +741,7 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId }: DayColumnProps) {
+export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId, renderItem = (_k, _id, node) => node, onHeaderClick }: DayColumnProps) {
   const today    = isToday(parseISO(date));
   const dayLabel = format(parseISO(date), "EEE", { locale: fr });
   const dayNum   = format(parseISO(date), "d");
@@ -749,7 +753,10 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
     <>
       <div className={cn("flex min-h-[262px] min-w-[120px] flex-col overflow-hidden rounded-[12px] border bg-agon-s1", today ? "border-agon-accent" : "border-agon-sable/[0.12]")}>
         {/* En-tête : filet accent le jour même */}
-        <div className="relative flex items-baseline gap-2 border-b border-agon-brd px-3 pb-2.5 pt-3.5">
+        <div
+          className={cn("relative flex items-baseline gap-2 border-b border-agon-brd px-3 pb-2.5 pt-3.5", onHeaderClick && "cursor-pointer hover:bg-agon-s2")}
+          onClick={onHeaderClick}
+        >
           {today && <span aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ background: C.ac }} />}
           <span className={cn("agon-mono text-[11px] uppercase tracking-[0.1em]", today ? "text-agon-accent" : "text-agon-tx3")}>
             {dayLabel}
@@ -775,7 +782,7 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
           {/* Workouts */}
           {workouts.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              {workouts.map(w => (
+              {workouts.map(w => renderItem("workout", w.id,
                 <WorkoutRow
                   key={w.id}
                   workout={w}
@@ -785,7 +792,7 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
                   onShowDetail={() => setDetailWorkout(w)}
                   onOpenEvolution={athleteId && w.session_id ? () => setEvolutionWorkout(w) : undefined}
                   athleteId={athleteId}
-                />
+                />,
               ))}
             </div>
           )}
@@ -793,8 +800,8 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
           {/* Energy sessions */}
           {energy.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              {energy.map(e => (
-                <EnergyRow key={e.id} session={e} day={date} isRescheduled={rescheduledEnergyIds?.has(e.id)} athleteId={athleteId} />
+              {energy.map(e => renderItem("energy", e.id,
+                <EnergyRow key={e.id} session={e} day={date} isRescheduled={rescheduledEnergyIds?.has(e.id)} athleteId={athleteId} />,
               ))}
             </div>
           )}
@@ -802,9 +809,7 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
           {/* Tests */}
           {tests.length > 0 && (
             <div className="flex flex-col gap-1">
-              {tests.map(t => (
-                <TestRow key={t.id} test={t} />
-              ))}
+              {tests.map(t => renderItem("test", t.id, <TestRow key={t.id} test={t} />))}
             </div>
           )}
 

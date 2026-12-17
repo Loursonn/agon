@@ -49,7 +49,7 @@ function Spark({ values, color, invert = false }: { values: (number | null)[]; c
   );
 }
 
-export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, showEvolution = false, showTests = false }: {
+export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, showEvolution = false, showTests = false, hideHealth = false }: {
   athleteId: string | undefined;
   from: string;
   to: string;
@@ -57,6 +57,8 @@ export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, sh
   runSummary: (start: string, end: string) => { km: number; watchKm: number };
   showEvolution?: boolean;
   showTests?: boolean;
+  /** Suivi › Performance : sans bien-être ni santé (ils vivent dans Suivi › Santé). */
+  hideHealth?: boolean;
 }) {
   const weeks = useMemo(() => weeksBetween(from, to), [from, to]);
   const stats = useMemo(() => weekStats(weeks, data, runSummary), [weeks, data, runSummary]);
@@ -78,7 +80,7 @@ export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, sh
     { label: "Course (km)", color: C.b, cell: (s) => fmt(s.km), value: (s) => s.km },
     { label: "Charge (UA)", color: C.ac, cell: (s) => (s.load ? s.load.toLocaleString("fr-FR") : "—"), value: (s) => s.load || null },
     { label: "RPE moyen", color: C.o, cell: (s) => fmt(s.rpeAvg), value: (s) => s.rpeAvg },
-    { label: "Bien-être", color: C.g, cell: (s) => fmt(s.wellness), value: (s) => s.wellness },
+    ...(hideHealth ? [] : [{ label: "Bien-être", color: C.g, cell: (s: WeekStats) => fmt(s.wellness), value: (s: WeekStats) => s.wellness }]),
   ];
 
   const kmMax = Math.max(1, ...stats.map((s) => s.km));
@@ -182,7 +184,7 @@ export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, sh
       )}
 
       {/* Santé + tests */}
-      <div className={showTests ? "grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" : ""}>
+      {!hideHealth && <div className={showTests ? "grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" : ""}>
         <Card title="Santé · tendance">
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             {([
@@ -214,7 +216,7 @@ export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, sh
             ))}
           </Card>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

@@ -599,7 +599,7 @@ export default function CoachHomePage() {
                       <button
                         key={r.athleteId}
                         type="button"
-                        onClick={() => navigate(`/coach/athletes/${r.athleteId}/suivi?view=retours&week=${lastWeek}`)}
+                        onClick={() => navigate(`/coach/athletes/${r.athleteId}/planning?week=${lastWeek}`)}
                         className={cn(ROW_BTN, ROW_LINE, "gap-3.5 px-4 py-[13px] text-agon-tx hover:bg-[rgba(255,255,255,0.02)]")}
                       >
                         {r.validatedAt ? (

@@ -7,15 +7,15 @@ describe("visibleAthleteTabs", () => {
   it("affiche cinq onglets (Dossier à droite), HYROX étant une sous-vue de Suivi", () => {
     expect(visibleAthleteTabs(true).map((t) => t.key)).toEqual(["planning", "programmation", "suivi", "profil", "dossier"]);
     expect(visibleAthleteTabs(undefined)).toHaveLength(5);
-    expect(visibleSuiviViews(true).map((v) => v.key)).toEqual(["retours", "sante", "hyrox", "bilan"]);
-    expect(visibleSuiviViews(false).map((v) => v.key)).toEqual(["retours", "sante", "bilan"]);
+    expect(visibleSuiviViews(true).map((v) => v.key)).toEqual(["performance", "sante", "hyrox", "bilan"]);
+    expect(visibleSuiviViews(false).map((v) => v.key)).toEqual(["performance", "sante", "bilan"]);
   });
 });
 
 describe("sous-vues", () => {
-  it("Suivi : Retours par défaut", () => {
-    expect(suiviView(null)).toBe("retours");
-    expect(suiviView("n-importe")).toBe("retours");
+  it("Suivi : Santé par défaut (Retours est dans Planning)", () => {
+    expect(suiviView(null)).toBe("performance");
+    expect(suiviView("n-importe")).toBe("performance");
     expect(suiviView("bilan")).toBe("bilan");
     expect(suiviView("wellness")).toBe("sante");
   });
@@ -40,10 +40,10 @@ describe("sous-vues", () => {
 
 describe("legacyAthleteTabTarget", () => {
   it.each([
-    ["retours", "", "suivi"],
+    ["retours", "", "planning"],
     ["retours", "?vue=wellness", "suivi?view=sante"],
     ["retours", "?vue=sante", "suivi?view=sante"],
-    ["retours", "?detail=wellness", "suivi?detail=wellness"],
+    ["retours", "?detail=wellness", "planning?detail=wellness"],
     ["wellness", "", "suivi?view=sante"],
     ["sante", "", "suivi?view=sante"],
     ["donnees", "", "dossier?view=entrainements"],

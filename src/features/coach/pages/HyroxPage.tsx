@@ -70,7 +70,9 @@ export default function HyroxPage({ embedded = false }: { embedded?: boolean } =
 
   return (
     <div style={{ padding: "0 16px 40px" }}>
-      <div className="flex flex-wrap gap-1.5 px-0 pb-2 pt-4 md:px-2">
+      {/* Titre de page, comme Performance et Santé (17/12) */}
+      <h1 className="agon-display m-0 text-[30px] font-medium tracking-[0.06em] text-agon-tx leading-[1.1] px-0 pt-4 md:px-1">Hyrox</h1>
+      <div className="flex flex-wrap gap-1.5 px-0 pb-2 pt-3 md:px-2">
         {HYROX_VIEWS.map((v) => (
           <button key={v.key} type="button" onClick={() => pick(v.key)}
             className="cursor-pointer rounded-full border px-3 py-1 text-[12.5px]"

@@ -42,8 +42,9 @@ import { plannedKmText } from "@shared/domain/plannedRunKm";
 import { useMonthlyRetours } from "@/features/shared/hooks/useMonthlyRetours";
 import { useWeeklyRetours } from "@/features/shared/hooks/useWeeklyRetours";
 import { useAthleteModifications } from "@/features/shared/hooks/useAthleteModifications";
-import { MonthCalendarView } from "../components/retours/MonthCalendarView";
-import { WeekView } from "../components/retours/WeekView";
+// Calendrier unique (ergo 16/12) : la grille du Planning (glisser-déposer, banque,
+// aperçu, « Modifier ») remplace WeekView / MonthCalendarView dans les Retours.
+import { CalendarMonthView } from "../components/planning/CalendarMonthView";
 import { WellnessDetailView } from "../components/retours/WellnessDetailView";
 import { WellnessLightBadge } from "@/features/shared/components/WellnessLightBadge";
 import { useWellnessLight } from "@/features/shared/hooks/useWellnessLight";
@@ -83,7 +84,8 @@ function detailFromParam(raw: string | null): DetailView {
   return DETAIL_VIEWS.includes(raw as (typeof DETAIL_VIEWS)[number]) ? (raw as DetailView) : null;
 }
 
-type RetoursSection = Extract<SuiviView, "retours" | "sante">;
+// "retours" = calendrier unique, affiché par Planning depuis le 16/12.
+type RetoursSection = "retours" | Extract<SuiviView, "sante" | "performance">;
 
 /**
  * Suivi › Retours, Wellness ou Santé (ordinateur). La sous-vue vient de
@@ -109,7 +111,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   const navigate = useNavigate();
   const { athleteId } = useParams<{ athleteId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { goals, freeSessions, athleteProfile } = useAthleteContext();
+  const { goals, freeSessions, athleteProfile, sessions, blockConfig, setBlockConfig, exos, sets, completedSessions, currentWeek, wellnessHistory, nutritionLog } = useAthleteContext();
   const [viewMode, setViewMode] = useState<ViewMode>("week");
   const [selectedWeek, setSelectedWeek]   = useState(() => weekFromParam(searchParams.get("week")));
   const [selectedMonth, setSelectedMonth] = useState(() => startOfMonth(selectedWeek));
@@ -300,6 +302,60 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       <div className={cn(PAGE, "flex flex-col")}>
         <h1 className={RETOURS_TITLE}>Santé</h1>
         <CoachSante athleteId={athleteId} firstName={firstName} bmr={bmr} />
+        {/* ── Blessures ── */}
+        {/* Lues dans `medical_entries` : ce que le coach voit ici est exactement ce
+            que l'athlète a déclaré, détail compris. */}
+        <div className="mt-6 flex flex-col gap-3">
+          <SectionHead title="Blessures" />
+          {injuries.length > 0 ? (
+            <div className="rounded-[6px] border border-agon-erreur/[0.188] bg-agon-s1 p-3.5">
+              <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.5px] text-agon-erreur">
+                Blessures ({activeCount} active{activeCount > 1 ? "s" : ""})
+              </div>
+              {injuries.map(inj => {
+                const ongoing = inj.status === "en_cours";
+                return (
+                  <div key={inj.id} className={cn("mb-1 rounded-[4px] border bg-agon-s2 px-3 py-2", ongoing ? "border-agon-erreur/[0.188]" : "border-agon-succes/[0.188]")}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[12px] font-semibold text-agon-tx">{inj.title}</div>
+                        <div className="text-[10px] text-agon-tx3">
+                          {[injurySummary(inj), fmtInjuryDate(inj.date), inj.declared_by ? DECLARED_BY_LABEL[inj.declared_by] : null]
+                            .filter(Boolean).join(" · ")}
+                        </div>
+                      </div>
+                      <span className={cn(
+                        "flex-none rounded-[5px] px-2 py-0.5 text-[10px] font-bold",
+                        ongoing ? "bg-agon-erreur/[0.082] text-agon-erreur" : "bg-agon-succes/[0.082] text-agon-succes",
+                      )}>
+                        {RECOVERY_STAGE_LABEL[stageOf(inj)]}
+                      </span>
+                    </div>
+                    {ongoing && (
+                      <div className="mt-2">
+                        <InjuryStageTrack entry={inj} athleteId={inj.athlete_id} canEdit />
+                      </div>
+                    )}
+                    {injuryFacts(inj).length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {injuryFacts(inj).map(({ l, v }) => (
+                          <span key={l} className="rounded-[4px] border border-agon-brd bg-agon-s1 px-[7px] py-0.5 text-[9px] text-agon-tx2">
+                            {l} : {v}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-[6px] border border-agon-succes/[0.188] bg-agon-s1 p-3.5 text-center">
+              <span className="text-[12px] font-semibold text-agon-succes">Aucune blessure</span>
+            </div>
+          )}
+        </div>
+
       </div>
     );
   }
@@ -309,7 +365,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       <div className={PAGE}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className={cn(RETOURS_TITLE, "mb-1.5")}>Retours</h1>
+            <h1 className={cn(RETOURS_TITLE, "mb-1.5")}>Planning</h1>
             <div className={cn(KICK, "text-agon-accent")}>Évolution sur un cycle</div>
           </div>
           <div className="flex rounded-[4px] bg-agon-s2 p-0.5">
@@ -334,7 +390,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className={cn(RETOURS_TITLE, "mb-1.5")}>Retours</h1>
+          <h1 className={cn(RETOURS_TITLE, "mb-1.5")}>{section === "performance" ? "Performance" : "Planning"}</h1>
           <div className={cn(KICK, "text-agon-accent")}>{periodLabel}</div>
         </div>
 
@@ -342,7 +398,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         <div className="flex items-center gap-2">
           {/* Month/Week toggle */}
           <div className="flex rounded-[4px] bg-agon-s2 p-0.5">
-            {(["week", "month", "cycle"] as ViewMode[]).map((m) => (
+            {((section === "performance" ? ["week", "month"] : ["week", "month", "cycle"]) as ViewMode[]).map((m) => (
               <button key={m} onClick={() => setViewMode(m)} className={cn(
                 "cursor-pointer rounded-[6px] border-none px-2.5 py-1 text-[11px] [transition:all_120ms]",
                 viewMode === m ? "bg-agon-s1 font-bold text-agon-tx" : "bg-transparent font-medium text-agon-tx3",
@@ -381,6 +437,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       </div>
 
 
+      {section === "retours" && (<>
       {/* Feu du matin calculé (règles du 07/11) */}
       <div className="mb-4">
         <WellnessLightBadge result={light.data} loading={light.isLoading} detail />
@@ -419,12 +476,27 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       )}
 
       {/* Main content */}
-      {viewMode === "week" && weekCurrent && (
-        <WeekView
-          weekData={weekCurrent}
-          prevWeekData={weekData?.previous_week}
-          athleteId={athleteId}
-        />
+      {viewMode === "week" && athleteId && (
+        <SeancePreviewProvider athleteId={athleteId}>
+          <CalendarMonthView
+            layout="week"
+            hideNav
+            retoursWeek={weekCurrent ? { data: weekCurrent, prev: weekData?.previous_week } : undefined}
+            anchor={selectedWeek}
+            onAnchorChange={(d) => setSelectedWeek(startOfWeek(d, { weekStartsOn: 1 }))}
+            athleteId={athleteId}
+            coachId={user?.id ?? ""}
+            sessions={sessions}
+            blockConfig={blockConfig}
+            setBlockConfig={setBlockConfig}
+            exos={exos as Record<string, unknown[]>}
+            sets={sets as Record<string, unknown[]>}
+            completedSessions={completedSessions}
+            currentWeek={currentWeek}
+            wellnessHistory={wellnessHistory}
+            nutritionLog={nutritionLog}
+          />
+        </SeancePreviewProvider>
       )}
 
       {/* Coach retour */}
@@ -489,21 +561,26 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         </div>
       )}
 
-      {viewMode === "month" && monthData && (
-        <MonthCalendarView
-          month={selectedMonth}
-          dailyData={monthData.daily_data}
-          workouts={monthData.workouts}
-          energySessions={monthData.energy_sessions}
-          energyByDate={Object.fromEntries(
-            monthData.energy_sessions.reduce((acc, e) => {
-              acc.set(e.date, (acc.get(e.date) ?? 0) + 1);
-              return acc;
-            }, new Map<string, number>())
-          )}
-          freeActivities={monthData.free_activities ?? []}
-          athleteId={athleteId}
-        />
+      {viewMode === "month" && athleteId && (
+        <SeancePreviewProvider athleteId={athleteId}>
+          <CalendarMonthView
+            layout="month"
+            hideNav
+            anchor={selectedMonth}
+            onAnchorChange={(d) => setSelectedMonth(startOfMonth(d))}
+            athleteId={athleteId}
+            coachId={user?.id ?? ""}
+            sessions={sessions}
+            blockConfig={blockConfig}
+            setBlockConfig={setBlockConfig}
+            exos={exos as Record<string, unknown[]>}
+            sets={sets as Record<string, unknown[]>}
+            completedSessions={completedSessions}
+            currentWeek={currentWeek}
+            wellnessHistory={wellnessHistory}
+            nutritionLog={nutritionLog}
+          />
+        </SeancePreviewProvider>
       )}
 
       {/* Detail overlays */}
@@ -649,92 +726,49 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         </div>
       )}
 
-      {/* ── Volume : semaine consultée, ou comparatif des semaines du mois ── */}
-      <div className="mt-6 flex flex-col gap-3">
-        <SectionHead
-          n={modifications.length > 0 ? 2 : 1}
-          title={viewMode === "month" ? "Le mois semaine par semaine" : "Volume de la semaine : séries et course"}
-        />
-        {viewMode === "month" && monthData ? (
-          <RetoursPeriodSection
-            athleteId={athleteId}
-            from={format(selectedMonth, "yyyy-MM-dd")}
-            to={format(endOfMonth(selectedMonth), "yyyy-MM-dd")}
-            data={monthData}
-            runSummary={summaryBetween}
-          />
-        ) : (
-          <RetoursWeekFocus athleteId={athleteId} monday={weekStartStr} runSummary={summaryBetween} outings={outings} />
-        )}
-      </div>
+      </>)}
 
-      {/* ── Blessures ── */}
-      {/* Lues dans `medical_entries` : ce que le coach voit ici est exactement ce
-          que l'athlète a déclaré, détail compris. */}
-      <div className="mt-6 flex flex-col gap-3">
-        <SectionHead n={modifications.length > 0 ? 3 : 2} title="Blessures" />
-        {injuries.length > 0 ? (
-          <div className="rounded-[6px] border border-agon-erreur/[0.188] bg-agon-s1 p-3.5">
-            <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.5px] text-agon-erreur">
-              Blessures ({activeCount} active{activeCount > 1 ? "s" : ""})
-            </div>
-            {injuries.map(inj => {
-              const ongoing = inj.status === "en_cours";
-              return (
-                <div key={inj.id} className={cn("mb-1 rounded-[4px] border bg-agon-s2 px-3 py-2", ongoing ? "border-agon-erreur/[0.188]" : "border-agon-succes/[0.188]")}>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[12px] font-semibold text-agon-tx">{inj.title}</div>
-                      <div className="text-[10px] text-agon-tx3">
-                        {[injurySummary(inj), fmtInjuryDate(inj.date), inj.declared_by ? DECLARED_BY_LABEL[inj.declared_by] : null]
-                          .filter(Boolean).join(" · ")}
-                      </div>
-                    </div>
-                    <span className={cn(
-                      "flex-none rounded-[5px] px-2 py-0.5 text-[10px] font-bold",
-                      ongoing ? "bg-agon-erreur/[0.082] text-agon-erreur" : "bg-agon-succes/[0.082] text-agon-succes",
-                    )}>
-                      {RECOVERY_STAGE_LABEL[stageOf(inj)]}
-                    </span>
-                  </div>
-                  {ongoing && (
-                    <div className="mt-2">
-                      <InjuryStageTrack entry={inj} athleteId={inj.athlete_id} canEdit />
-                    </div>
-                  )}
-                  {injuryFacts(inj).length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {injuryFacts(inj).map(({ l, v }) => (
-                        <span key={l} className="rounded-[4px] border border-agon-brd bg-agon-s1 px-[7px] py-0.5 text-[9px] text-agon-tx2">
-                          {l} : {v}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+      {/* ── Suivi › Performance : volume muscu et course, perfs à valider (sortis du calendrier, 16/12) ── */}
+      {section === "performance" && (<>
+      {/* Semaine : séries par muscle puis course, de la semaine choisie. Mois : le comparatif semaine par semaine. */}
+      {viewMode === "month" ? (
+        <div className="mt-6 flex flex-col gap-3">
+          <SectionHead n={1} title="Le mois semaine par semaine" />
+          {monthData ? (
+            <RetoursPeriodSection
+              athleteId={athleteId}
+              from={format(selectedMonth, "yyyy-MM-dd")}
+              to={format(endOfMonth(selectedMonth), "yyyy-MM-dd")}
+              data={monthData}
+              runSummary={summaryBetween}
+              hideHealth
+            />
+          ) : (
+            <div className="py-4 text-center text-[12px] text-agon-tx3">Chargement du mois…</div>
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="mt-6 flex flex-col gap-3">
+            <SectionHead n={1} title="Musculation" />
+            <RetoursWeekFocus athleteId={athleteId} monday={weekStartStr} />
           </div>
-        ) : (
-          <div className="rounded-[6px] border border-agon-succes/[0.188] bg-agon-s1 p-3.5 text-center">
-            <span className="text-[12px] font-semibold text-agon-succes">Aucune blessure</span>
-          </div>
-        )}
-      </div>
-
-      {/* ── Volume de course (venu de Profil général, chantier ergo 3) ── */}
-      {athleteId && <RetoursRunVolume athleteId={athleteId} n={modifications.length > 0 ? 4 : 3} />}
+          {athleteId && <RetoursRunVolume athleteId={athleteId} n={2} monday={weekStartStr} />}
+        </>
+      )}
 
       {/* ── Performances à valider (venues de Profil général, chantier ergo 3) ── */}
       {athleteId && (
         <div className="mt-6 flex flex-col gap-3">
-          <SectionHead n={modifications.length > 0 ? 5 : 4} title="Performances à valider" />
+          <SectionHead n={viewMode === "month" ? 2 : 3} title="Performances à valider" />
           <CoachPerfNotification coachId={athleteId} athleteId={athleteId} C={C} />
         </div>
       )}
 
+      </>)}
+
       {/* ── Bilan de la semaine validé (côté coach) : tout en bas ── */}
-      {viewMode === "week" && athleteId && (
+      {section === "retours" && viewMode === "week" && athleteId && (
         <WeekValidationCard
           athleteId={athleteId}
           weekStart={weekStartStr}
@@ -748,15 +782,15 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   );
 }
 
-/** Volume de course à pied : semaine, 7 jours glissants, 12 dernières semaines. */
-function RetoursRunVolume({ athleteId, n }: { athleteId: string; n: number }) {
+/** Course à pied de la semaine choisie (km, sorties, autres activités). */
+function RetoursRunVolume({ athleteId, n, monday }: { athleteId: string; n: number; monday: string }) {
   const { freeSessions } = useAthleteContext();
   const { volume, outings, others, isLoading } = useRunningVolume(athleteId, freeSessions);
   const range = runningWeeksRange();
   const { runs: planned } = usePlannedRunKm(athleteId, range.from, range.to);
   return (
     <div className="mt-6 flex flex-col gap-3">
-      <SectionHead n={n} title="Volume de course à pied" />
+      <SectionHead n={n} title="Course à pied" />
       <RunningVolumeCard
         volume={volume}
         outings={outings}
@@ -764,6 +798,7 @@ function RetoursRunVolume({ athleteId, n }: { athleteId: string; n: number }) {
         isLoading={isLoading}
         planned={planned}
         activityHref={(id) => `/coach/athletes/${athleteId}/seance/${id}`}
+        monday={monday}
       />
     </div>
   );

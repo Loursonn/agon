@@ -27,10 +27,11 @@ export function visibleAthleteTabs(isHyroxAthlete: boolean | null | undefined) {
 }
 
 // Chantier ergo 1 (13/12) : Wellness fusionné dans Santé, Historique dans Profil, HYROX ici.
+// Calendrier unique (16/12) : Retours devient la vue par défaut de l'onglet Planning.
 export const SUIVI_VIEWS = [
-  { key: "retours", label: "Retours" },
+  { key: "performance", label: "Performance" },
   { key: "sante", label: "Santé" },
-  { key: "hyrox", label: "HYROX", hyroxOnly: true },
+  { key: "hyrox", label: "Hyrox", hyroxOnly: true },
   { key: "bilan", label: "Bilan de la semaine", short: "Bilan" },
 ] as const;
 export type SuiviView = (typeof SUIVI_VIEWS)[number]["key"];
@@ -102,10 +103,10 @@ export function dossierView(raw: string | null | undefined): DossierView {
   return DOSSIER_VIEWS.some((v) => v.key === raw) ? (raw as DossierView) : "fiches";
 }
 
-/** Sous-vue de Suivi lue dans `?view=` (Retours par défaut). */
+/** Sous-vue de Suivi lue dans `?view=` (Performance par défaut, 17/12 ; Retours est passé dans Planning le 16/12). */
 export function suiviView(raw: string | null | undefined): SuiviView {
   if (raw === "wellness") return "sante";
-  return SUIVI_VIEWS.some((v) => v.key === raw) ? (raw as SuiviView) : "retours";
+  return SUIVI_VIEWS.some((v) => v.key === raw) ? (raw as SuiviView) : "performance";
 }
 
 /** Sous-vue de Profil lue dans `?view=` (Athlète par défaut ; les anciennes sont converties). */
@@ -141,13 +142,14 @@ export function legacyAthleteTabTarget(segment: LegacyAthleteSegment, search: st
   params.delete("vue");
   params.delete("view");
 
-  let tab: "suivi" | "profil" | "dossier";
+  let tab: "planning" | "suivi" | "profil" | "dossier";
   let view: string;
   let section: string | undefined;
   switch (segment) {
     case "retours":
-      tab = "suivi";
-      view = vue === "wellness" || vue === "sante" ? "sante" : "retours";
+      // Calendrier unique (16/12) : Retours est la vue par défaut de Planning.
+      if (vue === "wellness" || vue === "sante") { tab = "suivi"; view = "sante"; }
+      else { tab = "planning"; view = "retours"; }
       break;
     case "wellness": tab = "suivi"; view = "sante"; break;
     case "sante": tab = "suivi"; view = "sante"; break;
@@ -167,7 +169,7 @@ export function legacyAthleteTabTarget(segment: LegacyAthleteSegment, search: st
 
   if (section) params.set("s", section);
   const rest = params.toString();
-  const defaultView = tab === "suivi" ? "retours" : tab === "dossier" ? "fiches" : "athlete";
+  const defaultView = tab === "planning" ? "retours" : tab === "suivi" ? "performance" : tab === "dossier" ? "fiches" : "athlete";
   const query = [view === defaultView ? "" : `view=${view}`, rest].filter(Boolean).join("&");
   return query ? `${tab}?${query}` : tab;
 }
