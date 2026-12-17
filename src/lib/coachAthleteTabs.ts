@@ -29,8 +29,8 @@ export function visibleAthleteTabs(isHyroxAthlete: boolean | null | undefined) {
 // Chantier ergo 1 (13/12) : Wellness fusionné dans Santé, Historique dans Profil, HYROX ici.
 // Calendrier unique (16/12) : Retours devient la vue par défaut de l'onglet Planning.
 export const SUIVI_VIEWS = [
-  { key: "sante", label: "Santé" },
   { key: "performance", label: "Performance" },
+  { key: "sante", label: "Santé" },
   { key: "hyrox", label: "Hyrox", hyroxOnly: true },
   { key: "bilan", label: "Bilan de la semaine", short: "Bilan" },
 ] as const;
