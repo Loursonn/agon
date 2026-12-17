@@ -1,4 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { usePerformanceReviews, useReviewMeasurement } from "@/features/shared/hooks/useReferences";
+import type { PerformanceReview } from "@/api/references";
 import { SESSION_STATUS_LABEL, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { useNavigate } from "react-router-dom";
 import { C, alpha } from "@/lib/theme";
@@ -50,6 +53,40 @@ function TodoCard({ t, onOpen }: { t: Todo; onOpen: () => void }) {
   );
 }
 
+/** Valeur envoyée par l'athlète (VMA, FC max…) : le coach la valide ou la refuse. */
+function ReviewCard({ r, busy, onOpen, onDecide }: { r: PerformanceReview; busy: boolean; onOpen: () => void; onDecide: (approve: boolean) => void }) {
+  const color = C.ame;
+  const btn = { flex: 1, height: 34, borderRadius: 10, fontSize: 13, fontFamily: "inherit", cursor: busy ? "default" : "pointer", opacity: busy ? 0.5 : 1 } as const;
+  return (
+    <div style={{
+      position: "relative", padding: "12px 14px 12px 16px", borderRadius: 14,
+      background: alpha(color, 0.1), border: `1px solid ${alpha(color, 0.3)}`, overflow: "hidden", color: C.tx,
+    }}>
+      <span aria-hidden style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: color }} />
+      <button type="button" onClick={onOpen} style={{
+        display: "flex", gap: 12, alignItems: "center", width: "100%", padding: 0, border: 0, background: "transparent",
+        textAlign: "left", color: C.tx, fontFamily: "inherit", cursor: "pointer",
+      }}>
+        <Avatar name={r.athleteName ?? "Athlète"} size={34} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <span style={{ fontSize: 14, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.athleteName ?? "Athlète"}</span>
+            <Tag color={color} filled>À valider</Tag>
+          </div>
+          <div style={{ fontSize: 12, color: C.tx2, marginTop: 3 }}>
+            {r.metricName ?? "Mesure"} : <span style={{ ...MONO, color: C.ac }}>{r.value} {r.unit}</span>
+            {r.date ? ` · ${shortDate(r.date).toLowerCase()}` : ""}
+          </div>
+        </div>
+      </button>
+      <div style={{ display: "flex", gap: 8, marginTop: 10, paddingLeft: 46 }}>
+        <button type="button" disabled={busy} onClick={() => onDecide(false)} style={{ ...btn, border: `1px solid ${C.brd}`, background: "transparent", color: C.tx2 }}>Refuser</button>
+        <button type="button" disabled={busy} onClick={() => onDecide(true)} style={{ ...btn, border: 0, background: C.g, color: C.ink, fontWeight: 600 }}>✓ Valider</button>
+      </div>
+    </div>
+  );
+}
+
 function Rows({ children }: { children: ReactNode }) {
   return <div style={{ ...CARD, padding: "4px 14px" }}>{children}</div>;
 }
@@ -61,7 +98,7 @@ function Rows({ children }: { children: ReactNode }) {
  */
 export default function CoachPhoneHome() {
   const navigate = useNavigate();
-  const { profile, athletes } = useAuth();
+  const { profile, athletes, user } = useAuth();
   const today = localIsoDay();
   const yesterday = yesterdayIso();
   const { todayAthletes, missedSessions, upcomingTests, isLoadingToday } = useCoachDashboard();
@@ -81,7 +118,24 @@ export default function CoachPhoneHome() {
   const validatedCount = weekRows.filter((r) => r.validatedAt).length;
   const firstName = (profile?.first_name || profile?.full_name?.split(" ")[0] || "coach").trim();
 
-  // ── 01 À traiter : blessé > alerte > manquée hier > à clôturer ──────────────
+  // Valeurs envoyées par les athlètes, en attente de l'accord du coach.
+  const { data: reviews } = usePerformanceReviews({ coachId: user?.id ?? "" });
+  const pendingReviews = useMemo(() => (reviews ?? []).filter((r) => r.status === "pending"), [reviews]);
+  const reviewMeasurement = useReviewMeasurement();
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const decideReview = async (r: PerformanceReview, approve: boolean) => {
+    setReviewing(r.id);
+    try {
+      await reviewMeasurement.mutateAsync({ notificationId: r.id, logId: r.performanceLogId, athleteId: r.athleteId, approve });
+      toast.success(approve ? "Valeur validée : elle sert maintenant de référence" : "Valeur refusée");
+    } catch {
+      toast.error("Choix non enregistré : vérifie ta connexion");
+    } finally {
+      setReviewing(null);
+    }
+  };
+
+  // ── 01 À traiter : blessé > alerte > manquée hier > à clôturer (+ valeurs à valider) ──
   const todos = useMemo<Todo[]>(() => {
     const out: Todo[] = [];
     for (const i of injuries) {
@@ -128,6 +182,7 @@ export default function CoachPhoneHome() {
   }, [todayAthletes, athletes]);
 
   const weekEnd = addDays(today, 7);
+  const todoCount = todos.length + pendingReviews.length;
   const testsWeek = upcomingTests.filter((t) => t.date <= weekEnd).length;
   const open = (to: string) => navigate(to);
 
@@ -159,15 +214,28 @@ export default function CoachPhoneHome() {
         )}
       </div>
       <div style={{ display: "flex", gap: 8 }}>
-        <Counter value={todos.length} label="À traiter" color={ROUGE} />
+        <Counter value={todoCount} label="À traiter" color={ROUGE} />
         <Counter value={missedSessions.length} label="Manquée hier" color={C.o} />
         <Counter value={testsWeek} label="Tests semaine" color={TYPE_COLOR.test} />
       </div>
 
-      <Section n={1} title="À traiter" count={todos.length || undefined}>
-        {todos.length === 0 ? (
+      <Section n={1} title="À traiter" count={todoCount || undefined}>
+        {todoCount === 0 ? (
           <div style={{ ...CARD, padding: "14px", fontSize: 13, color: C.tx2 }}>Rien à traiter ce matin.</div>
-        ) : todos.map((t) => <TodoCard key={t.key} t={t} onOpen={() => open(t.to)} />)}
+        ) : (
+          <>
+            {todos.map((t) => <TodoCard key={t.key} t={t} onOpen={() => open(t.to)} />)}
+            {pendingReviews.map((r) => (
+              <ReviewCard
+                key={r.id}
+                r={r}
+                busy={reviewing === r.id}
+                onOpen={() => open(`/coach/athletes/${r.athleteId}/profil?view=performance&s=tests`)}
+                onDecide={(approve) => decideReview(r, approve)}
+              />
+            ))}
+          </>
+        )}
       </Section>
 
       <Section

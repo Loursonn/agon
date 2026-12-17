@@ -124,7 +124,7 @@ function CoachRow({
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export default function CoachesListPage() {
+export default function CoachesListPage({ embedded = false }: { embedded?: boolean } = {}) {
   const navigate = useNavigate();
   const { profile } = useAuth();
   const { data: coaches = [], isLoading } = useCoachesList();
@@ -149,11 +149,11 @@ export default function CoachesListPage() {
   }
 
   return (
-    <div style={{ padding: '24px', maxWidth: 720, margin: '0 auto' }}>
+    <div style={embedded ? { padding: '20px 40px 60px', width: '100%', boxSizing: 'border-box' } : { padding: '24px', maxWidth: 720, margin: '0 auto' }}>
 
       {/* En-tête */}
       <div style={{ marginBottom: 28 }}>
-        <div style={{ fontSize: 18, fontWeight: 700, color: C.tx }}>Coachs</div>
+        {!embedded && <div style={{ fontSize: 18, fontWeight: 700, color: C.tx }}>Coachs</div>}
         <div style={{ fontSize: 12, color: C.tx3, marginTop: 2 }}>
           {coaches.length} coach{coaches.length > 1 ? 's' : ''} ·{' '}
           {certified.length} certifié{certified.length > 1 ? 's' : ''}

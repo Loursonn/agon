@@ -36,7 +36,7 @@ function matches(f: DocFamily, q: string) {
   return hay.includes(q);
 }
 
-export default function FichesPage() {
+export default function FichesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { user } = useAuth();
   const { data: families = [], isLoading } = useDocsBank(user?.id);
 
@@ -65,15 +65,22 @@ export default function FichesPage() {
 
   const opened = families.find(f => f.origin.id === openId) ?? null;
 
+  const importBtn = (
+    <button style={{ ...btnPrimary, height: 40, minHeight: 0, borderRadius: 10, padding: "0 18px", fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }} onClick={() => setImportOpen(true)}><Plus size={14} /> Importer</button>
+  );
+
   return (
-    <div style={{ minHeight: "100vh", background: C.bg }}>
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 24, padding: "36px 40px 28px", borderBottom: `1px solid ${C.brd}` }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <span style={{ ...KICK, color: C.ac }}>Fiches</span>
-          <h1 style={{ ...DISPLAY, fontSize: 32, fontWeight: 300, lineHeight: 1.1, letterSpacing: "0.06em", textTransform: "uppercase", color: C.tx, margin: 0 }}>Fiches</h1>
+    <div style={{ minHeight: embedded ? undefined : "100vh", background: C.bg }}>
+      {/* Dans la Banque, le titre vient de l'en-tête commun et « Importer » passe dans la barre de recherche. */}
+      {!embedded && (
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 24, padding: "36px 40px 28px", borderBottom: `1px solid ${C.brd}` }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <span style={{ ...KICK, color: C.ac }}>Fiches</span>
+            <h1 style={{ ...DISPLAY, fontSize: 32, fontWeight: 300, lineHeight: 1.1, letterSpacing: "0.06em", textTransform: "uppercase", color: C.tx, margin: 0 }}>Fiches</h1>
+          </div>
+          {importBtn}
         </div>
-        <button style={{ ...btnPrimary, height: 40, minHeight: 0, borderRadius: 10, padding: "0 18px", fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }} onClick={() => setImportOpen(true)}><Plus size={14} /> Importer</button>
-      </div>
+      )}
       <div style={{ padding: "20px 40px", borderBottom: `1px solid ${C.brd}`, display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <label style={{ height: 40, boxSizing: "border-box", width: 320, display: "flex", alignItems: "center", gap: 10, padding: "0 14px", border: `1px solid ${C.brdL}`, borderRadius: 10, background: C.s1, color: C.tx3 }}>
@@ -88,6 +95,7 @@ export default function FichesPage() {
           <span style={{ flex: 1 }} />
           <button style={filterChip(selfOnly, C.g)} onClick={() => setSelfOnly(v => !v)}><Dot color={C.g} />Libre-service</button>
           <button style={filterChip(showArchived, C.tx2)} onClick={() => setShowArchived(v => !v)}>Archivées</button>
+          {embedded && importBtn}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <button style={filterChip(cat === "all")} onClick={() => setCat("all")}>Toutes</button>

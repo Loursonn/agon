@@ -7,7 +7,7 @@ import { fr } from "date-fns/locale";
 import { sessionDisplayStatus, SESSION_STATUS_LABEL, type SessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { Check, X, ChevronDown, ChevronUp, Hourglass } from "lucide-react";
-import { C, alpha } from "@/lib/theme";
+import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { wellnessView } from "@/lib/wellness";
 import { WELLNESS_ITEMS, WELLNESS_ITEM_LABEL, WELLNESS_ITEM_SHORT } from "@shared/domain/wellness";
@@ -35,12 +35,6 @@ const TEST_TYPE_TONE: Record<string, { border: string; badge: string }> = {
 };
 const TEST_TYPE_OTHER = { border: "border-agon-pierre/[0.188]", badge: "bg-agon-pierre/[0.125] text-agon-pierre" };
 
-/** Type de séance d'énergie (texte du type, séance faite). */
-const ENERGY_KIND_TEXT: Record<string, string> = {
-  vo2: "text-agon-accent", tempo: "text-agon-info", seuil: "text-agon-alerte",
-  footing: "text-agon-succes", fartlek: "text-agon-erreur", specifique: "text-agon-type-hyrox",
-};
-
 /** Liseré gauche (3 px) d'une carte, couleur de la famille de séance. */
 const BAR = {
   muscu:  "shadow-[inset_3px_0_0_var(--agon-accent)]",
@@ -50,7 +44,7 @@ const BAR = {
 } as const;
 
 const ROW_HEAD = "flex flex-col items-start gap-[7px] py-[9px] pl-3 pr-[9px]";
-const MINI = "agon-mono flex-none text-[9.5px]";
+const MINI = "tabular-nums flex-none text-[9.5px]";
 
 /** Douleur de séance (fin de séance) : repère court, détail dans le panneau du jour. */
 function PainMini({ levels }: { levels?: Record<string, number> | null }) {
@@ -63,7 +57,7 @@ function PainMini({ levels }: { levels?: Record<string, number> | null }) {
 const CHECK_DONE = "text-[8px] font-bold text-agon-succes";
 const CHECK_PARTIAL = "text-[8px] font-bold text-agon-alerte";
 
-interface DayColumnProps {
+export interface DayColumnProps {
   date:                   string;
   workouts:               DayWorkout[];
   energy:                 DayEnergy[];
@@ -75,6 +69,10 @@ interface DayColumnProps {
   freeActivities?:        FreeActivityDetail[];
   /** Pour ouvrir la vue évolutive (Prévu / Réalisé / Séance +1) */
   athleteId?:             string;
+  /** Habille une séance (ex. la rendre glissable dans le Planning). Garder `key={id}`. */
+  renderItem?:            (kind: "workout" | "energy" | "test", id: string, node: React.ReactElement) => React.ReactNode;
+  /** Clic sur l'en-tête du jour (ex. ouvrir le panneau du jour dans le Planning). */
+  onHeaderClick?:         () => void;
 }
 
 // ── Status color helper ───────────────────────────────────────────────────────
@@ -83,11 +81,12 @@ type StatusTone = { card: string; pill: string; label: string; filled: boolean }
 
 function statusColors(st: SessionDisplayStatus, rescheduled = false): StatusTone {
   // Charte statuts (src/lib/sessionStatus.ts) : pleine verte « Faite »,
-  // pleine orange « Manquée », contour discret « À faire » / « Annulée ».
+  // pleine rouge « Manquée », contour discret « À faire » / « Annulée ».
   const label = SESSION_STATUS_LABEL[st];
-  if (st === "done")         return { card: "border-agon-succes/[0.42] bg-agon-succes/[0.12]", pill: "bg-agon-succes", label, filled: true };
-  if (st === "missed")       return { card: "border-agon-alerte/[0.42] bg-agon-alerte/[0.12]", pill: "bg-agon-alerte", label, filled: true };
-  if (rescheduled)           return { card: "border-agon-alerte/[0.42] bg-agon-alerte/[0.12]", pill: "", label: "Déplacée", filled: false };
+  // Fond léger : vert si faite, rouge si le jour est passé sans la faire ; « À faire » reste neutre (chantier ergonomie 17/12).
+  if (st === "done")         return { card: "border-agon-succes/[0.25] bg-agon-succes/[0.07]", pill: "bg-agon-succes", label, filled: true };
+  if (st === "missed")       return { card: "border-agon-erreur/[0.25] bg-agon-erreur/[0.07]", pill: "bg-agon-erreur", label, filled: true };
+  if (rescheduled)           return { card: "border-agon-brd-l bg-agon-s2", pill: "", label: "Déplacée", filled: false };
   if (st === "cancelled")    return { card: "border-agon-brd bg-agon-s2",   pill: "", label, filled: false };
   return                            { card: "border-agon-brd-l bg-agon-s2", pill: "", label, filled: false };
 }
@@ -95,7 +94,7 @@ function statusColors(st: SessionDisplayStatus, rescheduled = false): StatusTone
 function StatusPill({ cols }: { cols: StatusTone }) {
   return (
     <span className={cn(
-      "agon-mono flex-none whitespace-nowrap rounded-full text-[11px] font-medium uppercase tracking-[0.08em]",
+      "flex-none whitespace-nowrap rounded-full text-[11px] font-medium",
       cols.filled
         ? cn("px-[9px] py-1 text-agon-ink", cols.pill)
         : "border border-agon-sable/30 bg-transparent px-2 py-0.5 text-agon-tx2",
@@ -114,7 +113,9 @@ function CardTitle({ dot, done, children }: { dot: string; done: boolean; childr
   );
 }
 
-const cardShell = (cols: StatusTone, bar: string) => cn("relative overflow-hidden rounded-[9px] border", cols.card, bar);
+const cardShell = (cols: StatusTone, bar: string) => cn("group relative overflow-hidden rounded-[9px] border", cols.card, bar);
+/** « Délier » n'est utile qu'à l'occasion : visible au survol de la carte seulement. */
+const HOVER_ONLY = "flex opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100";
 
 /** RPE : rouge à partir de 8, orange à partir de 6. */
 const rpeText = (rpe: number) => (rpe >= 8 ? "text-agon-rouge" : rpe >= 6 ? "text-agon-alerte" : "text-agon-tx3");
@@ -130,29 +131,20 @@ function StatusIcon({ status }: { status: string }) {
 
 function WellnessBlock({ wellness, onClick }: { wellness: WellnessDay; onClick: () => void }) {
   // Score recalculé par le domaine (le `score` reçu n'est pas lu : il valait 0
-  // quand il manquait). Libellés : ceux de la saisie athlète, dans l'ordre.
-  // Le feu du matin est le seul verdict coloré (29/11) : la note /100 reste un détail neutre.
-  const { items, score, injuryNote } = wellnessView(wellness);
-  const col = C.tx3;
+  // quand il manquait). Le feu du matin est le seul verdict coloré (29/11) : la note /100 reste neutre.
+  // Les 5 réponses passent au survol, le détail au clic (chantier ergonomie 17/12).
+  const { items, score } = wellnessView(wellness);
+  const answers = WELLNESS_ITEMS.map((k) => `${WELLNESS_ITEM_LABEL[k]} ${items[k] ?? "—"}`).join(" · ");
   return (
-    <div onClick={onClick} className="flex cursor-pointer flex-col gap-[7px] rounded-[9px] border px-[9px] pb-2 pt-[9px]" style={{ background: alpha(col, 0.12), borderColor: alpha(col, 0.4) }}>
-      <div className="flex items-center gap-1.5 whitespace-nowrap">
-        <span aria-hidden className="size-2 flex-none rounded-full" style={{ background: col }} />
-        <span className="agon-mono text-[22px] leading-none text-agon-tx">{score ?? "—"}</span>
-        <span className="agon-mono text-[10px] text-agon-tx2">/100</span>
-      </div>
-      {injuryNote && (
-        <div title={injuryNote} className="rounded-[3px] border border-agon-erreur/[0.314] bg-agon-erreur/[0.094] px-[5px] py-[3px]">
-          <div className="text-[8px] font-extrabold uppercase text-agon-erreur">Blessé / malade</div>
-          <div className="line-clamp-2 text-[9px] text-agon-tx leading-[1.3]">{injuryNote}</div>
-        </div>
-      )}
-      <div className="agon-mono grid gap-0.5 border-t border-white/[0.08] pt-1.5 text-center text-[11px] text-agon-tx" style={{ gridTemplateColumns: `repeat(${WELLNESS_ITEMS.length}, 1fr)` }}>
-        {WELLNESS_ITEMS.map((k) => (
-          <span key={k} title={`${WELLNESS_ITEM_LABEL[k]} (${WELLNESS_ITEM_SHORT[k]})`}>{items[k] ?? "—"}</span>
-        ))}
-      </div>
-    </div>
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      title={`Wellness du jour — ${answers}`}
+      className="ml-auto flex cursor-pointer items-baseline gap-0.5 rounded-[6px] border-none bg-transparent px-1.5 py-0.5 hover:bg-agon-s2"
+    >
+      <span className="tabular-nums text-[13px] leading-none text-agon-tx">{score ?? "—"}</span>
+      <span className="tabular-nums text-[9.5px] text-agon-tx3">/100</span>
+    </button>
   );
 }
 
@@ -182,21 +174,17 @@ function WorkoutRow({ workout, day, prevWorkout, isRescheduled, onShowDetail, on
         <div className="flex w-full min-w-0 flex-wrap items-center gap-[5px]">
         <StatusPill cols={cols} />
         {(shown === "missed" || workout.plan_linked) && (
+          <span className={shown === "missed" ? "flex" : HOVER_ONLY}>
           <LinkActivityButton
             athleteId={athleteId}
             planned={{ kind: "workout", id: workout.id, date: day, label: workout.session_name }}
             linked={!!workout.plan_linked}
             size={8}
           />
+          </span>
         )}
         <span className="flex-1" />
         <VideoRequestsPill requests={workout.video_requests} />
-        {workout.occurrence != null && (
-          <span title={`Séance n°${workout.occurrence}`} className="flex-none text-[8px] font-bold text-agon-tx3">#{workout.occurrence}</span>
-        )}
-        {done && perfCount > 0 && (
-          <span className={cn(MINI, "text-agon-tx3")}>{perfCount} exo{perfCount > 1 ? "s" : ""}</span>
-        )}
         {done && workout.rpe_score != null && (
           <span className={cn(MINI, rpeText(workout.rpe_score))}>RPE {workout.rpe_score}</span>
         )}
@@ -341,7 +329,6 @@ function EnergyRow({ session, day, isRescheduled, athleteId }: { session: DayEne
   const cols     = statusColors(shown, isRescheduled);
   const hasSteps = (session as { intervals?: unknown[] }).intervals?.length ?? 0 > 0;
   const hasDetail = done || session.note || session.duration_min != null;
-  const kindText = ENERGY_KIND_TEXT[session.session_kind ?? ""] ?? "text-agon-pierre";
 
   return (
     <div className={cardShell(cols, BAR.energy)}>
@@ -355,12 +342,14 @@ function EnergyRow({ session, day, isRescheduled, athleteId }: { session: DayEne
         <div className="flex w-full min-w-0 flex-wrap items-center gap-[5px]">
         {session.watch_run ? <WatchRunTag match={session.watch_run} size={8} /> : <StatusPill cols={cols} />}
         {(shown === "missed" || session.plan_linked) && (
+          <span className={shown === "missed" ? "flex" : HOVER_ONLY}>
           <LinkActivityButton
             athleteId={athleteId}
             planned={{ kind: "energy", id: session.id, date: day, label: session.session_label }}
             linked={!!session.plan_linked}
             size={8}
           />
+          </span>
         )}
         <span className="flex-1" />
         {session.rpe_score != null && (
@@ -369,11 +358,6 @@ function EnergyRow({ session, day, isRescheduled, athleteId }: { session: DayEne
           </span>
         )}
         <PainMini levels={session.pain_levels} />
-        {session.session_kind && done && (
-          <span className={cn(MINI, kindText)}>
-            {session.session_kind.toUpperCase()}
-          </span>
-        )}
         {hasDetail && (open ? <ChevronUp size={9} color={C.tx3} /> : <ChevronDown size={9} color={C.tx3} />)}
         </div>
         {/* Liée à la montre : le clic ouvre l'activité, le commentaire reste lisible ici. */}
@@ -506,7 +490,6 @@ function FreeActivityRow({ activity, athleteId }: { activity: FreeActivityDetail
           <StatusPill cols={{ ...statusColors("done"), label: "Activité" }} />
           <span className="flex-1" />
           {seance && activity.duration != null && <span className={cn(MINI, "text-agon-tx3")}>{activity.duration} min</span>}
-          {seance && <span className={cn(MINI, "text-agon-accent")}>Voir →</span>}
           {activity.intensity != null && (
             <span className={cn(MINI, "text-agon-tx3")}>RPE {activity.intensity}</span>
           )}
@@ -737,45 +720,47 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId }: DayColumnProps) {
+export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId, renderItem = (_k, _id, node) => node, onHeaderClick }: DayColumnProps) {
   const today    = isToday(parseISO(date));
   const dayLabel = format(parseISO(date), "EEE", { locale: fr });
   const dayNum   = format(parseISO(date), "d");
   const [showWellness, setShowWellness] = useState(false);
+  const injuryNote = wellness ? wellnessView(wellness).injuryNote : null;
   const [detailWorkout, setDetailWorkout] = useState<DayWorkout | null>(null);
   const [evolutionWorkout, setEvolutionWorkout] = useState<DayWorkout | null>(null);
 
   return (
     <>
-      <div className={cn("flex min-h-[262px] min-w-[120px] flex-col overflow-hidden rounded-[12px] border bg-agon-s1", today ? "border-agon-accent" : "border-agon-sable/[0.12]")}>
+      <div className={cn("flex min-h-[262px] min-w-[120px] flex-col overflow-hidden rounded-[12px] border bg-agon-bg", today ? "border-agon-accent/70" : "border-agon-brd")}>
         {/* En-tête : filet accent le jour même */}
-        <div className="relative flex items-baseline gap-2 border-b border-agon-brd px-3 pb-2.5 pt-3.5">
-          {today && <span aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ background: C.ac }} />}
-          <span className={cn("agon-mono text-[11px] uppercase tracking-[0.1em]", today ? "text-agon-accent" : "text-agon-tx3")}>
+        <div
+          className={cn("relative flex items-baseline gap-2 border-b border-agon-brd px-3 pb-2.5 pt-3.5", onHeaderClick && "cursor-pointer hover:bg-agon-s2")}
+          onClick={onHeaderClick}
+        >
+          <span className={cn("text-[12px] capitalize", today ? "text-agon-accent" : "text-agon-tx3")}>
             {dayLabel}
           </span>
-          <span className={cn("agon-mono text-[22px] leading-none", today ? "text-agon-accent" : "text-agon-tx")}>
+          <span className={cn("tabular-nums text-[17px] font-semibold leading-none", today ? "text-agon-accent" : "text-agon-tx")}>
             {dayNum}
           </span>
+          {wellness && <WellnessBlock wellness={wellness} onClick={() => setShowWellness(true)} />}
         </div>
 
         {/* Body */}
         <div className="flex flex-1 flex-col gap-1.5 p-2">
 
-          {/* Wellness */}
-          {wellness ? (
-            <WellnessBlock wellness={wellness} onClick={() => setShowWellness(true)} />
-          ) : (
-            <div className="py-[5px] text-center">
-              <div className="mx-auto mb-[3px] size-2 rounded-full bg-agon-brd" />
-              <span className="text-[8px] text-agon-tx3">—</span>
+          {/* Blessé / malade (réponse du wellness) : le seul endroit où la semaine le montre */}
+          {injuryNote && (
+            <div title={injuryNote} className="rounded-[6px] border border-agon-erreur/30 bg-agon-erreur/[0.08] px-2 py-1">
+              <div className="text-[10px] font-bold uppercase tracking-[0.06em] text-agon-erreur">Blessé / malade</div>
+              <div className="line-clamp-2 text-[11px] leading-[1.3] text-agon-tx">{injuryNote}</div>
             </div>
           )}
 
           {/* Workouts */}
           {workouts.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              {workouts.map(w => (
+              {workouts.map(w => renderItem("workout", w.id,
                 <WorkoutRow
                   key={w.id}
                   workout={w}
@@ -785,7 +770,7 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
                   onShowDetail={() => setDetailWorkout(w)}
                   onOpenEvolution={athleteId && w.session_id ? () => setEvolutionWorkout(w) : undefined}
                   athleteId={athleteId}
-                />
+                />,
               ))}
             </div>
           )}
@@ -793,8 +778,8 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
           {/* Energy sessions */}
           {energy.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              {energy.map(e => (
-                <EnergyRow key={e.id} session={e} day={date} isRescheduled={rescheduledEnergyIds?.has(e.id)} athleteId={athleteId} />
+              {energy.map(e => renderItem("energy", e.id,
+                <EnergyRow key={e.id} session={e} day={date} isRescheduled={rescheduledEnergyIds?.has(e.id)} athleteId={athleteId} />,
               ))}
             </div>
           )}
@@ -802,9 +787,7 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
           {/* Tests */}
           {tests.length > 0 && (
             <div className="flex flex-col gap-1">
-              {tests.map(t => (
-                <TestRow key={t.id} test={t} />
-              ))}
+              {tests.map(t => renderItem("test", t.id, <TestRow key={t.id} test={t} />))}
             </div>
           )}
 
@@ -820,7 +803,7 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
           {/* Rest day */}
           {workouts.length === 0 && energy.length === 0 && tests.length === 0 && freeActivities.length === 0 && !wellness && (
             <div className="flex flex-1 items-center justify-center">
-              <span className="agon-mono rounded-full border border-agon-brd-l bg-agon-s2 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.08em] text-agon-tx2">Repos</span>
+              <span className="text-[12px] text-agon-tx3">Repos</span>
             </div>
           )}
         </div>

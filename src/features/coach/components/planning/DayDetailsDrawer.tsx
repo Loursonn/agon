@@ -4,7 +4,7 @@ import { CompetitionWatchPanel } from "@/features/shared/components/competition/
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { X, Plus, ChevronLeft, Trophy } from "lucide-react";
-import { C, H } from "@/lib/theme";
+import { C } from "@/lib/theme";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import { useAuth } from "@/hooks/useAuth";
 import { competitionDayLabel, type Competition } from "@/types/planning";
@@ -17,13 +17,24 @@ import { DayThemeEditor } from "./DayThemeEditor";
 import { WatchCard } from "@/features/shared/components/planning/WatchCard";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { standsAlone, watchCardsOfDay } from "@/lib/planningCard";
-import { FREE_COLOR, TEST_COLOR } from "./day-details/dayDetailsConstants";
 import { EventCard } from "./day-details/EventCard";
 import { WellnessDayView } from "./day-details/WellnessDayView";
 import { NutritionDayView } from "./day-details/NutritionDayView";
 import { FreeActivityDetailView } from "./day-details/FreeActivityDetailView";
 import { BiometryLevelsEditor } from "./day-details/BiometryLevelsEditor";
 import { isBiometric } from "./calendar/calendarUtils";
+import { wellnessView } from "@/lib/wellness";
+import { cn } from "@/lib/utils";
+
+/** Titre de rubrique du pop-up du jour : lisible, la couleur de la famille reste sur le texte. */
+function DaySection({ title, tone, children }: { title: string; tone: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h3 className={cn("m-0 mb-2.5 text-[13.5px] font-semibold", tone)}>{title}</h3>
+      {children}
+    </section>
+  );
+}
 
 // ── DayDetailsDrawer ──────────────────────────────────────────────────────────
 
@@ -98,6 +109,7 @@ export function DayDetailsDrawer({
 
   const wKey = dateStr.replace(/-/g, "");
   const wellnessDay = (wellnessHistory?.[wKey] ?? wellnessHistory?.[dateStr]) ?? null;
+  const painNote = wellnessDay ? wellnessView(wellnessDay).injuryNote : null;
   const nutritionDay = (nutritionLog?.[dateStr] ?? nutritionLog?.[wKey] ?? null) as NutritionDailyLog | null;
 
   const handleClose = () => {
@@ -108,81 +120,63 @@ export function DayDetailsDrawer({
 
   return (
     <>
-      {/* Backdrop */}
+      {/* Fond : un clic ferme */}
+      <div onClick={handleClose} className="fixed inset-0 z-40 bg-black/60" />
+
+      {/* Pop-up du jour, centré (même pop-up en vue Semaine et Mois, chantier ergonomie 17/12) */}
       <div
-        onClick={handleClose}
-        style={{ position: "fixed", inset: 0, zIndex: 40, background: "rgba(0,0,0,0.5)" }}
-      />
-
-      {/* Drawer */}
-      <div style={{
-        position: "fixed", top: 0, right: 0, bottom: 0, zIndex: 50,
-        width: 380, maxWidth: "90vw",
-        background: C.s1,
-        borderLeft: "1px solid " + C.brd,
-        display: "flex", flexDirection: "column",
-        animation: "slideIn 200ms ease-out",
-      }}>
-        <style>{`
-          @keyframes slideIn {
-            from { transform: translateX(100%); opacity: 0; }
-            to   { transform: translateX(0);    opacity: 1; }
-          }
-        `}</style>
-
-        {/* Header */}
-        <div style={{
-          padding: "16px 20px", borderBottom: "1px solid " + C.brd,
-          display: "flex", alignItems: "center", gap: 10, flexShrink: 0,
-        }}>
+        role="dialog"
+        aria-modal="true"
+        aria-label={format(day, "EEEE d MMMM yyyy", { locale: fr })}
+        className="fixed left-1/2 top-1/2 z-50 flex max-h-[86vh] w-[640px] max-w-[94vw] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[16px] border border-agon-brd bg-agon-s1 shadow-2xl"
+      >
+        {/* En-tête */}
+        <div className="flex flex-none items-center gap-3 border-b border-agon-brd px-6 py-4">
           {selectedEvent && (
             <button
+              type="button"
               onClick={() => setSelectedEvent(null)}
-              style={{
-                width: 32, height: 32, borderRadius: 4,
-                border: "1px solid " + C.brdL, background: "transparent",
-                color: C.tx3, cursor: "pointer", fontFamily: "inherit",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                flexShrink: 0,
-              }}
+              aria-label="Retour au jour"
+              className="flex size-8 flex-none cursor-pointer items-center justify-center rounded-[8px] border border-agon-brd-l bg-transparent text-agon-tx3"
             >
               <ChevronLeft size={16} />
             </button>
           )}
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 16, fontWeight: 800, color: C.tx }}>
-              {selectedEvent ? selectedEvent.title : format(day, "d MMMM yyyy", { locale: fr })}
+          <div className="min-w-0 flex-1">
+            <div className="agon-display text-[20px] font-medium capitalize leading-tight tracking-[0.04em] text-agon-tx">
+              {selectedEvent ? selectedEvent.title : format(day, "EEEE d MMMM", { locale: fr })}
             </div>
-            <div style={{ fontSize: 11, color: C.tx3, marginTop: 2 }}>
+            <div className="mt-1 text-[12.5px] text-agon-tx3">
               {selectedEvent
-                ? format(day, "d MMMM yyyy", { locale: fr })
+                ? format(day, "EEEE d MMMM yyyy", { locale: fr })
                 : dayEvents.length + freeWatch.length === 0
                   ? "Aucun événement"
                   : `${dayEvents.length + freeWatch.length} événement${dayEvents.length + freeWatch.length > 1 ? "s" : ""}`}
             </div>
           </div>
           <button
+            type="button"
             onClick={handleClose}
-            style={{
-              width: 32, height: 32, borderRadius: 4,
-              border: "1px solid " + C.brdL, background: "transparent",
-              color: C.tx3, cursor: "pointer", fontFamily: "inherit",
-              display: "flex", alignItems: "center", justifyContent: "center",
-            }}
+            aria-label="Fermer"
+            className="flex size-8 flex-none cursor-pointer items-center justify-center rounded-[8px] border border-agon-brd-l bg-transparent text-agon-tx3"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Content */}
-        <div style={{
-          flex: 1, overflowY: "auto", padding: "16px 20px",
-          display: "flex", flexDirection: "column", gap: 20,
-        }}>
+        <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-6 py-5">
           {selectedEvent ? (
             <FreeActivityDetailView event={selectedEvent} />
           ) : (
             <>
+              {painNote && (
+                <div role="alert" className="rounded-[10px] bg-agon-erreur/[0.08] px-4 py-3">
+                  <div className="mb-1 text-[13px] font-semibold text-agon-erreur">Douleur signalée</div>
+                  <div className="text-[13.5px] leading-normal text-agon-tx">{painNote}</div>
+                </div>
+              )}
+
               {/* Jour de compétition — en tête du jour, cliquable pour modifier */}
               {competitions.map((e) => (
                 <div key={e.id} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -269,58 +263,43 @@ export function DayDetailsDrawer({
               <DayThemeEditor athleteId={athleteId} coachId={coachId} date={dateStr} />
 
               {workouts.length > 0 && (
-                <section>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: C.ac, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>
-                    Séances muscu
-                  </div>
+                <DaySection title="Séances muscu" tone="text-agon-accent">
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     {workouts.map(eventOrWatch)}
                   </div>
-                </section>
+                </DaySection>
               )}
 
               {energyEvents.length > 0 && (
-                <section>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: C.o, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>
-                    Séances énergétiques
-                  </div>
+                <DaySection title="Séances énergétiques" tone="text-agon-info">
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     {energyEvents.map(eventOrWatch)}
                   </div>
-                </section>
+                </DaySection>
               )}
 
               {freeEvents.length > 0 && (
-                <section>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: FREE_COLOR, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>
-                    Activités libres
-                  </div>
+                <DaySection title="Activités libres" tone="text-agon-succes">
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     {freeEvents.map((e) => (
                       <EventCard key={e.id} event={e} athleteId={athleteId} coachId={coachId} onSelect={selectEvent} />
                     ))}
                   </div>
-                </section>
+                </DaySection>
               )}
 
               {freeWatch.length > 0 && (
-                <section>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: FREE_COLOR, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>
-                    Montre · séances libres
-                  </div>
+                <DaySection title="Montre · séances libres" tone="text-agon-succes">
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     {freeWatch.map((c) => (
                       <WatchCard key={c.key} card={c} day={watchDay} athleteId={athleteId} seancePath={seancePath} />
                     ))}
                   </div>
-                </section>
+                </DaySection>
               )}
 
               {tests.length > 0 && (
-                <section>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: TEST_COLOR, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>
-                    Tests
-                  </div>
+                <DaySection title="Tests" tone="text-agon-amethyste">
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     {tests.map((e) => isBiometric(e)
                       ? (
@@ -331,55 +310,43 @@ export function DayDetailsDrawer({
                       )
                       : eventOrWatch(e))}
                   </div>
-                </section>
+                </DaySection>
               )}
 
               {wellnessDay && (
-                <section>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: C.g, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Bien-être</div>
+                <DaySection title="Bien-être" tone="text-agon-succes">
                   <WellnessDayView wellness={wellnessDay} />
-                </section>
+                </DaySection>
               )}
 
               {nutritionDay && (
-                <section>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: H.ambre, textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: 8 }}>Nutrition</div>
+                <DaySection title="Nutrition" tone="text-agon-erreur">
                   <NutritionDayView nutrition={nutritionDay} />
-                </section>
+                </DaySection>
               )}
             </>
           )}
         </div>
 
-        {/* Footer */}
+        {/* Pied : actions du jour */}
         {!selectedEvent && (
-          <div style={{ padding: "16px 20px", borderTop: "1px solid " + C.brd, flexShrink: 0 }}>
+          <div className="flex flex-none flex-wrap gap-2 border-t border-agon-brd px-6 py-4">
             <button
+              type="button"
               onClick={() => { handleClose(); onQuickAdd(day); }}
-              style={{
-                width: "100%", padding: "12px 0", borderRadius: 6,
-                border: "1px solid " + C.ac + "40", background: C.acS,
-                color: C.ac, fontSize: 13, fontWeight: 600,
-                cursor: "pointer", fontFamily: "inherit",
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-              }}
+              className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border-none bg-agon-accent px-4 py-2.5 text-[13.5px] font-semibold text-agon-ink"
             >
               <Plus size={15} />
               Ajouter séance / test
             </button>
             {competitions.length === 0 && (
               <button
+                type="button"
                 onClick={() => setCreatingComp(true)}
-                style={{
-                  width: "100%", marginTop: 8, padding: "10px 0", borderRadius: 6,
-                  border: "1px solid " + C.r + "40", background: C.rS,
-                  color: C.r, fontSize: 13, fontWeight: 600,
-                  cursor: "pointer", fontFamily: "inherit",
-                  display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                }}
+                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-agon-brd-l bg-transparent px-4 py-2.5 text-[13.5px] font-medium text-agon-tx2"
               >
                 <Trophy size={14} />
-                Ajouter une compétition ce jour
+                Ajouter une compétition
               </button>
             )}
           </div>

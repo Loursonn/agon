@@ -22,7 +22,7 @@ function fmtDate(iso: string) {
   return fmtDay(iso, { year: true });
 }
 
-export default function CoachUpdatesPage() {
+export default function CoachUpdatesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { user, profile } = useAuth();
   const isAdmin = !!profile?.is_admin;
   const { notes, reads, unseen, isError } = useAppUpdates(user?.id);
@@ -36,10 +36,10 @@ export default function CoachUpdatesPage() {
   const totalCoaches = stats[0]?.total_coaches ?? null;
 
   return (
-    <div style={{ padding: "24px 20px 60px", width: "100%", maxWidth: 920, margin: "0 auto", boxSizing: "border-box" }}>
+    <div style={embedded ? { padding: "20px 40px 60px", width: "100%", boxSizing: "border-box" } : { padding: "24px 20px 60px", width: "100%", maxWidth: 920, margin: "0 auto", boxSizing: "border-box" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6, flexWrap: "wrap" }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h1 style={{ ...DISPLAY, fontWeight: 500, fontSize: 30, lineHeight: 1.1, letterSpacing: "0.06em", color: C.tx, margin: 0 }}>Nouveautés</h1>
+          {!embedded && <h1 style={{ ...DISPLAY, fontWeight: 500, fontSize: 30, lineHeight: 1.1, letterSpacing: "0.06em", color: C.tx, margin: 0 }}>Nouveautés</h1>}
           {unseen.length > 0 && <div style={{ ...MONO, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: C.ac, marginTop: 8 }}>{unseen.length} non vue{unseen.length > 1 ? "s" : ""}</div>}
         </div>
         {user && unseen.length > 1 && (

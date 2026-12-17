@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { DayBars, PeriodTabs, SleepTunnel } from "@/features/coach/components/sante/SanteParts";
+import { useSanteRange } from "@/features/shared/hooks/useSanteRange";
 import { useHealthWindow } from "@/features/athlete/hooks/useHealthWindow";
 import { useWellnessHistory } from "@/features/shared/hooks/useWellness";
 import { addDays, localIsoDay, type IsoDay, fmtDay } from "@shared/domain/dates";
@@ -81,14 +82,18 @@ const hm = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString("fr-F
  *   et suivie du wellness déclaré et des courbes ressenti / mesuré (`bottom`).
  *   Moyennes « 28 j » explicites et score de sommeil des 7 nuits en barres.
  */
-export default function AthleteSantePage({ coachView, top, montreTitle, bottom }: { coachView?: { firstName: string }; top?: ReactNode; montreTitle?: ReactNode; bottom?: ReactNode | ((span: SantePeriod) => ReactNode) } = {}) {
+export default function AthleteSantePage({ coachView, period, top, montreTitle, bottom }: { coachView?: { firstName: string }; period?: SantePeriod; top?: ReactNode | ((span: SantePeriod) => ReactNode); montreTitle?: ReactNode; bottom?: ReactNode | ((span: SantePeriod) => ReactNode) } = {}) {
   const isDesktop = useIsDesktop();
   const { athleteId } = useAthleteContext();
-  const day = localIsoDay();
-  const { data: days = [], isLoading } = useHealthWindow(athleteId, day);
-  const [span, setSpan] = useState<Span>("day");
+  const [ownSpan, setSpan] = useState<Span>("day");
+  // `period` donné : la période vient de la page coach (Jour / Chronique), pas de sélecteur ici.
+  const span: Span = period ?? ownSpan;
+  const range = useSanteRange(span);
+  // Cycle déjà terminé choisi côté coach : la page s'arrête à sa fin.
+  const day = range.end ?? localIsoDay();
   const [open, setOpen] = useState<HealthMetricDef["key"] | null>(null);
-  const n = span === "28" ? 28 : 7;
+  const n = span === "day" ? 7 : range.days;
+  const { data: days = [], isLoading } = useHealthWindow(athleteId, day, Math.max(118, n + 28));
   const views = useMemo(() => HEALTH_METRICS.map((m) => viewOf(m, days, day, n)), [days, day, n]);
   const today = days.filter((d) => d.day === day).sort((a) => (a.source === "garmin" ? -1 : 1))[0] ?? null;
   const source = today?.attribution ?? days[days.length - 1]?.attribution ?? null;
@@ -98,8 +103,8 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
   const sleepScoreMean = baselineAt(sleepScores, day)?.mean ?? null;
   const sleepScore7 = seriesTo(sleepScores, day, 7);
   // Période 7 / 28 j : nuits de la montre, ou déclarées dans le wellness sans montre.
-  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -35), includeArchived: false });
-  const periodList = useMemo(() => lastDays(day, span === "day" ? 7 : periodDays(span)), [day, span]);
+  const { data: wh = {} } = useWellnessHistory(athleteId, { from: addDays(day, -Math.max(35, n + 7)), includeArchived: false });
+  const periodList = useMemo(() => lastDays(day, n), [day, n]);
   const nights = useMemo(() => watchNights(days, periodList), [days, periodList]);
   const nStats = useMemo(() => nightStats(nights), [nights]);
   const dNights = useMemo(() => declaredNights(wh, periodList), [wh, periodList]);
@@ -114,11 +119,12 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
   }, [days, periodList]);
   const isPeriod = span !== "day";
   const bottomNode = typeof bottom === "function" ? bottom(span) : bottom;
-  const periodLabel = span === "28" ? "28 j" : "7 j";
+  const topNode = typeof top === "function" ? top(span) : top;
+  const periodLabel = range.label;
 
   const tabs = <PeriodTabs value={span} onChange={setSpan} />;
   // Vue coach : une seule bascule pour toute la page (montre, wellness, alimentation).
-  const coachTabs = coachView ? (
+  const coachTabs = coachView && !period ? (
     <div className="flex items-center gap-3">
       <span className="text-[12.5px] text-agon-tx3">Période</span>
       <div className="w-full max-w-[320px]">{tabs}</div>
@@ -210,7 +216,7 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
                     </div>
                     <div className="mt-3">
                       <div className="mb-1.5 text-[11px] text-agon-tx3">Coucher → lever · {isPeriod ? `${periodList.length} nuits` : "7 nuits"}</div>
-                      <SleepTunnel nights={dNights} color={C.ac} avgBed={isPeriod ? dStats.bed : null} avgWake={isPeriod ? dStats.wake : null} />
+                      <SleepTunnel nights={dNights} color={C.ac} avgBed={isPeriod ? dStats.bed : null} avgWake={isPeriod ? dStats.wake : null} marks={range.marks} />
                     </div>
                     {!coachView && (
                       <div className="mt-2.5">
@@ -287,12 +293,12 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
                 <div className="mt-3 flex flex-col gap-2.5">
                   <div>
                     <div className="mb-1.5 text-[11px] text-agon-tx3">Coucher → lever · {periodList.length} nuits</div>
-                    <SleepTunnel nights={nights} avgBed={nStats.bed} avgWake={nStats.wake} />
+                    <SleepTunnel nights={nights} avgBed={nStats.bed} avgWake={nStats.wake} marks={range.marks} />
                   </div>
                   {sleepScores.size > 0 && (
                     <div>
                       <div className="mb-1.5 text-[11px] text-agon-tx3">Score de sommeil · {periodList.length} nuits</div>
-                      <DayBars pts={seriesTo(sleepScores, day, periodList.length)} h={30} />
+                      <DayBars pts={seriesTo(sleepScores, day, periodList.length)} h={30} marks={range.marks} />
                     </div>
                   )}
                 </div>
@@ -343,8 +349,8 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
   if (coachWide) {
     return (
       <div className="flex w-full flex-col gap-3 pb-10">
-        {top}
         {coachTabs}
+        {topNode}
         {montreTitle}
         {montre}
         {bottomNode}
@@ -356,8 +362,8 @@ export default function AthleteSantePage({ coachView, top, montreTitle, bottom }
     <div className={cn("mx-auto w-full", isDesktop ? "max-w-[1248px]" : "max-w-[480px]")}>
       {!coachView && <AthletePageHeader title="Santé" titleSize={24} />}
       <div className={cn("flex flex-col gap-3", coachView ? "pb-10" : "px-4 pb-10 pt-4")}>
-        {top}
         {coachTabs}
+        {topNode}
         {montreTitle}
         {montre}
         {bottomNode}

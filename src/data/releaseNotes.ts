@@ -38,6 +38,25 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-17-planning-semaine-epure",
+    date: "2026-12-17",
+    kind: "feature",
+    title: "Planning plus clair, pages en pleine largeur",
+    summary: "Les vues Semaine et Mois du planning sont rangées en blocs lisibles, le détail d'un jour s'ouvre au centre de l'écran, et les pages coach utilisent toute la largeur de l'ordinateur.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Semaine : quatre blocs repliables, Moyennes, Programme, Charge et Retour coach avec le bilan. Les séances faites sont sur fond vert, les séances manquées sur fond rouge.",
+          "Une séance d'endurance pas encore faite s'ouvre d'un clic pour la modifier.",
+          "Mois : une pastille « Douleur » sur le jour concerné, et un résumé des douleurs du mois dans les Moyennes.",
+          "Un clic sur un jour ouvre son détail au centre de l'écran, le même en vue Semaine et en vue Mois.",
+          "Paramètres, Communauté, Athlètes, Bilans, Synthèse et Compétitions passent en pleine largeur sur ordinateur, avec le même en-tête.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-14-tests-profil-vc",
     date: "2026-12-14",
     kind: "feature",

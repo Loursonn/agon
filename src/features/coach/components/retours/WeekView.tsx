@@ -1,14 +1,18 @@
 import { eachDayOfInterval, startOfWeek, endOfWeek, format } from "date-fns";
-import { DayColumn } from "./DayColumn";
+import { DayColumn, type DayColumnProps } from "./DayColumn";
 import type { WeeklyRetourData, WellnessDay } from "@/features/shared/types/retours.types";
 
 interface WeekViewProps {
   weekData:     WeeklyRetourData;
   prevWeekData?: WeeklyRetourData | null;
   athleteId?:   string;
+  /** Planning : habillage des séances (glisser) et du jour (déposer). */
+  renderItem?:  DayColumnProps["renderItem"];
+  wrapDay?:     (date: string, node: React.ReactElement) => React.ReactNode;
+  onDayClick?:  (date: string) => void;
 }
 
-export function WeekView({ weekData, prevWeekData, athleteId }: WeekViewProps) {
+export function WeekView({ weekData, prevWeekData, athleteId, renderItem, wrapDay = (_d, node) => node, onDayClick }: WeekViewProps) {
   const weekStart = startOfWeek(new Date(weekData.start_date + "T12:00:00"), { weekStartsOn: 1 });
   const weekEnd   = endOfWeek(weekStart, { weekStartsOn: 1 });
   const days      = eachDayOfInterval({ start: weekStart, end: weekEnd });
@@ -65,7 +69,7 @@ export function WeekView({ weekData, prevWeekData, athleteId }: WeekViewProps) {
       <div className="grid min-w-[910px] grid-cols-[repeat(7,minmax(130px,1fr))] gap-2">
         {days.map((day) => {
           const dateStr = format(day, "yyyy-MM-dd");
-          return (
+          return wrapDay(dateStr,
             <DayColumn
               key={dateStr}
               date={dateStr}
@@ -78,7 +82,9 @@ export function WeekView({ weekData, prevWeekData, athleteId }: WeekViewProps) {
               rescheduledEnergyIds={rescheduledEnergyIds}
               freeActivities={freeByDate[dateStr] ?? []}
               athleteId={athleteId}
-            />
+              renderItem={renderItem}
+              onHeaderClick={onDayClick ? () => onDayClick(dateStr) : undefined}
+            />,
           );
         })}
       </div>

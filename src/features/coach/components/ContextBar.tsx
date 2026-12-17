@@ -7,7 +7,7 @@ import { AthleteChangesBadge } from "@/features/coach/components/AthleteChangesB
 import { useCoachApiDrafts, useCoachApiHistory } from "@/features/coach/hooks/useCoachApiDrafts";
 import { ClaudeDraftsSheet } from "@/features/coach/components/ClaudeDraftsSheet";
 import { cn } from "@/lib/utils";
-import { ATHLETE_TABS, PROFIL_VIEWS, SUIVI_VIEWS, visibleAthleteTabs } from "@/lib/coachAthleteTabs";
+import { ATHLETE_TABS, DOSSIER_VIEWS, PROFIL_VIEWS, visibleAthleteTabs, visibleSuiviViews } from "@/lib/coachAthleteTabs";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import ClaimLinkButton from "@/features/coach/components/ClaimLinkButton";
 import {
@@ -30,24 +30,26 @@ import {
 // Suivi et Profil ont leurs sous-vues ; Planning et HYROX gardent les leurs ci-dessous.
 const SUB_TABS: Record<string, { key: string; label: string }[]> = {
   planning: [
-    { key: "month",        label: "Mois"          },
-    { key: "week",         label: "Semaine"       },
+    // Calendrier unique (16/12) : l'ancienne vue Retours (Semaine / Mois / Cycle) remplace Mois et Semaine.
+    { key: "retours",      label: "Calendrier"    },
     { key: "timeline",     label: "Frise"         },
     { key: "summary",      label: "Synthèse"      },
     { key: "competitions", label: "Compétitions"  },
   ],
-  suivi: [...SUIVI_VIEWS],
   profil: [...PROFIL_VIEWS],
+  dossier: [...DOSSIER_VIEWS],
   programmation: [],
-  hyrox: [
-    { key: "courses",  label: "Courses"           },
-    { key: "stations", label: "Stations"          },
-    { key: "runs",     label: "Runs"              },
-    { key: "radar",    label: "Radar"             },
-    { key: "tests",    label: "Tests"             },
-    { key: "plan",     label: "Objectif"          },
-  ],
 };
+
+// Ordinateur : Semaine / Mois / Cycle remontent ici, une seule rangée de boutons pour le Planning (17/12).
+const PLANNING_DESKTOP = [
+  { key: "week",         label: "Semaine"       },
+  { key: "month",        label: "Mois"          },
+  { key: "cycle",        label: "Cycle"         },
+  { key: "timeline",     label: "Frise"         },
+  { key: "summary",      label: "Synthèse"      },
+  { key: "competitions", label: "Compétitions"  },
+];
 
 const OUTLINE_BTN = "h-[30px] flex-shrink-0 cursor-pointer rounded-[8px] border border-agon-brd-l bg-transparent px-3 text-[12px] text-agon-tx2";
 const TAB_BASE = "cursor-pointer whitespace-nowrap border-0 bg-transparent font-normal transition-[color,border-color] duration-150";
@@ -77,11 +79,15 @@ export default function ContextBar() {
   // Active sub-tab from ?view= param
   const searchParams = new URLSearchParams(location.search);
   const activeSubView = searchParams.get("view");
-  const subTabs = activeTab ? SUB_TABS[activeTab] ?? [] : [];
   const isDesktop = useIsDesktop();
+  const subTabs = activeTab === "suivi" ? [...visibleSuiviViews(selectedAthlete?.is_hyrox_athlete)]
+    : activeTab === "planning" && isDesktop ? PLANNING_DESKTOP
+    : activeTab ? SUB_TABS[activeTab] ?? [] : [];
   // Planning : la semaine pleine largeur est la vue par défaut à l'ordinateur (P24), le mois au téléphone.
   const defaultSubView = activeTab === "planning" && isDesktop ? "week" : subTabs[0]?.key ?? null;
-  const activeSubTab = activeSubView ?? defaultSubView;
+  const rawSubTab = activeSubView ?? defaultSubView;
+  // Anciens liens `?view=retours` : c'est la semaine.
+  const activeSubTab = activeTab === "planning" && isDesktop && rawSubTab === "retours" ? "week" : rawSubTab;
 
   function goTab(key: string) {
     navigate(`/coach/athletes/${athleteId}/${key}`);
@@ -209,8 +215,10 @@ export default function ContextBar() {
 
       {/* Main tabs */}
       <div className="flex items-end gap-0 overflow-x-auto px-2.5">
-        {TABS.map((tab) => {
+        {TABS.map((tab, i) => {
           const active = tab.key === activeTab;
+          // Premier onglet « à droite » (Dossier) : poussé au bout de la barre.
+          const pushRight = tab.right && !TABS[i - 1]?.right;
           return (
             <button
               key={tab.key}
@@ -218,6 +226,7 @@ export default function ContextBar() {
               className={cn(
                 TAB_BASE,
                 "h-[42px] px-2.5 text-[13px] xl:px-3.5",
+                pushRight && "ml-auto",
                 active ? "text-agon-tx shadow-[inset_0_-2px_0_var(--agon-accent)]" : "text-agon-tx3 hover:text-agon-tx2",
               )}
             >

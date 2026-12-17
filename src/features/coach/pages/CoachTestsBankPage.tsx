@@ -557,7 +557,7 @@ function TestFormPanel({
 
 type CatFilter = 'all' | TestCategory | 'mine';
 
-export default function CoachTestsBankPage() {
+export default function CoachTestsBankPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { profile } = useAuth();
   const coachId = profile?.id ?? '';
   const isAdmin = profile?.is_admin === true;
@@ -657,12 +657,12 @@ export default function CoachTestsBankPage() {
   ];
 
   return (
-    <div className="mx-auto box-border max-w-[1040px] px-6 pb-[60px] pt-6">
+    <div className={embedded ? "box-border px-6 pb-[60px] pt-5" : "mx-auto box-border max-w-[1040px] px-6 pb-[60px] pt-6"}>
 
       {/* En-tête */}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="m-0 text-[24px] font-semibold text-agon-tx">Banque de tests</h1>
+          {!embedded && <h1 className="m-0 text-[24px] font-semibold text-agon-tx">Banque de tests</h1>}
           <div className="mt-1 text-[13px] text-agon-tx3">
             {presets.length} test{presets.length > 1 ? 's' : ''} livré{presets.length > 1 ? 's' : ''} · {custom.length} personnalisé{custom.length > 1 ? 's' : ''}
           </div>

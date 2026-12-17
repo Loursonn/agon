@@ -28,7 +28,7 @@ import { storedFcZones as pickFcZones } from "@/api/references";
 import { activeModelAt } from "@shared/domain/hrZones";
 import { localIsoDay } from "@shared/domain/dates";
 import { useZoneModels } from "@/features/shared/hooks/useZoneModels";
-import { KICK, PageHead, SectionHead } from "@/features/shared/components/ordi/OrdiUi";
+import { KICK, SectionHead } from "@/features/shared/components/ordi/OrdiUi";
 import { NamedPacesTable } from "@/features/coach/components/profil/NamedPacesTable";
 import { NAMED_PACE_REF_NAMES } from "@shared/domain/namedPaces";
 import { RefGroup, RefRow, RefTable, ThresholdTile } from "@/features/coach/components/profil/ProfilOrdi";
@@ -498,7 +498,10 @@ function ZoneTableSimple({ title, rows }: {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export default function ProfilSportifPage() {
+/** Ce que montre la page (chantier ergo 3) : une section de Performance, ou « corps » pour l'onglet Athlète. */
+export type ProfilSportifSection = "cardio" | "force" | "puissance" | "metriques" | "corps";
+
+export default function ProfilSportifPage({ section }: { section: ProfilSportifSection }) {
   const { athleteId } = useParams<{ athleteId: string }>();
   const { weightLog, weightMilestones, bodyWeight, nutritionStrategy, exos, setExos, athleteProfile } = useAthleteContext();
   const { data: zoneRows = [] } = useZoneModels(athleteId);
@@ -553,10 +556,6 @@ export default function ProfilSportifPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHead
-        title="Profil sportif"
-        sub={`Seuils, zones et références de ${first}. Chaque valeur garde sa date et sa source.`}
-      />
       {isLoading ? (
         <div className="grid grid-cols-4 gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -566,6 +565,7 @@ export default function ProfilSportifPage() {
       ) : (
         <div className="flex flex-col gap-7">
 
+          {section === "cardio" && <>
           {/* ── 01 FC et seuils ── */}
           <div className="flex flex-col gap-3">
             <SectionHead n={1} title="Fréquence cardiaque et seuils" />
@@ -615,8 +615,7 @@ export default function ProfilSportifPage() {
             />
           </div>
 
-          {/* ── 03 Références · 04 Métriques personnalisées ── */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,520px),1fr))] items-start gap-5">
+          {/* ── 03 Références ── */}
             <div className="flex flex-col gap-3">
               <SectionHead n={3} title="Références de performance" />
               <RefTable>
@@ -651,9 +650,15 @@ export default function ProfilSportifPage() {
                 </div>
               )}
             </div>
-
             <div className="flex flex-col gap-3">
-              <SectionHead n={4} title="Métriques personnalisées" />
+              <SectionHead n={4} title="Profil endurance" />
+              <CategoryProfiles athleteId={athleteId!} categories={["endurance"]} />
+            </div>
+          </>}
+
+          {section === "metriques" && (
+            <div className="flex flex-col gap-3">
+              <SectionHead n={1} title="Métriques personnalisées" />
               <RefTable>
                 {customEntries.length === 0 && (
                   <div className="px-[18px] py-3.5 text-[13px] text-agon-tx3">Aucune métrique personnalisée.</div>
@@ -682,11 +687,11 @@ export default function ProfilSportifPage() {
                 </div>
               </RefTable>
             </div>
-          </div>
+          )}
 
-          {/* ── Hors planche, gardé : biométrie, records 1RM, profil par catégorie ── */}
+          {section === "corps" && <>
           <div className="flex flex-col gap-3">
-            <SectionHead n={5} title="Biométrie" />
+            <SectionHead n={1} title="Biométrie" />
             <div className="flex flex-wrap items-stretch gap-3">
               <div className="flex min-w-[200px] max-w-[300px] flex-[1_1_200px]">
                 <div className="flex-1">
@@ -706,12 +711,19 @@ export default function ProfilSportifPage() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <SectionHead n={6} title="Bilan morpho-anatomique" hint="Ce que les leviers et les muscles changent à la programmation. Observations à remplir dans l'onglet Observations des mensurations." />
+            <SectionHead n={2} title="Bilan morpho-anatomique" hint="Ce que les leviers et les muscles changent à la programmation. Observations à remplir dans l'onglet Observations des mensurations." />
             <MorphoAnatomySection athleteId={athleteId!} />
           </div>
 
           <div className="flex flex-col gap-3">
-            <SectionHead n={7} title="Records personnels (1RM)" />
+            <SectionHead n={3} title="Bilan articulaire" />
+            <CategoryProfiles athleteId={athleteId!} categories={["bilan_articulaire"]} />
+          </div>
+          </>}
+
+          {section === "force" && <>
+          <div className="flex flex-col gap-3">
+            <SectionHead n={1} title="Records personnels (1RM)" />
             <PRLogsSection
               athleteId={athleteId!}
               exercises={Object.values(exos).flat()}
@@ -730,9 +742,17 @@ export default function ProfilSportifPage() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <SectionHead n={8} title="Profil par catégorie" />
-            <CategoryProfiles athleteId={athleteId!} />
+            <SectionHead n={2} title="Profil force" />
+            <CategoryProfiles athleteId={athleteId!} categories={["force"]} />
           </div>
+          </>}
+
+          {section === "puissance" && (
+            <div className="flex flex-col gap-3">
+              <SectionHead n={1} title="Explosivité et vitesse" />
+              <CategoryProfiles athleteId={athleteId!} categories={["explosivite", "vitesse"]} />
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -17,24 +17,38 @@ const CompetitionsView = lazy(() => import("@/features/coach/components/planning
 import { WeekLoadPanel } from "@/features/coach/components/load/WeekLoadPanel";
 import { mondayOf } from "@/lib/trainingLoadWeek";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+// Calendrier unique (16/12) : l'ancienne page Retours (Semaine / Mois / Cycle,
+// avec le glisser-déposer du Planning) est la vue par défaut à l'ordinateur.
+const RetoursPage = lazy(() => import("./RetoursPage"));
 
 // ── View types ────────────────────────────────────────────────────────────────
 
-type PlanView = "timeline" | "month" | "week" | "summary" | "competitions";
+type PlanView = "retours" | "timeline" | "month" | "week" | "cycle" | "summary" | "competitions";
 
 // ── PlanningPage ──────────────────────────────────────────────────────────────
 
 export default function PlanningPage() {
   const [searchParams] = useSearchParams();
   const isDesktop = useIsDesktop();
-  // Ordinateur : semaine pleine largeur par défaut (P24) ; téléphone : le mois.
-  const view = (searchParams.get("view") as PlanView) ?? (isDesktop ? "week" : "month");
+  // Ordinateur : le calendrier unique par défaut (les anciens Semaine / Mois y mènent) ; téléphone : le mois.
+  const raw = searchParams.get("view") as PlanView | null;
+  const view: PlanView = isDesktop
+    ? (!raw || raw === "week" || raw === "month" || raw === "cycle" ? "retours" : raw)
+    : (raw ?? "month");
 
   const { user } = useAuth();
   const { athleteId, loaded, sessions, blockConfig, setBlockConfig, exos, sets, completedSessions, currentWeek, wellnessHistory, nutritionLog } = useAthleteContext();
   const [showCompForm, setShowCompForm] = useState(false);
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
+
+  if (view === "retours") {
+    return (
+      <Suspense fallback={<div className="px-4 py-4 md:px-6"><Skeleton className="h-[300px] rounded-[6px] bg-agon-s1" /></div>}>
+        <RetoursPage section="retours" />
+      </Suspense>
+    );
+  }
 
   if (!loaded) {
     return (

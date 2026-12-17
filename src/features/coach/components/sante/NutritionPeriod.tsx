@@ -7,6 +7,9 @@ import { C } from "@/lib/theme";
 import { MONO } from "@/features/shared/components/seance/seanceUi";
 import { frDate } from "@/features/shared/components/ordi/ordiStyles";
 import { SanteKicker } from "./SanteParts";
+import { cycleBands, cycleLines } from "./cycleLines";
+import { CycleMeans } from "./CycleMeans";
+import { useSanteRange } from "@/features/shared/hooks/useSanteRange";
 
 const kcal = (v: number | null | undefined) => (v == null ? "—" : Math.round(v).toLocaleString("fr-FR"));
 const STATUS: Record<"ok" | "close" | "off", { label: string; color: string }> = {
@@ -33,11 +36,12 @@ function Tile({ label, value, unit, sub, color }: { label: string; value: string
  * calories jour par jour avec la zone visée par le plan.
  */
 export function NutritionPeriod({ athleteId, firstName, n, period, bmr }: { athleteId: string; firstName: string; n: number; period: SantePeriod; bmr: number | null }) {
-  const day = localIsoDay();
   const { data: log = {} } = useNutritionLog(athleteId);
   const { data: strategy = null } = useNutritionStrategy(athleteId);
   const isDay = period === "day";
-  const len = period === "28" ? 28 : 7;
+  const range = useSanteRange(period);
+  const day = range.end ?? localIsoDay();
+  const len = isDay ? 7 : range.days;
   const days = lastDays(day, len);
   const get = (d: string): NutritionDailyLog | null => log[d] ?? null;
   const has = (l: NutritionDailyLog | null) => (l?.total_calories_consumed ?? 0) > 0;
@@ -90,13 +94,15 @@ export function NutritionPeriod({ athleteId, firstName, n, period, bmr }: { athl
           <div style={{ fontSize: 11.5, color: C.tx3, marginBottom: 6 }}>Calories par jour · {len} jours{ref ? (ref.isRange ? " · bande verte = zone visée par le plan" : " · pointillés = objectif du plan") : ""}</div>
           <div style={{ height: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chart} margin={{ top: 6, right: 4, bottom: 0, left: -6 }}>
+              <BarChart data={chart} margin={{ top: range.marks.length > 1 ? 20 : 6, right: 4, bottom: 0, left: -6 }}>
+                {range.marks.length > 1 && cycleBands(range.marks, chart[chart.length - 1]?.day ?? "")}
                 <CartesianGrid stroke={C.brd} strokeDasharray="2 4" vertical={false} />
                 <XAxis dataKey="day" tickFormatter={(d: string) => `${d.slice(8)}/${d.slice(5, 7)}`} tick={{ fill: C.tx3, fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={14} />
                 <YAxis domain={[0, Math.ceil(yMax / 500) * 500]} tick={{ fill: C.tx3, fontSize: 11 }} axisLine={false} tickLine={false} width={44} />
                 {ref && (ref.isRange
                   ? <ReferenceArea y1={ref.targetMin} y2={ref.targetMax} fill={C.g} fillOpacity={0.14} stroke="none" />
                   : <ReferenceLine y={ref.target} stroke={C.g} strokeDasharray="5 4" />)}
+                {cycleLines(range.marks, undefined, true)}
                 <Tooltip
                   cursor={{ fill: C.s2 }}
                   contentStyle={{ background: C.s2, border: `1px solid ${C.brdL}`, borderRadius: 8, fontSize: 12 }}
@@ -113,6 +119,7 @@ export function NutritionPeriod({ athleteId, firstName, n, period, bmr }: { athl
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <div style={{ marginTop: 6 }}><CycleMeans marks={range.marks} data={chart.map((c) => ({ day: c.day, v: c.kcal }))} fmt={(x) => `${kcal(x)} kcal`} /></div>
           {strategy && (
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 11.5, color: C.tx3, marginTop: 6 }}>
               {(["ok", "close", "off"] as const).map((s) => (
