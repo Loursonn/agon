@@ -24,7 +24,10 @@ export default function CoachAthleteReviewPage() {
   const goRetours = () => navigate(`/coach/athletes/${athleteId}/planning?week=${week}`);
 
   return (
-    <div className="grid items-start gap-6 px-4 pb-10 pt-5 md:px-7 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
+    <>
+    {/* Titre de page, comme Performance et Santé (17/12) */}
+    <h1 className="agon-display m-0 text-[30px] font-medium tracking-[0.06em] text-agon-tx leading-[1.1] px-4 pt-5 md:px-7">Bilan de la semaine</h1>
+    <div className="grid items-start gap-6 px-4 pb-10 pt-4 md:px-7 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)]">
       <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
         <ReviewWeekPicker athleteId={athleteId} week={week} onPick={(w) => setParams({ view: "bilan", week: w }, { replace: true })} />
         <ReviewReadOnly athleteId={athleteId} week={week} />
@@ -43,5 +46,6 @@ export default function CoachAthleteReviewPage() {
         </button>
       </div>
     </div>
+    </>
   );
 }
