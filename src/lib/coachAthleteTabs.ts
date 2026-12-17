@@ -103,10 +103,10 @@ export function dossierView(raw: string | null | undefined): DossierView {
   return DOSSIER_VIEWS.some((v) => v.key === raw) ? (raw as DossierView) : "fiches";
 }
 
-/** Sous-vue de Suivi lue dans `?view=` (Santé par défaut : Retours est passé dans Planning le 16/12). */
+/** Sous-vue de Suivi lue dans `?view=` (Performance par défaut, 17/12 ; Retours est passé dans Planning le 16/12). */
 export function suiviView(raw: string | null | undefined): SuiviView {
   if (raw === "wellness") return "sante";
-  return SUIVI_VIEWS.some((v) => v.key === raw) ? (raw as SuiviView) : "sante";
+  return SUIVI_VIEWS.some((v) => v.key === raw) ? (raw as SuiviView) : "performance";
 }
 
 /** Sous-vue de Profil lue dans `?view=` (Athlète par défaut ; les anciennes sont converties). */
@@ -169,7 +169,7 @@ export function legacyAthleteTabTarget(segment: LegacyAthleteSegment, search: st
 
   if (section) params.set("s", section);
   const rest = params.toString();
-  const defaultView = tab === "planning" ? "retours" : tab === "suivi" ? "sante" : tab === "dossier" ? "fiches" : "athlete";
+  const defaultView = tab === "planning" ? "retours" : tab === "suivi" ? "performance" : tab === "dossier" ? "fiches" : "athlete";
   const query = [view === defaultView ? "" : `view=${view}`, rest].filter(Boolean).join("&");
   return query ? `${tab}?${query}` : tab;
 }
