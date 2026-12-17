@@ -197,10 +197,12 @@ export default function AthletesListPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-[60px] pt-6 md:px-6 md:pt-10">
+    <div className="flex w-full flex-col gap-6 px-4 pb-[60px] pt-6 md:px-10 md:pt-9">
       <div className="flex items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="agon-display m-0 text-[30px] font-medium uppercase leading-[1.1] tracking-[0.06em] text-agon-tx">Athlètes</h1>
+        {/* Même en-tête que Paramètres, Communauté et Banque : petit mot en jaune, titre en grand. */}
+        <div className="flex flex-col gap-2.5">
+          <span className={KICK.replace("text-agon-tx2", "text-agon-accent")}>Athlètes</span>
+          <h1 className="agon-display m-0 text-[32px] font-light uppercase leading-[1.1] tracking-[0.06em] text-agon-tx">Mes athlètes</h1>
           <span className={KICK}>
             <span className="text-agon-accent">{otherAthletes.length}</span> athlète{otherAthletes.length > 1 ? "s" : ""} liés à ton compte
           </span>

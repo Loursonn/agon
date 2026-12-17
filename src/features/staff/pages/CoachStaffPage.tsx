@@ -35,7 +35,7 @@ export default function CoachStaffPage() {
   ].filter(Boolean).join(" · ");
 
   return (
-    <div style={{ padding: "24px 40px 48px", display: "flex", flexDirection: "column", gap: 24, maxWidth: 1360 }}>
+    <div style={{ padding: "24px 40px 48px", display: "flex", flexDirection: "column", gap: 24 }}>
       <PageHead
         title="Coachs & staff"
         kicker={kicker}

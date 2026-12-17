@@ -98,7 +98,7 @@ export default function SettingsPage() {
   const current = SECTIONS.find(x => x.key === section)!;
 
   return (
-    <div style={{ padding: isDesktop ? "36px 40px 48px" : "24px 20px 40px", maxWidth: isDesktop ? 1248 : 560, margin: isDesktop ? 0 : "0 auto", boxSizing: "border-box" }}>
+    <div style={{ padding: isDesktop ? "36px 40px 48px" : "24px 20px 40px", maxWidth: isDesktop ? "none" : 560, margin: isDesktop ? 0 : "0 auto", boxSizing: "border-box" }}>
       {isDesktop ? (
         /* Même en-tête que Banque et Communauté : « Paramètres » en petit, la section en grand. */
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 28 }}>
@@ -132,7 +132,7 @@ export default function SettingsPage() {
           </nav>
         )}
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 760 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
           {show("compte") && (
             <>
               {/* Profil */}

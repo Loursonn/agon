@@ -21,11 +21,14 @@ export function PlanningBankBand({
   energySessions,
   testDefinitions,
   activeDragId,
+  embedded = false,
 }: {
   sessions: Array<{ id: string; name: string }>;
   energySessions: EnergySessionRow[];
   testDefinitions: Array<{ id: string; name: string; kind?: string; category?: string | null }>;
   activeDragId: string | null;
+  /** Dans le bloc « Programme de la semaine » : sans cadre ni couleur vive (chantier ergonomie 17/12). */
+  embedded?: boolean;
 }) {
   const [tab, setTab] = useState<BankTab>("workout");
   const [search, setSearch] = useState("");
@@ -111,28 +114,31 @@ export function PlanningBankBand({
   );
 
   return (
-    <section aria-label="Banque" className="overflow-hidden rounded-[14px] border border-agon-brd bg-agon-bg">
+    <section aria-label="Banque" className={cn("overflow-hidden bg-agon-bg", embedded ? "rounded-[10px]" : "rounded-[14px] border border-agon-brd")}>
       <div className={cn("flex flex-wrap items-center gap-2.5 px-3.5 pt-3", folded && "pb-3")}>
-        <span className="agon-mono text-[11px] uppercase tracking-[0.14em] text-agon-accent">Programmer</span>
+        <span className={embedded ? "text-[12px] text-agon-tx3" : "agon-mono text-[11px] uppercase tracking-[0.14em] text-agon-accent"}>Programmer</span>
         <span aria-hidden className="h-5 w-px bg-agon-brd" />
         {BANK_TABS.map(({ key, label }) => {
-          const on = tab === key;
+          // Recliquer sur la catégorie ouverte replie le bandeau (17/12 : gagner de la place).
+          const on = tab === key && !folded;
           return (
             <button
               key={key}
               type="button"
-              onClick={() => { setTab(key); setFolded(false); }}
+              onClick={() => { if (on) { setFolded(true); return; } setTab(key); setFolded(false); }}
+              title={on ? "Replier" : undefined}
               aria-pressed={on}
               className={cn(
                 "inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[12.5px]",
-                on ? BANK_TAB_ON[key] : "border-agon-brd-l bg-transparent font-medium text-agon-tx2",
+                on ? (embedded ? "border-agon-brd-l bg-agon-s2 font-semibold text-agon-tx" : BANK_TAB_ON[key]) : "border-agon-brd-l bg-transparent font-medium text-agon-tx2",
               )}
             >
               {key === "workout" ? "Musculation" : label}
-              <span className="agon-mono text-[11px] opacity-70">{counts[key]}</span>
+              <span className={cn(embedded ? "tabular-nums text-[12px] text-agon-tx3" : "agon-mono text-[11px] opacity-70")}>{counts[key]}</span>
             </button>
           );
         })}
+        {!folded && <>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -140,16 +146,10 @@ export function PlanningBankBand({
           aria-label="Rechercher dans la banque"
           className="ml-auto h-8 w-[260px] max-w-full rounded-[10px] border border-agon-brd-l bg-transparent px-3 text-[12.5px] text-agon-tx outline-none"
         />
-        <span className="agon-mono text-[11px] tracking-[0.06em] text-agon-tx3">
+        <span className={embedded ? "text-[12px] text-agon-tx3" : "agon-mono text-[11px] tracking-[0.06em] text-agon-tx3"}>
           {shown} élément{shown > 1 ? "s" : ""} · glisse sur un jour
         </span>
-        <button
-          type="button"
-          onClick={() => setFolded((f) => !f)}
-          className="h-[30px] cursor-pointer rounded-[10px] border border-agon-brd-l bg-transparent px-3 text-[12px] text-agon-tx2"
-        >
-          {folded ? "Déplier" : "Replier"}
-        </button>
+        </>}
       </div>
       {!folded && tab === "tests" && testsBody}
       {!folded && tab !== "tests" && (

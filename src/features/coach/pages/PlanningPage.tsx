@@ -23,7 +23,7 @@ const RetoursPage = lazy(() => import("./RetoursPage"));
 
 // ── View types ────────────────────────────────────────────────────────────────
 
-type PlanView = "retours" | "timeline" | "month" | "week" | "summary" | "competitions";
+type PlanView = "retours" | "timeline" | "month" | "week" | "cycle" | "summary" | "competitions";
 
 // ── PlanningPage ──────────────────────────────────────────────────────────────
 
@@ -33,7 +33,7 @@ export default function PlanningPage() {
   // Ordinateur : le calendrier unique par défaut (les anciens Semaine / Mois y mènent) ; téléphone : le mois.
   const raw = searchParams.get("view") as PlanView | null;
   const view: PlanView = isDesktop
-    ? (!raw || raw === "week" || raw === "month" ? "retours" : raw)
+    ? (!raw || raw === "week" || raw === "month" || raw === "cycle" ? "retours" : raw)
     : (raw ?? "month");
 
   const { user } = useAuth();

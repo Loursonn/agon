@@ -149,7 +149,7 @@ export default function CoachesListPage({ embedded = false }: { embedded?: boole
   }
 
   return (
-    <div style={embedded ? { padding: '20px 40px 60px', maxWidth: 820 } : { padding: '24px', maxWidth: 720, margin: '0 auto' }}>
+    <div style={embedded ? { padding: '20px 40px 60px', width: '100%', boxSizing: 'border-box' } : { padding: '24px', maxWidth: 720, margin: '0 auto' }}>
 
       {/* En-tête */}
       <div style={{ marginBottom: 28 }}>

@@ -35,7 +35,10 @@ export function DroppableDay({
   watchCards = [],
   tall = false,
   chains = [],
+  painNote = null,
 }: {
+  /** « Blessé / malade » du wellness ce jour-là : pastille Douleur (note en infobulle). */
+  painNote?: string | null;
   /** Séances enchaînées de ce jour (affichées groupées, dans leur ordre). */
   chains?: ActiveChain[];
   /** Vue Semaine : colonne haute, cartes de séance, rien de masqué. */
@@ -319,6 +322,14 @@ export function DroppableDay({
           </div>
         );
       })()}
+
+      {painNote && (
+        <div className="mt-1 flex justify-center">
+          <span title={painNote} className="rounded-full bg-agon-erreur/[0.14] px-1.5 py-px text-[10px] font-semibold text-agon-erreur">
+            Douleur
+          </span>
+        </div>
+      )}
 
       {(wellnessLogged || nutritionLogged) && (
         <div style={{ display: "flex", gap: 2, justifyContent: "center", marginTop: 2 }}>

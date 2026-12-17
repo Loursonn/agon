@@ -52,7 +52,7 @@ export default function AthleteFeedbackPage({ embedded = false }: { embedded?: b
   const rows = filter === "all" ? data : data.filter(r => r.status === filter);
 
   return (
-    <div style={embedded ? { padding: "20px 40px 60px", maxWidth: 1000, boxSizing: "border-box", width: "100%" } : { padding: "24px 20px 48px", maxWidth: 920, margin: "0 auto", boxSizing: "border-box", width: "100%" }}>
+    <div style={embedded ? { padding: "20px 40px 60px", boxSizing: "border-box", width: "100%" } : { padding: "24px 20px 48px", maxWidth: 920, margin: "0 auto", boxSizing: "border-box", width: "100%" }}>
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 20, flexWrap: "wrap" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {!embedded && <h1 style={{ ...DISPLAY, fontWeight: 500, fontSize: 30, lineHeight: 1.1, letterSpacing: "0.06em", color: C.tx, margin: 0 }}>Avis athlètes</h1>}

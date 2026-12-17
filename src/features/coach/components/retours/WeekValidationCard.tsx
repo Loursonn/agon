@@ -20,7 +20,7 @@ import {
 
 const BTN = "h-[42px] cursor-pointer rounded-[10px] border border-transparent px-5 text-[14px] font-semibold disabled:cursor-default disabled:opacity-60";
 
-export function WeekValidationCard({ athleteId, weekStart, retour, draft = "", onRetourSaved, athleteFirstName }: {
+export function WeekValidationCard({ athleteId, weekStart, retour, draft = "", onRetourSaved, athleteFirstName, embedded = false }: {
   athleteId: string;
   /** Lundi de la semaine affichée, `AAAA-MM-JJ`. */
   weekStart: string;
@@ -30,6 +30,8 @@ export function WeekValidationCard({ athleteId, weekStart, retour, draft = "", o
   /** Retour enregistré depuis l'aperçu : la page met sa zone de retour à jour. */
   onRetourSaved?: (comment: string) => void;
   athleteFirstName?: string;
+  /** Dans le bloc « Retour coach » du Planning : pas de carte à part, un simple séparateur. */
+  embedded?: boolean;
 }) {
   const { user } = useAuth();
   const setValidation = useSetWeekValidation();
@@ -72,11 +74,12 @@ export function WeekValidationCard({ athleteId, weekStart, retour, draft = "", o
   return (
     <div
       className={cn(
-        "relative mt-6 flex flex-wrap items-center gap-3 overflow-hidden rounded-[14px] border py-4 pl-[21px] pr-4",
-        validatedAt ? "border-agon-succes/45 bg-agon-succes/10" : "border-agon-sable/[0.16] bg-agon-s1",
+        "relative flex flex-wrap items-center gap-3 overflow-hidden",
+        embedded ? "mt-4 border-t border-agon-brd pt-4"
+          : cn("mt-6 rounded-[14px] border py-4 pl-[21px] pr-4", validatedAt ? "border-agon-succes/45 bg-agon-succes/10" : "border-agon-sable/[0.16] bg-agon-s1"),
       )}
     >
-      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", validatedAt ? "bg-agon-succes" : "bg-agon-tx3")} />
+      {!embedded && <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", validatedAt ? "bg-agon-succes" : "bg-agon-tx3")} />}
       {validatedAt ? (
         <span aria-hidden className="flex size-[26px] flex-none items-center justify-center rounded-[8px] bg-agon-succes">
           <Check size={15} strokeWidth={2.5} className="text-agon-ink" />
@@ -85,7 +88,7 @@ export function WeekValidationCard({ athleteId, weekStart, retour, draft = "", o
         <span aria-hidden className="size-[26px] flex-none rounded-[8px] border-[1.5px] border-dashed border-agon-tx3" />
       )}
       <div className="flex min-w-[180px] flex-1 flex-col gap-0.5">
-        <span className="agon-display text-[14px] font-medium tracking-[0.08em] text-agon-tx">Bilan de la semaine</span>
+        <span className={embedded ? "text-[14px] font-semibold text-agon-tx" : "agon-display text-[14px] font-medium tracking-[0.08em] text-agon-tx"}>Bilan de la semaine</span>
         <span className="text-[12px] text-agon-tx2">
           {validatedAt
             ? `Validé le ${format(parseISO(validatedAt), "d MMM", { locale: fr })} par ${by}`

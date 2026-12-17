@@ -38,6 +38,18 @@ import { findCurrentCycleId, dayCollisionDetection } from "./calendar/calendarUt
 import { DroppableDay } from "./calendar/DroppableDay";
 import { PlanningBank } from "./calendar/PlanningBank";
 import { PlanningBankBand } from "./calendar/PlanningBankBand";
+import { PlanningBlock } from "@/features/coach/components/retours/PlanningBlock";
+import { wellnessView } from "@/lib/wellness";
+
+/** Planning › Semaine : la banque « Programmer » et les 7 jours dans un même bloc (chantier ergonomie 17/12). */
+function WeekProgramBlock({ on, children }: { on: boolean; children: React.ReactNode }) {
+  if (!on) return <>{children}</>;
+  return (
+    <PlanningBlock collapsible title="Programme de la semaine" hint="Glisse une séance de la banque sur un jour, ou clique sur une séance pour la modifier">
+      <div className="flex flex-col gap-3">{children}</div>
+    </PlanningBlock>
+  );
+}
 import { useActiveChainsByDay, useFollowChainMove, useSessionChainsRange } from "@/features/shared/hooks/useSessionChains";
 import { chainSlotsByKey, type ActiveChain } from "@shared/domain/sessionChains";
 import { calEventChainKey } from "@/lib/sessionChainKeys";
@@ -495,8 +507,9 @@ export function CalendarMonthView({
           </>
           )}
 
-          {/* Block-program start-date prompt / legend */}
-          {blockConfig && (
+          {/* Block-program start-date prompt / legend (pas en semaine : le cycle se gère dans Programmation) */}
+          {/* Planning › Mois : sans la barre de cycle (chantier ergonomie 17/12), elle reste ailleurs */}
+          {blockConfig && !isWeek && !hideNav && (
             <div className="flex flex-wrap items-center gap-2.5 rounded-[4px] border border-agon-brd bg-agon-s1 px-3.5 py-2 text-[11px]">
               <span className="font-semibold text-agon-tx3">Cycle :</span>
               {/* Cycle selector — links month view to a Frise cycle so resize auto-syncs dates */}
@@ -558,8 +571,10 @@ export function CalendarMonthView({
             </div>
           )}
 
+          <WeekProgramBlock on={isWeek && !!retoursWeek}>
           {isWeek && (
             <PlanningBankBand
+              embedded={!!retoursWeek}
               sessions={pickableProg}
               energySessions={energySessions}
               testDefinitions={pickableTests}
@@ -593,9 +608,26 @@ export function CalendarMonthView({
                 athleteId={athleteId}
                 onDayClick={(d) => { setDrawerDay(parseISO(d)); setDrawerInitialEvent(null); }}
                 wrapDay={(d, node) => <RetoursDropDay key={d} date={d}>{node}</RetoursDropDay>}
-                renderItem={(_kind, id, node) => {
+                renderItem={(kind, id, node) => {
                   const ev = eventsById.get(id);
-                  return ev ? <RetoursDragItem key={id} event={ev}>{node}</RetoursDragItem> : node;
+                  if (!ev) return node;
+                  // Séance d'énergie pas encore faite : même aperçu que la muscu, avec « Modifier la séance »
+                  // (avant, la carte de la semaine ne montrait que le prévu). Les boutons de la carte gardent leur clic.
+                  const editEnergy = kind === "energy" && ev.status !== "completed" && opensInPreview(ev);
+                  return (
+                    <RetoursDragItem key={id} event={ev}>
+                      {editEnergy ? (
+                        <div
+                          className="cursor-pointer"
+                          onClickCapture={(e) => {
+                            if ((e.target as HTMLElement).closest("button, a")) return;
+                            e.stopPropagation();
+                            setPreviewEvent(ev);
+                          }}
+                        >{node}</div>
+                      ) : node}
+                    </RetoursDragItem>
+                  );
                 }}
               />
             ) : isLoading ? (
@@ -607,7 +639,8 @@ export function CalendarMonthView({
                 {gridDays.map((day) => {
                   const dateStr = format(day, "yyyy-MM-dd");
                   const wKey = dateStr.replace(/-/g, "");
-                  const wLogged = !!(wellnessHistory?.[wKey] ?? wellnessHistory?.[dateStr]);
+                  const wDay = wellnessHistory?.[wKey] ?? wellnessHistory?.[dateStr];
+                  const wLogged = !!wDay;
                   const nLogged = !!(nutritionLog?.[dateStr] ?? nutritionLog?.[wKey]);
                   return (
                     <DroppableDay
@@ -623,6 +656,7 @@ export function CalendarMonthView({
                       coachId={coachId}
                       wellnessLogged={wLogged}
                       nutritionLogged={nLogged}
+                      painNote={wDay ? wellnessView(wDay).injuryNote : null}
                       dayTheme={dayThemesByDate[dateStr] ?? null}
                       dayFiches={fichesByDate.get(dateStr)}
                       watchCards={watchByDate.get(dateStr)}
@@ -664,9 +698,10 @@ export function CalendarMonthView({
             />
           )}
           </div>
+          </WeekProgramBlock>
 
           {/* Sous la semaine : séances, km, zones, charge et ratio aigu / chronique (P25, P28) */}
-          {isWeek && athleteId && <WeekLoadPanel athleteId={athleteId} weekStart={format(weekStart, "yyyy-MM-dd")} />}
+          {isWeek && athleteId && <WeekLoadPanel athleteId={athleteId} weekStart={format(weekStart, "yyyy-MM-dd")} loadOnly={!!retoursWeek} />}
       </div>
 
       {/* Drag overlay — ghost of the dragged item (couleur du type : valeur calculée) */}
