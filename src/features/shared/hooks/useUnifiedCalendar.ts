@@ -1,4 +1,5 @@
 import type { BiometryLevel } from "@/features/shared/types/measurements";
+import { moveErrorMessage } from "@/lib/moveErrorMessage";
 /**
  * useUnifiedCalendar — single source of truth for all calendar data.
  *
@@ -233,7 +234,7 @@ export function useRescheduleWorkout() {
       void invalidateWorkouts(qc, { athleteId: vars.athleteId });
       toast.success("Séance déplacée");
     },
-    onError: () => toast.error("Erreur lors du déplacement"),
+    onError: (err, vars) => toast.error(moveErrorMessage(err, vars.event.title)),
   });
 }
 

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { moveErrorMessage } from "@/lib/moveErrorMessage";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { TYPE_LABEL, type SessionType } from "@/lib/peps";
@@ -61,7 +62,7 @@ export function usePhoneEventActions(athleteId: string, onDone: () => void) {
       void invalidateWorkouts(qc, { athleteId });
       toast.success(p.kind === "move" ? "Séance déplacée" : p.kind === "rest" ? "Passée en repos" : "Séance dupliquée");
     },
-    onError: () => toast.error("Refusé : séance réalisée, commencée ou notée, ou erreur réseau"),
+    onError: (err, p) => toast.error(p.kind === "move" ? moveErrorMessage(err, p.e.title) : "Refusé : séance réalisée, commencée ou notée, ou erreur réseau"),
   });
   const restWorkout = useMutation({
     mutationFn: async (e: UnifiedCalendarEvent) => {

@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-20-deplacer-seances-raison-claire",
+    date: "2026-12-20",
+    kind: "fix",
+    title: "Déplacer une séance : la raison d'un refus est enfin affichée",
+    summary: "Quand une séance ne peut pas être déplacée, le message dit pourquoi, au lieu d'une erreur sans explication. Les séances enchaînées ne se retrouvent plus coupées sur deux jours.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Planning sur ordinateur et sur téléphone : le message nomme la séance et la cause (déjà commencée, notée ou faite, déjà prévue le jour choisi, supprimée entre-temps, pas de connexion).",
+          "Séances enchaînées : si l'une d'elles est déjà commencée ou faite, rien n'est déplacé et le message propose de déplacer l'autre seule.",
+          "Côté athlète, le Programme explique aussi la limite de dates : au plus 14 jours après aujourd'hui, une semaine en arrière au maximum.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-17-planning-semaine-epure",
     date: "2026-12-17",
     kind: "feature",

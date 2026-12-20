@@ -1,4 +1,5 @@
 import { STALE_MS } from "@/lib/queryCache";
+import { chainMoveBlocker, moveErrorMessage } from "@/lib/moveErrorMessage";
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameMonth, isSameDay, eachDayOfInterval, parseISO, differenceInCalendarWeeks } from "date-fns";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -333,6 +334,8 @@ export function CalendarMonthView({
     try {
       if (all) {
         const members = chain.keys.map((k) => (eventsByDate[event.date] ?? []).find((e) => calEventChainKey(e) === k)).filter((e): e is CalEvent => !!e);
+        const blocker = chainMoveBlocker(members.map((m) => ({ name: m.title, status: m.status })));
+        if (blocker) { setMoveError(blocker); return; }
         for (const m of members) await moveOne(m, to);
         await followChain.mutateAsync({ chainId: chain.id, day: to });
       } else {
@@ -341,7 +344,7 @@ export function CalendarMonthView({
       }
       setPendingMove(null);
     } catch (e) {
-      setMoveError(e instanceof Error ? e.message : "Déplacement impossible");
+      setMoveError(moveErrorMessage(e));
     } finally {
       setMoveBusy(false);
     }
