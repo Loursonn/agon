@@ -14,12 +14,14 @@ import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBa
 import { eventDisplayStatus } from "./dayDetailsConstants";
 import { rpeColor, rpeBg, buildExoRows } from "./dayDetailsUtils";
 import { ExoAccordionRow } from "./ExoAccordionRow";
+import { WatchResultBlock } from "@/features/shared/components/planning/WatchResultBlock";
+import type { WatchResult } from "@/lib/watchResult";
 
 /**
  * Aperçu centré d'une séance muscu du Planning : exercices prévus (et réalisés
  * si elle est faite). `onEdit` : bouton « Modifier la séance » (séance à venir).
  */
-export function WorkoutRecapModal({ event, athleteId, onClose, onEdit, onChain, chainLabel }: {
+export function WorkoutRecapModal({ event, athleteId, onClose, onEdit, onChain, chainLabel, watch }: {
   event: CalEvent;
   athleteId: string;
   onClose: () => void;
@@ -27,6 +29,8 @@ export function WorkoutRecapModal({ event, athleteId, onClose, onEdit, onChain, 
   /** Séances enchaînées : « Enchaîner… » ou « Enchaînement ». */
   onChain?: () => void;
   chainLabel?: string;
+  /** Séance faite avec une montre : résultat affiché avant le récap. */
+  watch?: { result: WatchResult; open: () => void };
 }) {
   const mods = (event.raw?.athlete_modifications as AthleteModifications | null) ?? null;
   const sessionSets = mods?.sessionSets ?? null;
@@ -116,6 +120,12 @@ export function WorkoutRecapModal({ event, athleteId, onClose, onEdit, onChain, 
             <X size={16} />
           </button>
         </div>
+
+        {watch && (
+          <div style={{ padding: "12px 20px 0" }}>
+            <WatchResultBlock result={watch.result} onOpen={watch.open} />
+          </div>
+        )}
 
         {/* Quick stats bar */}
         {isCompleted && !isLoading && exoRows.length > 0 && (

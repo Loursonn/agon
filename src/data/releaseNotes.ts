@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-planning-muscu-resultat-montre",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Séance de muscu faite avec une montre : le résultat de la montre s'affiche",
+    summary: "Quand une séance de muscu est liée à une activité Garmin ou COROS, le clic dans le Planning montre d'abord ce que la montre a enregistré, puis le récap des exercices.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Planning sur ordinateur et sur téléphone : un bloc « Résultat de la montre » donne la durée, la FC moyenne (et distance et allure si la montre en a) avec le nom de l'appareil.",
+          "Un lien « Voir le détail de la montre » ouvre la séance complète (courbes, tours). Le récap des exercices reste juste en dessous.",
+          "Une mesure que la montre n'a pas donnée s'affiche « — ».",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-20-deplacer-seances-raison-claire",
     date: "2026-12-20",
     kind: "fix",
