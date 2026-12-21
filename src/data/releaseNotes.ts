@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-planning-suppression-annuler",
+    date: "2026-12-21",
+    kind: "fix",
+    title: "Planning : la bande rouge de suppression est revenue, avec « Annuler »",
+    summary: "En vue Semaine, survole une séance : la petite bande rouge à droite la supprime de nouveau. Clic par erreur ? « Annuler » la remet pendant quelques secondes.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Vue Semaine : la bande rouge à droite de chaque séance (musculation, énergie, test) est de retour au survol.",
+          "Après une suppression, un message « Annuler » reste affiché 6 secondes : un clic et la séance revient, rien n'a été effacé.",
+          "Valable partout où tu supprimes une séance : Semaine, Mois, détail du jour et téléphone.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-notifications-athlete",
     date: "2026-12-21",
     kind: "feature",

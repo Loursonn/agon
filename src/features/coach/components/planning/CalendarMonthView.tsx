@@ -15,7 +15,7 @@ import { RetoursDragItem, RetoursDropDay } from "./calendar/RetoursDnd";
 import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { WeekLoadPanel } from "@/features/coach/components/load/WeekLoadPanel";
-import { useUnifiedCalendar, useAssignWorkout, useRescheduleWorkout, useCreateTestSession, useRescheduleTestSession, toCalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
+import { useUnifiedCalendar, useAssignWorkout, useRescheduleWorkout, useCreateTestSession, useRescheduleTestSession, toCalEvent, usePendingDeleteIds } from "@/features/shared/hooks/useUnifiedCalendar";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import { useEnergySessions } from "@/features/shared/hooks/useEnergySessions";
 import { useAssignEnergySession, useUpdateEnergyAssignment } from "@/features/shared/hooks/useEnergyAssignments";
@@ -154,6 +154,7 @@ export function CalendarMonthView({
   const { data: progSessions = [] }     = useProgrammation(athleteId);
   // Séances archivées : plus proposées au glisser-déposer ni à l'ajout rapide
   const pickableProg = useMemo(() => progSessions.filter((s) => !s.archived_at), [progSessions]);
+  const pendingDeleteIds = usePendingDeleteIds();
   const { data: energySessions = [] }   = useEnergySessions({ created_by: coachId });
   const { mutate: assignEnergy }        = useAssignEnergySession();
   const { mutate: rescheduleEnergy, mutateAsync: rescheduleEnergyAsync } = useUpdateEnergyAssignment();
@@ -612,13 +613,14 @@ export function CalendarMonthView({
                 onDayClick={(d) => { setDrawerDay(parseISO(d)); setDrawerInitialEvent(null); }}
                 wrapDay={(d, node) => <RetoursDropDay key={d} date={d}>{node}</RetoursDropDay>}
                 renderItem={(kind, id, node) => {
+                  if (pendingDeleteIds.has(id)) return null;
                   const ev = eventsById.get(id);
                   if (!ev) return node;
                   // Séance d'énergie pas encore faite : même aperçu que la muscu, avec « Modifier la séance »
                   // (avant, la carte de la semaine ne montrait que le prévu). Les boutons de la carte gardent leur clic.
                   const editEnergy = kind === "energy" && ev.status !== "completed" && opensInPreview(ev);
                   return (
-                    <RetoursDragItem key={id} event={ev}>
+                    <RetoursDragItem key={id} event={ev} athleteId={athleteId} coachId={coachId}>
                       {editEnergy ? (
                         <div
                           className="cursor-pointer"
@@ -649,7 +651,7 @@ export function CalendarMonthView({
                     <DroppableDay
                       key={dateStr}
                       date={day}
-                      events={eventsByDate[dateStr] ?? []}
+                      events={(eventsByDate[dateStr] ?? []).filter((e) => !pendingDeleteIds.has(e.id))}
                       isCurrentMonth={isWeek || isSameMonth(day, month)}
                       tall={isWeek}
                       isActive={!!(drawerDay && isSameDay(day, drawerDay))}
