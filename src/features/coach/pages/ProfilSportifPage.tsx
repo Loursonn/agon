@@ -25,6 +25,7 @@ import { CriticalSpeedProposal } from "@/features/coach/components/load/Critical
 import { CsProfileCard } from "@/features/coach/components/profil/CsProfileCard";
 import { CsResultsCard } from "@/features/coach/components/profil/CsResultsCard";
 import { useRestingHr } from "@/features/athlete/hooks/useRestingHr";
+import { EffortProposalsCard } from "@/features/coach/components/profil/EffortProposalsCard";
 import { defaultFiveZoneMaxes, fiveZoneBounds } from "@shared/domain/hrZones";
 import { storedFcZones as pickFcZones } from "@/api/references";
 import { activeModelAt } from "@shared/domain/hrZones";
@@ -640,6 +641,7 @@ export default function ProfilSportifPage({ section }: { section: ProfilSportifS
               />
               <CsProfileCard athleteId={athleteId!} />
               <CsResultsCard athleteId={athleteId!} refs={refs} />
+              <EffortProposalsCard athleteId={athleteId!} />
               <NamedPacesTable
                 athleteId={athleteId!}
                 refs={refs}

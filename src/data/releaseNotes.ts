@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-efforts-detectes-vc",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Efforts de 3, 6 et 12 min repérés dans les séances de course",
+    summary: "Agon cherche dans les séances de course de l'athlète (montre ou fichier importé) ses meilleurs 3, 6 et 12 min et te propose de les compter comme tests de vitesse critique.",
+    sections: [
+      {
+        title: "Comment ça marche",
+        points: [
+          "Dans le Profil sportif, sous la carte Profil VC, la liste « Efforts détectés » montre date, séance, distance et allure des efforts qui ressemblent à un effort maximal sur les 60 derniers jours (pas les footings).",
+          "« Compter comme test » crée le résultat « Course 3 min », « 6 min » ou « 12 min » : la VC se met à jour. « Ignorer » ne le proposera plus. Rien n'est créé sans ton clic.",
+          "Quand la montre n'enregistre que les tours, seuls les tours de durée proche de 3, 6 ou 12 min sont repérés.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-resultats-test-vc",
     date: "2026-12-21",
     kind: "feature",
