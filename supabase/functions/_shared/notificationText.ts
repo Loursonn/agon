@@ -8,7 +8,7 @@
  * s'affiche sur l'écran verrouillé) : « ton wellness », jamais une valeur.
  */
 
-export type NotificationKind = "morning" | "wellness2" | "evening" | "coach" | "watch" | "test";
+export type NotificationKind = "morning" | "wellness2" | "evening" | "coach" | "watch" | "test" | "nudge";
 
 export interface NotificationMessage {
   title: string;
@@ -102,6 +102,13 @@ export function composeNotification(kind: NotificationKind, parts: Parts = {}): 
         tag: "agon-watch",
       };
     }
+    case "nudge":
+      return {
+        title: "Ton coach attend ton wellness",
+        body: "30 secondes pour lui dire comment tu te sens aujourd'hui.",
+        url: "/athlete",
+        tag: "agon-morning",
+      };
     case "test":
       return {
         title: "Notifications activées",

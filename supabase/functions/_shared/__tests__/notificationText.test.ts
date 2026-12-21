@@ -55,8 +55,14 @@ describe("composeNotification", () => {
     expect(composeNotification("watch", {})!.url).toBe("/athlete/montres");
   });
 
+  it("relance du coach : texte fixe, ouvre l'accueil athlète", () => {
+    const m = composeNotification("nudge")!;
+    expect(m.title).toBe("Ton coach attend ton wellness");
+    expect(m.url).toBe("/athlete");
+  });
+
   it("aucune valeur de santé dans les textes", () => {
-    const all = (["morning", "wellness2", "evening", "coach", "watch", "test"] as const)
+    const all = (["morning", "wellness2", "evening", "coach", "watch", "test", "nudge"] as const)
       .map((k) => composeNotification(k, { wellness: true, missed: ["x"], program: true, tomorrow: [{ kind: "test", name: "y" }] }))
       .filter(Boolean)
       .map((m) => `${m!.title} ${m!.body}`)

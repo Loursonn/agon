@@ -37,6 +37,7 @@ import { CoachUpdatesCard } from "@/features/coach/components/updates/CoachUpdat
 import { WeekStepper } from "@/features/coach/components/retours/WeekStepper";
 import { useWeekValidations } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { reviewedWeek, weekValidationRows } from "@/lib/weekValidation";
+import { WellnessNudgeButton } from "@/features/coach/components/notifications/WellnessNudgeButton";
 import { addDays } from "@shared/domain/dates";
 
 // ── Petits éléments de la planche ─────────────────────────────────────────────
@@ -329,9 +330,10 @@ export default function CoachHomePage() {
                           ))}
                         </div>
                       </div>
-                      <div className="flex w-[92px] flex-none flex-col items-end gap-[5px]">
+                      <div className="flex min-w-[92px] flex-none flex-col items-end gap-[5px]">
                         <span className={KICK}>Wellness</span>
                         <WellnessBox score={a.wellnessScore} color={a.wellnessColor} />
+                        {a.wellnessScore == null && <WellnessNudgeButton athleteId={a.athleteId} firstName={a.athleteName?.split(" ")[0] ?? ""} inRow />}
                       </div>
                       <Chevron />
                     </button>
