@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-api-coach-evenements-de-vie",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Ton assistant IA peut noter les indispos de tes athlètes",
+    summary: "Rdv kiné, examen, voyage, vacances : l'assistant propose de les ajouter au calendrier de l'athlète. Tu valides, et « Annuler » remet tout comme avant.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Dans une proposition de l'assistant (planification ou semaine), il peut ajouter, modifier ou retirer un événement du calendrier de l'athlète.",
+          "L'athlète est indisponible par défaut, sauf pour un soin ou un rdv.",
+          "Annuler la proposition retire les événements ajoutés et remet ceux modifiés ou retirés.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-planning-suppression-annuler",
     date: "2026-12-21",
     kind: "fix",
