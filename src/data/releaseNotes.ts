@@ -38,6 +38,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-planning-semaine-evenements-athlete",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Planning Semaine : les événements de tes athlètes en un coup d'œil",
+    summary: "Voyage, examen, kiné, compétition : ce que l'athlète ajoute dans son calendrier s'affiche en haut de son jour, sans ouvrir le jour.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "En vue Semaine du Planning, chaque événement de l'athlète apparaît en bandeau en tête du jour, avec son type (voyage, soin, examen…).",
+          "« indispo » signale les jours où l'athlète ne peut pas s'entraîner.",
+          "Les compétitions s'y affichent aussi, en rouge, comme en vue Mois.",
+          "Un clic sur le bandeau ouvre le détail du jour.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-api-coach-evenements-de-vie",
     date: "2026-12-21",
     kind: "feature",

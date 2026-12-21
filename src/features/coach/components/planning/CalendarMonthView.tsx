@@ -10,6 +10,8 @@ import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Dumbbell, Zap, FlaskConical, Ruler } from "lucide-react";
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { WeekView } from "@/features/coach/components/retours/WeekView";
+import { DayEventBanners } from "./calendar/DayEventBanners";
+import { dayBannerEvents } from "./calendar/dayBannerEvents";
 import type { WeeklyRetourData } from "@/features/shared/types/retours.types";
 import { RetoursDragItem, RetoursDropDay } from "./calendar/RetoursDnd";
 import { C, alpha } from "@/lib/theme";
@@ -611,6 +613,12 @@ export function CalendarMonthView({
                 prevWeekData={retoursWeek.prev}
                 athleteId={athleteId}
                 onDayClick={(d) => { setDrawerDay(parseISO(d)); setDrawerInitialEvent(null); }}
+                renderDayTop={(d) => (
+                  <DayEventBanners
+                    events={dayBannerEvents(eventsByDate[d])}
+                    onOpen={(ev) => handleEventClick(parseISO(d), ev)}
+                  />
+                )}
                 wrapDay={(d, node) => <RetoursDropDay key={d} date={d}>{node}</RetoursDropDay>}
                 renderItem={(kind, id, node) => {
                   if (pendingDeleteIds.has(id)) return null;

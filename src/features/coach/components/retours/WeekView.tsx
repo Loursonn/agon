@@ -10,9 +10,11 @@ interface WeekViewProps {
   renderItem?:  DayColumnProps["renderItem"];
   wrapDay?:     (date: string, node: React.ReactElement) => React.ReactNode;
   onDayClick?:  (date: string) => void;
+  /** Planning : bandeaux en tête du jour (compétitions, événements de l'athlète). */
+  renderDayTop?: (date: string) => React.ReactNode;
 }
 
-export function WeekView({ weekData, prevWeekData, athleteId, renderItem, wrapDay = (_d, node) => node, onDayClick }: WeekViewProps) {
+export function WeekView({ weekData, prevWeekData, athleteId, renderItem, wrapDay = (_d, node) => node, onDayClick, renderDayTop }: WeekViewProps) {
   const weekStart = startOfWeek(new Date(weekData.start_date + "T12:00:00"), { weekStartsOn: 1 });
   const weekEnd   = endOfWeek(weekStart, { weekStartsOn: 1 });
   const days      = eachDayOfInterval({ start: weekStart, end: weekEnd });
@@ -83,6 +85,7 @@ export function WeekView({ weekData, prevWeekData, athleteId, renderItem, wrapDa
               freeActivities={freeByDate[dateStr] ?? []}
               athleteId={athleteId}
               renderItem={renderItem}
+              topSlot={renderDayTop?.(dateStr)}
               onHeaderClick={onDayClick ? () => onDayClick(dateStr) : undefined}
             />,
           );

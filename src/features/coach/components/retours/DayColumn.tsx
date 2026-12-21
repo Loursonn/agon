@@ -71,6 +71,8 @@ export interface DayColumnProps {
   athleteId?:             string;
   /** Habille une séance (ex. la rendre glissable dans le Planning). Garder `key={id}`. */
   renderItem?:            (kind: "workout" | "energy" | "test", id: string, node: React.ReactElement) => React.ReactNode;
+  /** Planning : bandeaux en tête du jour (compétitions, événements de l'athlète). */
+  topSlot?:               React.ReactNode;
   /** Clic sur l'en-tête du jour (ex. ouvrir le panneau du jour dans le Planning). */
   onHeaderClick?:         () => void;
 }
@@ -720,7 +722,7 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId, renderItem = (_k, _id, node) => node, onHeaderClick }: DayColumnProps) {
+export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId, renderItem = (_k, _id, node) => node, onHeaderClick, topSlot }: DayColumnProps) {
   const today    = isToday(parseISO(date));
   const dayLabel = format(parseISO(date), "EEE", { locale: fr });
   const dayNum   = format(parseISO(date), "d");
@@ -748,6 +750,8 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
 
         {/* Body */}
         <div className="flex flex-1 flex-col gap-1.5 p-2">
+
+          {topSlot}
 
           {/* Blessé / malade (réponse du wellness) : le seul endroit où la semaine le montre */}
           {injuryNote && (
