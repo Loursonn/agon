@@ -7072,6 +7072,11 @@ export type Database = {
           used: boolean
         }[]
       }
+      cs_efforts_hr: {
+        Args: { p_athlete: string }
+        Returns: { hr_max: number | null; result_id: string }[]
+      }
+      apply_cs_hr_max: { Args: { p_athlete: string; p_value: number }; Returns: undefined }
       cs_profile_write_ref: {
         Args: {
           p_athlete: string

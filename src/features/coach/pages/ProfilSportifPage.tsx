@@ -23,6 +23,8 @@ import { useActiveReferences, useDeleteMeasurement, useSaveFcZones, useSetRefere
 import { ZoneModelPanel } from "@/features/coach/components/zones/ZoneModelPanel";
 import { CriticalSpeedProposal } from "@/features/coach/components/load/CriticalSpeedProposal";
 import { CsProfileCard } from "@/features/coach/components/profil/CsProfileCard";
+import { CsResultsCard } from "@/features/coach/components/profil/CsResultsCard";
+import { useRestingHr } from "@/features/athlete/hooks/useRestingHr";
 import { defaultFiveZoneMaxes, fiveZoneBounds } from "@shared/domain/hrZones";
 import { storedFcZones as pickFcZones } from "@/api/references";
 import { activeModelAt } from "@shared/domain/hrZones";
@@ -510,6 +512,7 @@ export default function ProfilSportifPage({ section }: { section: ProfilSportifS
   const upsert = useUpsertRef(athleteId!);
   const deleteRef = useDeleteRef(athleteId!);
   const saveFcZones = useSaveFcZones(athleteId!);
+  const { data: restingWatch } = useRestingHr(athleteId);
 
   const customEntries = Object.entries(refs).filter(
     ([k]) => !PREDEFINED_KEYS.has(k) && !NAMED_PACE_REF_NAMES.has(k) && !k.startsWith("FCzone_") && k !== "FCzone_Z0_min"
@@ -599,7 +602,9 @@ export default function ProfilSportifPage({ section }: { section: ProfilSportifS
             <ZoneModelPanel
               athleteId={athleteId!}
               fcmax={fcmax ?? null}
-              fcrep={fcrep ?? null}
+              fcrep={restingWatch ?? fcrep ?? null}
+              refs={refs}
+              restingWatch={restingWatch ?? null}
               fiveBounds={fiveZoneBounds(storedFcZones)}
               fiveEditor={fcmax ? (
                 <FcZoneEditor
@@ -634,6 +639,7 @@ export default function ProfilSportifPage({ section }: { section: ProfilSportifS
                 onUse={(v) => upsert.mutate({ metricName: "VC", value: v, unit: "km/h" })}
               />
               <CsProfileCard athleteId={athleteId!} />
+              <CsResultsCard athleteId={athleteId!} refs={refs} />
               <NamedPacesTable
                 athleteId={athleteId!}
                 refs={refs}

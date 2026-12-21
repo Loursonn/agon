@@ -46,6 +46,8 @@ export interface ActiveReference {
   /** Provenance : test (séance de tests) ou saisie (par qui). */
   testSessionId?: string | null;
   createdBy?: string | null;
+  /** « profil VC » : écrite par le profil de vitesse critique (source « Test VC »). */
+  notes?: string | null;
 }
 
 /** Référence active par nom de métrique canonique. */
@@ -128,7 +130,7 @@ export async function getActiveReferences(athleteId: string): Promise<ActiveRefe
   const rows = unwrapRows(
     await db()
       .from("performance_logs")
-      .select("id, metric_name, metric_type, value, unit, date, test_session_id, created_by")
+      .select("id, metric_name, metric_type, value, unit, date, test_session_id, created_by, notes")
       .eq("athlete_id", athleteId)
       .eq("is_active_reference", true),
     "Références non chargées",
@@ -143,6 +145,7 @@ export async function getActiveReferences(athleteId: string): Promise<ActiveRefe
       metricType: r.metric_type,
       testSessionId: r.test_session_id,
       createdBy: r.created_by,
+      notes: r.notes,
     };
   }
   return out;
