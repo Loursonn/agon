@@ -610,6 +610,7 @@ export function CalendarMonthView({
                 weekData={retoursWeek.data}
                 prevWeekData={retoursWeek.prev}
                 athleteId={athleteId}
+                dayThemesByDate={dayThemesByDate}
                 onDayClick={(d) => { setDrawerDay(parseISO(d)); setDrawerInitialEvent(null); }}
                 wrapDay={(d, node) => <RetoursDropDay key={d} date={d}>{node}</RetoursDropDay>}
                 renderItem={(kind, id, node) => {
