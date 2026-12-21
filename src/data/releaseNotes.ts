@@ -38,6 +38,25 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-pct-vc-estimee",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "« 90 % VC » marche aussi pour un athlète sans vitesse critique",
+    summary: "Si l'athlète n'a pas de VC mais une VMA, Agon estime sa VC (environ 85 % de la VMA) et affiche l'allure avec « ≈ » et « VC estimée depuis la VMA ».",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "L'allure d'une cible en % VC s'affiche dans l'éditeur, l'aperçu, la séance de l'athlète, le km prévu et la séance envoyée sur la montre, avec la mention de l'estimation.",
+          "Sans VC ni VMA, la cible reste en pourcentage et l'allure s'affiche « — » : rien n'est inventé.",
+          "Import texte : « 90 % de VC », « 90%VC », « à 95-98 % VC » et « 90 % de la VMA » sont reconnus.",
+          "Les cibles s'écrivent plus proprement : « 90 % VC » (au lieu de « 90–90%VC »), « 95–100 % VMA ».",
+          "Assistant IA : la cible en % VC est acceptée à la création et à la modification de séance, avec l'allure estimée quand la VC manque.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-relance-wellness-notif",
     date: "2026-12-21",
     kind: "feature",

@@ -12,6 +12,7 @@ import { targetPaceEquivalents } from "@/lib/energy/paceEquivalents";
 import { targetNamedPaceHint } from "@/lib/energy/energyRun";
 import { paceOfRelativeTarget } from "@/lib/energy/paceCompat";
 import { H } from "@/lib/theme";
+import { usesEstimatedVc, VC_ESTIMATED_LABEL } from "@shared/domain/vcEstimate";
 
 interface Props {
   target: EnergyTarget | null | undefined;
@@ -36,6 +37,8 @@ export function PaceEquivalents({
   const parts = omitPrimary && !relative ? all.filter((p) => !p.primary) : all;
   const hint = targetNamedPaceHint(target, refs);
   if (parts.length === 0 && !hint) return null;
+  // % VC d'un athlète sans VC : allures estimées depuis sa VMA.
+  const estimated = !!relative && target?.kind === "pace_test_pct" && usesEstimatedVc(target.test_metric, refs);
 
   return (
     <div
@@ -44,10 +47,11 @@ export function PaceEquivalents({
         textAlign: align, width: "100%",
       }}
     >
-      {hint && <span style={{ fontWeight: 600 }}>{hint}</span>}
+      {estimated && <span style={{ fontWeight: 600 }}>≈ {VC_ESTIMATED_LABEL}</span>}
+      {hint && <span style={{ fontWeight: 600 }}>{estimated && <span style={{ opacity: 0.5 }}> · </span>}{hint}</span>}
       {parts.map((p, i) => (
         <span key={p.unit}>
-          {(i > 0 || hint) && <span style={{ opacity: 0.5 }}> · </span>}
+          {(i > 0 || hint || estimated) && <span style={{ opacity: 0.5 }}> · </span>}
           <span style={{ fontWeight: p.primary ? 700 : 400 }}>{p.text}</span>
         </span>
       ))}

@@ -24,6 +24,7 @@
  */
 
 import { DEFAULT_S1_FACTOR } from "./criticalSpeed.ts";
+import { isVcEstimated } from "./vcEstimate.ts";
 
 export type NamedPaceKey = "ef" | "z2" | "sv1" | "tempo" | "sv2" | "vo2max" | "vma";
 
@@ -146,7 +147,8 @@ export function namedPaceInputsFromRefs(
   }
   return {
     vmaKmh: pos(r.VMA),
-    csKmh: pos(extra?.csKmh) ?? pos(r.VC),
+    // Une VC estimée depuis la VMA n'ancre pas les seuils : repli % VMA, comme sans VC.
+    csKmh: pos(extra?.csKmh) ?? (isVcEstimated(r) ? null : pos(r.VC)),
     s1Kmh: pos(extra?.s1Kmh) ?? pos(r[S1_REF_KEY]),
     overrides,
   };

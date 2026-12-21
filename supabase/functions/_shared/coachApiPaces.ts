@@ -9,6 +9,7 @@
  * plus récente) et sa vitesse au seuil 1. Les courses de la montre ne servent
  * pas : leur VC n'est qu'une proposition, et Garmin est exclu de l'IA.
  */
+import { estimateVcFromVma, VC_ESTIMATED_LABEL } from "./domain/vcEstimate.ts";
 import { chooseCriticalSpeed, type CriticalSpeedCandidate, s1SpeedKmh } from "./domain/criticalSpeed.ts";
 import { namedPaceDef, namedPaceInputsFromRefs, namedPaces, S1_REF_KEY } from "./domain/namedPaces.ts";
 import { normalizeMetricName } from "./domain/performance.ts";
@@ -120,6 +121,8 @@ export interface PaceTargetOut {
   /** `null` : athlète inconnu (banque) ou sans VMA / VC. */
   allure_min_km: string | null;
   vitesse_kmh: { min: number; max: number } | null;
+  /** `true` : % VC d'un athlète sans VC, allure estimée depuis sa VMA (VC ≈ 0,85 × VMA). Absent sinon. */
+  estimee?: true;
 }
 
 const pctLabel = (min: number, max: number) => (min === max ? `${min}` : `${min}–${max}`).replace(/\./g, ",");
@@ -134,9 +137,16 @@ function paceTargetOut(
     return p ? { ...out, ...paceRange(p.minKmh, p.maxKmh) } : { ...out, allure_min_km: null, vitesse_kmh: null };
   }
   const libelle = `${pctLabel(t.min, t.max)} % ${t.test_metric}`;
-  const ref = refs ? pos(refs[t.test_metric]) : null;
+  let ref = refs ? pos(refs[t.test_metric]) : null;
+  let estimee = false;
+  // % VC sans VC : estimée depuis la VMA, et signalée.
+  if (!ref && t.test_metric === "VC" && refs) {
+    ref = estimateVcFromVma(refs.VMA);
+    estimee = !!ref;
+  }
   const lo = Math.min(t.min, t.max), hi = Math.max(t.min, t.max);
   if (!ref || !(lo > 0)) return { cible: t, libelle, allure_min_km: null, vitesse_kmh: null };
+  if (estimee) return { cible: t, libelle: `${libelle} (${VC_ESTIMATED_LABEL})`, ...paceRange((ref * lo) / 100, (ref * hi) / 100), estimee: true };
   return { cible: t, libelle, ...paceRange((ref * lo) / 100, (ref * hi) / 100) };
 }
 

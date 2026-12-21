@@ -9,6 +9,13 @@ export function formatTarget(target: EnergyTarget): string {
   // Guard : valide qu'un nombre est exploitable
   const ok = (v: unknown): v is number => typeof v === "number" && isFinite(v) && !isNaN(v);
   const fmt = (v: number) => (ok(v) ? v : "?");
+  /** « 90 % VC », « 95–100 % VMA » : une seule valeur quand la fourchette est vide ou réduite à un point, virgule décimale. */
+  const pctOf = (min: number, max: number, metric: string | undefined) => {
+    const f = (v: number) => String(v).replace(".", ",");
+    const m = metric ? ` ${metric}` : "";
+    if (!ok(min) || !ok(max) || Math.abs(min - max) < 1e-9) return `${f(ok(min) ? min : max)} %${m}`;
+    return `${f(Math.min(min, max))}–${f(Math.max(min, max))} %${m}`;
+  };
 
   switch (target.kind) {
     case "none":
@@ -47,7 +54,7 @@ export function formatTarget(target: EnergyTarget): string {
 
     case "pace_test_pct": {
       if (!ok(target.min) && !ok(target.max)) return "";
-      return `${fmt(target.min)}–${fmt(target.max)}% ${target.test_metric ?? ""}`;
+      return pctOf(target.min, target.max, target.test_metric);
     }
 
     case "pace_zone": {
@@ -63,7 +70,7 @@ export function formatTarget(target: EnergyTarget): string {
 
     case "power_test_pct": {
       if (!ok(target.min) && !ok(target.max)) return "";
-      return `${fmt(target.min)}–${fmt(target.max)}% ${target.test_metric ?? ""}`;
+      return pctOf(target.min, target.max, target.test_metric);
     }
 
     case "cadence": {

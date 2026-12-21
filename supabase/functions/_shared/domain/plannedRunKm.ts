@@ -31,6 +31,7 @@
 import type { IsoDay } from "./dates.ts";
 import { fiveZoneBounds } from "./hrZones.ts";
 import { isNamedPaceKey, namedPaceInputsFromRefs, namedPaces, type NamedPace, type NamedPaceKey } from "./namedPaces.ts";
+import { VC_FROM_VMA_FACTOR } from "./vcEstimate.ts";
 import { targetSpeedKmh, targetZone, zoneSpeedKmh, type PlanContext, type PlanStepForLoad } from "./trainingLoad.ts";
 
 /** Ce qu'il faut pour convertir une cible en vitesse (sous-ensemble de `PlanContext`). */
@@ -224,7 +225,7 @@ function defaultPctSpeedKmh(t: PlanStepForLoad["target"]): number | null {
   if (t?.kind !== "pace_test_pct") return null;
   const pct = mid(t.min, t.max);
   if (pct === null || pct <= 0) return null;
-  const base = t.test_metric === "VC" ? DEFAULT_VMA_KMH * 0.85 : DEFAULT_VMA_KMH;
+  const base = t.test_metric === "VC" ? DEFAULT_VMA_KMH * VC_FROM_VMA_FACTOR : DEFAULT_VMA_KMH;
   return (base * pct) / 100;
 }
 
