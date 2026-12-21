@@ -612,6 +612,7 @@ export function CalendarMonthView({
                 weekData={retoursWeek.data}
                 prevWeekData={retoursWeek.prev}
                 athleteId={athleteId}
+                dayThemesByDate={dayThemesByDate}
                 onDayClick={(d) => { setDrawerDay(parseISO(d)); setDrawerInitialEvent(null); }}
                 renderDayTop={(d) => (
                   <DayEventBanners

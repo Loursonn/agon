@@ -20,6 +20,7 @@ import { formatS, formatTarget } from "@/lib/energy/formatTarget";
 import type { WeeklyRetourData, WellnessDay, EnergyStepLog, FreeActivityDetail } from "@/features/shared/types/retours.types";
 import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
 import { useSeancePreview } from "@/features/coach/components/seance/SeancePreview";
+import { dayThemeChipLabel, dayThemeColors, dayThemeFullLabel, isDayThemeEmpty, type DayThemeLike } from "@/lib/dayTheme";
 
 type DayWorkout = WeeklyRetourData["workouts"][number];
 type DayEnergy  = WeeklyRetourData["energy_sessions"][number];
@@ -75,6 +76,8 @@ export interface DayColumnProps {
   topSlot?:               React.ReactNode;
   /** Clic sur l'en-tête du jour (ex. ouvrir le panneau du jour dans le Planning). */
   onHeaderClick?:         () => void;
+  /** Thème du jour posé par le coach : visible sur l'en-tête, sans clic. */
+  dayTheme?:              DayThemeLike | null;
 }
 
 // ── Status color helper ───────────────────────────────────────────────────────
@@ -722,11 +725,12 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId, renderItem = (_k, _id, node) => node, onHeaderClick, topSlot }: DayColumnProps) {
+export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId, renderItem = (_k, _id, node) => node, onHeaderClick, topSlot, dayTheme }: DayColumnProps) {
   const today    = isToday(parseISO(date));
   const dayLabel = format(parseISO(date), "EEE", { locale: fr });
   const dayNum   = format(parseISO(date), "d");
   const [showWellness, setShowWellness] = useState(false);
+  const themeColors = isDayThemeEmpty(dayTheme) ? null : dayThemeColors(dayTheme);
   const injuryNote = wellness ? wellnessView(wellness).injuryNote : null;
   const [detailWorkout, setDetailWorkout] = useState<DayWorkout | null>(null);
   const [evolutionWorkout, setEvolutionWorkout] = useState<DayWorkout | null>(null);
@@ -739,12 +743,23 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
           className={cn("relative flex items-baseline gap-2 border-b border-agon-brd px-3 pb-2.5 pt-3.5", onHeaderClick && "cursor-pointer hover:bg-agon-s2")}
           onClick={onHeaderClick}
         >
+          {/* Thème du jour : filet de couleur en haut + pastille, lisibles sans ouvrir le jour */}
+          {themeColors && <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: themeColors.bg }} />}
           <span className={cn("text-[12px] capitalize", today ? "text-agon-accent" : "text-agon-tx3")}>
             {dayLabel}
           </span>
           <span className={cn("tabular-nums text-[17px] font-semibold leading-none", today ? "text-agon-accent" : "text-agon-tx")}>
             {dayNum}
           </span>
+          {themeColors && (
+            <span
+              title={`Thème du jour : ${dayThemeFullLabel(dayTheme)}`}
+              className="min-w-0 truncate self-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.06em]"
+              style={{ background: themeColors.bg, color: themeColors.fg }}
+            >
+              {dayThemeChipLabel(dayTheme)}
+            </span>
+          )}
           {wellness && <WellnessBlock wellness={wellness} onClick={() => setShowWellness(true)} />}
         </div>
 
