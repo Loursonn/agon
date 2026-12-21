@@ -22,6 +22,8 @@ import { addDays, isIsoDay, localIsoDay } from "@shared/domain/dates";
 import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
 import { plannedKmText } from "@shared/domain/plannedRunKm";
 import { usePlannedRunKm } from "@/features/shared/hooks/usePlannedRunKm";
+import { UnfinishedWeekBanner } from "@/features/coach/components/retours/UnfinishedWeekBanner";
+import { reviewedWeek, isWeekReviewable, weekOffsetFromToday } from "@/lib/weekValidation";
 import { WeekValidationCard } from "@/features/coach/components/retours/WeekValidationCard";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { planLinkIndex, retoursWatchRun } from "@/lib/manualPlanLink";
@@ -47,9 +49,8 @@ export default function CoachPhoneRetours() {
   // `?week=AAAA-MM-JJ` (lien depuis le Bilan de la semaine) : ouvre cette semaine-là.
   const [offset, setOffset] = useState(() => {
     const w = search.get("week");
-    if (!w || !isIsoDay(w)) return 0;
-    const ms = new Date(mondayOf(w) + "T12:00:00").getTime() - new Date(mondayOf(today) + "T12:00:00").getTime();
-    return Math.round(ms / (7 * 86400000));
+    // Sans lien : la semaine passée (le bilan se fait dès le dimanche, jamais sur une semaine pas finie).
+    return weekOffsetFromToday(w && isIsoDay(w) ? w : reviewedWeek(today), today);
   });
   const monday = addDays(mondayOf(today), offset * 7);
   const sunday = addDays(monday, 6);
@@ -297,7 +298,10 @@ export default function CoachPhoneRetours() {
             )}
           </Section>
           {/* Bilan de la semaine validé (côté coach) : tout en bas */}
-          <WeekValidationCard athleteId={athleteId} weekStart={monday} retour={retour} draft={editing ? draft : ""} athleteFirstName={first} />
+          {!isWeekReviewable(monday, today) && (
+            <UnfinishedWeekBanner weekStart={monday} onGoToPastWeek={() => setOffset(weekOffsetFromToday(reviewedWeek(today), today))} />
+          )}
+          <WeekValidationCard athleteId={athleteId} weekStart={monday} onGoToPastWeek={() => setOffset(weekOffsetFromToday(reviewedWeek(today), today))} retour={retour} draft={editing ? draft : ""} athleteFirstName={first} />
           {linking && <PhoneLinkActivitySheet athleteId={athleteId} planned={linking} onClose={() => setLinking(null)} />}
           <div style={{ fontSize: 11.5, color: C.tx3, textAlign: "center" }}>Détail des séances, vue mois et nutrition : sur ordinateur.</div>
         </>

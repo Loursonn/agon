@@ -58,6 +58,8 @@ import { SeancePreviewProvider } from "../components/seance/SeancePreview";
 import { TestsDetailView } from "../components/retours/TestsDetailView";
 import { CompetitionsDetailView } from "../components/retours/CompetitionsDetailView";
 import { NutritionDetailView } from "../components/retours/NutritionDetailView";
+import { UnfinishedWeekBanner } from "@/features/coach/components/retours/UnfinishedWeekBanner";
+import { reviewedWeek } from "@/lib/weekValidation";
 import { WeekValidationCard } from "@/features/coach/components/retours/WeekValidationCard";
 import { useWeeklyCoachRetour, useUpsertWeeklyRetour, reactionEmoji } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { useAuth } from "@/hooks/useAuth";
@@ -104,8 +106,8 @@ export default function RetoursPage({ section = "retours" }: { section?: Retours
 }
 
 /** `?week=AAAA-MM-JJ` (lien depuis le Bilan de la semaine) : ouvre cette semaine-là. */
-function weekFromParam(raw: string | null): Date {
-  const d = raw && isIsoDay(raw) ? new Date(raw + "T12:00:00") : new Date();
+function weekFromParam(raw: string | null, defaultDay?: string): Date {
+  const d = raw && isIsoDay(raw) ? new Date(raw + "T12:00:00") : defaultDay ? new Date(defaultDay + "T12:00:00") : new Date();
   return startOfWeek(d, { weekStartsOn: 1 });
 }
 
@@ -120,7 +122,10 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   const viewMode: ViewMode = section === "retours"
     ? (urlMode === "month" || urlMode === "cycle" ? urlMode : "week")
     : localMode;
-  const [selectedWeek, setSelectedWeek]   = useState(() => weekFromParam(searchParams.get("week")));
+  const [selectedWeek, setSelectedWeek]   = useState(
+    // Retours : le bilan se fait sur la semaine passée (dès le dimanche, sur celle qui se termine).
+    () => weekFromParam(searchParams.get("week"), section === "retours" ? reviewedWeek() : undefined),
+  );
   const [selectedMonth, setSelectedMonth] = useState(() => startOfMonth(selectedWeek));
   const [detailView, setDetailView]       = useState<DetailView>(() => detailFromParam(searchParams.get("detail")));
 
@@ -170,6 +175,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
 
   const isLoading = viewMode === "month" ? monthLoading : weekLoading;
   // Km de course sur la période affichée (semaine ou mois) — hook avant tout return anticipé
+  const goToReviewedWeek = () => setSelectedWeek(weekFromParam(reviewedWeek()));
   const periodStart = format(viewMode === "month" ? selectedMonth : selectedWeek, "yyyy-MM-dd");
   const periodEnd   = format(viewMode === "month" ? endOfMonth(selectedMonth) : addDays(selectedWeek, 6), "yyyy-MM-dd");
   // Même calcul que le volume du profil : saisie + montre, une sortie comptée une fois.
@@ -504,6 +510,11 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
         </SeancePreviewProvider>
       )}
 
+      {/* Semaine pas finie : le bilan porte sur la semaine passée */}
+      {section === "retours" && viewMode === "week" && (
+        <UnfinishedWeekBanner weekStart={weekStartStr} onGoToPastWeek={goToReviewedWeek} />
+      )}
+
       {/* Coach retour */}
       {viewMode === "week" && (
         <PlanningBlock
@@ -576,6 +587,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
               draft={retourDraft}
               onRetourSaved={setRetourDraft}
               athleteFirstName={firstName}
+              onGoToPastWeek={goToReviewedWeek}
             />
           )}
         </PlanningBlock>

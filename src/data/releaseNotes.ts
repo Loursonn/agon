@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-bilan-semaine-passee",
+    date: "2026-12-21",
+    kind: "fix",
+    title: "Le bilan hebdo s'ouvre sur la semaine passée",
+    summary: "Le lundi, l'écran Retours s'ouvrait sur la semaine en cours et le bilan se retrouvait enregistré sur la mauvaise semaine. Il s'ouvre maintenant sur la semaine qui vient de se terminer.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Du lundi au samedi, Retours (ordinateur et téléphone) s'ouvre sur la semaine passée ; dès le dimanche, sur la semaine qui se termine.",
+          "Si tu affiches une semaine pas finie, un bandeau « Semaine pas finie » te propose d'aller à la semaine passée.",
+          "Valider le bilan d'une semaine pas finie demande confirmation : tu peux « Enregistrer quand même » ou aller à la semaine passée.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-relance-wellness-notif",
     date: "2026-12-21",
     kind: "feature",

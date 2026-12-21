@@ -1,7 +1,23 @@
 import { describe, it, expect } from "vitest";
-import { latestReviewableWeek, reviewedWeek, stepReviewedWeek, weekRangeLabel, weekValidationRows } from "@/lib/weekValidation";
+import { isWeekReviewable, weekOffsetFromToday, latestReviewableWeek, reviewedWeek, stepReviewedWeek, weekRangeLabel, weekValidationRows } from "@/lib/weekValidation";
 
 describe("weekValidation", () => {
+  it("bilan possible dès le dimanche de la semaine, jamais avant", () => {
+    expect(isWeekReviewable("2026-12-14", "2026-12-14")).toBe(false); // lundi, semaine en cours
+    expect(isWeekReviewable("2026-12-14", "2026-12-19")).toBe(false); // samedi
+    expect(isWeekReviewable("2026-12-14", "2026-12-20")).toBe(true); // dimanche
+    expect(isWeekReviewable("2026-12-09", "2026-12-14")).toBe(true); // lundi, semaine passée (n'importe quel jour de la semaine)
+    expect(isWeekReviewable("2026-12-21", "2026-12-14")).toBe(false); // semaine future
+    expect(isWeekReviewable("2026-12-30", "2026-12-14")).toBe(false); // semaine future, un mercredi : lundi 28
+  });
+
+  it("écart en semaines", () => {
+    expect(weekOffsetFromToday("2026-12-07", "2026-12-14")).toBe(-1);
+    expect(weekOffsetFromToday("2026-12-13", "2026-12-14")).toBe(-1); // dimanche = semaine du 7
+    expect(weekOffsetFromToday("2026-12-14", "2026-12-20")).toBe(0);
+    expect(weekOffsetFromToday("2027-01-04", "2026-12-28")).toBe(1); // passage d'année
+  });
+
   it("semaine écoulée : la précédente du lundi au samedi, celle qui se termine le dimanche", () => {
     expect(reviewedWeek("2026-12-07")).toBe("2026-11-30"); // lundi
     expect(reviewedWeek("2026-12-12")).toBe("2026-11-30"); // samedi

@@ -13,6 +13,7 @@ import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
+import { isWeekReviewable } from "@/lib/weekValidation";
 import { cn } from "@/lib/utils";
 import {
   useSetWeekValidation, useUpsertWeeklyRetour, type WeeklyRetour,
@@ -20,7 +21,7 @@ import {
 
 const BTN = "h-[42px] cursor-pointer rounded-[10px] border border-transparent px-5 text-[14px] font-semibold disabled:cursor-default disabled:opacity-60";
 
-export function WeekValidationCard({ athleteId, weekStart, retour, draft = "", onRetourSaved, athleteFirstName, embedded = false }: {
+export function WeekValidationCard({ athleteId, weekStart, retour, draft = "", onRetourSaved, athleteFirstName, embedded = false, onGoToPastWeek }: {
   athleteId: string;
   /** Lundi de la semaine affichée, `AAAA-MM-JJ`. */
   weekStart: string;
@@ -32,17 +33,30 @@ export function WeekValidationCard({ athleteId, weekStart, retour, draft = "", o
   athleteFirstName?: string;
   /** Dans le bloc « Retour coach » du Planning : pas de carte à part, un simple séparateur. */
   embedded?: boolean;
+  /** Affiche la semaine passée (proposé dans l'avertissement « semaine pas finie »). */
+  onGoToPastWeek?: () => void;
 }) {
   const { user } = useAuth();
   const setValidation = useSetWeekValidation();
   const upsert = useUpsertWeeklyRetour();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  // Semaine pas finie : on prévient avant de valider, le coach peut forcer.
+  const [unfinishedOpen, setUnfinishedOpen] = useState(false);
   useEffect(() => { if (open) setText(draft.trim() ? draft : ""); }, [open, draft]);
 
   const validatedAt = retour?.validated_at ?? null;
   const by = retour?.validated_by === user?.id ? "toi" : "l’autre coach";
   const pending = setValidation.isPending || upsert.isPending;
+
+  const startValidation = () => {
+    if (!isWeekReviewable(weekStart)) { setUnfinishedOpen(true); return; }
+    if (retour?.comment?.trim()) validate(); else setOpen(true);
+  };
+  const forceValidation = () => {
+    setUnfinishedOpen(false);
+    if (retour?.comment?.trim()) validate(); else setOpen(true);
+  };
 
   const validate = (afterRetour?: () => void) =>
     setValidation.mutate(
@@ -108,12 +122,38 @@ export function WeekValidationCard({ athleteId, weekStart, retour, draft = "", o
         <button
           type="button"
           disabled={pending}
-          onClick={() => (retour?.comment?.trim() ? validate() : setOpen(true))}
+          onClick={startValidation}
           className={cn(BTN, "w-full bg-agon-accent text-agon-ink sm:w-auto")}
         >
           Valider le bilan de la semaine
         </button>
       )}
+
+      <Dialog open={unfinishedOpen} onOpenChange={setUnfinishedOpen}>
+        <DialogContent className="w-[calc(100vw-32px)] max-w-lg rounded-[16px] border border-agon-brd bg-agon-s1 text-agon-tx">
+          <DialogHeader>
+            <DialogTitle className="agon-display text-[18px] font-medium tracking-[0.06em]">Cette semaine n’est pas finie</DialogTitle>
+            <DialogDescription className="text-[13px] text-agon-tx2">
+              Le bilan porte d’habitude sur la semaine passée. Tu es sur le point d’enregistrer le bilan d’une semaine qui n’est pas terminée
+              (semaine du {weekStart.split("-").reverse().slice(0, 2).join("/")}).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={forceValidation} className={cn(BTN, "border-agon-brd-l bg-transparent text-agon-tx2")}>
+              Enregistrer quand même
+            </button>
+            {onGoToPastWeek && (
+              <button
+                type="button"
+                onClick={() => { setUnfinishedOpen(false); onGoToPastWeek(); }}
+                className={cn(BTN, "bg-agon-accent text-agon-ink")}
+              >
+                Aller à la semaine passée
+              </button>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={open} onOpenChange={(o) => !pending && setOpen(o)}>
         <DialogContent className="w-[calc(100vw-32px)] max-w-lg rounded-[16px] border border-agon-brd bg-agon-s1 text-agon-tx">
