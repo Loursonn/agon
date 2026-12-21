@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-video-exercice-fiche",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "La vidéo de l'exercice en un clic dans sa fiche",
+    summary: "Quand tu ouvres un exercice d'une séance, un lien sous son nom ouvre sa vidéo de démonstration, ou te dit qu'il n'y en a pas.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Sous le nom de l'exercice : « Voir la vidéo de l'exercice » s'il en a une.",
+          "Sinon : « Aucune vidéo pour cet exercice », avec la possibilité d'en ajouter une (lien YouTube).",
+          "Marche dans le Planning comme dans l'éditeur de programme.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-planning-semaine-evenements-athlete",
     date: "2026-12-21",
     kind: "feature",
