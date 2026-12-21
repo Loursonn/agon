@@ -7,7 +7,8 @@ import { SectionHead } from "@/features/shared/components/ordi/OrdiUi";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { EmptyState } from "@/features/shared/components/EmptyState";
-import { ChevronDown, ChevronRight, Copy, Eye, EyeOff, Plus, Users, X } from "lucide-react";
+import { BellOff, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Plus, Users, X } from "lucide-react";
+import { useAthletesNotificationStatus } from "@/features/coach/hooks/useAthletesNotificationStatus";
 import ClaimLinkButton from "@/features/coach/components/ClaimLinkButton";
 import { useRemoveCoCoach, useUnlinkAthlete } from "@/features/shared/hooks/useCoCoach";
 
@@ -24,6 +25,7 @@ export default function AthletesListPage() {
   const navigate = useNavigate();
   const removeCoCoach = useRemoveCoCoach();
   const unlinkAthlete = useUnlinkAthlete();
+  const notifStatus = useAthletesNotificationStatus(athletes.filter((a) => !a.is_pending).map((a) => a.id)).data;
   const isCoachAthlete = profile?.role === "coach" || profile?.role === "coach_athlete";
   // Coach-athlète : sa ligne perso dépend de coach_id (self = son propre athlète)
   const isHybrid = profile?.role === "coach_athlete";
@@ -95,6 +97,11 @@ export default function AthletesListPage() {
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2 whitespace-nowrap text-[15px] font-medium leading-5">
               <span className={ELLIPSIS}>{a.full_name}</span>
+              {!pending && notifStatus?.[a.id] === 0 && (
+                <span title="Notifications pas activées" aria-label="Notifications pas activées" className="flex-none text-agon-tx3">
+                  <BellOff size={14} />
+                </span>
+              )}
               {tag && (
                 <span
                   title={a.co_coached_by_me ? "Tu es co-coach de cet athlète" : "Cet athlète a un co-coach"}

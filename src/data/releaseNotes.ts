@@ -38,6 +38,39 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-notifications-athlete",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Tes athlètes reçoivent des notifications sur leur téléphone",
+    summary: "Quelques rappels utiles, jamais plus de 3 par jour : wellness du matin, ton retour, programme modifié, test du lendemain. Tu vois qui les a activées.",
+    sections: [
+      {
+        title: "Ce que reçoit l'athlète",
+        points: [
+          "8 h : un seul message si son wellness n'est pas rempli ou si la séance d'hier n'est pas saisie ; rappel du wellness à 11 h s'il ne l'a toujours pas fait.",
+          "Ton retour (commentaire, retour hebdo) : prévenu tout de suite, au plus une fois par heure, jamais entre 21 h et 7 h.",
+          "19 h : un message si tu as modifié son programme ou s'il a un test ou une compétition le lendemain.",
+          "Montre déconnectée : prévenu une fois.",
+          "Rien à signaler = aucune notification. Jamais plus de 3 par jour, et jamais de chiffre de santé dans le message.",
+        ],
+      },
+      {
+        title: "Côté athlète",
+        points: [
+          "Un bandeau sur « Aujourd'hui » propose d'activer ; réglages type par type dans Profil, avec un bouton d'essai.",
+          "Sur iPhone, il faut d'abord ajouter Agon à l'écran d'accueil (Partager › Sur l'écran d'accueil) : l'app lui explique comment.",
+        ],
+      },
+      {
+        title: "Côté coach",
+        points: [
+          "Dans la liste des athlètes, une cloche barrée signale ceux qui n'ont pas activé les notifications.",
+          "Sur la fiche de l'athlète (Profil › Identité) : « activées sur N appareils » ou « pas activées ».",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-api-coach-km-prevus",
     date: "2026-12-21",
     kind: "fix",

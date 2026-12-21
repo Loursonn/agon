@@ -187,6 +187,7 @@ export default function PrivacyPolicy() {
             "Jeton de session, stocké localement dans votre navigateur pour vous maintenir connecté.",
             "Version de l'application que vous utilisez, pour savoir qui doit mettre à jour et corriger les problèmes propres à une version.",
             "Retours que vous nous envoyez sur l'application (votre message, la page où vous étiez, votre navigateur).",
+            "Si vous activez les notifications : l'adresse d'envoi et les clés de chiffrement que votre navigateur crée pour cet appareil, le type d'appareil, vos réglages par type de rappel, et la date et le type des notifications envoyées.",
           ]}
         />
         <P>
@@ -387,6 +388,16 @@ export default function PrivacyPolicy() {
           feu du matin ne sont jamais transmis à l'API Claude d'Agon ; seul l'assistant de votre
           coach les reçoit, dans les limites décrites plus haut et si vous avez accepté le texte du
           15 novembre 2026.
+        </P>
+
+        <P>
+          Notifications : si vous les activez, elles passent par le service d'envoi de votre
+          navigateur ou de votre téléphone (Apple pour un iPhone ou un Mac, Google pour Chrome et
+          Android, Mozilla pour Firefox). Le message est chiffré sur nos serveurs avec une clé que
+          seul votre appareil détient : ce service ne peut pas le lire, il voit seulement qu'un
+          message est envoyé à votre appareil et quand. Les messages ne contiennent jamais de
+          donnée de santé (par exemple « Nouveau retour : Paul t'a laissé un message »). Vous pouvez les couper
+          à tout moment dans votre profil ou dans les réglages de votre téléphone.
         </P>
 
         <h3 style={{ fontSize: 14, fontWeight: 700, color: C.tx, margin: "16px 0 8px" }}>

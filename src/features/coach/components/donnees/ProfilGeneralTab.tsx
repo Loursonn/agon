@@ -24,6 +24,7 @@ import { useHyroxResults } from "@/features/shared/hooks/hyrox/useHyroxResults";
 import { formatMmSs } from "@/lib/time";
 import { localISO } from "@/lib/date";
 import { FemaleTrackingBody } from "./FemaleTrackingBody";
+import { AthleteNotificationStatusLine } from "@/features/coach/components/AthleteNotificationStatusLine";
 
 // ── Palette des blocs (classes écrites en entier pour que Tailwind les génère) ──
 
@@ -287,6 +288,7 @@ export function ProfilGeneralTab({ corps }: { corps?: React.ReactNode } = {}) {
             {coachBirthDateHint(ap) && (
               <div className="mt-2 text-[11px] text-agon-tx3">{coachBirthDateHint(ap)}</div>
             )}
+            {athleteId && <AthleteNotificationStatusLine athleteId={athleteId} />}
           </>
         ) : (
           <div className="flex items-center justify-between">

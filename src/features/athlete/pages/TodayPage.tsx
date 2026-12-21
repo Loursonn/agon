@@ -53,6 +53,7 @@ import { useAthleteCoaches } from "@/features/shared/hooks/useCoCoach";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useAthleteRetours, useReactWeeklyRetour } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { useAuth } from "@/hooks/useAuth";
+import { NotificationsPromptBanner } from "@/features/athlete/components/notifications/NotificationsPromptBanner";
 import { useCompetitions } from "@/hooks/useCompetitions";
 import { useDayThemesRange } from "@/features/shared/hooks/useDayThemes";
 import { useDeleteLifeEvent, useLifeEvents } from "@/hooks/useLifeEvents";
@@ -657,6 +658,7 @@ export default function TodayPage() {
         inline={isDesktop}
       />
       <div className="flex flex-col gap-7 px-5 pb-6 pt-[22px] [scrollbar-width:none]">
+        {!viewOnly && <NotificationsPromptBanner />}
         {isDesktop ? (
           <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-8">
             <div className="flex min-w-0 flex-col gap-7">{todayBlock}{weekBlock}</div>
