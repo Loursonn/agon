@@ -51,7 +51,7 @@ import {
   writeKey,
 } from "./coachApiDb.ts";
 import { applyPlanOp, PLAN_INSERTED, undoPlanInserted, undoProgSessionFields, undoRowStep } from "./coachApiPlanApply.ts";
-import { isPlanOpName, type PlanOp } from "./coachApiPlan.ts";
+import { isLifeEventOpName, isPlanOpName, type PlanOp } from "./coachApiPlan.ts";
 import { type CareOp, isCareOpName } from "./coachApiCare.ts";
 import { applyCareOp, syncFicheAssignments, undoCareInserted, undoCareStep } from "./coachApiCareApply.ts";
 import { applyReviewOp, isReviewOpName, parseWeekRetourStep, type ReviewOp, undoWeekRetour } from "./coachApiReview.ts";
@@ -148,7 +148,10 @@ async function run(input: ApplyInput, journal: UndoStep[]): Promise<GoalsShape |
   }
 
   if (kind === "semaine") {
-    await runWeek(db, athleteId, coachId, ops as WeekOp[], journal);
+    const life = ops.filter((o) => isLifeEventOpName(o.op)) as PlanOp[];
+    await runWeek(db, athleteId, coachId, ops.filter((o) => !isLifeEventOpName(o.op)) as WeekOp[], journal);
+    const today = input.today ?? new Date().toISOString().slice(0, 10);
+    for (const op of life) await applyPlanOp(db, athleteId, coachId, op, journal, today);
   }
 
   if (kind === "plan") {

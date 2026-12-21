@@ -136,7 +136,9 @@
       {
         "du": "2026-10-20",
         "au": "2026-10-22",
-        "titre": "Partiels"
+        "titre": "Partiels",
+        "type": "autre",
+        "indisponible": true
       }
     ]
   },

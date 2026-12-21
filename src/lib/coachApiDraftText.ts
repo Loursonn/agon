@@ -248,6 +248,15 @@ export function describeOp(op: DraftOp, names: Names): string {
       return `Modifier ${op.name} : ${patchText(op.patch)}`;
     case "delete_competition":
       return `Supprimer ${op.name}`;
+    case "create_life_event": {
+      const r = op.row;
+      const when = r.date_end === r.date_start ? `le ${fr(r.date_start)}` : `du ${fr(r.date_start)} au ${fr(r.date_end)}`;
+      return `Ajouter à son calendrier « ${r.title} » ${when}${r.location ? ` (${r.location})` : ""}${r.unavailable ? ", indisponible" : ""}`;
+    }
+    case "update_life_event":
+      return `Modifier l'événement « ${op.title} » : ${patchText(op.patch)}`;
+    case "delete_life_event":
+      return `Retirer l'événement « ${op.title} » de son calendrier`;
     case "create_test":
       return `Planifier le test ${op.row.title} le ${op.row.date}${op.row.description ? ` — ${op.row.description}` : ""}`;
     case "update_test":
@@ -303,6 +312,7 @@ const span = (r: { start_date: string; end_date: string }) => `du ${fr(r.start_d
 const FIELD_LABEL: Record<string, string> = {
   name: "nom", title: "titre", objective: "objectif", date: "date", type: "type", priority: "priorité",
   location: "lieu", description: "description", frequency: "séances/sem.", deload_week: "semaine de décharge",
+  date_start: "début", date_end: "fin", kind: "type",
 };
 
 /** « du 3 nov. au 30 nov., nom « Force » ». */
@@ -314,6 +324,8 @@ function patchText(patch: Record<string, unknown>): string {
   for (const [k, v] of Object.entries(patch)) {
     if (k === "start_date" || k === "end_date") continue;
     if (k === "volume_config") parts.push(`volume ${VOLUME_LABEL[(v as { type: string }).type] ?? ""}`);
+    else if (k === "unavailable") parts.push(v ? "indisponible" : "disponible");
+    else if (k === "date_start" || k === "date_end") parts.push(`${FIELD_LABEL[k]} ${fr(String(v))}`);
     else if (k === "intensity_config") parts.push(`zones ${(v as { zones: string[] }).zones.join(", ") || "aucune"}`);
     else parts.push(v === null || v === "" ? `${FIELD_LABEL[k] ?? k} retiré` : `${FIELD_LABEL[k] ?? k} « ${String(v)} »`);
   }

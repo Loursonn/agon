@@ -29,7 +29,7 @@ import {
   reqText,
 } from "./coachApiCheck.ts";
 import { type EnergySessionShape, parseEnergySession } from "./coachApiEnergy.ts";
-import { isPlanOpName, PLAN_OPS, parsePlanOp, type PlanCtx, type PlanOp, type PlanState } from "./coachApiPlan.ts";
+import { emptyPlanState, isLifeEventOpName, isPlanOpName, LIFE_EVENT_OPS, PLAN_OPS, parsePlanOp, type PlanCtx, type PlanOp, type PlanState } from "./coachApiPlan.ts";
 import { parseYoutubeId } from "./domain/youtube.ts";
 import { CARE_OPS, type CareCtx, type CareOp, isCareOpName, parseCareOp } from "./coachApiCare.ts";
 import { isReviewOpName, parseReviewOp, REVIEW_OPS, type ReviewOp } from "./coachApiReview.ts";
@@ -894,7 +894,7 @@ function weekParser(ctx: ValidateCtx, plan: boolean) {
       default:
         return fail(`${path}.op`, plan
           ? `opération inconnue (attendues : ${[...WEEK_OPS, ...PLAN_OPS, ...CARE_OPS, ...REVIEW_OPS, "update_energy_session"].join(", ")})`
-          : `${WEEK_OPS.join(", ")} attendu`);
+          : `${[...WEEK_OPS, ...LIFE_EVENT_OPS].join(", ")} attendu`);
     }
   };
   return { parse, sessionRefs, energyRefs };
@@ -904,9 +904,22 @@ const WEEK_OPS = [
   "create_exercise", "create_session", "place_session", "create_energy_session", "place_energy_session", "set_day_theme",
 ] as const;
 
-function parseWeekOps(rawOps: Obj[], ctx: ValidateCtx): WeekOp[] {
+function parseWeekOps(rawOps: Obj[], ctx: ValidateCtx): DraftOp[] {
   const p = weekParser(ctx, false);
-  return rawOps.map((raw, i) => p.parse(raw, `ops[${i}]`));
+  // Une semaine peut aussi poser les événements de vie de l'athlète (rdv,
+  // indispo…) : mêmes règles que dans une planification.
+  let life: PlanCtx | undefined;
+  const lifeCtx = (): PlanCtx => life ??= {
+    today: ctx.today!,
+    newId: ctx.newId,
+    state: structuredClone(ctx.plan ?? emptyPlanState()),
+    sessions: () => [...ctx.prog, ...p.sessionRefs.values()],
+    sessionRef: (r) => p.sessionRefs.get(r)?.id,
+    refs: new Map(),
+  };
+  return rawOps.map((raw, i) => (
+    isLifeEventOpName(raw.op) ? parsePlanOp(raw, `ops[${i}]`, lifeCtx()) : p.parse(raw, `ops[${i}]`)
+  ));
 }
 
 /**

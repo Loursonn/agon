@@ -75,6 +75,7 @@ export const ROW_COLUMNS = {
     "id", "athlete_id", "coach_id", "energy_session_id", "scheduled_date", "status", "microcycle_id", "notes", "created_at",
   ],
   doc_assignments: ["id", "doc_id", "athlete_id", "assigned_by", "source", "coach_note", "seen_at", "created_at"],
+  athlete_life_events: ["id", "athlete_id", "title", "date_start", "date_end", "kind", "location", "unavailable", "created_at"],
   habits: ["id", "athlete_id", "name", "emoji", "color", "is_active", "sort_order", "created_by", "created_at"],
 } as const;
 export type RowTable = keyof typeof ROW_COLUMNS;
@@ -85,7 +86,7 @@ export const cols = (t: RowTable) => ROW_COLUMNS[t].join(", ");
 export const INSERTED_TABLES = [
   "workout_logs", "energy_session_assignments", "energy_sessions", "day_themes",
   "macrocycles", "mesocycles", "cycles", "microcycles", "competitions", "test_sessions",
-  "doc_assignments", "habits",
+  "doc_assignments", "habits", "athlete_life_events",
 ] as const;
 export type InsertedTable = typeof INSERTED_TABLES[number];
 export const RESTORE_TABLES = ["day_themes"] as const;

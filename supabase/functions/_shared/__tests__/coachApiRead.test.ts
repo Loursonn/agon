@@ -238,14 +238,14 @@ describe("buildSummary — événements", () => {
       tests: [{ id: "t1", date: "2026-10-12", title: "Squat 1RM", type: "musculation", completed: true,
         results_structured: { variables: { "1rm": 140, bidon: "x" }, comment: "genou douloureux" } }],
       lifeEvents: [
-        { date_start: "2026-10-20", date_end: "2026-10-22", title: "Partiels" },
+        { id: "v1", date_start: "2026-10-20", date_end: "2026-10-22", title: "Partiels", kind: "examen", unavailable: true },
         { date_start: "2026-11-20", date_end: "2026-11-22", title: "Hors période" },
       ],
     }));
     expect(s.evenements.competitions).toEqual([{ id: "c1", date: "2026-10-10", nom: "Hyrox Paris", type: "competition", priorite: "A", lieu: "Paris" }]);
     expect(s.evenements.competitions_a_venir).toEqual([{ id: "c2", date: "2026-12-01", nom: "Hyrox Lyon", type: "competition", priorite: "B" }]);
     expect(s.evenements.tests).toEqual([{ id: "t1", date: "2026-10-12", titre: "Squat 1RM", type: "musculation", fait: true, resultats: { "1rm": 140 } }]);
-    expect(s.evenements.vie).toEqual([{ du: "2026-10-20", au: "2026-10-22", titre: "Partiels" }]);
+    expect(s.evenements.vie).toEqual([{ id: "v1", du: "2026-10-20", au: "2026-10-22", titre: "Partiels", type: "examen", indisponible: true }]);
     expect(JSON.stringify(s)).not.toContain("genou douloureux");
   });
 });

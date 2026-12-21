@@ -205,7 +205,7 @@ export interface SummaryInput {
   /** Blessures (`medical_entries`, colonnes `INJURY_EXPORT_COLUMNS` seulement). */
   injuries?: unknown[];
   /** Événements saisis par l'athlète (`athlete_life_events`). */
-  lifeEvents?: Array<{ date_start: string; date_end: string; title: string | null }>;
+  lifeEvents?: Array<{ id?: string; date_start: string; date_end: string; title: string | null; kind?: string | null; unavailable?: boolean | null }>;
   /** Thèmes du jour posés par le coach (`day_themes`). */
   dayThemes?: Array<{ date: string; label: string | null; intensity: string | null; dominante: string | null }>;
   /** Séances énergétiques planifiées (`energy_session_assignments`). */
@@ -467,7 +467,15 @@ export function buildSummary(input: SummaryInput) {
       // Titre écrit par l'athlète, transmis en clair (consentement du 30/10/2026).
       vie: (input.lifeEvents ?? [])
         .filter((e) => isIsoDate(e.date_start) && isIsoDate(e.date_end) && e.date_start <= to && e.date_end >= from)
-        .map((e) => ({ du: e.date_start, au: e.date_end, titre: label(e.title, 80) })),
+        .map((e) => ({
+          // L'id sert à modifier ou supprimer l'événement (update_life_event / delete_life_event).
+          ...(typeof e.id === "string" ? { id: e.id } : {}),
+          du: e.date_start,
+          au: e.date_end,
+          titre: label(e.title, 80),
+          type: label(e.kind ?? "autre", 20),
+          indisponible: e.unavailable !== false,
+        })),
     },
     // Ce que le coach avait prévu pour chaque jour : à comparer avec ce qui a
     // été fait. La note du thème n'est pas transmise.
