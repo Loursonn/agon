@@ -8,23 +8,19 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { localIsoDay, type IsoDay } from "@shared/domain/dates";
-import { fiveZoneBounds } from "@shared/domain/hrZones";
-import { namedPaceInputsFromRefs, namedPaces } from "@shared/domain/namedPaces";
 import {
   plannedKmBetween,
   plannedRuns,
+  runPlanContextFromRefs,
   runPlanNeeds,
   type PlannedKmSummary,
   type PlannedRun,
-  type RunPlanContext,
 } from "@shared/domain/plannedRunKm";
 import { energyKeys, getPlannedRunRows } from "@/api/energy";
 import { STALE_MS } from "@/lib/queryCache";
 import { useAthleteReferences } from "./useAthleteReferences";
 import { useAthleteCriticalSpeed } from "./useCriticalSpeed";
 import { useZoneBoundsAt } from "./useZoneModels";
-
-const SPEED_REFS = ["VMA", "VC", "Allure 10K", "Allure semi", "Allure marathon"];
 
 export function usePlannedRunKm(athleteId: string | null | undefined, from: IsoDay, to: IsoDay) {
   const rows = useQuery({
@@ -40,20 +36,12 @@ export function usePlannedRunKm(athleteId: string | null | undefined, from: IsoD
   const bounds = useZoneBoundsAt(needs.bounds ? athleteId : null, today);
 
   const runs = useMemo<PlannedRun[]>(() => {
-    const vals = refs.data ?? {};
-    const speedRefs: Record<string, number> = {};
-    for (const k of SPEED_REFS) if (vals[k]) speedRefs[k] = vals[k];
-    const s1Kmh = cs.data?.s1Kmh ?? null;
-    const csKmh = cs.data?.current?.csKmh ?? null;
-    const ctx: RunPlanContext = {
-      bounds: bounds.data?.bounds ?? fiveZoneBounds(vals),
-      fcmax: vals.FCmax ?? null,
-      speedRefs,
-      s1Kmh,
-      csKmh,
-      // Les 7 allures (EF, zone 2, SV1…), fixées par le coach ou calculées : base des km estimés.
-      paces: namedPaces(namedPaceInputsFromRefs(vals, { csKmh, s1Kmh })),
-    };
+    // Même contexte que l'API coach (`GET /summary`) : mêmes km des deux côtés.
+    const ctx = runPlanContextFromRefs(refs.data, {
+      csKmh: cs.data?.current?.csKmh ?? null,
+      s1Kmh: cs.data?.s1Kmh ?? null,
+      bounds: bounds.data?.bounds ?? null,
+    });
     return plannedRuns(rows.data ?? [], ctx);
   }, [rows.data, refs.data, cs.data, bounds.data]);
 

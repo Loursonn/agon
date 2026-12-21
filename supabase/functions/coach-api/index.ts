@@ -22,7 +22,9 @@ import { ApplyConflict, applyDraft, parseUndo, UndoConflict, undoSteps } from ".
 import { readSummaryHealth } from "../_shared/coachApiHealth.ts";
 import { readHealthDetails } from "../_shared/coachApiHealthDetails.ts";
 import { type PaceAnalysisRow, type PaceRefRow, paceRefsFrom, paceTargetsOf } from "../_shared/coachApiPaces.ts";
-import { buildFiches, buildHabits, buildPeriodisation, buildSummary, firstName, parsePeriod, readProgram, type SummaryInput } from "../_shared/coachApiRead.ts";
+import { buildFiches, buildHabits, buildPeriodisation, buildSummary, energyModality, energyPlannedKm, energySessionsOut, firstName, parsePeriod, readProgram, type SummaryInput } from "../_shared/coachApiRead.ts";
+import { runPlanNeeds } from "../_shared/domain/plannedRunKm.ts";
+import { addDays } from "../_shared/domain/dates.ts";
 import type { CareState } from "../_shared/coachApiCare.ts";
 import { cleanText, Invalid, isObj, oneOf, onlyKeys, reqText } from "../_shared/coachApiCheck.ts";
 import { collectDocIds } from "../_shared/fiches.ts";
@@ -428,12 +430,30 @@ async function getProgram(admin: SupabaseClient, caller: Caller, athleteId: stri
   await logAccess(admin, caller, "GET /athletes/:id/program", athleteId);
   const { values } = await appData(admin, athleteId, ["asp:prog"]);
   const prog = Array.isArray(values["asp:prog"]) ? (values["asp:prog"] as ProgSessionShape[]) : [];
-  const next = await nextOccurrences(admin, athleteId, prog.map((s) => s.id), todayParis());
+  const today = todayParis();
+  const [next, energy, paceRefs] = await Promise.all([
+    nextOccurrences(admin, athleteId, prog.map((s) => s.id), today),
+    // Séances énergie des 4 prochaines semaines : ids à citer, modalité, km prévus.
+    admin.from("energy_session_assignments")
+      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, energy_sessions(name, session_kind, modality, total_duration_s, total_distance_m, intervals)")
+      .eq("athlete_id", athleteId).gte("scheduled_date", today).lte("scheduled_date", addDays(today, PROGRAM_ENERGY_DAYS - 1))
+      .order("scheduled_date").limit(200),
+    readPaceRefs(admin, athleteId),
+  ]);
+  if (energy.error) throw new Error(energy.error.message);
+  const energyLogs = (energy.data ?? []) as unknown as NonNullable<SummaryInput["energyLogs"]>;
+  const zoneBounds = runPlanNeeds(energyPlannedKm(energyLogs, paceRefs).rows).bounds
+    ? await readZoneBounds(admin, athleteId, today)
+    : null;
   return json({
     athlete_id: athleteId,
     sessions: readProgram(prog, next),
+    seances_energie: energySessionsOut(energyLogs, paceRefs, zoneBounds),
   });
 }
+
+/** Horizon des séances énergie de `GET /program`, aujourd'hui compris. */
+const PROGRAM_ENERGY_DAYS = 28;
 
 async function getSummary(admin: SupabaseClient, caller: Caller, athlete: AllowedAthlete, url: URL) {
   const period = parsePeriod(url.searchParams.get("from"), url.searchParams.get("to"), todayParis());
@@ -472,7 +492,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
       .eq("athlete_id", athlete.id).gte("date", from).lte("date", to)
       .order("date").limit(500),
     admin.from("energy_session_assignments")
-      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, energy_sessions(name, session_kind, total_duration_s, total_distance_m, intervals)")
+      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, energy_sessions(name, session_kind, modality, total_duration_s, total_distance_m, intervals)")
       .eq("athlete_id", athlete.id).gte("scheduled_date", from).lte("scheduled_date", to)
       .order("scheduled_date").limit(500),
     // Pas `athlete_comment` ni `notes` : texte libre. Annulées exclues.
@@ -503,6 +523,13 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
   ]);
   for (const r of [logs, prs, acts, days, themes, energy, comps, tests, life, injuries, excluded]) if (r.error) throw new Error(r.error.message);
 
+  const energyLogs = (energy.data ?? []) as unknown as NonNullable<SummaryInput["energyLogs"]>;
+  // Bornes FC du jour seulement si un bloc en durée est ciblé en zone FC
+  // (comme la carte « Course à pied » du Planning).
+  const zoneBounds = runPlanNeeds(energyPlannedKm(energyLogs, paceRefs).rows).bounds
+    ? await readZoneBounds(admin, athlete.id, todayParis())
+    : null;
+
   return json(buildSummary({
     athlete,
     from,
@@ -517,13 +544,23 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     dailies: days.data ?? [],
     excludedSources: (excluded.data ?? []).map((r) => String(r.source)),
     dayThemes: themes.data ?? [],
-    energyLogs: (energy.data ?? []) as unknown as SummaryInput["energyLogs"],
+    energyLogs,
+    zoneBounds,
     competitions: comps.data ?? [],
     tests: tests.data ?? [],
     lifeEvents: life.data ?? [],
     injuries: injuries.data ?? [],
     paceRefs,
   }));
+}
+
+/** Bornes FC des zones valides au jour (`hr_zone_bounds_at`) ; aucune : null. */
+async function readZoneBounds(admin: SupabaseClient, athleteId: string, day: string): Promise<number[] | null> {
+  const { data, error } = await admin.rpc("hr_zone_bounds_at", { p_athlete: athleteId, p_day: day });
+  if (error) throw new Error(error.message);
+  const row = Array.isArray(data) ? data[0] : null;
+  const bounds = Array.isArray(row?.bounds) ? (row.bounds as unknown[]).map(Number).filter(Number.isFinite) : [];
+  return bounds.length ? bounds : null;
 }
 
 /**
@@ -620,7 +657,8 @@ async function getEnergyBank(admin: SupabaseClient, caller: Caller, url: URL) {
       id: e.id,
       nom: e.name,
       type: e.session_kind,
-      sport: e.modality ?? "course",
+      sport: energyModality(e.modality),
+      modality: energyModality(e.modality),
       duree_min: e.total_duration_s ? Math.round(Number(e.total_duration_s) / 60) : null,
       distance_km: e.total_distance_m ? Math.round(Number(e.total_distance_m) / 10) / 100 : null,
       // Séance de banque : la cible seule (« SV2 »), l'allure dépend de l'athlète.
@@ -1015,11 +1053,14 @@ async function getDrafts(admin: SupabaseClient, caller: Caller, url: URL) {
   const ids = athleteId ? [athleteId] : [...allowed.keys()];
   if (ids.length === 0) return json({ drafts: [] });
 
+  const details = url.searchParams.get("details");
+  if (details && details !== "0" && details !== "1") return fail(400, "details_invalide", "details : 0 ou 1");
+
   await logAccess(admin, caller, "GET /drafts", athleteId);
 
   let q = admin
     .from("coach_api_drafts")
-    .select("id, athlete_id, kind, title, body, status, applied_via, created_at, decided_at, undone_at")
+    .select(details === "1" ? DRAFT_COLUMNS + ", ops" : DRAFT_COLUMNS)
     .eq("coach_id", caller.coachId)
     .in("athlete_id", ids)
     .order("created_at", { ascending: false })
@@ -1028,6 +1069,28 @@ async function getDrafts(admin: SupabaseClient, caller: Caller, url: URL) {
   const { data, error } = await q;
   if (error) throw new Error("coach_api_drafts: " + error.message);
   return json({ drafts: data ?? [] });
+}
+
+const DRAFT_COLUMNS = "id, athlete_id, kind, title, body, status, applied_via, created_at, decided_at, undone_at";
+
+/**
+ * Une proposition entière, opérations comprises : relire ce qui a été proposé
+ * (ou appliqué) avant d'en faire une autre. Le journal d'annulation reste en base.
+ */
+async function getDraft(admin: SupabaseClient, caller: Caller, draftId: string) {
+  const { data, error } = await admin
+    .from("coach_api_drafts")
+    .select(DRAFT_COLUMNS + ", ops")
+    .eq("id", draftId).eq("coach_id", caller.coachId)
+    .maybeSingle();
+  if (error) throw new Error("coach_api_drafts: " + error.message);
+  // Athlète qui a retiré son accord : même réponse qu'une proposition inconnue.
+  const athleteId = (data as { athlete_id?: string } | null)?.athlete_id;
+  if (!data || !athleteId || !(await allowedAthletes(admin, caller.coachId)).has(athleteId)) {
+    return fail(404, "proposition_introuvable", "Proposition inconnue.");
+  }
+  await logAccess(admin, caller, "GET /drafts/:id", athleteId);
+  return json({ draft: data });
 }
 
 // ─────────────────────────────── Entrée ─────────────────────────────────────
@@ -1094,6 +1157,10 @@ serve(async (req) => {
     if (route === "GET /athletes") return await getAthletes(admin, caller);
     if (route === "GET /exercices") return await getExercices(admin, caller, url);
     if (route === "GET /drafts") return await getDrafts(admin, caller, url);
+    if (route === "GET /drafts/:id") {
+      if (!UUID.test(seg[1])) return fail(404, "proposition_introuvable", "Proposition inconnue.");
+      return await getDraft(admin, caller, seg[1]);
+    }
     if (route === "GET /seances-energie") return await getEnergyBank(admin, caller, url);
     if (route === "GET /tests") return await getTests(admin, caller, url);
     if (route === "POST /fiches") return await postFiche(admin, caller, req);
@@ -1118,7 +1185,7 @@ serve(async (req) => {
       if (route === "POST /athletes/:id/drafts") return await postDraft(admin, caller, athleteId, req);
     }
 
-    return fail(404, "route_inconnue", "Routes : GET /athletes, GET /athletes/:id/summary, GET /athletes/:id/program, GET /athletes/:id/periodisation, GET /athletes/:id/fiches, GET /athletes/:id/habitudes, POST /athletes/:id/drafts, POST /fiches, DELETE /fiches/:id, GET /drafts, POST /drafts/:id/appliquer, POST /drafts/:id/annuler, GET /exercices?q=, GET /seances-energie?q=, GET /tests?q=");
+    return fail(404, "route_inconnue", "Routes : GET /athletes, GET /athletes/:id/summary, GET /athletes/:id/program, GET /athletes/:id/periodisation, GET /athletes/:id/fiches, GET /athletes/:id/habitudes, POST /athletes/:id/drafts, POST /fiches, DELETE /fiches/:id, GET /drafts, GET /drafts/:id, POST /drafts/:id/appliquer, POST /drafts/:id/annuler, GET /exercices?q=, GET /seances-energie?q=, GET /tests?q=");
   } catch (e) {
     console.error("coach-api:", e instanceof Error ? e.message : e);
     return fail(500, "erreur_serveur", "Erreur interne. Réessaie plus tard.");

@@ -149,6 +149,12 @@
     }
   ],
   "seances_energie": [],
+  "km_course_prevus": {
+    "km": null,
+    "dont_estimes_km": 0,
+    "seances": 0,
+    "seances_sans_allure": 0
+  },
   "records": [
     {
       "date": "2026-10-02",

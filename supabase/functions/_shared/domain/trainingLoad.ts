@@ -229,6 +229,8 @@ export interface PlanStepForLoad {
   notes?: string;
   /** Consigne d'un groupe. */
   instructions?: string;
+  /** Équipement du bloc (`course`, `velo`, `rameur`, `skierg`…), absent : celui de la séance. */
+  equipment?: string;
 }
 
 export interface PlanContext {

@@ -23,6 +23,15 @@ import { exportableInjuries } from "./domain/injuries.ts";
 import { wellnessEntries, wellnessScore } from "./domain/wellness.ts";
 import type { SummaryHealth } from "./coachApiHealth.ts";
 import { athletePaces, paceTargetsOf } from "./coachApiPaces.ts";
+import { S1_REF_KEY } from "./domain/namedPaces.ts";
+import {
+  isPlannedRunSession,
+  plannedKmBetween,
+  plannedRuns,
+  runPlanContextFromRefs,
+  type PlannedRunInput,
+} from "./domain/plannedRunKm.ts";
+import type { PlanStepForLoad } from "./domain/trainingLoad.ts";
 import { buildHealthDetails, type HealthDetailsInput } from "./coachApiHealthDetails.ts";
 import { cleanText, type ExerciceParamsShape, isWeekRecord, type ProgSessionShape } from "./coachApiOps.ts";
 
@@ -210,9 +219,11 @@ export interface SummaryInput {
     energy_sessions: {
       name: string | null;
       session_kind: string | null;
+      /** course, velo, natation, rameur, autre ; absente = course. */
+      modality?: string | null;
       total_duration_s: number | null;
       total_distance_m: number | null;
-      /** Étapes : seules les cibles d'allure en sortent (`cibles_allure`). */
+      /** Étapes : cibles d'allure (`cibles_allure`) et km prévus. */
       intervals?: unknown;
     } | null;
   }>;
@@ -221,6 +232,83 @@ export interface SummaryInput {
    * seuil 1, allures fixées. Absentes : ni `allures`, ni allure sous les cibles.
    */
   paceRefs?: Record<string, number>;
+  /** Bornes FC des 5 zones du jour (`hr_zone_bounds_at`) : km des blocs ciblés en zone FC. */
+  zoneBounds?: number[] | null;
+}
+
+const ENERGY_MODALITIES = new Set(["course", "velo", "natation", "rameur", "autre"]);
+
+/** Modalité d'une séance énergie : absente ou inconnue = course (défaut de l'app). */
+export function energyModality(m: unknown): string {
+  return typeof m === "string" && ENERGY_MODALITIES.has(m) ? m : "course";
+}
+
+type EnergyLog = NonNullable<SummaryInput["energyLogs"]>[number];
+
+/**
+ * Km de course prévus de chaque séance, par le calcul de la carte « Course à
+ * pied » du Planning (`plannedRunKm`) : chaque bloc en durée converti avec son
+ * allure cible, blocs vélo / rameur exclus. Clé : index dans `logs`.
+ */
+export function energyPlannedKm(logs: readonly EnergyLog[], paceRefs: Record<string, number> | null | undefined, zoneBounds?: number[] | null) {
+  const refs = { ...(paceRefs ?? {}) };
+  const s1 = refs[S1_REF_KEY] ?? null;
+  delete refs[S1_REF_KEY];
+  const ctx = runPlanContextFromRefs(refs, { csKmh: refs.VC ?? null, s1Kmh: s1, bounds: zoneBounds ?? null });
+  const rows: PlannedRunInput[] = logs.map((l, i) => {
+    const e = l.energy_sessions;
+    return {
+      id: String(i),
+      day: l.scheduled_date,
+      status: l.status ?? null,
+      sessionKind: e?.session_kind ?? null,
+      modality: e?.modality ?? null,
+      intervals: Array.isArray(e?.intervals) ? (e!.intervals as PlanStepForLoad[]) : null,
+      totalDistanceM: e?.total_distance_m == null ? null : Number(e.total_distance_m),
+    };
+  });
+  const runs = plannedRuns(rows, ctx);
+  return { rows, runs, byIndex: new Map(runs.map((r) => [Number(r.id), r])) };
+}
+
+/**
+ * Séances énergie, prévues et réalisées : km de course du Planning
+ * (`energyPlannedKm`), modalité, cibles d'allure. Ni les notes de l'athlète ni
+ * ses validations de blocs : texte libre.
+ */
+export function energySessionsOut(
+  logs: readonly EnergyLog[],
+  paceRefs: Record<string, number> | null | undefined,
+  zoneBounds?: number[] | null,
+  planned = energyPlannedKm(logs, paceRefs, zoneBounds),
+) {
+  return logs.map((l, i) => {
+    const e = l.energy_sessions ?? { name: null, session_kind: null, total_duration_s: null, total_distance_m: null };
+    const run = planned.byIndex.get(i);
+    const isRun = isPlannedRunSession(planned.rows[i]);
+    // Course : km du Planning (temps converti avec l'allure cible). Autre
+    // sport : la distance saisie de la séance, s'il y en a une.
+    const distKm = isRun
+      ? run && (run.km > 0 || run.complete) ? num(Math.round(run.km * 10) / 10, 0, 1000) : null
+      : e.total_distance_m == null || Number(e.total_distance_m) <= 0 ? null : num(Number(e.total_distance_m) / 1000, 0, 1000);
+    return {
+      date: l.scheduled_date,
+      energy_session_id: l.energy_session_id ?? null,
+      nom: label(e.name, 80),
+      type: label(e.session_kind, 20),
+      modality: energyModality(e.modality),
+      statut: label(l.status, 20),
+      duree_prevue_min: e.total_duration_s == null ? null : num(Math.round(Number(e.total_duration_s) / 60), 0, 2000),
+      distance_prevue_km: distKm,
+      ...(isRun && run && run.estimatedKm > 0 ? { distance_prevue_estimee_km: Math.round(run.estimatedKm * 10) / 10 } : {}),
+      ...(isRun && run && !run.complete ? { distance_prevue_incomplete: true } : {}),
+      rpe: num(l.rpe_score, 1, 10),
+      duree_min: num(l.actual_duration_min, 0, 2000),
+      distance_km: num(l.distance_km, 0, 1000),
+      // Cibles « zone d'allure » (SV2…) et « % VMA / VC », avec l'allure de l'athlète.
+      ...withList("cibles_allure", paceTargetsOf(l.energy_sessions?.intervals, paceRefs ?? null)),
+    };
+  });
 }
 
 /** Prénom seul : l'assistant n'a pas besoin du nom de famille pour analyser. */
@@ -301,6 +389,9 @@ export function buildSummary(input: SummaryInput) {
   // Jours ISO, bornés à la période.
   const wellness = wellnessEntries(health.wellness, from, to);
   const names = exerciseNames(input.prog);
+  const energyLogs = (input.energyLogs ?? []).filter((l) => inRange(l.scheduled_date, from, to));
+  const planned = energyPlannedKm(energyLogs, input.paceRefs, input.zoneBounds);
+  const kmTotal = plannedKmBetween(planned.runs, from, to);
 
   return {
     athlete: { id: input.athlete.id, prenom: firstName(input.athlete) },
@@ -388,26 +479,14 @@ export function buildSummary(input: SummaryInput) {
         intensite: label(t.intensity, 20),
         dominante: label(t.dominante, 20),
       })),
-    // Ni les notes de l'athlète ni ses validations de blocs : texte libre.
-    seances_energie: (input.energyLogs ?? [])
-      .filter((l) => inRange(l.scheduled_date, from, to))
-      .map((l) => {
-        const e = l.energy_sessions ?? { name: null, session_kind: null, total_duration_s: null, total_distance_m: null };
-        return {
-          date: l.scheduled_date,
-          energy_session_id: l.energy_session_id ?? null,
-          nom: label(e.name, 80),
-          type: label(e.session_kind, 20),
-          statut: label(l.status, 20),
-          duree_prevue_min: e.total_duration_s == null ? null : num(Math.round(Number(e.total_duration_s) / 60), 0, 2000),
-          distance_prevue_km: e.total_distance_m == null ? null : num(Number(e.total_distance_m) / 1000, 0, 1000),
-          rpe: num(l.rpe_score, 1, 10),
-          duree_min: num(l.actual_duration_min, 0, 2000),
-          distance_km: num(l.distance_km, 0, 1000),
-          // Cibles « zone d'allure » (SV2…) et « % VMA / VC », avec l'allure de l'athlète.
-          ...withList("cibles_allure", paceTargetsOf(l.energy_sessions?.intervals, input.paceRefs ?? null)),
-        };
-      }),
+    seances_energie: energySessionsOut(energyLogs, input.paceRefs, input.zoneBounds, planned),
+    // Total de la carte « Course à pied » du Planning sur la période.
+    km_course_prevus: {
+      km: kmTotal.km,
+      dont_estimes_km: kmTotal.estimatedKm,
+      seances: kmTotal.sessions,
+      seances_sans_allure: kmTotal.missing,
+    },
     records: input.prs
       .filter((p) => inRange(p.date, from, to))
       .map((p) => ({ date: p.date, exercice: label(p.exercise_ref, 80), kg: num(p.kg, 0, 1000) })),

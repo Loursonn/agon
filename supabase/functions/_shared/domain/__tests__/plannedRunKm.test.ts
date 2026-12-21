@@ -8,6 +8,7 @@ import {
   plannedRuns,
   plannedStepsKm,
   rpeInText,
+  runPlanContextFromRefs,
   runPlanNeeds,
   type PlannedRunInput,
   type RunPlanContext,
@@ -208,5 +209,71 @@ describe("plannedStepsKm · zone d'allure (« SV2 »)", () => {
   it("sans VMA ni VC : allure de la zone d'un coureur loisir, estimée", () => {
     const r = plannedStepsKm([time(3600, { kind: "pace_zone", zone: "z2" })], noRefs);
     expect(r).toEqual({ km: 10.5, estimatedKm: 10.5, complete: true });
+  });
+});
+
+describe("plannedStepsKm · séance mêlant temps et distance", () => {
+  const paceRange = (fast: number, slow: number) => ({ kind: "pace", min_s_per_unit: fast, max_s_per_unit: slow, unit: "min_per_km" });
+  const t = (s: number, fast: number, slow: number, role = "work"): PlanStepForLoad =>
+    ({ type: "interval", role, duration: { kind: "time", value: s }, target: paceRange(fast, slow), equipment: "course" });
+
+  it("footing en temps + lignes droites : chaque bloc en temps converti avec son allure", () => {
+    // 20' à 5:00-5:20 + 4 × (100 m + 1' à 6:00) + 30' à 5:00-5:20.
+    const r = plannedStepsKm([
+      t(1200, 300, 320, "warmup"),
+      { type: "group", role: "work", repeat: 4, children: [dist(100), t(60, 360, 360, "recovery")] },
+      t(1800, 300, 320),
+    ], noRefs)!;
+    // Milieu de la fourchette d'allure : 5:10/km.
+    const easy = 3600 / 310;
+    expect(r.km).toBeCloseTo((50 / 60) * easy + 0.4 + 4 * (10 / 60), 2);
+    expect(r.estimatedKm).toBe(0);
+    expect(r.complete).toBe(true);
+  });
+
+  it("sortie longue : distances + répétitions en temps", () => {
+    const r = plannedStepsKm([
+      { type: "interval", role: "warmup", duration: { kind: "distance", value: 6000 }, target: paceRange(300, 300) },
+      { type: "group", role: "work", repeat: 3, children: [t(180, 240, 240), t(240, 300, 300, "recovery")] },
+      { type: "interval", role: "cooldown", duration: { kind: "distance", value: 7000 }, target: paceRange(300, 300) },
+    ], noRefs)!;
+    // 6 + 3 × (3' à 15 km/h + 4' à 12 km/h) + 7 = 6 + 3 × 1,55 + 7.
+    expect(r.km).toBeCloseTo(17.65, 5);
+  });
+
+  it("blocs sur un autre équipement (vélo, rameur) : hors course ; que du vélo → 0 km", () => {
+    const bike = (s: number): PlanStepForLoad => ({ ...time(s, { kind: "text", value: "250 W" }), equipment: "velo" });
+    expect(plannedStepsKm([bike(1200), time(600, pace(300))], noRefs)!.km).toBeCloseTo(2, 5);
+    expect(plannedStepsKm([bike(1200), { ...dist(2000), equipment: "rameur" }], noRefs)).toEqual({ km: 0, estimatedKm: 0, complete: true });
+    expect(plannedRuns([{ id: "b", day: "2026-11-24", status: "planned", sessionKind: "footing", modality: null, intervals: [bike(1200)], totalDistanceM: 30000 }], noRefs)[0].km).toBe(0);
+    expect(runPlanNeeds([{ id: "b", day: "2026-11-24", status: "planned", sessionKind: "footing", modality: null, intervals: [bike(1200)], totalDistanceM: null }])).toEqual({ speeds: false, bounds: false });
+  });
+});
+
+describe("runPlanContextFromRefs", () => {
+  it("VC retenue à la place de la référence brute, zones du profil, FCmax, allures nommées", () => {
+    const ctx = runPlanContextFromRefs(
+      { VMA: 18, VC: 14, FCmax: 190, FCzone_Z1_max: 130, FCzone_Z2_max: 145, FCzone_Z3_max: 160, FCzone_Z4_max: 175, Divers: 3 },
+      { csKmh: 15, s1Kmh: 12.6 },
+    );
+    expect(ctx.speedRefs).toEqual({ VMA: 18, VC: 15 });
+    expect(ctx.csKmh).toBe(15);
+    expect(ctx.s1Kmh).toBe(12.6);
+    expect(ctx.fcmax).toBe(190);
+    expect(ctx.bounds).toEqual([131, 146, 161, 176]);
+    expect(ctx.paces?.length).toBe(7);
+  });
+
+  it("bornes données (modèle de zones) prioritaires ; sans références : contexte vide", () => {
+    expect(runPlanContextFromRefs({}, { bounds: [140, 160] }).bounds).toEqual([140, 160]);
+    const empty = runPlanContextFromRefs(null);
+    expect(empty).toMatchObject({ bounds: null, fcmax: null, speedRefs: {}, csKmh: null, s1Kmh: null });
+  });
+
+  it("même contexte → mêmes km (app et API)", () => {
+    const steps = [time(1800, { kind: "pace_test_pct", test_metric: "VC", min: 80, max: 80 })];
+    const ctx = runPlanContextFromRefs({ VC: 14 }, { csKmh: 15, s1Kmh: null });
+    // 30 min à 80 % de la VC retenue (15) = 6 km.
+    expect(plannedStepsKm(steps, ctx)!.km).toBeCloseTo(6, 5);
   });
 });

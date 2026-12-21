@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-api-coach-km-prevus",
+    date: "2026-12-21",
+    kind: "fix",
+    title: "Assistant IA : les km prévus des séances de course sont enfin justes",
+    summary: "L'assistant connecté à ton compte lisait seulement les blocs en distance d'une séance : un footing de 45 minutes comptait pour 300 m. Il donne maintenant les mêmes km que la carte « Course à pied » du Planning.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Les blocs en durée sont convertis en km avec leur allure cible (allure, % VMA, % VC, zone) : même chiffre que les « km prévus » du Planning.",
+          "Les blocs sur vélo, rameur ou SkiErg ne comptent plus dans les km de course.",
+          "L'assistant voit aussi le sport de chaque séance (course, vélo, natation, rameur), les séances énergie des 4 prochaines semaines, et peut relire en entier une proposition qu'il t'a faite.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-planning-muscu-resultat-montre",
     date: "2026-12-21",
     kind: "feature",

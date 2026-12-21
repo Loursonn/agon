@@ -44,13 +44,20 @@ export function paceRefsFrom(
 ): Record<string, number> {
   const refs: Record<string, number> = {};
   const candidates: CriticalSpeedCandidate[] = [];
+  // Seuil 1 saisi le même jour que la VC (profil rempli par un test de course),
+  // comme `retainedCandidates` côté app.
+  const s1ByDay = new Map<string, number>();
+  for (const r of refRows) {
+    const v = pos(r.value);
+    if (v && r.metric_name && normalizeMetricName(r.metric_name) === "Vitesse seuil 1") s1ByDay.set(String(r.date ?? "").slice(0, 10), v);
+  }
   for (const r of refRows) {
     const v = pos(r.value);
     if (!v || !r.metric_name) continue;
     const name = normalizeMetricName(r.metric_name);
     refs[name] = v;
     const d = String(r.date ?? "").slice(0, 10);
-    if (name === "VC" && d && d <= day) candidates.push({ source: "reference", day: d, csKmh: v });
+    if (name === "VC" && d && d <= day) candidates.push({ source: "reference", day: d, csKmh: v, s1Kmh: s1ByDay.get(d) ?? null });
   }
   for (const a of analyses) {
     const d = String(a.date ?? "").slice(0, 10);
