@@ -64,6 +64,17 @@ describe("description des opérations", () => {
       .toBe("Modifier Squat (Bas du corps) : 5 × 3 @ 120 kg, RIR 1 à partir de la séance n° 3");
   });
 
+  it("décrit les événements de vie posés dans son calendrier", () => {
+    const row = { title: "Indispo", date_start: "2026-12-24", date_end: "2026-12-26", kind: "autre" as const, unavailable: true, location: null };
+    expect(describeOp({ op: "create_life_event", row: { id: "n1", ...row } }, names))
+      .toBe("Ajouter à son calendrier « Indispo » du 24 déc. au 26 déc., indisponible");
+    expect(describeOp({ op: "create_life_event", row: { id: "n2", ...row, title: "Kiné", date_end: "2026-12-24", kind: "soin", unavailable: false } }, names))
+      .toBe("Ajouter à son calendrier « Kiné » le 24 déc.");
+    expect(describeOp({ op: "update_life_event", id: "V1", title: "Kiné", patch: { date_start: "2026-12-28", date_end: "2026-12-28" } }, names))
+      .toBe("Modifier l'événement « Kiné » : début 28 déc., fin 28 déc.");
+    expect(describeOp({ op: "delete_life_event", id: "V1", title: "Kiné" }, names)).toBe("Retirer l'événement « Kiné » de son calendrier");
+  });
+
   it("signale un exercice ajouté hors bibliothèque", () => {
     expect(describeOp({ op: "add_exercice", session_id: "s1", bloc_id: "b1", exercice: {
       id: "n1", exercise_id: "", exercise_name: "Nordic", mode: "classique", sort_order: 0,

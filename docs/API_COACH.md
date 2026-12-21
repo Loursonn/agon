@@ -83,6 +83,10 @@ Jamais transmis : la note de blessure du matin, la note de suivi, les phrases du
 bilan (engagements, « ce qui a marché », « ce qui a bloqué », mot au coach) et
 ton commentaire de retour.
 
+`evenements.vie[]` (`/summary`) : événements de vie de l'athlète sur la
+période, `id`, `du`, `au`, `titre`, `type`, `indisponible`. L'`id` sert à
+`update_life_event` et `delete_life_event`.
+
 Chaque lecture est journalisée.
 
 ## Routes
@@ -275,7 +279,8 @@ curl -s -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/js
 ### Semaine d'entraînement
 
 Une semaine se propose en une seule proposition `"kind": "semaine"` : elle
-crée des séances, les place sur des dates et pose le thème de chaque jour. Tu
+crée des séances, les place sur des dates et pose le thème de chaque jour
+(et, au besoin, les événements de vie de l'athlète, voir Planification). Tu
 l'appliques d'un clic. Elle **ajoute** et ne supprime rien : une séance déjà
 prévue le reste. Seul le thème d'un jour qui en avait déjà un est remplacé,
 et l'aperçu montre l'ancien barré.
@@ -407,6 +412,8 @@ semaine (mêmes règles), plus :
 | `update_competition` / `delete_competition` | `id` (+ champs à changer) |
 | `create_test` | `title`, `date`, `type?` (`musculation`, `endurance`, `vitesse`, `puissance`, `souplesse`, `autre`), `description?` |
 | `update_test` / `delete_test` | `id` (+ champs à changer) — pas un test déjà passé |
+| `create_life_event` | `title` (120 car.), `date_start`, `date_end?` (= `date_start` par défaut), `kind?` (`stage`, `voyage`, `examen`, `soin`, `rdv`, `autre` par défaut), `unavailable?`, `location?` (200 car.) |
+| `update_life_event` / `delete_life_event` | `id` (+ champs à changer) |
 
 - Comme dans le planning d'Agon : une période va **du lundi au dimanche**,
   une semaine (microcycle) est créée pour chaque semaine du cycle, deux
@@ -430,6 +437,30 @@ semaine (mêmes règles), plus :
   liée à une activité de montre. L'annulation recrée les séances retirées et
   remet la récurrence ou désarchive, sauf si le coach a changé ce champ depuis.
 - Les opérations s'appliquent dans l'ordre : créer avant de citer une `ref`.
+
+#### Événements de vie
+
+Ce sont les événements que l'athlète pose lui-même dans son calendrier (rdv
+kiné, indispo, voyage, examen). L'assistant peut en poser, en modifier ou en
+retirer pour lui, dans un `plan` **ou** une `semaine` : ils s'affichent dans
+le calendrier de l'athlète comme s'il les avait saisis.
+
+- `unavailable` : `true` = l'athlète ne s'entraîne pas ces jours-là. Par
+  défaut, comme dans l'app : disponible pour `soin` et `rdv`, indisponible
+  pour les autres types.
+- Fin avant le début refusée ; titre vide refusé. Un événement d'un jour dont
+  on ne change que `date_start` reste d'un jour.
+- `update_life_event` et `delete_life_event` ne touchent que les événements
+  de cet athlète. Les ids sont dans `evenements.vie` de `GET /summary`.
+- Annuler la proposition retire les événements créés et remet ceux modifiés
+  ou supprimés.
+
+```json
+{ "kind": "semaine", "title": "Dispos vacances", "ops": [
+  { "op": "create_life_event", "title": "Vacances", "date_start": "2026-12-24", "date_end": "2026-12-26" },
+  { "op": "create_life_event", "title": "Rdv kiné", "date_start": "2026-12-29", "kind": "soin" }
+] }
+```
 
 #### Modifier une séance énergétique posée
 

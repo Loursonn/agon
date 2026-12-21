@@ -9,6 +9,7 @@ import { WeekDraftPreview } from "./WeekDraftPreview";
 const SECTIONS: { title: string; match: (op: string) => boolean }[] = [
   { title: "Périodisation", match: (op) => /cycle|week_deload/.test(op) },
   { title: "Compétitions et tests", match: (op) => /competition|test/.test(op) },
+  { title: "Événements de vie", match: (op) => op.endsWith("_life_event") },
   { title: "Retiré du planning", match: (op) => op.startsWith("remove_") && op !== "remove_habit" },
   { title: "Fiches", match: (op) => op.endsWith("_fiche") },
   { title: "Habitudes", match: (op) => op.endsWith("_habit") },
