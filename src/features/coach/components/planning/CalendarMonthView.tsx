@@ -619,7 +619,10 @@ export function CalendarMonthView({
                   // Séance d'énergie pas encore faite : même aperçu que la muscu, avec « Modifier la séance »
                   // (avant, la carte de la semaine ne montrait que le prévu). Les boutons de la carte gardent leur clic.
                   const editEnergy = kind === "energy" && ev.status !== "completed" && opensInPreview(ev);
-                  return (
+                  // Séance d'un enchaînement : même repère qu'en Mois (cadre pointillé, rang, récup).
+                  const chainKey = calEventChainKey(ev);
+                  const slot = chainKey ? chainSlotsByKey(chainsByDay.get(ev.date) ?? []).get(chainKey) : undefined;
+                  const item = (
                     <RetoursDragItem key={id} event={ev} athleteId={athleteId} coachId={coachId}>
                       {editEnergy ? (
                         <div
@@ -632,6 +635,21 @@ export function CalendarMonthView({
                         >{node}</div>
                       ) : node}
                     </RetoursDragItem>
+                  );
+                  if (!slot) return item;
+                  return (
+                    <div
+                      key={id}
+                      title={slot.chain.items[0]?.warmup ? "Enchaînement : la première séance sert d'échauffement" : "Enchaînement : séances à faire dans cet ordre"}
+                      className="flex min-w-0 flex-col gap-1 rounded-[12px] border border-dashed border-agon-brd-l p-1.5"
+                    >
+                      <span className="truncate px-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-agon-tx2">
+                        Enchaînement · {slot.position}/{slot.total}
+                        {slot.position > 1 && slot.item.restBeforeMin ? ` · récup ${slot.item.restBeforeMin} min` : ""}
+                        {slot.position === 1 && slot.item.warmup ? " · échauffement" : ""}
+                      </span>
+                      {item}
+                    </div>
                   );
                 }}
               />
