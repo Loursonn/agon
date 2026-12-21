@@ -60,6 +60,7 @@ SELECT cron.schedule('account-retention', '30 4 * * 1', 'SELECT public.trigger_a
 SELECT cron.schedule('coros-sync', '40 3 * * *', 'SELECT public.trigger_coros_sync();');
 SELECT cron.schedule('garmin-maintenance', '7 * * * *', 'SELECT public.trigger_garmin_maintenance();');
 SELECT cron.schedule('garmin-workouts', '*/30 * * * *', 'SELECT public.trigger_garmin_workouts()');
+SELECT cron.schedule('notifications-dispatch', '*/15 * * * *', 'SELECT public.trigger_notifications_dispatch();');
 SELECT cron.schedule('mark-missed-workouts', '0 3 * * *', 'SELECT public.run_workout_status_maintenance();');
 SELECT cron.schedule('purge-oauth-states', '10 3 * * *', 'SELECT public.purge_expired_oauth_states();');
 -- Inactives en CI : seule leur définition est testée, pas leur exécution en tâche de fond.

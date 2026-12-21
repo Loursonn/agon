@@ -22,7 +22,7 @@
  * Les corrections purement rédactionnelles (typo, reformulation) ne doivent PAS
  * l'incrémenter, sinon on harcèle les utilisateurs pour rien.
  */
-export const LEGAL_VERSION = "2026-11-28";
+export const LEGAL_VERSION = "2026-12-21";
 
 /**
  * Plus ancienne version sous laquelle l'accord socle (`health_data`) reste
@@ -47,6 +47,9 @@ export const LEGAL_VERSION = "2026-11-28";
  * (décision d'Hugo, `docs/SUIVI_FEMME.md`).
  */
 export const CORE_CONSENT_SINCE = "2026-11-28";
+// 21 décembre 2026 : notifications sur le téléphone (facultatives, activées par
+// l'utilisateur, messages sans aucune donnée de santé). Nouveau texte, sans
+// nouvelle donnée de santé : l'accord socle du 28 novembre reste valable.
 
 /**
  * Plus ancienne version sous laquelle une réponse à l'accord IA
@@ -74,7 +77,7 @@ export const CORE_CONSENT_SINCE = "2026-11-28";
 export const AI_CONSENT_SINCE = "2026-11-15";
 
 /** Date d'entrée en vigueur affichée en tête des documents. */
-export const LEGAL_EFFECTIVE_DATE = "28 novembre 2026";
+export const LEGAL_EFFECTIVE_DATE = "21 décembre 2026";
 
 /**
  * Marqueur des champs que seul Hugo peut renseigner (données d'état civil et
@@ -244,6 +247,8 @@ export const RETENTION = [
   { data: "Données de bien-être, bilans hebdomadaires, poids, mensurations, photos du corps, blessures", duration: "Durée de vie du compte" },
   { data: "Données importées depuis une montre connectée, et copie intégrale des données Garmin", duration: "Durée de vie du compte, ou suppression immédiate à la déconnexion du service ou au retrait de l'accord" },
   { data: "Retours sur l'application", duration: "Durée de vie du compte" },
+  { data: "Notifications : appareils inscrits et réglages", duration: "Jusqu'à ce que vous les coupiez ou que l'appareil ne réponde plus, et au plus la durée de vie du compte" },
+  { data: "Notifications envoyées (date et type)", duration: "60 jours" },
   { data: "Journaux techniques de connexion", duration: "Selon les réglages de nos hébergeurs (quelques jours aujourd'hui), 12 mois au plus" },
   { data: "Suivi du cycle (règles, symptômes, bilan d'entrée)", duration: "Durée de vie du compte ; le bilan d'entrée garde ses versions successives" },
   { data: "Liens avec les professionnels de votre staff, et leurs droits", duration: "Durée de vie du compte (un accès retiré est conservé comme historique, sans plus aucune lecture possible)" },

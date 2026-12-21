@@ -91,14 +91,15 @@ Chaque lecture est journalisée.
 |---|---|---|
 | GET | `/athletes` | Athlètes visibles (id, prénom) |
 | GET | `/athletes/:id/summary?from=AAAA-MM-JJ&to=AAAA-MM-JJ` | Données d'une période (28 jours par défaut, 90 max) |
-| GET | `/athletes/:id/program` | Programme en cours, avec les ids à citer dans les propositions |
+| GET | `/athletes/:id/program` | Programme en cours, avec les ids à citer dans les propositions, et les séances énergétiques des 4 prochaines semaines (`seances_energie`) |
 | GET | `/athletes/:id/periodisation` | Macrocycles, mésocycles, cycles et semaines, compétitions et tests, avec leurs ids |
 | GET | `/athletes/:id/fiches` | Fiches de ta banque et fiches perso de l'athlète, celles qu'il a déjà (et vues ou non), celles rattachées à ses séances |
 | GET | `/athletes/:id/habitudes` | Suivi activé ou non, habitudes et assiduité (jours cochés sur 7 et 28 jours) |
 | POST | `/fiches` | Déposer dans ta banque une fiche fabriquée par l'assistant (PDF ou image) |
 | DELETE | `/fiches/:id` | Retirer une fiche déposée par l'assistant, tant que personne ne l'a reçue |
 | POST | `/athletes/:id/drafts` | Déposer une proposition |
-| GET | `/drafts?status=pending\|applied\|rejected\|undone&athlete_id=…` | Propositions et leur sort |
+| GET | `/drafts?status=pending\|applied\|rejected\|undone&athlete_id=…` | Propositions et leur sort (`&details=1` : avec leurs opérations `ops`) |
+| GET | `/drafts/:id` | Une proposition entière : `{ draft: { id, athlete_id, kind, title, body, status, ops, … } }` |
 | POST | `/drafts/:id/appliquer` | Appliquer une proposition déposée |
 | POST | `/drafts/:id/annuler` | Annuler une proposition appliquée (`{ "forcer": true }` si besoin, voir plus bas) |
 | GET | `/exercices?q=squat` | Chercher un exercice dans ta bibliothèque : `[{ name, video }]` (`video` : il a déjà sa vidéo de démo ; `&details=1` : avec `youtube_id`) |
@@ -349,6 +350,31 @@ pour chaque séance énergétique qui en a, `cibles_allure` : `cible` (telle
 qu'enregistrée), `libelle` (« SV2 », « 90–95 % VMA »), `allure_min_km` et
 `vitesse_kmh` (`null` sans VMA ni VC). `GET /seances-energie` donne les mêmes
 `cibles_allure`, sans allure (séances de banque, sans athlète).
+
+### Séances énergétiques : sport et km prévus
+
+Chaque séance de `seances_energie` (`/summary` sur la période, `/program` sur
+les 4 semaines à venir) porte `modality` : `course`, `velo`, `natation`,
+`rameur` ou `autre` (sans sport saisi : `course`). `GET /seances-energie`
+donne aussi `modality` (et `sport`, même valeur, gardé pour les anciens
+appels).
+
+`distance_prevue_km` est le chiffre de la carte « Course à pied » du Planning,
+même calcul :
+
+- une séance de course compte toutes ses étapes : les blocs en distance tels
+  quels, les blocs en durée convertis avec leur allure cible (allure, % VMA,
+  % VC, zone d'allure, zone FC) ;
+- un bloc en durée sans allure est estimé à l'allure qui correspond à la
+  séance (EF pour un footing…) : `distance_prevue_estimee_km` dit la part
+  estimée ; s'il ne peut pas l'être, `distance_prevue_incomplete: true` et
+  ses km ne sont pas comptés ;
+- les blocs sur un autre équipement (vélo, rameur, SkiErg…) ne comptent pas ;
+- une séance d'un autre sport n'a pas de km de course : `distance_prevue_km`
+  est la distance saisie de la séance, ou `null`.
+
+`/summary` donne aussi le total de la période : `km_course_prevus`
+(`km`, `dont_estimes_km`, `seances`, `seances_sans_allure`).
 
 Si une application est interrompue (réseau), un nouveau clic sur
 « Appliquer » termine la semaine sans rien poser en double.

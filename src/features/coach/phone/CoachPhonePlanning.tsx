@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { coachSeancePath } from "@/lib/linkedActivity";
+import { linkedWatchActivity, watchResultOf } from "@/lib/watchResult";
 import { C, alpha } from "@/lib/theme";
 import { TYPE_COLOR, dayTint } from "@/lib/peps";
 import {
@@ -107,6 +109,17 @@ export default function CoachPhonePlanning() {
   const nSessions = weekSessions.length;
   const nDone = weekSessions.filter((e) => statusOf(e) === "done").length;
   const openLinked = useOpenLinkedActivity(athleteId, "Planning");
+  const navigateTo = useNavigate();
+  const loc = useLocation();
+  // Muscu faite avec une montre : la feuille montre d'abord le résultat de la montre.
+  const watchOf = (e: UnifiedCalendarEvent) => {
+    if (e.type !== "workout") return null;
+    const a = linkedWatchActivity(watchWeek?.find((d) => d.date === e.date), "workout", e.id);
+    return a ? {
+      result: watchResultOf(a),
+      open: () => navigateTo(coachSeancePath(athleteId, a.id), { state: { back: { to: loc.pathname + loc.search, label: "Planning" } } }),
+    } : null;
+  };
   const [linking, setLinking] = useState<LinkablePlanned | null>(null);
   const createTest = useCreateTestSession();
 
@@ -208,6 +221,7 @@ export default function CoachPhonePlanning() {
           today={today}
           actions={{
             ...actionsFor(selected),
+            ...(watchOf(selected) ? { watch: watchOf(selected) } : {}),
             ...((selected.type === "workout" || selected.type === "energy") && statusOf(selected) === "missed"
               ? { onLink: () => { setLinking({ kind: selected.type as "workout" | "energy", id: selected.id, date: selected.date, label: selected.title }); close(); } }
               : {}),

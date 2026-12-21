@@ -2,7 +2,8 @@ import { useState } from "react";
 import { sessionCompletion } from "@/lib/retoursCompletion";
 import { Activity, Target, Zap, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SHEET_CLOSE, SHEET_HEAD, SHEET_OVERLAY, SHEET_PANEL, SHEET_SUB, SHEET_TITLE, STAT_CARD, STAT_LABEL, STAT_VALUE } from "./detailSheet";
+import { DetailModal, useThisPeriod } from "./DetailModal";
+import { STAT_CARD, STAT_LABEL, STAT_VALUE } from "./detailSheet";
 import { WorkoutRetourCard } from "./WorkoutRetourCard";
 import { EnergyRetourCard } from "./EnergyRetourCard";
 import { EmptyState } from "@/features/shared/components/EmptyState";
@@ -29,6 +30,7 @@ function avgNum(nums: (number | null)[]): number | null {
 }
 
 export function WorkoutsDetailView({ workouts, energySessions, onClose }: WorkoutsDetailViewProps) {
+  const thisPeriod = useThisPeriod();
   const [tab, setTab] = useState<Tab>("muscu");
 
   const muscu    = workouts.filter((w) => w.session_type === "muscu");
@@ -53,18 +55,7 @@ export function WorkoutsDetailView({ workouts, energySessions, onClose }: Workou
   const energy = sessionCompletion([], energySessions);
 
   return (
-    <div className={SHEET_OVERLAY}>
-      <div className={SHEET_PANEL}>
-        {/* Header */}
-        <div className={SHEET_HEAD}>
-          <div>
-            <div className={SHEET_TITLE}>Séances — détails</div>
-            <div className={SHEET_SUB}>
-              {completed.length} / {workouts.length} muscu+spé complétées
-            </div>
-          </div>
-          <button onClick={onClose} className={SHEET_CLOSE}><X size={16} /></button>
-        </div>
+    <DetailModal title="Séances" sub={<>{completed.length} / {workouts.length} séances muscu et spécifiques faites</>} onClose={onClose}>
 
         {/* Stats row */}
         <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -106,23 +97,22 @@ export function WorkoutsDetailView({ workouts, energySessions, onClose }: Workou
         <div className="flex flex-col gap-2.5">
           {tab === "muscu" && (
             muscu.length === 0
-              ? <EmptyState icon={Activity} title="Aucune séance muscu ce mois" />
+              ? <EmptyState icon={Activity} title={`Aucune séance muscu ${thisPeriod}`} />
               : muscu.map((w) => <WorkoutRetourCard key={w.id} workout={w} />)
           )}
 
           {tab === "specific" && (
             specific.length === 0
-              ? <EmptyState icon={Target} title="Aucune séance spécifique ce mois" />
+              ? <EmptyState icon={Target} title={`Aucune séance spécifique ${thisPeriod}`} />
               : specific.map((w) => <WorkoutRetourCard key={w.id} workout={w} />)
           )}
 
           {tab === "energy" && (
             energySessions.length === 0
-              ? <EmptyState icon={Zap} title="Aucune session énergétique ce mois" />
+              ? <EmptyState icon={Zap} title={`Aucune session énergétique ${thisPeriod}`} />
               : energySessions.map((s) => <EnergyRetourCard key={s.id} session={s} />)
           )}
         </div>
-      </div>
-    </div>
+    </DetailModal>
   );
 }

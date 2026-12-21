@@ -8,7 +8,8 @@
  *    de l'athlète), ou zone FC convertie en vitesse de sa zone comme la charge
  *    YOXX (Z1 = 90 % S1, Z2 = S1, Z3 = VC) ;
  *  - échauffement / récup / retour au calme sans cible → vitesse de la zone 1 ;
- *  - repos → 0 km.
+ *  - repos → 0 km ;
+ *  - bloc sur un autre équipement (vélo, rameur, SkiErg…) → hors course, ignoré.
  *
  * Sans vitesse exacte, les km sont ESTIMÉS (affichés « ≈ », choix d'Hugo du
  * 29/11/2026) à partir de l'intensité disponible, dans cet ordre :
@@ -28,13 +29,46 @@
  * Pur, sans dépendance : front (`@shared/domain/plannedRunKm`) et Edge Functions.
  */
 import type { IsoDay } from "./dates.ts";
-import { isNamedPaceKey, namedPaces, type NamedPace, type NamedPaceKey } from "./namedPaces.ts";
+import { fiveZoneBounds } from "./hrZones.ts";
+import { isNamedPaceKey, namedPaceInputsFromRefs, namedPaces, type NamedPace, type NamedPaceKey } from "./namedPaces.ts";
 import { targetSpeedKmh, targetZone, zoneSpeedKmh, type PlanContext, type PlanStepForLoad } from "./trainingLoad.ts";
 
 /** Ce qu'il faut pour convertir une cible en vitesse (sous-ensemble de `PlanContext`). */
 export interface RunPlanContext extends Omit<PlanContext, "mixed"> {
   /** Les 7 allures nommées de l'athlète (avec celles fixées par le coach) ; absentes : calculées depuis VMA / VC / S1. */
   paces?: readonly NamedPace[];
+}
+
+/** Références de vitesse lues par les cibles en % (`pace_test_pct`). */
+const SPEED_REF_KEYS = ["VMA", "VC", "Allure 10K", "Allure semi", "Allure marathon"] as const;
+
+/**
+ * Contexte du calcul depuis les références actives de l'athlète (nom canonique
+ * → valeur) et sa VC retenue (test ou profil, `chooseCriticalSpeed`). Même
+ * construction pour l'app (`usePlannedRunKm`) et l'API coach : les deux
+ * donnent les mêmes km. La VC retenue remplace la référence « VC » brute,
+ * comme sur les écrans de séance. Bornes FC absentes : les zones du profil.
+ */
+export function runPlanContextFromRefs(
+  refs: Readonly<Record<string, number | null | undefined>> | null | undefined,
+  opts: { csKmh?: number | null; s1Kmh?: number | null; bounds?: number[] | null } = {},
+): RunPlanContext {
+  const vals: Record<string, number> = {};
+  for (const [k, v] of Object.entries(refs ?? {})) if (typeof v === "number" && Number.isFinite(v) && v > 0) vals[k] = v;
+  const csKmh = opts.csKmh ?? null;
+  const s1Kmh = opts.s1Kmh ?? null;
+  const speedRefs: Record<string, number> = {};
+  for (const k of SPEED_REF_KEYS) if (vals[k]) speedRefs[k] = vals[k];
+  if (csKmh) speedRefs.VC = csKmh;
+  return {
+    bounds: opts.bounds ?? fiveZoneBounds(vals),
+    fcmax: vals.FCmax ?? null,
+    speedRefs,
+    s1Kmh,
+    csKmh,
+    // Les 7 allures (EF, zone 2, SV1…), fixées par le coach ou calculées : base des km estimés.
+    paces: namedPaces(namedPaceInputsFromRefs(vals, { csKmh, s1Kmh })),
+  };
 }
 
 export interface StepsKm {
@@ -196,7 +230,8 @@ function defaultPctSpeedKmh(t: PlanStepForLoad["target"]): number | null {
 
 /**
  * Km prévus d'une liste d'étapes (format `EnergyStep[]`). `null` si la liste
- * est vide ou ne contient aucune étape de course.
+ * est vide ou ne contient aucune étape (0 km si toutes sont sur un autre
+ * équipement que la course).
  */
 export function plannedStepsKm(
   steps: readonly PlanStepForLoad[] | null | undefined,
@@ -211,8 +246,14 @@ export function plannedStepsKm(
   let estM = 0;
   let any = false;
   let complete = true;
+  let otherSport = false;
 
   const leaf = (s: PlanStepForLoad, times: number, parentText: string) => {
+    // Bloc sur un autre équipement (vélo, rameur, SkiErg…) : pas des km de course.
+    if (s.equipment && s.equipment !== "course") {
+      otherSport = true;
+      return;
+    }
     const d = s.duration;
     const v = num(d?.value);
     if (d?.kind === "distance" && v !== null && v > 0) {
@@ -262,7 +303,9 @@ export function plannedStepsKm(
     }
   };
   visit(steps, 1, "");
-  return any ? { km: m / 1000, estimatedKm: estM / 1000, complete } : null;
+  if (any) return { km: m / 1000, estimatedKm: estM / 1000, complete };
+  // Que des blocs sur un autre équipement : 0 km de course (pas la distance totale de la séance).
+  return otherSport ? { km: 0, estimatedKm: 0, complete: true } : null;
 }
 
 // ── Séances et semaine ───────────────────────────────────────────────────────
@@ -381,6 +424,7 @@ export function runPlanNeeds(rows: readonly PlannedRunInput[]): { speeds: boolea
         continue;
       }
       if (s.duration?.kind !== "time" || s.type === "exercise" || s.role === "rest") continue;
+      if (s.equipment && s.equipment !== "course") continue;
       const k = s.target?.kind;
       if (k === "pace" || k === "pace_test_pct") continue;
       speeds = true;

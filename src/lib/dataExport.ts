@@ -66,6 +66,8 @@ const OPTIONAL_TABLES = new Set([
   "female_tracking", "cycle_days", "female_intakes",
   // Feu du matin enregistré (20261129143000).
   "wellness_lights",
+  // Notifications (20261221100000), absentes tant que la migration n'est pas en prod.
+  "push_subscriptions", "notification_settings", "notification_log",
 ]);
 
 export const EXPORT_JOBS: readonly ExportJob[] = [
@@ -150,6 +152,12 @@ export const EXPORT_JOBS: readonly ExportJob[] = [
   job("citation_likes", "user_id"),
   job("roadmap_votes", "user_id"),
   job("user_consents", "user_id"),
+  // Notifications (20261221100000) : appareils sans l'adresse d'envoi ni les
+  // clés de chiffrement, réglages, notifications envoyées. `notification_events`
+  // (file interne, illisible côté client) part avec le compte, sans export.
+  job("push_subscriptions", "user_id", "id, user_id, platform, created_at, last_seen_at, last_success_at"),
+  job("notification_settings", "user_id"),
+  job("notification_log", "user_id"),
 
   // ── Ce que la personne a écrit ailleurs ──────────────────────────────────
   job("app_feedback", "author_id"),

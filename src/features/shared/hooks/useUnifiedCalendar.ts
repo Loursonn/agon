@@ -1,4 +1,5 @@
 import type { BiometryLevel } from "@/features/shared/types/measurements";
+import { moveErrorMessage } from "@/lib/moveErrorMessage";
 /**
  * useUnifiedCalendar — single source of truth for all calendar data.
  *
@@ -10,6 +11,7 @@ import type { BiometryLevel } from "@/features/shared/types/measurements";
  * (src/api/planning.ts).
  */
 
+import { useSyncExternalStore } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   invalidateWorkouts, moveWorkoutByCoach, planWorkout, removeWorkout, skipOccurrence, skipWorkout,
@@ -134,70 +136,138 @@ export function useRescheduleTestSession() {
   });
 }
 
+export interface DeleteCalendarEventVars {
+  id: string;
+  type: UCEventType;
+  athleteId: string;
+  coachId?: string;
+  sessionId?: string;
+  sessionName?: string;
+  date?: string;
+  status?: string;
+}
+
+async function performCalendarDelete({
+  id, type, athleteId, coachId, sessionId, sessionName, date, status,
+}: DeleteCalendarEventVars) {
+  if (type === "competition" || type === "free_activity") return;
+
+  // Energy session assignment: hard delete
+  if (type === "energy") {
+    await deleteEnergyAssignment(id);
+    void syncDocAssignmentsFromEnergy(athleteId);
+    return;
+  }
+
+  // Projected block-plan workout
+  if (type === "workout" && id.startsWith("block-") && sessionId && date) {
+    // Past or future: a skipped log suppresses this single occurrence of the
+    // recurring session (same mechanism as moving it to another day)
+    await skipOccurrence({ athleteId, coachId: coachId ?? null, sessionId, sessionName: sessionName ?? "Séance", date });
+    return;
+  }
+
+  if (type === "workout") {
+    if (status === "completed") {
+      // Séance validée : suppression explicite (confirmée) par le coach,
+      // pour pouvoir retirer les doublons.
+      await removeWorkout(id, { allowCompleted: true });
+    } else {
+      // Past or future real log: mark skipped. A hard delete would let the
+      // recurring projection reappear on the same day.
+      await skipWorkout(id);
+    }
+    return;
+  }
+
+  await deleteTestSession(id);
+}
+
+/** Délai pendant lequel « Annuler » reste possible : rien n'est écrit avant. */
+export const DELETE_UNDO_MS = 6000;
+
+const pendingDeletes = new Map<string, () => void>();
+let pendingIds: ReadonlySet<string> = new Set();
+const pendingListeners = new Set<() => void>();
+function setPendingId(id: string, on: boolean) {
+  const next = new Set(pendingIds);
+  if (on) next.add(id); else next.delete(id);
+  pendingIds = next;
+  pendingListeners.forEach((l) => l());
+}
+
+/** Ids des séances supprimées dont « Annuler » est encore possible (à masquer). */
+export function usePendingDeleteIds(): ReadonlySet<string> {
+  return useSyncExternalStore(
+    (l) => { pendingListeners.add(l); return () => pendingListeners.delete(l); },
+    () => pendingIds,
+  );
+}
+
+/** Écrit tout de suite les suppressions en attente (fermeture de l'onglet). */
+function flushPendingDeletes() {
+  for (const commit of [...pendingDeletes.values()]) commit();
+}
+if (typeof window !== "undefined") window.addEventListener("pagehide", flushPendingDeletes);
+
+/**
+ * Supprime une séance du calendrier avec « Annuler » : la séance disparaît
+ * tout de suite de l'écran, la suppression n'est écrite qu'après
+ * DELETE_UNDO_MS. « Annuler » la fait revenir sans rien avoir touché en base.
+ */
 export function useDeleteCalendarEvent() {
   const qc = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({
-      id,
-      type,
-      athleteId,
-      coachId,
-      sessionId,
-      sessionName,
-      date,
-      status,
-    }: {
-      id: string;
-      type: UCEventType;
-      athleteId: string;
-      coachId?: string;
-      sessionId?: string;
-      sessionName?: string;
-      date?: string;
-      status?: string;
-    }) => {
-      if (type === "competition" || type === "free_activity") return;
-
-      // Energy session assignment: hard delete
-      if (type === "energy") {
-        await deleteEnergyAssignment(id);
-        void syncDocAssignmentsFromEnergy(athleteId);
-        return;
-      }
-
-      // Projected block-plan workout
-      if (type === "workout" && id.startsWith("block-") && sessionId && date) {
-        // Past or future: a skipped log suppresses this single occurrence of the
-        // recurring session (same mechanism as moving it to another day)
-        await skipOccurrence({ athleteId, coachId: coachId ?? null, sessionId, sessionName: sessionName ?? "Séance", date });
-        return;
-      }
-
-      if (type === "workout") {
-        if (status === "completed") {
-          // Séance validée : suppression explicite (confirmée) par le coach,
-          // pour pouvoir retirer les doublons.
-          await removeWorkout(id, { allowCompleted: true });
-        } else {
-          // Past or future real log: mark skipped. A hard delete would let the
-          // recurring projection reappear on the same day.
-          await skipWorkout(id);
-        }
-        return;
-      }
-
-      await deleteTestSession(id);
-    },
+  const del = useMutation({
+    mutationFn: performCalendarDelete,
     onSuccess: (_data, vars) => {
       // Calendrier + tout ce qui lit les séances (et les séances énergie, les tests).
       void invalidateWorkouts(qc, { athleteId: vars.athleteId });
       if (vars.type === "test") void invalidateTests(qc, vars.athleteId);
       if (vars.type === "energy") void invalidateEnergy(qc, vars.athleteId);
-      toast.success("Supprimé");
     },
-    onError: () => toast.error("Erreur lors de la suppression"),
+    onError: (_e, vars) => {
+      toast.error("Erreur lors de la suppression");
+      void qc.invalidateQueries({ queryKey: calBaseKey(vars.athleteId) });
+    },
   });
+  const { mutate: commitDelete } = del;
+
+  /** `opts.onSuccess` est appelé dès que la séance disparaît de l'écran (ex. fermer une feuille). */
+  const mutate = (vars: DeleteCalendarEventVars, opts?: { onSuccess?: () => void }) => {
+    if (vars.type === "competition" || vars.type === "free_activity") return;
+    const key = `${vars.type}:${vars.id}:${vars.date ?? ""}`;
+    if (pendingDeletes.has(key)) return;
+    const base = calBaseKey(vars.athleteId);
+    void qc.cancelQueries({ queryKey: base });
+    qc.setQueriesData<UnifiedCalendarEvent[]>({ queryKey: base }, (old) =>
+      Array.isArray(old) ? old.filter((e) => e.id !== vars.id) : old);
+
+    const commit = () => {
+      if (!pendingDeletes.delete(key)) return;
+      window.clearTimeout(timer);
+      commitDelete(vars, { onSettled: () => setPendingId(vars.id, false) });
+    };
+    const timer = window.setTimeout(commit, DELETE_UNDO_MS);
+    pendingDeletes.set(key, commit);
+    setPendingId(vars.id, true);
+
+    opts?.onSuccess?.();
+    toast(`« ${vars.sessionName ?? "Séance"} » supprimée`, {
+      duration: DELETE_UNDO_MS,
+      action: {
+        label: "Annuler",
+        onClick: () => {
+          if (!pendingDeletes.delete(key)) return;
+          window.clearTimeout(timer);
+          setPendingId(vars.id, false);
+          void qc.invalidateQueries({ queryKey: base });
+          toast.success("Séance remise");
+        },
+      },
+    });
+  };
+
+  return { ...del, mutate };
 }
 
 export function useRescheduleWorkout() {
@@ -233,7 +303,7 @@ export function useRescheduleWorkout() {
       void invalidateWorkouts(qc, { athleteId: vars.athleteId });
       toast.success("Séance déplacée");
     },
-    onError: () => toast.error("Erreur lors du déplacement"),
+    onError: (err, vars) => toast.error(moveErrorMessage(err, vars.event.title)),
   });
 }
 

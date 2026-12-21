@@ -3,7 +3,8 @@ import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { SHEET_CLOSE, SHEET_HEAD, SHEET_OVERLAY, SHEET_PANEL, SHEET_SUB, SHEET_TITLE, SMALL_KICK, STAT_CARD, STAT_LABEL, STAT_VALUE, TYPE_TAG } from "./detailSheet";
+import { DetailModal, useThisPeriod } from "./DetailModal";
+import { SMALL_KICK, STAT_CARD, STAT_LABEL, STAT_VALUE, TYPE_TAG } from "./detailSheet";
 import { EmptyState } from "@/features/shared/components/EmptyState";
 import type { TestDetail } from "@/features/shared/types/retours.types";
 
@@ -13,23 +14,13 @@ interface TestsDetailViewProps {
 }
 
 export function TestsDetailView({ tests, onClose }: TestsDetailViewProps) {
+  const thisPeriod = useThisPeriod();
   const completed  = tests.filter((t) => t.completed).length;
   const validated  = tests.filter((t) => t.coach_validated).length;
   const rate       = tests.length > 0 ? Math.round(completed / tests.length * 100) : null;
 
   return (
-    <div className={SHEET_OVERLAY}>
-      <div className={SHEET_PANEL}>
-        {/* Header */}
-        <div className={SHEET_HEAD}>
-          <div>
-            <div className={SHEET_TITLE}>Tests — détails</div>
-            <div className={SHEET_SUB}>
-              {completed} / {tests.length} réalisé{completed !== 1 ? "s" : ""}
-            </div>
-          </div>
-          <button onClick={onClose} className={SHEET_CLOSE}><X size={16} /></button>
-        </div>
+    <DetailModal title="Tests" sub={<>{completed} / {tests.length} réalisé{completed !== 1 ? "s" : ""}</>} onClose={onClose}>
 
         {/* Stats row */}
         {tests.length > 0 && (
@@ -48,7 +39,7 @@ export function TestsDetailView({ tests, onClose }: TestsDetailViewProps) {
         )}
 
         {tests.length === 0 ? (
-          <EmptyState icon={FlaskConical} title="Aucun test ce mois" />
+          <EmptyState icon={FlaskConical} title={`Aucun test ${thisPeriod}`} />
         ) : (
           <div className="flex flex-col gap-2.5">
             {tests.map((t) => (
@@ -97,7 +88,6 @@ export function TestsDetailView({ tests, onClose }: TestsDetailViewProps) {
             ))}
           </div>
         )}
-      </div>
-    </div>
+    </DetailModal>
   );
 }

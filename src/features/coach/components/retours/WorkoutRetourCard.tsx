@@ -375,7 +375,10 @@ export function WorkoutRetourCard({ workout, previousWeekWorkout }: WorkoutRetou
   const [showEvolution, setShowEvolution] = useState(false);
   const { athleteId } = useParams<{ athleteId: string }>();
 
-  const validStatus = VALID_STATUSES.includes(workout.status) ? (workout.status as SessionStatus) : "planned";
+  const baseStatus = VALID_STATUSES.includes(workout.status) ? (workout.status as SessionStatus) : "planned";
+  // Planifiée dont la date est passée, jamais validée = manquée (comme dans le calendrier)
+  const todayISO = format(new Date(), "yyyy-MM-dd");
+  const validStatus: SessionStatus = baseStatus === "planned" && workout.scheduled_date < todayISO ? "missed" : baseStatus;
   const isCompleted = workout.status === "completed";
 
   // Build maps
@@ -424,7 +427,7 @@ export function WorkoutRetourCard({ workout, previousWeekWorkout }: WorkoutRetou
           {workout.wellness_day != null && (
             <div className="flex items-center gap-[3px]">
               <Heart size={10} color={C.tx3} />
-              <span className="text-[10px] text-agon-tx3">{workout.wellness_day}/10</span>
+              <span className="text-[10px] text-agon-tx3">{workout.wellness_day}/100</span>
             </div>
           )}
           {workout.rpe_score != null && (

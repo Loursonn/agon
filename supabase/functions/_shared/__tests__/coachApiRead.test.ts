@@ -182,9 +182,42 @@ describe("buildSummary — semaine prévue et réalisée", () => {
     }));
     expect(s.themes_du_jour).toEqual([{ date: "2026-10-05", label: "Jambes lourdes", intensite: "hard", dominante: "force" }]);
     expect(s.seances_energie).toEqual([{
-      date: "2026-10-06", energy_session_id: "es1", nom: "VMA 6 × 400", type: "vo2", statut: "completed",
+      date: "2026-10-06", energy_session_id: "es1", nom: "VMA 6 × 400", type: "vo2", modality: "course", statut: "completed",
       duree_prevue_min: 45, distance_prevue_km: 5.4, rpe: 7, duree_min: 48, distance_km: 9.2,
     }]);
+  });
+
+  it("km prévus : blocs en temps convertis avec leur allure, vélo hors course, total de la période", () => {
+    const pace = (sPerKm: number) => ({ kind: "pace", min_s_per_unit: sPerKm, max_s_per_unit: sPerKm, unit: "min_per_km" });
+    const log = (id: string, day: string, e: Record<string, unknown>) => ({
+      energy_session_id: id, scheduled_date: day, status: "planned", rpe_score: null, actual_duration_min: null, distance_km: null,
+      energy_sessions: { name: id, session_kind: "footing", total_duration_s: null, total_distance_m: 300, ...e },
+    });
+    const s = buildSummary(input({
+      paceRefs: { VMA: 18 },
+      energyLogs: [
+        // 45' à 5:00/km + 3 × 100 m : 9 + 0,3 km (la fiche ne stocke que 300 m).
+        log("ef", "2026-10-06", { intervals: [
+          { type: "interval", role: "work", duration: { kind: "time", value: 2700 }, target: pace(300), equipment: "course" },
+          { type: "group", role: "work", repeat: 3, children: [{ type: "interval", role: "work", duration: { kind: "distance", value: 100 } }] },
+        ] }),
+        // Vélo : pas de km de course, pas de distance saisie.
+        log("velo", "2026-10-07", { session_kind: "vo2", modality: "velo", total_distance_m: 0, intervals: [
+          { type: "interval", role: "work", duration: { kind: "time", value: 1800 }, target: { kind: "text", value: "250 W" }, equipment: "velo" },
+        ] }),
+        // Footing en temps sans allure : estimé à l'allure EF de l'athlète, signalé.
+        log("libre", "2026-10-08", { total_distance_m: null, intervals: [
+          { type: "interval", role: "work", duration: { kind: "time", value: 1800 }, target: { kind: "text", value: "libre" }, equipment: "course" },
+        ] }),
+      ],
+    }));
+    const byId = Object.fromEntries(s.seances_energie.map((x) => [x.energy_session_id, x]));
+    expect(byId.ef).toMatchObject({ modality: "course", distance_prevue_km: 9.3 });
+    expect(byId.velo).toMatchObject({ modality: "velo", distance_prevue_km: null });
+    const est = byId.libre.distance_prevue_estimee_km as number;
+    expect(est).toBeGreaterThan(4);
+    expect(byId.libre.distance_prevue_km).toBe(est);
+    expect(s.km_course_prevus).toEqual({ km: Math.round((9.3 + est) * 10) / 10, dont_estimes_km: est, seances: 2, seances_sans_allure: 0 });
   });
 
   it("tolère une séance énergétique dont la fiche a disparu", () => {

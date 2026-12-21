@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { C } from "@/lib/theme";
 import { addDays } from "@shared/domain/dates";
+import { WatchResultBlock } from "@/features/shared/components/planning/WatchResultBlock";
+import type { WatchResult } from "@/lib/watchResult";
 import { Chevron, MONO, KICKER, PhoneButton, rowLine } from "./phoneUi";
 
 const DOW = ["L", "M", "M", "J", "V", "S", "D"];
@@ -23,6 +25,8 @@ export interface SheetActions {
   onRemove?: () => void;
   onOpen?: () => void;
   openLabel?: string;
+  /** Séance faite avec une montre : résultat de la montre en tête de la feuille. */
+  watch?: { result: WatchResult; open: () => void };
   /** Séance manquée : lier une activité de montre (même feuille que les Retours). */
   onLink?: () => void;
 }
@@ -79,6 +83,8 @@ export function CoachPhoneSessionSheet({
             <DrawerTitle style={{ fontSize: 15, fontWeight: 500, margin: 0 }}>{session.title}</DrawerTitle>
             <DrawerDescription className="sr-only">Déplacer, modifier ou retirer la séance</DrawerDescription>
           </div>
+
+          {actions.watch && <WatchResultBlock result={actions.watch.result} onOpen={actions.watch.open} />}
 
           {canPickDay && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

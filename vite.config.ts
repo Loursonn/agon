@@ -76,6 +76,8 @@ export default defineConfig(() => ({
         navigateFallback: "index.html",
         navigateFallbackDenylist: [/^\/\.well-known\//],
         cleanupOutdatedCaches: true,
+        // Notifications push (réception + clic) : public/push-sw.js.
+        importScripts: ["/push-sw.js"],
         // Pas de skipWaiting / clientsClaim : la nouvelle version attend le clic
         // « Recharger » (jamais de rechargement en pleine séance).
         runtimeCaching: [

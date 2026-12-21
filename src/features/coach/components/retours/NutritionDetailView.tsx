@@ -8,7 +8,8 @@ import {
 } from "recharts";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { SHEET_CLOSE, SHEET_OVERLAY, SHEET_PANEL, SHEET_SUB, SHEET_TITLE, STAT_CARD, STAT_LABEL, STAT_VALUE } from "./detailSheet";
+import { DetailModal } from "./DetailModal";
+import { STAT_CARD, STAT_LABEL, STAT_VALUE } from "./detailSheet";
 import {
   evaluateLoggedDay, nutritionAdherence, NUTRITION_TOLERANCE_PCT,
   type NutritionDailyLog, type NutritionStrategy,
@@ -45,7 +46,6 @@ const STRATEGY_LABEL: Record<string, string> = {
 const TOOLTIP = "rounded-[4px] border border-agon-brd bg-agon-s1 px-3 py-2 text-[11px] text-agon-tx";
 const TOOLTIP_TITLE = "text-[11px] font-bold text-agon-tx";
 const EMPTY = "py-10 text-center text-[13px] text-agon-tx3";
-const HEAD = "mb-5 flex items-center justify-between";
 /** Couleurs des macros, en classes (les courbes gardent C.*). */
 const MACRO_TEXT = { glucides: "text-agon-info", lipides: "text-agon-alerte", proteines: "text-agon-succes" };
 const STATUS_TEXT: Record<string, string> = { ok: "text-agon-succes", close: "text-agon-alerte" };
@@ -197,12 +197,7 @@ export function NutritionDetailView({ logs, strategy, bmr = null, onClose }: Nut
   // ── Empty state — no strategy ────────────────────────────────────────────
   if (!strategy) {
     return (
-      <div className={SHEET_OVERLAY}>
-        <div className={SHEET_PANEL}>
-          <div className={HEAD}>
-            <div className={SHEET_TITLE}>Nutrition — détails</div>
-            <button onClick={onClose} className={SHEET_CLOSE}><X size={16} /></button>
-          </div>
+      <DetailModal title="Nutrition" onClose={onClose}>
           <div className="py-10 text-center">
             <div className="mb-3 text-[36px]"></div>
             <div className="mb-1.5 text-[14px] font-bold text-agon-tx">
@@ -212,27 +207,20 @@ export function NutritionDetailView({ logs, strategy, bmr = null, onClose }: Nut
               Le coach n'a pas encore défini de stratégie pour cet athlète.
             </div>
           </div>
-        </div>
-      </div>
+      </DetailModal>
     );
   }
 
   return (
-    <div className={SHEET_OVERLAY}>
-      <div className={SHEET_PANEL}>
-        {/* Header */}
-        <div className={HEAD}>
-          <div>
-            <div className={SHEET_TITLE}>Nutrition — détails</div>
-            <div className={cn(SHEET_SUB, "mt-0.5")}>
-              {STRATEGY_LABEL[strategy.strategy] ?? strategy.strategy}
-              {window0 && ` · Visé ${window0.windowMin === window0.windowMax ? fmtPct(window0.windowMin) : `${fmtPct(window0.windowMin)} à ${fmtPct(window0.windowMax)}`} vs dépense`}
-              {logsWithCal.length > 0 && ` · ${logsWithCal.length} jour${logsWithCal.length > 1 ? "s" : ""} loggé${logsWithCal.length > 1 ? "s" : ""}`}
-            </div>
-          </div>
-          <button onClick={onClose} className={SHEET_CLOSE}><X size={16} /></button>
-        </div>
-
+    <DetailModal
+      title="Nutrition"
+      sub={<>
+        {STRATEGY_LABEL[strategy.strategy] ?? strategy.strategy}
+        {window0 && ` · Visé ${window0.windowMin === window0.windowMax ? fmtPct(window0.windowMin) : `${fmtPct(window0.windowMin)} à ${fmtPct(window0.windowMax)}`} vs dépense`}
+        {logsWithCal.length > 0 && ` · ${logsWithCal.length} jour${logsWithCal.length > 1 ? "s" : ""} loggé${logsWithCal.length > 1 ? "s" : ""}`}
+      </>}
+      onClose={onClose}
+    >
         {/* Stats row */}
         <div className="mb-5 grid grid-cols-3 gap-2 sm:grid-cols-5">
           {[
@@ -402,7 +390,6 @@ export function NutritionDetailView({ logs, strategy, bmr = null, onClose }: Nut
             )}
           </>
         )}
-      </div>
-    </div>
+    </DetailModal>
   );
 }

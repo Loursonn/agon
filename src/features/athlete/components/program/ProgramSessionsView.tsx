@@ -1,4 +1,5 @@
 import { START_NOW } from "@/lib/workoutStart";
+import { chainMoveBlocker, moveErrorMessage } from "@/lib/moveErrorMessage";
 import { ActivePlanCard } from "@/features/athlete/components/program/ActivePlanCard";
 import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { C } from "@/lib/theme";
@@ -230,6 +231,8 @@ export function ProgramSessionsView() {
     setChainMoveBusy(true); setChainMoveError(null);
     try {
       if (all) {
+        const blocker = chainMoveBlocker(members.map((m) => ({ name: m.sessionName, status: m.status })));
+        if (blocker) { setChainMoveError(blocker); return; }
         for (const m of members) await moveOneAsync(m, newDate, reason);
         await followChain.mutateAsync({ chainId: chain.id, day: newDate });
       } else {
@@ -240,7 +243,7 @@ export function ProgramSessionsView() {
       setChainMove(null);
       setRescheduleTarget(null);
     } catch (e) {
-      setChainMoveError(e instanceof Error && e.message === "FORBIDDEN_RANGE" ? "Date hors de la plage autorisée." : "Déplacement impossible.");
+      setChainMoveError(moveErrorMessage(e));
     } finally {
       setChainMoveBusy(false);
     }

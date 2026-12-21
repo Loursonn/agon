@@ -38,6 +38,126 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-planning-suppression-annuler",
+    date: "2026-12-21",
+    kind: "fix",
+    title: "Planning : suppression avec « Annuler » et enchaînements de nouveau visibles",
+    summary: "En vue Semaine, survole une séance : la petite bande rouge à droite la supprime de nouveau. Clic par erreur ? « Annuler » la remet pendant quelques secondes.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Vue Semaine : la bande rouge à droite de chaque séance (musculation, énergie, test) est de retour au survol.",
+          "Après une suppression, un message « Annuler » reste affiché 6 secondes : un clic et la séance revient, rien n'a été effacé.",
+          "Valable partout où tu supprimes une séance : Semaine, Mois, détail du jour et téléphone.",
+          "Vue Semaine : les séances enchaînées sont de nouveau encadrées en pointillé, avec leur rang (1/2, 2/2), la récup et l'échauffement.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-notifications-athlete",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Tes athlètes reçoivent des notifications sur leur téléphone",
+    summary: "Quelques rappels utiles, jamais plus de 3 par jour : wellness du matin, ton retour, programme modifié, test du lendemain. Tu vois qui les a activées.",
+    sections: [
+      {
+        title: "Ce que reçoit l'athlète",
+        points: [
+          "8 h : un seul message si son wellness n'est pas rempli ou si la séance d'hier n'est pas saisie ; rappel du wellness à 11 h s'il ne l'a toujours pas fait.",
+          "Ton retour (commentaire, retour hebdo) : prévenu tout de suite, au plus une fois par heure, jamais entre 21 h et 7 h.",
+          "19 h : un message si tu as modifié son programme ou s'il a un test ou une compétition le lendemain.",
+          "Montre déconnectée : prévenu une fois.",
+          "Rien à signaler = aucune notification. Jamais plus de 3 par jour, et jamais de chiffre de santé dans le message.",
+        ],
+      },
+      {
+        title: "Côté athlète",
+        points: [
+          "Un bandeau sur « Aujourd'hui » propose d'activer ; réglages type par type dans Profil, avec un bouton d'essai.",
+          "Sur iPhone, il faut d'abord ajouter Agon à l'écran d'accueil (Partager › Sur l'écran d'accueil) : l'app lui explique comment.",
+        ],
+      },
+      {
+        title: "Côté coach",
+        points: [
+          "Dans la liste des athlètes, une cloche barrée signale ceux qui n'ont pas activé les notifications.",
+          "Sur la fiche de l'athlète (Profil › Identité) : « activées sur N appareils » ou « pas activées ».",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-api-coach-km-prevus",
+    date: "2026-12-21",
+    kind: "fix",
+    title: "Assistant IA : les km prévus des séances de course sont enfin justes",
+    summary: "L'assistant connecté à ton compte lisait seulement les blocs en distance d'une séance : un footing de 45 minutes comptait pour 300 m. Il donne maintenant les mêmes km que la carte « Course à pied » du Planning.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Les blocs en durée sont convertis en km avec leur allure cible (allure, % VMA, % VC, zone) : même chiffre que les « km prévus » du Planning.",
+          "Les blocs sur vélo, rameur ou SkiErg ne comptent plus dans les km de course.",
+          "L'assistant voit aussi le sport de chaque séance (course, vélo, natation, rameur), les séances énergie des 4 prochaines semaines, et peut relire en entier une proposition qu'il t'a faite.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-planning-muscu-resultat-montre",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Séance de muscu faite avec une montre : le résultat de la montre s'affiche",
+    summary: "Quand une séance de muscu est liée à une activité Garmin ou COROS, le clic dans le Planning montre d'abord ce que la montre a enregistré, puis le récap des exercices.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Planning sur ordinateur et sur téléphone : un bloc « Résultat de la montre » donne la durée, la FC moyenne (et distance et allure si la montre en a) avec le nom de l'appareil.",
+          "Un lien « Voir le détail de la montre » ouvre la séance complète (courbes, tours). Le récap des exercices reste juste en dessous.",
+          "Une mesure que la montre n'a pas donnée s'affiche « — ».",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-planning-details-fenetre-centree",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Planning : les détails des cartes s'ouvrent dans une fenêtre centrée",
+    summary: "Wellness moyen, Séances, Tests, Compétitions et Nutrition s'ouvrent comme le détail d'un jour, avec la période en haut et des flèches pour changer de semaine ou de mois.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Planning, en Semaine comme en Mois : la fenêtre est centrée, se ferme avec la croix, la touche Échap ou un clic à côté.",
+          "La période (par exemple « 14 → 20 déc. ») s'affiche en haut, avec des flèches pour passer à la précédente ou à la suivante sans fermer la fenêtre.",
+          "Une séance passée et jamais faite est marquée « Manquée » au lieu de « Planifiée », et le score wellness d'une séance s'affiche sur 100.",
+          "Les textes parlent de « cette semaine » ou « ce mois » selon la vue, et la courbe wellness se resserre sur les valeurs réelles.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-20-deplacer-seances-raison-claire",
+    date: "2026-12-20",
+    kind: "fix",
+    title: "Déplacer une séance : la raison d'un refus est enfin affichée",
+    summary: "Quand une séance ne peut pas être déplacée, le message dit pourquoi, au lieu d'une erreur sans explication. Les séances enchaînées ne se retrouvent plus coupées sur deux jours.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Planning sur ordinateur et sur téléphone : le message nomme la séance et la cause (déjà commencée, notée ou faite, déjà prévue le jour choisi, supprimée entre-temps, pas de connexion).",
+          "Séances enchaînées : si l'une d'elles est déjà commencée ou faite, rien n'est déplacé et le message propose de déplacer l'autre seule.",
+          "Côté athlète, le Programme explique aussi la limite de dates : au plus 14 jours après aujourd'hui, une semaine en arrière au maximum.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-17-planning-semaine-epure",
     date: "2026-12-17",
     kind: "feature",

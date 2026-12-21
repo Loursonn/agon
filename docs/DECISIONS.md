@@ -2915,3 +2915,15 @@ Décisions d'Hugo (questions du 14/12), migration `20261214120000_profil_vc_test
 - La VC retenue des séances prend la « Vitesse seuil 1 » du même jour que la VC du profil (`retainedCandidates`).
 - Aperçu de séance : une cible « Allure SV2 » ou « % VC » affiche l'allure chiffrée de l'athlète (`paceOfRelativeTarget`).
 - Non fait : un résultat ressaisi (date ou valeur) recrée sa ligne et perd le choix du coach pour cet effort ; graphique de l'aperçu toujours sur l'échelle générique d'intensité (EF peut sortir en Z3).
+
+## 2026-12-21 — Notifications athlète (Web Push)
+
+Décisions d'Hugo (questions du 21/12), migration `20261221100000_athlete_notifications.sql`, détail `docs/NOTIFICATIONS_ATHLETE.md` :
+- **Canal** : Web Push seul (pas d'e-mail ni de SMS). iPhone : app ajoutée à l'écran d'accueil.
+- **Déclencheurs** : wellness pas rempli, retour du coach, programme modifié, séance d'hier non saisie, montre déconnectée, test / compétition le lendemain.
+- **Horaires (Paris)** : 8 h message groupé (wellness + séance d'hier) ; 11 h 2ᵉ rappel wellness ; 19 h message groupé (programme modifié + J-1) ; retour du coach aussitôt, au plus 1 par heure, rien entre 21 h et 7 h ; montre déconnectée une fois.
+- **Plafond** : 3 par jour, 0 s'il n'y a rien à dire.
+- **Destinataires** : `athlete` et `coach_athlete`. Chaque type se coupe dans le Profil.
+- **Vue coach** : cloche barrée dans la liste des athlètes + ligne sur la fiche (nombre d'appareils, rien d'autre).
+- **Confidentialité** : messages sans donnée de santé, chiffrés de bout en bout jusqu'au service de push du navigateur (Apple, Google, Mozilla) ; politique mise à jour (`LEGAL_VERSION` 2026-12-21) sans re-solliciter l'accord socle ; export RGPD sans adresse d'envoi ni clés.
+- Non fait : notifications natives (APNs / FCM) pour l'app Capacitor de 2027.

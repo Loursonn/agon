@@ -1,4 +1,5 @@
 import { STALE_MS } from "@/lib/queryCache";
+import { chainMoveBlocker, moveErrorMessage } from "@/lib/moveErrorMessage";
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { format, addMonths, subMonths, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameMonth, isSameDay, eachDayOfInterval, parseISO, differenceInCalendarWeeks } from "date-fns";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +15,7 @@ import { RetoursDragItem, RetoursDropDay } from "./calendar/RetoursDnd";
 import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { WeekLoadPanel } from "@/features/coach/components/load/WeekLoadPanel";
-import { useUnifiedCalendar, useAssignWorkout, useRescheduleWorkout, useCreateTestSession, useRescheduleTestSession, toCalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
+import { useUnifiedCalendar, useAssignWorkout, useRescheduleWorkout, useCreateTestSession, useRescheduleTestSession, toCalEvent, usePendingDeleteIds } from "@/features/shared/hooks/useUnifiedCalendar";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import { useEnergySessions } from "@/features/shared/hooks/useEnergySessions";
 import { useAssignEnergySession, useUpdateEnergyAssignment } from "@/features/shared/hooks/useEnergyAssignments";
@@ -153,6 +154,7 @@ export function CalendarMonthView({
   const { data: progSessions = [] }     = useProgrammation(athleteId);
   // Séances archivées : plus proposées au glisser-déposer ni à l'ajout rapide
   const pickableProg = useMemo(() => progSessions.filter((s) => !s.archived_at), [progSessions]);
+  const pendingDeleteIds = usePendingDeleteIds();
   const { data: energySessions = [] }   = useEnergySessions({ created_by: coachId });
   const { mutate: assignEnergy }        = useAssignEnergySession();
   const { mutate: rescheduleEnergy, mutateAsync: rescheduleEnergyAsync } = useUpdateEnergyAssignment();
@@ -333,6 +335,8 @@ export function CalendarMonthView({
     try {
       if (all) {
         const members = chain.keys.map((k) => (eventsByDate[event.date] ?? []).find((e) => calEventChainKey(e) === k)).filter((e): e is CalEvent => !!e);
+        const blocker = chainMoveBlocker(members.map((m) => ({ name: m.title, status: m.status })));
+        if (blocker) { setMoveError(blocker); return; }
         for (const m of members) await moveOne(m, to);
         await followChain.mutateAsync({ chainId: chain.id, day: to });
       } else {
@@ -341,7 +345,7 @@ export function CalendarMonthView({
       }
       setPendingMove(null);
     } catch (e) {
-      setMoveError(e instanceof Error ? e.message : "Déplacement impossible");
+      setMoveError(moveErrorMessage(e));
     } finally {
       setMoveBusy(false);
     }
@@ -609,13 +613,17 @@ export function CalendarMonthView({
                 onDayClick={(d) => { setDrawerDay(parseISO(d)); setDrawerInitialEvent(null); }}
                 wrapDay={(d, node) => <RetoursDropDay key={d} date={d}>{node}</RetoursDropDay>}
                 renderItem={(kind, id, node) => {
+                  if (pendingDeleteIds.has(id)) return null;
                   const ev = eventsById.get(id);
                   if (!ev) return node;
                   // Séance d'énergie pas encore faite : même aperçu que la muscu, avec « Modifier la séance »
                   // (avant, la carte de la semaine ne montrait que le prévu). Les boutons de la carte gardent leur clic.
                   const editEnergy = kind === "energy" && ev.status !== "completed" && opensInPreview(ev);
-                  return (
-                    <RetoursDragItem key={id} event={ev}>
+                  // Séance d'un enchaînement : même repère qu'en Mois (cadre pointillé, rang, récup).
+                  const chainKey = calEventChainKey(ev);
+                  const slot = chainKey ? chainSlotsByKey(chainsByDay.get(ev.date) ?? []).get(chainKey) : undefined;
+                  const item = (
+                    <RetoursDragItem key={id} event={ev} athleteId={athleteId} coachId={coachId}>
                       {editEnergy ? (
                         <div
                           className="cursor-pointer"
@@ -627,6 +635,21 @@ export function CalendarMonthView({
                         >{node}</div>
                       ) : node}
                     </RetoursDragItem>
+                  );
+                  if (!slot) return item;
+                  return (
+                    <div
+                      key={id}
+                      title={slot.chain.items[0]?.warmup ? "Enchaînement : la première séance sert d'échauffement" : "Enchaînement : séances à faire dans cet ordre"}
+                      className="flex min-w-0 flex-col gap-1 rounded-[12px] border border-dashed border-agon-brd-l p-1.5"
+                    >
+                      <span className="truncate px-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-agon-tx2">
+                        Enchaînement · {slot.position}/{slot.total}
+                        {slot.position > 1 && slot.item.restBeforeMin ? ` · récup ${slot.item.restBeforeMin} min` : ""}
+                        {slot.position === 1 && slot.item.warmup ? " · échauffement" : ""}
+                      </span>
+                      {item}
+                    </div>
                   );
                 }}
               />
@@ -646,7 +669,7 @@ export function CalendarMonthView({
                     <DroppableDay
                       key={dateStr}
                       date={day}
-                      events={eventsByDate[dateStr] ?? []}
+                      events={(eventsByDate[dateStr] ?? []).filter((e) => !pendingDeleteIds.has(e.id))}
                       isCurrentMonth={isWeek || isSameMonth(day, month)}
                       tall={isWeek}
                       isActive={!!(drawerDay && isSameDay(day, drawerDay))}

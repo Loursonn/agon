@@ -46,6 +46,7 @@ import { useAthleteModifications } from "@/features/shared/hooks/useAthleteModif
 // Calendrier unique (ergo 16/12) : la grille du Planning (glisser-déposer, banque,
 // aperçu, « Modifier ») remplace WeekView / MonthCalendarView dans les Retours.
 import { CalendarMonthView } from "../components/planning/CalendarMonthView";
+import { DetailPeriodContext } from "../components/retours/DetailModal";
 import { WellnessDetailView } from "../components/retours/WellnessDetailView";
 import { WellnessLightBadge } from "@/features/shared/components/WellnessLightBadge";
 import { useWellnessLight } from "@/features/shared/hooks/useWellnessLight";
@@ -605,6 +606,12 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       )}
 
       {/* Detail overlays */}
+      <DetailPeriodContext.Provider value={{
+        label: periodLabel,
+        noun: viewMode === "month" ? "mois" : "semaine",
+        onPrev: () => (viewMode === "month" ? setSelectedMonth(m => subMonths(m, 1)) : setSelectedWeek(w => subWeeks(w, 1))),
+        onNext: () => (viewMode === "month" ? setSelectedMonth(m => addMonths(m, 1)) : setSelectedWeek(w => addWeeks(w, 1))),
+      }}>
       {detailView === "wellness" && (
         <WellnessDetailView
           dailyData={
@@ -677,6 +684,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
           onClose={closeDetail}
         />
       )}
+      </DetailPeriodContext.Provider>
 
       {/* ── Modifications planning athlète ── */}
       {modifications.length > 0 && (

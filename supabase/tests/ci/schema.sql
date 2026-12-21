@@ -224,6 +224,45 @@ $$;
 ALTER FUNCTION "public"."_new_coach_code"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."_notify_author_name"() RETURNS "text"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT coalesce(nullif(trim(first_name), ''), nullif(split_part(trim(full_name), ' ', 1), ''))
+    FROM public.profiles WHERE id = auth.uid();
+$$;
+
+
+ALTER FUNCTION "public"."_notify_author_name"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."_notify_event"("p_user" "uuid", "p_kind" "text", "p_ref" "text", "p_source" "text" DEFAULT NULL::"text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF p_user IS NULL THEN RETURN; END IF;
+  IF p_kind <> 'watch' AND (auth.uid() IS NULL OR auth.uid() = p_user) THEN RETURN; END IF;
+  -- Pas d'abonnement, rien à préparer : la table reste vide pour les 9/10 des comptes.
+  IF NOT EXISTS (SELECT 1 FROM public.push_subscriptions WHERE user_id = p_user) THEN RETURN; END IF;
+  INSERT INTO public.notification_events (user_id, kind, ref, source)
+  VALUES (p_user, p_kind, p_ref, left(p_source, 60))
+  ON CONFLICT (user_id, kind, ref) DO NOTHING;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."_notify_event"("p_user" "uuid", "p_kind" "text", "p_ref" "text", "p_source" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."_paris_today"() RETURNS "date"
+    LANGUAGE "sql" STABLE
+    AS $$ SELECT (now() AT TIME ZONE 'Europe/Paris')::date; $$;
+
+
+ALTER FUNCTION "public"."_paris_today"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."_session_pain_clean"("p_levels" "jsonb", "p_note" "text", OUT "levels" "jsonb", OUT "note" "text") RETURNS "record"
     LANGUAGE "plpgsql" IMMUTABLE
     SET "search_path" TO 'public'
@@ -3895,6 +3934,239 @@ $$;
 ALTER FUNCTION "public"."normalize_metric_name"("p_name" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."notification_claim_due"("p_now" timestamp with time zone DEFAULT "now"()) RETURNS TABLE("log_id" "uuid", "user_id" "uuid", "slot" "text", "kind" "text", "parts" "jsonb")
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+#variable_conflict use_column
+DECLARE
+  v_local   timestamp := p_now AT TIME ZONE 'Europe/Paris';
+  v_today   date := v_local::date;
+  v_minute  int := extract(hour FROM v_local)::int * 60 + extract(minute FROM v_local)::int;
+  v_day0    timestamptz := v_today::timestamp AT TIME ZONE 'Europe/Paris';
+  u         record;
+  v_count   int;
+  v_parts   jsonb;
+  v_ids     uuid[];
+  v_log     uuid;
+BEGIN
+  -- Événements d'un type coupé ou périmés : clos sans envoi.
+  UPDATE public.notification_events e SET sent_at = p_now
+   WHERE e.sent_at IS NULL
+     AND (e.created_at < p_now - interval '36 hours'
+          OR EXISTS (SELECT 1 FROM public.notification_settings s
+                      WHERE s.user_id = e.user_id
+                        AND ((e.kind = 'coach_feedback' AND NOT s.coach_feedback)
+                          OR (e.kind = 'program' AND NOT s.program)
+                          OR (e.kind = 'watch' AND NOT s.watch))));
+
+  IF v_minute < 7 * 60 OR v_minute >= 21 * 60 THEN
+    RETURN;
+  END IF;
+
+  FOR u IN
+    SELECT p.id,
+           coalesce(s.wellness, true)       AS st_wellness,
+           coalesce(s.missed_workout, true) AS st_missed,
+           coalesce(s.upcoming, true)       AS st_upcoming
+      FROM public.profiles p
+      LEFT JOIN public.notification_settings s ON s.user_id = p.id
+     WHERE p.role IN ('athlete', 'coach_athlete')
+       AND EXISTS (SELECT 1 FROM public.push_subscriptions ps WHERE ps.user_id = p.id)
+  LOOP
+    SELECT count(*) INTO v_count FROM public.notification_log l
+     WHERE l.user_id = u.id AND l.kind <> 'test' AND l.sent_at >= v_day0
+       AND coalesce(l.delivered, 1) > 0;
+
+    -- ── Retour du coach ──
+    IF v_count < 3 AND NOT EXISTS (
+         SELECT 1 FROM public.notification_log l
+          WHERE l.user_id = u.id AND l.kind = 'coach' AND l.sent_at > p_now - interval '60 minutes') THEN
+      SELECT array_agg(e.id), jsonb_build_object(
+               'count', count(*),
+               'authors', coalesce(jsonb_agg(DISTINCT e.source) FILTER (WHERE e.source IS NOT NULL), '[]'::jsonb))
+        INTO v_ids, v_parts
+        FROM public.notification_events e
+       WHERE e.user_id = u.id AND e.kind = 'coach_feedback' AND e.sent_at IS NULL;
+      IF v_ids IS NOT NULL THEN
+        INSERT INTO public.notification_log (user_id, slot, kind, parts, sent_at)
+        VALUES (u.id, 'coach:' || to_char(v_local, 'YYYY-MM-DD"T"HH24:MI'), 'coach', v_parts, p_now)
+        ON CONFLICT ON CONSTRAINT notification_log_user_id_slot_key DO NOTHING
+        RETURNING id INTO v_log;
+        IF v_log IS NOT NULL THEN
+          UPDATE public.notification_events SET sent_at = p_now WHERE id = ANY (v_ids);
+          log_id := v_log; user_id := u.id; slot := 'coach:' || to_char(v_local, 'YYYY-MM-DD"T"HH24:MI');
+          kind := 'coach'; parts := v_parts; RETURN NEXT;
+          v_count := v_count + 1;
+        END IF;
+        v_log := NULL;
+      END IF;
+    END IF;
+
+    -- ── Montre à reconnecter ──
+    IF v_count < 3 THEN
+      SELECT array_agg(e.id), jsonb_build_object(
+               'providers', coalesce(jsonb_agg(DISTINCT e.source), '[]'::jsonb))
+        INTO v_ids, v_parts
+        FROM public.notification_events e
+       WHERE e.user_id = u.id AND e.kind = 'watch' AND e.sent_at IS NULL;
+      IF v_ids IS NOT NULL THEN
+        INSERT INTO public.notification_log (user_id, slot, kind, parts, sent_at)
+        VALUES (u.id, 'watch:' || to_char(v_local, 'YYYY-MM-DD"T"HH24:MI'), 'watch', v_parts, p_now)
+        ON CONFLICT ON CONSTRAINT notification_log_user_id_slot_key DO NOTHING
+        RETURNING id INTO v_log;
+        IF v_log IS NOT NULL THEN
+          UPDATE public.notification_events SET sent_at = p_now WHERE id = ANY (v_ids);
+          log_id := v_log; user_id := u.id; slot := 'watch:' || to_char(v_local, 'YYYY-MM-DD"T"HH24:MI');
+          kind := 'watch'; parts := v_parts; RETURN NEXT;
+          v_count := v_count + 1;
+        END IF;
+        v_log := NULL;
+      END IF;
+    END IF;
+
+    -- ── 8 h : wellness + séances d'hier ──
+    IF v_count < 3 AND v_minute BETWEEN 8 * 60 AND 11 * 60 - 1 THEN
+      v_parts := jsonb_build_object(
+        'wellness', u.st_wellness AND NOT EXISTS (
+          SELECT 1 FROM public.wellness_entries w WHERE w.athlete_id = u.id AND w.day = v_today),
+        'missed', CASE WHEN u.st_missed THEN (
+          SELECT coalesce(jsonb_agg(x.name ORDER BY x.name), '[]'::jsonb) FROM (
+            SELECT wl.session_name AS name FROM public.workout_logs wl
+             WHERE wl.athlete_id = u.id AND wl.scheduled_date = v_today - 1
+               AND wl.status IN ('planned', 'missed')
+            UNION ALL
+            SELECT coalesce(es.name, 'Séance énergie') FROM public.energy_session_assignments ea
+              LEFT JOIN public.energy_sessions es ON es.id = ea.energy_session_id
+             WHERE ea.athlete_id = u.id AND ea.scheduled_date = v_today - 1
+               AND ea.status IN ('planned', 'missed')) x)
+          ELSE '[]'::jsonb END);
+      IF (v_parts->>'wellness')::boolean OR jsonb_array_length(v_parts->'missed') > 0 THEN
+        INSERT INTO public.notification_log (user_id, slot, kind, parts, sent_at)
+        VALUES (u.id, 'morning:' || v_today, 'morning', v_parts, p_now)
+        ON CONFLICT ON CONSTRAINT notification_log_user_id_slot_key DO NOTHING
+        RETURNING id INTO v_log;
+        IF v_log IS NOT NULL THEN
+          log_id := v_log; user_id := u.id; slot := 'morning:' || v_today;
+          kind := 'morning'; parts := v_parts; RETURN NEXT;
+          v_count := v_count + 1;
+        END IF;
+        v_log := NULL;
+      END IF;
+    END IF;
+
+    -- ── 11 h : 2ᵉ rappel wellness ──
+    IF v_count < 3 AND u.st_wellness AND v_minute BETWEEN 11 * 60 AND 14 * 60 - 1
+       AND NOT EXISTS (SELECT 1 FROM public.wellness_entries w
+                        WHERE w.athlete_id = u.id AND w.day = v_today) THEN
+      INSERT INTO public.notification_log (user_id, slot, kind, parts, sent_at)
+      VALUES (u.id, 'wellness2:' || v_today, 'wellness2', '{"wellness":true}'::jsonb, p_now)
+      ON CONFLICT ON CONSTRAINT notification_log_user_id_slot_key DO NOTHING
+      RETURNING id INTO v_log;
+      IF v_log IS NOT NULL THEN
+        log_id := v_log; user_id := u.id; slot := 'wellness2:' || v_today;
+        kind := 'wellness2'; parts := '{"wellness":true}'::jsonb; RETURN NEXT;
+        v_count := v_count + 1;
+      END IF;
+      v_log := NULL;
+    END IF;
+
+    -- ── 19 h : programme modifié + échéance demain ──
+    IF v_count < 3 AND v_minute BETWEEN 19 * 60 AND 21 * 60 - 1 THEN
+      SELECT array_agg(e.id) INTO v_ids FROM public.notification_events e
+       WHERE e.user_id = u.id AND e.kind = 'program' AND e.sent_at IS NULL;
+      v_parts := jsonb_build_object(
+        'program', v_ids IS NOT NULL,
+        'tomorrow', CASE WHEN u.st_upcoming THEN (
+          SELECT coalesce(jsonb_agg(x ORDER BY x->>'kind', x->>'name'), '[]'::jsonb) FROM (
+            SELECT jsonb_build_object('kind', 'competition', 'name', c.name) AS x
+              FROM public.competitions c
+             WHERE c.athlete_id = u.id AND c.date = v_today + 1 AND c.cancelled_at IS NULL
+            UNION ALL
+            SELECT jsonb_build_object('kind', 'test', 'name', t.title)
+              FROM public.test_sessions t
+             WHERE t.athlete_id = u.id AND t.date = v_today + 1 AND NOT coalesce(t.completed, false)) q)
+          ELSE '[]'::jsonb END);
+      IF (v_parts->>'program')::boolean OR jsonb_array_length(v_parts->'tomorrow') > 0 THEN
+        INSERT INTO public.notification_log (user_id, slot, kind, parts, sent_at)
+        VALUES (u.id, 'evening:' || v_today, 'evening', v_parts, p_now)
+        ON CONFLICT ON CONSTRAINT notification_log_user_id_slot_key DO NOTHING
+        RETURNING id INTO v_log;
+        IF v_log IS NOT NULL THEN
+          IF v_ids IS NOT NULL THEN
+            UPDATE public.notification_events SET sent_at = p_now WHERE id = ANY (v_ids);
+          END IF;
+          log_id := v_log; user_id := u.id; slot := 'evening:' || v_today;
+          kind := 'evening'; parts := v_parts; RETURN NEXT;
+          v_count := v_count + 1;
+        END IF;
+        v_log := NULL;
+      END IF;
+    END IF;
+  END LOOP;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."notification_claim_due"("p_now" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."notification_claim_test"("p_user" "uuid", "p_now" timestamp with time zone DEFAULT "now"()) RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE v_id uuid;
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.notification_log
+              WHERE user_id = p_user AND kind = 'test' AND sent_at > p_now - interval '1 minute')
+     OR (SELECT count(*) FROM public.notification_log
+          WHERE user_id = p_user AND kind = 'test' AND sent_at > p_now - interval '1 day') >= 10 THEN
+    RETURN NULL;
+  END IF;
+  INSERT INTO public.notification_log (user_id, slot, kind, sent_at)
+  VALUES (p_user, 'test:' || to_char(p_now AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS'), 'test', p_now)
+  ON CONFLICT ON CONSTRAINT notification_log_user_id_slot_key DO NOTHING
+  RETURNING id INTO v_id;
+  RETURN v_id;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."notification_claim_test"("p_user" "uuid", "p_now" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."notification_report"("p_log_id" "uuid", "p_delivered" integer, "p_ok_endpoints" "text"[], "p_gone_endpoints" "text"[], "p_failed_endpoints" "text"[]) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  UPDATE public.notification_log SET delivered = p_delivered WHERE id = p_log_id;
+  UPDATE public.push_subscriptions SET last_success_at = now(), failures = 0
+   WHERE endpoint = ANY (coalesce(p_ok_endpoints, '{}'));
+  DELETE FROM public.push_subscriptions WHERE endpoint = ANY (coalesce(p_gone_endpoints, '{}'));
+  UPDATE public.push_subscriptions SET failures = failures + 1
+   WHERE endpoint = ANY (coalesce(p_failed_endpoints, '{}'));
+  DELETE FROM public.push_subscriptions WHERE failures >= 5;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."notification_report"("p_log_id" "uuid", "p_delivered" integer, "p_ok_endpoints" "text"[], "p_gone_endpoints" "text"[], "p_failed_endpoints" "text"[]) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."notification_status_for_athletes"("p_athlete_ids" "uuid"[]) RETURNS TABLE("athlete_id" "uuid", "devices" integer)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT a.id, (SELECT count(*)::int FROM public.push_subscriptions s WHERE s.user_id = a.id)
+    FROM unnest(coalesce(p_athlete_ids, '{}'::uuid[])) AS a(id)
+   WHERE (SELECT public.i_am_coach()) AND public.is_coach_of(a.id);
+$$;
+
+
+ALTER FUNCTION "public"."notification_status_for_athletes"("p_athlete_ids" "uuid"[]) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."nutrition_save_day"("p_athlete" "uuid", "p_day" "date", "p_log" "jsonb") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -4798,6 +5070,18 @@ $$;
 ALTER FUNCTION "public"."purge_expired_oauth_states"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."purge_notification_log"() RETURNS "void"
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  DELETE FROM public.notification_log WHERE sent_at < now() - interval '60 days';
+  DELETE FROM public.notification_events WHERE created_at < now() - interval '60 days';
+$$;
+
+
+ALTER FUNCTION "public"."purge_notification_log"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."react_weekly_retour"("p_retour_id" "uuid", "p_reaction" "text") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -4983,6 +5267,44 @@ $$;
 
 
 ALTER FUNCTION "public"."register_coach"("p_token" "text", "p_full_name" "text", "p_birth_date" "date", "p_coach_athlete" boolean) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."register_push_subscription"("p_endpoint" "text", "p_p256dh" "text", "p_auth" "text", "p_platform" "text" DEFAULT 'other'::"text") RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_me uuid := auth.uid();
+  v_id uuid;
+BEGIN
+  IF v_me IS NULL THEN
+    RAISE EXCEPTION 'non connecté' USING ERRCODE = '42501';
+  END IF;
+  IF p_endpoint IS NULL OR p_endpoint NOT LIKE 'https://%' OR length(p_endpoint) > 2000
+     OR coalesce(p_p256dh, '') = '' OR coalesce(p_auth, '') = ''
+     OR length(p_p256dh) > 200 OR length(p_auth) > 100 THEN
+    RAISE EXCEPTION 'abonnement invalide' USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO public.push_subscriptions AS s (user_id, endpoint, p256dh, auth, platform)
+  VALUES (v_me, p_endpoint, p_p256dh, p_auth,
+          CASE WHEN p_platform IN ('ios', 'android', 'desktop') THEN p_platform ELSE 'other' END)
+  ON CONFLICT (endpoint) DO UPDATE
+    SET user_id = v_me, p256dh = excluded.p256dh, auth = excluded.auth,
+        platform = excluded.platform, last_seen_at = now(), failures = 0
+  RETURNING id INTO v_id;
+
+  -- Au plus 10 appareils : on retire les plus anciens au-delà.
+  DELETE FROM public.push_subscriptions
+   WHERE user_id = v_me
+     AND id NOT IN (SELECT id FROM public.push_subscriptions
+                     WHERE user_id = v_me ORDER BY last_seen_at DESC LIMIT 10);
+  RETURN v_id;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."register_push_subscription"("p_endpoint" "text", "p_p256dh" "text", "p_auth" "text", "p_platform" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."register_staff"("p_token" "text", "p_full_name" "text", "p_birth_date" "date", "p_profession" "text") RETURNS "uuid"
@@ -7338,6 +7660,112 @@ $$;
 ALTER FUNCTION "public"."tg_hr_zone_models_refresh"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."tg_notify_doc_comment"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF NEW.author_id <> NEW.athlete_id THEN
+    PERFORM public._notify_event(NEW.athlete_id, 'coach_feedback', 'doc:' || NEW.id,
+      public._notify_author_name());
+  END IF;
+  RETURN NULL;
+END; $$;
+
+
+ALTER FUNCTION "public"."tg_notify_doc_comment"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."tg_notify_exercise_comment"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE v_athlete uuid;
+BEGIN
+  SELECT athlete_id INTO v_athlete FROM public.workout_logs WHERE id = NEW.workout_log_id;
+  PERFORM public._notify_event(v_athlete, 'coach_feedback', 'exo:' || NEW.id,
+    public._notify_author_name());
+  RETURN NULL;
+END; $$;
+
+
+ALTER FUNCTION "public"."tg_notify_exercise_comment"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."tg_notify_planned_change"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_today date := public._paris_today();
+  v_row record;
+BEGIN
+  IF TG_OP = 'DELETE' THEN v_row := OLD; ELSE v_row := NEW; END IF;
+  IF TG_OP = 'UPDATE' AND NEW.scheduled_date IS NOT DISTINCT FROM OLD.scheduled_date THEN
+    RETURN NULL;
+  END IF;
+  IF v_row.status = 'planned'
+     AND (v_row.scheduled_date >= v_today
+          OR (TG_OP = 'UPDATE' AND OLD.scheduled_date >= v_today)) THEN
+    PERFORM public._notify_event(v_row.athlete_id, 'program',
+      'program:' || v_today, public._notify_author_name());
+  END IF;
+  RETURN NULL;
+END; $$;
+
+
+ALTER FUNCTION "public"."tg_notify_planned_change"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."tg_notify_program_blob"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' OR NEW.value IS DISTINCT FROM OLD.value THEN
+    PERFORM public._notify_event(NEW.athlete_id, 'program',
+      'program:' || public._paris_today(), public._notify_author_name());
+  END IF;
+  RETURN NULL;
+END; $$;
+
+
+ALTER FUNCTION "public"."tg_notify_program_blob"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."tg_notify_watch"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF NEW.status = 'needs_reauth' AND OLD.status IS DISTINCT FROM 'needs_reauth' THEN
+    PERFORM public._notify_event(NEW.athlete_id, 'watch',
+      'watch:' || NEW.id || ':' || public._paris_today(), NEW.provider::text);
+  END IF;
+  RETURN NULL;
+END; $$;
+
+
+ALTER FUNCTION "public"."tg_notify_watch"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."tg_notify_weekly_retour"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF coalesce(trim(NEW.comment), '') <> ''
+     AND (TG_OP = 'INSERT' OR NEW.comment IS DISTINCT FROM OLD.comment) THEN
+    PERFORM public._notify_event(NEW.athlete_id, 'coach_feedback',
+      'retour:' || NEW.id || ':' || md5(NEW.comment), public._notify_author_name());
+  END IF;
+  RETURN NULL;
+END; $$;
+
+
+ALTER FUNCTION "public"."tg_notify_weekly_retour"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."tg_plan_links_relink"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -7762,6 +8190,46 @@ $$;
 ALTER FUNCTION "public"."trigger_garmin_workouts"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."trigger_notifications_dispatch"() RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public', 'net', 'vault', 'extensions'
+    AS $$
+DECLARE
+  v_url  text;
+  v_key  text;
+  v_hour int := extract(hour FROM now() AT TIME ZONE 'Europe/Paris')::int;
+BEGIN
+  IF v_hour = 3 AND extract(minute FROM now())::int < 15 THEN
+    PERFORM public.purge_notification_log();
+  END IF;
+  IF v_hour < 7 OR v_hour >= 21 THEN RETURN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.push_subscriptions) THEN RETURN; END IF;
+
+  SELECT decrypted_secret INTO v_url FROM vault.decrypted_secrets WHERE name = 'project_url';
+  SELECT decrypted_secret INTO v_key FROM vault.decrypted_secrets WHERE name = 'service_role_key';
+  IF v_url IS NULL OR v_key IS NULL THEN
+    RAISE WARNING 'trigger_notifications_dispatch : secrets project_url / service_role_key absents du Vault — rien envoyé.';
+    RETURN;
+  END IF;
+
+  PERFORM net.http_post(
+    url     := v_url || '/functions/v1/notifications-dispatch',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key),
+    body    := '{}'::jsonb,
+    timeout_milliseconds := 60000
+  );
+EXCEPTION
+  WHEN undefined_function THEN
+    RAISE WARNING 'trigger_notifications_dispatch : net.http_post introuvable (pg_net non installé).';
+  WHEN undefined_table THEN
+    RAISE WARNING 'trigger_notifications_dispatch : Vault indisponible.';
+END;
+$$;
+
+
+ALTER FUNCTION "public"."trigger_notifications_dispatch"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."unlink_athlete"("athlete_id" "uuid") RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -7780,6 +8248,18 @@ $$;
 
 
 ALTER FUNCTION "public"."unlink_athlete"("athlete_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."unregister_push_subscription"("p_endpoint" "text") RETURNS "void"
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  DELETE FROM public.push_subscriptions
+   WHERE endpoint = p_endpoint AND user_id = auth.uid();
+$$;
+
+
+ALTER FUNCTION "public"."unregister_push_subscription"("p_endpoint" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."weekly_review_open"("p_week" "date", "p_today" "date") RETURNS boolean
@@ -10086,6 +10566,63 @@ CREATE TABLE IF NOT EXISTS "public"."morpho_observations" (
 ALTER TABLE "public"."morpho_observations" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."notification_events" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "kind" "text" NOT NULL,
+    "ref" "text" NOT NULL,
+    "source" "text",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "sent_at" timestamp with time zone,
+    CONSTRAINT "notification_events_kind_check" CHECK (("kind" = ANY (ARRAY['coach_feedback'::"text", 'program'::"text", 'watch'::"text"])))
+);
+
+
+ALTER TABLE "public"."notification_events" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."notification_events" IS 'Faits à annoncer à l''athlète, écrits par déclencheurs. source = libellé court (prénom du coach, nom de la montre), jamais de contenu.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."notification_log" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "slot" "text" NOT NULL,
+    "kind" "text" NOT NULL,
+    "parts" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "sent_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "delivered" integer,
+    CONSTRAINT "notification_log_kind_check" CHECK (("kind" = ANY (ARRAY['morning'::"text", 'wellness2'::"text", 'evening'::"text", 'coach'::"text", 'watch'::"text", 'test'::"text"])))
+);
+
+
+ALTER TABLE "public"."notification_log" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."notification_log" IS 'Notifications envoyées (créneau réservé puis delivered = nb d''appareils atteints). Plafond 3/jour hors test. Purgé après 60 jours.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."notification_settings" (
+    "user_id" "uuid" NOT NULL,
+    "wellness" boolean DEFAULT true NOT NULL,
+    "coach_feedback" boolean DEFAULT true NOT NULL,
+    "program" boolean DEFAULT true NOT NULL,
+    "missed_workout" boolean DEFAULT true NOT NULL,
+    "watch" boolean DEFAULT true NOT NULL,
+    "upcoming" boolean DEFAULT true NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."notification_settings" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."notification_settings" IS 'Types de notification coupés par l''utilisateur. Ligne absente = tout activé.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."performance_logs" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "athlete_id" "uuid" NOT NULL,
@@ -10429,6 +10966,29 @@ ALTER TABLE "public"."provider_workout_pushes" OWNER TO "postgres";
 
 
 COMMENT ON TABLE "public"."provider_workout_pushes" IS 'Séances Agon publiées dans le calendrier de la montre (Garmin Training API). status : sent (à jour), error (réessai au passage suivant), rejected (refusée par la traduction, ex. > 100 étapes ; réessayée si la séance change).';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."push_subscriptions" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "user_id" "uuid" NOT NULL,
+    "endpoint" "text" NOT NULL,
+    "p256dh" "text" NOT NULL,
+    "auth" "text" NOT NULL,
+    "platform" "text" DEFAULT 'other'::"text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "last_seen_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "last_success_at" timestamp with time zone,
+    "failures" integer DEFAULT 0 NOT NULL,
+    CONSTRAINT "push_subscriptions_endpoint_https" CHECK (("endpoint" ~~ 'https://%'::"text")),
+    CONSTRAINT "push_subscriptions_platform_check" CHECK (("platform" = ANY (ARRAY['ios'::"text", 'android'::"text", 'desktop'::"text", 'other'::"text"])))
+);
+
+
+ALTER TABLE "public"."push_subscriptions" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."push_subscriptions" IS 'Abonnements Web Push (un par appareil). Écrits par register_push_subscription / unregister_push_subscription ; lus par notifications-dispatch (service_role).';
 
 
 
@@ -11160,6 +11720,31 @@ ALTER TABLE ONLY "public"."morpho_observations"
 
 
 
+ALTER TABLE ONLY "public"."notification_events"
+    ADD CONSTRAINT "notification_events_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."notification_events"
+    ADD CONSTRAINT "notification_events_user_id_kind_ref_key" UNIQUE ("user_id", "kind", "ref");
+
+
+
+ALTER TABLE ONLY "public"."notification_log"
+    ADD CONSTRAINT "notification_log_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."notification_log"
+    ADD CONSTRAINT "notification_log_user_id_slot_key" UNIQUE ("user_id", "slot");
+
+
+
+ALTER TABLE ONLY "public"."notification_settings"
+    ADD CONSTRAINT "notification_settings_pkey" PRIMARY KEY ("user_id");
+
+
+
 ALTER TABLE ONLY "public"."performance_logs"
     ADD CONSTRAINT "performance_logs_pkey" PRIMARY KEY ("id");
 
@@ -11282,6 +11867,16 @@ ALTER TABLE ONLY "public"."provider_workout_pushes"
 
 ALTER TABLE ONLY "public"."provider_workout_pushes"
     ADD CONSTRAINT "provider_workout_pushes_provider_source_kind_source_id_key" UNIQUE ("provider", "source_kind", "source_id");
+
+
+
+ALTER TABLE ONLY "public"."push_subscriptions"
+    ADD CONSTRAINT "push_subscriptions_endpoint_key" UNIQUE ("endpoint");
+
+
+
+ALTER TABLE ONLY "public"."push_subscriptions"
+    ADD CONSTRAINT "push_subscriptions_pkey" PRIMARY KEY ("id");
 
 
 
@@ -12084,6 +12679,14 @@ CREATE INDEX "medical_entries_created_by_fk_idx" ON "public"."medical_entries" U
 
 
 
+CREATE INDEX "notification_events_pending_idx" ON "public"."notification_events" USING "btree" ("user_id", "kind") WHERE ("sent_at" IS NULL);
+
+
+
+CREATE INDEX "notification_log_user_sent_idx" ON "public"."notification_log" USING "btree" ("user_id", "sent_at" DESC);
+
+
+
 CREATE UNIQUE INDEX "perf_active_ref_unique" ON "public"."performance_logs" USING "btree" ("athlete_id", "metric_name") WHERE ("is_active_reference" = true);
 
 
@@ -12173,6 +12776,10 @@ CREATE INDEX "provider_webhook_inbox_user_idx" ON "public"."provider_webhook_inb
 
 
 CREATE INDEX "provider_workout_pushes_athlete_idx" ON "public"."provider_workout_pushes" USING "btree" ("athlete_id", "provider", "scheduled_date");
+
+
+
+CREATE INDEX "push_subscriptions_user_idx" ON "public"."push_subscriptions" USING "btree" ("user_id");
 
 
 
@@ -12381,6 +12988,34 @@ CREATE OR REPLACE TRIGGER "medical_entries_sans_soins" BEFORE INSERT OR UPDATE O
 
 
 CREATE OR REPLACE TRIGGER "medical_entries_sync_stage" BEFORE INSERT OR UPDATE ON "public"."medical_entries" FOR EACH ROW EXECUTE FUNCTION "public"."medical_entries_sync_stage"();
+
+
+
+CREATE OR REPLACE TRIGGER "notify_doc_comment" AFTER INSERT ON "public"."doc_comments" FOR EACH ROW EXECUTE FUNCTION "public"."tg_notify_doc_comment"();
+
+
+
+CREATE OR REPLACE TRIGGER "notify_exercise_comment" AFTER INSERT ON "public"."workout_exercise_comments" FOR EACH ROW EXECUTE FUNCTION "public"."tg_notify_exercise_comment"();
+
+
+
+CREATE OR REPLACE TRIGGER "notify_planned_energy" AFTER INSERT OR DELETE OR UPDATE OF "scheduled_date" ON "public"."energy_session_assignments" FOR EACH ROW EXECUTE FUNCTION "public"."tg_notify_planned_change"();
+
+
+
+CREATE OR REPLACE TRIGGER "notify_planned_workout" AFTER INSERT OR DELETE OR UPDATE OF "scheduled_date" ON "public"."workout_logs" FOR EACH ROW EXECUTE FUNCTION "public"."tg_notify_planned_change"();
+
+
+
+CREATE OR REPLACE TRIGGER "notify_program_blob" AFTER INSERT OR UPDATE ON "public"."app_data" FOR EACH ROW WHEN (("new"."key" = 'asp:prog'::"text")) EXECUTE FUNCTION "public"."tg_notify_program_blob"();
+
+
+
+CREATE OR REPLACE TRIGGER "notify_watch" AFTER UPDATE OF "status" ON "public"."provider_connections" FOR EACH ROW EXECUTE FUNCTION "public"."tg_notify_watch"();
+
+
+
+CREATE OR REPLACE TRIGGER "notify_weekly_retour" AFTER INSERT OR UPDATE OF "comment" ON "public"."weekly_retours" FOR EACH ROW EXECUTE FUNCTION "public"."tg_notify_weekly_retour"();
 
 
 
@@ -13291,6 +13926,21 @@ ALTER TABLE ONLY "public"."morpho_observations"
 
 
 
+ALTER TABLE ONLY "public"."notification_events"
+    ADD CONSTRAINT "notification_events_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."notification_log"
+    ADD CONSTRAINT "notification_log_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."notification_settings"
+    ADD CONSTRAINT "notification_settings_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."performance_logs"
     ADD CONSTRAINT "performance_logs_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
@@ -13407,6 +14057,11 @@ ALTER TABLE ONLY "public"."provider_tokens"
 
 ALTER TABLE ONLY "public"."provider_workout_pushes"
     ADD CONSTRAINT "provider_workout_pushes_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."push_subscriptions"
+    ADD CONSTRAINT "push_subscriptions_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
 
 
@@ -14802,6 +15457,31 @@ CREATE POLICY "morpho_coach_update" ON "public"."morpho_observations" FOR UPDATE
 ALTER TABLE "public"."morpho_observations" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."notification_events" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."notification_log" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "notification_log_select_own" ON "public"."notification_log" FOR SELECT TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+ALTER TABLE "public"."notification_settings" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "notification_settings_insert_own" ON "public"."notification_settings" FOR INSERT TO "authenticated" WITH CHECK (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+CREATE POLICY "notification_settings_select_own" ON "public"."notification_settings" FOR SELECT TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+CREATE POLICY "notification_settings_update_own" ON "public"."notification_settings" FOR UPDATE TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid"))) WITH CHECK (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
 CREATE POLICY "perf_delete" ON "public"."performance_logs" FOR DELETE USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")) OR (EXISTS ( SELECT 1
    FROM "public"."profiles"
   WHERE (("profiles"."id" = ( SELECT "auth"."uid"() AS "uid")) AND ("profiles"."is_admin" = true))))));
@@ -15008,6 +15688,17 @@ CREATE POLICY "provider_workout_pushes_coach_read" ON "public"."provider_workout
 
 
 CREATE POLICY "provider_workout_pushes_own_read" ON "public"."provider_workout_pushes" FOR SELECT TO "authenticated" USING (("athlete_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+ALTER TABLE "public"."push_subscriptions" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "push_subscriptions_delete_own" ON "public"."push_subscriptions" FOR DELETE TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+CREATE POLICY "push_subscriptions_select_own" ON "public"."push_subscriptions" FOR SELECT TO "authenticated" USING (("user_id" = ( SELECT "auth"."uid"() AS "uid")));
 
 
 
@@ -16732,6 +17423,16 @@ GRANT ALL ON FUNCTION "public"."_nosuch"("name", "name", "name"[]) TO "service_r
 
 
 
+REVOKE ALL ON FUNCTION "public"."_notify_author_name"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."_notify_author_name"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."_notify_event"("p_user" "uuid", "p_kind" "text", "p_ref" "text", "p_source" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."_notify_event"("p_user" "uuid", "p_kind" "text", "p_ref" "text", "p_source" "text") TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."_op_exists"("name", "name", "name") TO "postgres";
 GRANT ALL ON FUNCTION "public"."_op_exists"("name", "name", "name") TO "anon";
 GRANT ALL ON FUNCTION "public"."_op_exists"("name", "name", "name") TO "authenticated";
@@ -16764,6 +17465,12 @@ GRANT ALL ON FUNCTION "public"."_opc_exists"("name", "name") TO "postgres";
 GRANT ALL ON FUNCTION "public"."_opc_exists"("name", "name") TO "anon";
 GRANT ALL ON FUNCTION "public"."_opc_exists"("name", "name") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."_opc_exists"("name", "name") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."_paris_today"() TO "anon";
+GRANT ALL ON FUNCTION "public"."_paris_today"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."_paris_today"() TO "service_role";
 
 
 
@@ -22551,6 +23258,27 @@ GRANT ALL ON FUNCTION "public"."normalize_metric_name"("p_name" "text") TO "serv
 
 
 
+REVOKE ALL ON FUNCTION "public"."notification_claim_due"("p_now" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."notification_claim_due"("p_now" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."notification_claim_test"("p_user" "uuid", "p_now" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."notification_claim_test"("p_user" "uuid", "p_now" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."notification_report"("p_log_id" "uuid", "p_delivered" integer, "p_ok_endpoints" "text"[], "p_gone_endpoints" "text"[], "p_failed_endpoints" "text"[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."notification_report"("p_log_id" "uuid", "p_delivered" integer, "p_ok_endpoints" "text"[], "p_gone_endpoints" "text"[], "p_failed_endpoints" "text"[]) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."notification_status_for_athletes"("p_athlete_ids" "uuid"[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."notification_status_for_athletes"("p_athlete_ids" "uuid"[]) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."notification_status_for_athletes"("p_athlete_ids" "uuid"[]) TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."num_failed"() TO "postgres";
 GRANT ALL ON FUNCTION "public"."num_failed"() TO "anon";
 GRANT ALL ON FUNCTION "public"."num_failed"() TO "authenticated";
@@ -23025,6 +23753,11 @@ GRANT ALL ON FUNCTION "public"."purge_expired_oauth_states"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."purge_notification_log"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."purge_notification_log"() TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."react_weekly_retour"("p_retour_id" "uuid", "p_reaction" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."react_weekly_retour"("p_retour_id" "uuid", "p_reaction" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."react_weekly_retour"("p_retour_id" "uuid", "p_reaction" "text") TO "service_role";
@@ -23055,6 +23788,12 @@ GRANT ALL ON FUNCTION "public"."register_athlete"("p_coach_code" "text", "p_full
 REVOKE ALL ON FUNCTION "public"."register_coach"("p_token" "text", "p_full_name" "text", "p_birth_date" "date", "p_coach_athlete" boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."register_coach"("p_token" "text", "p_full_name" "text", "p_birth_date" "date", "p_coach_athlete" boolean) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."register_coach"("p_token" "text", "p_full_name" "text", "p_birth_date" "date", "p_coach_athlete" boolean) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."register_push_subscription"("p_endpoint" "text", "p_p256dh" "text", "p_auth" "text", "p_platform" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."register_push_subscription"("p_endpoint" "text", "p_p256dh" "text", "p_auth" "text", "p_platform" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."register_push_subscription"("p_endpoint" "text", "p_p256dh" "text", "p_auth" "text", "p_platform" "text") TO "service_role";
 
 
 
@@ -24215,6 +24954,36 @@ GRANT ALL ON FUNCTION "public"."tg_hr_zone_models_refresh"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."tg_notify_doc_comment"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_notify_doc_comment"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."tg_notify_exercise_comment"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_notify_exercise_comment"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."tg_notify_planned_change"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_notify_planned_change"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."tg_notify_program_blob"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_notify_program_blob"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."tg_notify_watch"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_notify_watch"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."tg_notify_weekly_retour"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_notify_weekly_retour"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."tg_plan_links_relink"() TO "anon";
 GRANT ALL ON FUNCTION "public"."tg_plan_links_relink"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."tg_plan_links_relink"() TO "service_role";
@@ -24455,6 +25224,11 @@ GRANT ALL ON FUNCTION "public"."trigger_is"("name", "name", "name", "name", "nam
 
 
 
+REVOKE ALL ON FUNCTION "public"."trigger_notifications_dispatch"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."trigger_notifications_dispatch"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."triggers_are"("name", "name"[]) TO "postgres";
 GRANT ALL ON FUNCTION "public"."triggers_are"("name", "name"[]) TO "anon";
 GRANT ALL ON FUNCTION "public"."triggers_are"("name", "name"[]) TO "authenticated";
@@ -24570,6 +25344,12 @@ GRANT ALL ON FUNCTION "public"."unialike"("anyelement", "text", "text") TO "serv
 REVOKE ALL ON FUNCTION "public"."unlink_athlete"("athlete_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."unlink_athlete"("athlete_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."unlink_athlete"("athlete_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."unregister_push_subscription"("p_endpoint" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."unregister_push_subscription"("p_endpoint" "text") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."unregister_push_subscription"("p_endpoint" "text") TO "service_role";
 
 
 
@@ -25219,6 +25999,20 @@ GRANT ALL ON TABLE "public"."morpho_observations" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."notification_events" TO "service_role";
+
+
+
+GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."notification_log" TO "authenticated";
+GRANT ALL ON TABLE "public"."notification_log" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."notification_settings" TO "authenticated";
+GRANT ALL ON TABLE "public"."notification_settings" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."performance_logs" TO "anon";
 GRANT ALL ON TABLE "public"."performance_logs" TO "authenticated";
 GRANT ALL ON TABLE "public"."performance_logs" TO "service_role";
@@ -25291,6 +26085,11 @@ GRANT ALL ON TABLE "public"."provider_tokens" TO "service_role";
 GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."provider_workout_pushes" TO "anon";
 GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."provider_workout_pushes" TO "authenticated";
 GRANT ALL ON TABLE "public"."provider_workout_pushes" TO "service_role";
+
+
+
+GRANT SELECT,REFERENCES,DELETE,TRIGGER,TRUNCATE,MAINTAIN ON TABLE "public"."push_subscriptions" TO "authenticated";
+GRANT ALL ON TABLE "public"."push_subscriptions" TO "service_role";
 
 
 

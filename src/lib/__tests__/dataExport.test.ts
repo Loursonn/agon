@@ -70,6 +70,8 @@ describe("inventaire de l'export", () => {
     for (const s of sel("coach_api_keys")) expect(s).not.toMatch(/\*|key_hash|key_prefix/);
     for (const s of sel("staff_invitations")) expect(s).not.toMatch(/\*|token/);
     for (const s of sel("provider_connections")) expect(s).not.toMatch(/\*|sync_lock_token/);
+    for (const s of sel("push_subscriptions")) expect(s).not.toMatch(/\*|endpoint|p256dh|auth/);
+    expect(has("notification_settings", "user_id") && has("notification_log", "user_id")).toBe(true);
   });
 
   it("embarque les tables enfants (microcycles, mésocycles, valeurs de tests, commentaires)", () => {

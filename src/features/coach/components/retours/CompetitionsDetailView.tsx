@@ -5,7 +5,8 @@ import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { SHEET_CLOSE, SHEET_HEAD, SHEET_OVERLAY, SHEET_PANEL, SHEET_SUB, SHEET_TITLE, STAT_CARD, STAT_LABEL, STAT_VALUE, TYPE_TAG } from "./detailSheet";
+import { DetailModal, useThisPeriod } from "./DetailModal";
+import { STAT_CARD, STAT_LABEL, STAT_VALUE, TYPE_TAG } from "./detailSheet";
 import { EmptyState } from "@/features/shared/components/EmptyState";
 import type { CompetitionDetail } from "@/features/shared/types/retours.types";
 
@@ -71,20 +72,13 @@ function CompCard({ comp }: { comp: CompetitionDetail }) {
 }
 
 export function CompetitionsDetailView({ competitions, onClose }: CompetitionsDetailViewProps) {
+  const thisPeriod = useThisPeriod();
   const countA = competitions.filter((c) => c.priority === "A").length;
   const countB = competitions.filter((c) => c.priority === "B").length;
   const countC = competitions.filter((c) => c.priority === "C").length;
 
   return (
-    <div className={SHEET_OVERLAY}>
-      <div className={SHEET_PANEL}>
-        <div className={SHEET_HEAD}>
-          <div>
-            <div className={SHEET_TITLE}>Compétitions — détails</div>
-            <div className={SHEET_SUB}>{competitions.length} au total</div>
-          </div>
-          <button onClick={onClose} className={SHEET_CLOSE}><X size={16} /></button>
-        </div>
+    <DetailModal title="Compétitions" sub={<>{competitions.length} au total</>} onClose={onClose}>
 
         {/* Stats row */}
         {competitions.length > 0 && (
@@ -104,14 +98,13 @@ export function CompetitionsDetailView({ competitions, onClose }: CompetitionsDe
         )}
 
         {competitions.length === 0
-          ? <EmptyState icon={Trophy} title="Aucune compétition ce mois" />
+          ? <EmptyState icon={Trophy} title={`Aucune compétition ${thisPeriod}`} />
           : (
             <div className="flex flex-col gap-2.5">
               {competitions.map((c) => <CompCard key={c.id} comp={c} />)}
             </div>
           )
         }
-      </div>
-    </div>
+    </DetailModal>
   );
 }
