@@ -55,6 +55,24 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: "2026-12-21-planning-details-fenetre-centree",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Planning : les détails des cartes s'ouvrent dans une fenêtre centrée",
+    summary: "Wellness moyen, Séances, Tests, Compétitions et Nutrition s'ouvrent comme le détail d'un jour, avec la période en haut et des flèches pour changer de semaine ou de mois.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Planning, en Semaine comme en Mois : la fenêtre est centrée, se ferme avec la croix, la touche Échap ou un clic à côté.",
+          "La période (par exemple « 14 → 20 déc. ») s'affiche en haut, avec des flèches pour passer à la précédente ou à la suivante sans fermer la fenêtre.",
+          "Une séance passée et jamais faite est marquée « Manquée » au lieu de « Planifiée », et le score wellness d'une séance s'affiche sur 100.",
+          "Les textes parlent de « cette semaine » ou « ce mois » selon la vue, et la courbe wellness se resserre sur les valeurs réelles.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-20-deplacer-seances-raison-claire",
     date: "2026-12-20",
     kind: "fix",

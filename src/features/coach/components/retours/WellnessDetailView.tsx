@@ -8,7 +8,8 @@ import {
 } from "recharts";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { SHEET_CLOSE, SHEET_OVERLAY, SHEET_PANEL, SHEET_SUB, SHEET_TITLE, STAT_CARD, STAT_LABEL, STAT_VALUE } from "./detailSheet";
+import { DetailModal } from "./DetailModal";
+import { STAT_CARD, STAT_LABEL, STAT_VALUE } from "./detailSheet";
 import { domsReading } from "@/lib/wellnessBaseline";
 import { wellnessView } from "@/lib/wellness";
 import { WELLNESS_ITEM_SHORT, averageItem, averageScore } from "@shared/domain/wellness";
@@ -206,16 +207,7 @@ export function WellnessDetailView({ dailyData, sleepGoals, onClose }: WellnessD
   const avgDoms    = averageItem(views, "doms");
 
   return (
-    <div className={SHEET_OVERLAY}>
-      <div className={SHEET_PANEL}>
-        {/* Header */}
-        <div className="mb-5 flex items-center justify-between">
-          <div>
-            <div className={SHEET_TITLE}>Wellness — détails</div>
-            <div className={SHEET_SUB}>{entries.length} jours avec données</div>
-          </div>
-          <button onClick={onClose} className={SHEET_CLOSE}><X size={16} /></button>
-        </div>
+    <DetailModal title="Wellness" sub={<>{entries.length} jour{entries.length > 1 ? "s" : ""} avec données</>} onClose={onClose}>
 
         {/* Stats row */}
         <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(92px,1fr))] gap-2">
@@ -268,7 +260,7 @@ export function WellnessDetailView({ dailyData, sleepGoals, onClose }: WellnessD
           <ResponsiveContainer width="100%" height={280}>
             <LineChart data={scoreData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
               <XAxis dataKey="date" tick={{ fontSize: 10, fill: C.tx3 }} tickLine={false} axisLine={false} />
-              <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: C.tx3 }} tickLine={false} axisLine={false} />
+              <YAxis domain={[(min: number) => Math.max(0, Math.floor((min - 10) / 10) * 10), 100]} tick={{ fontSize: 10, fill: C.tx3 }} tickLine={false} axisLine={false} />
               <Tooltip contentStyle={TOOLTIP_STYLE} />
               {/* Paliers : ≥ 65 Bon (vert), 50-64 Modéré (orange), < 50 Fatigué (rouge) */}
               <ReferenceLine y={65} stroke={C.g} strokeDasharray="4 4" label={{ value: "65", fill: C.g, fontSize: 9 }} />
@@ -436,7 +428,6 @@ export function WellnessDetailView({ dailyData, sleepGoals, onClose }: WellnessD
             )}
           </>
         )}
-      </div>
-    </div>
+    </DetailModal>
   );
 }
