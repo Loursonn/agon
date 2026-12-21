@@ -38,6 +38,7 @@ Migration : `supabase/migrations/20261221100000_athlete_notifications.sql` ; tes
 - Front : `VITE_VAPID_PUBLIC_KEY` (même clé publique), dans `.env*` et sur Vercel. Sans elle, le réglage s'affiche « pas encore disponible ».
 - Cron : appelle la fonction avec la clé `service_role` du Vault (comme les autres crons).
 - **Une paire de clés par base** (agon-test et prod différentes). Changer la paire invalide tous les abonnements : les athlètes devront réactiver.
+- État au 2026-12-21 : agon-test complet ; prod = migration appliquée et inscrite, fonction déployée, secrets VAPID posés, `VITE_VAPID_PUBLIC_KEY` sur Vercel (Production + Preview). Le front arrive en prod avec la PR dev → main.
 
 ## Limites connues
 
