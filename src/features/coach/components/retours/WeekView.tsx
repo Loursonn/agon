@@ -9,6 +9,7 @@ interface WeekViewProps {
   athleteId?:   string;
   /** Planning : habillage des séances (glisser) et du jour (déposer). */
   renderItem?:  DayColumnProps["renderItem"];
+  arrangeItems?: DayColumnProps["arrangeItems"];
   wrapDay?:     (date: string, node: React.ReactElement) => React.ReactNode;
   onDayClick?:  (date: string) => void;
   /** Planning : bandeaux en tête du jour (compétitions, événements de l'athlète). */
@@ -17,7 +18,7 @@ interface WeekViewProps {
   dayThemesByDate?: Record<string, DayThemeLike>;
 }
 
-export function WeekView({ weekData, prevWeekData, athleteId, renderItem, wrapDay = (_d, node) => node, onDayClick, renderDayTop, dayThemesByDate }: WeekViewProps) {
+export function WeekView({ weekData, prevWeekData, athleteId, renderItem, arrangeItems, wrapDay = (_d, node) => node, onDayClick, renderDayTop, dayThemesByDate }: WeekViewProps) {
   const weekStart = startOfWeek(new Date(weekData.start_date + "T12:00:00"), { weekStartsOn: 1 });
   const weekEnd   = endOfWeek(weekStart, { weekStartsOn: 1 });
   const days      = eachDayOfInterval({ start: weekStart, end: weekEnd });
@@ -88,6 +89,7 @@ export function WeekView({ weekData, prevWeekData, athleteId, renderItem, wrapDa
               freeActivities={freeByDate[dateStr] ?? []}
               athleteId={athleteId}
               renderItem={renderItem}
+              arrangeItems={arrangeItems}
               topSlot={renderDayTop?.(dateStr)}
               onHeaderClick={onDayClick ? () => onDayClick(dateStr) : undefined}
               dayTheme={dayThemesByDate?.[dateStr] ?? null}

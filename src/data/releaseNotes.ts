@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-planning-enchainement-un-cadre",
+    date: "2026-12-21",
+    kind: "fix",
+    title: "Planning : un seul cadre par enchaînement en vue Semaine",
+    summary: "Les séances enchaînées d'un même jour sont de nouveau réunies dans un seul cadre « Enchaînement », dans l'ordre, au lieu d'un cadre par séance.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Vue Semaine : un enchaînement (par exemple pliométrie puis VO2) tient dans un seul cadre pointillé, titré « Enchaînement » une seule fois.",
+          "Les séances y sont rangées dans l'ordre de l'enchaînement, musculation et énergie mélangées, avec la récup et l'échauffement entre elles.",
+          "Les séances seules et le statut de chaque séance (« À faire », faite…) ne bougent pas.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-video-exercice-fiche",
     date: "2026-12-21",
     kind: "feature",

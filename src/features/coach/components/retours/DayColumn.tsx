@@ -58,6 +58,12 @@ function PainMini({ levels }: { levels?: Record<string, number> | null }) {
 const CHECK_DONE = "text-[8px] font-bold text-agon-succes";
 const CHECK_PARTIAL = "text-[8px] font-bold text-agon-alerte";
 
+export interface DayItem {
+  kind: "workout" | "energy";
+  id:   string;
+  node: React.ReactNode;
+}
+
 export interface DayColumnProps {
   date:                   string;
   workouts:               DayWorkout[];
@@ -72,6 +78,11 @@ export interface DayColumnProps {
   athleteId?:             string;
   /** Habille une séance (ex. la rendre glissable dans le Planning). Garder `key={id}`. */
   renderItem?:            (kind: "workout" | "energy" | "test", id: string, node: React.ReactElement) => React.ReactNode;
+  /**
+   * Range ensemble muscu + énergie du jour (déjà passées par `renderItem`), ex. pour réunir
+   * les séances d'un enchaînement dans un seul cadre. Absent : muscu puis énergie, chacune dans sa liste.
+   */
+  arrangeItems?:          (items: DayItem[]) => React.ReactNode;
   /** Planning : bandeaux en tête du jour (compétitions, événements de l'athlète). */
   topSlot?:               React.ReactNode;
   /** Clic sur l'en-tête du jour (ex. ouvrir le panneau du jour dans le Planning). */
@@ -725,7 +736,7 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId, renderItem = (_k, _id, node) => node, onHeaderClick, topSlot, dayTheme }: DayColumnProps) {
+export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId, renderItem = (_k, _id, node) => node, arrangeItems, onHeaderClick, topSlot, dayTheme }: DayColumnProps) {
   const today    = isToday(parseISO(date));
   const dayLabel = format(parseISO(date), "EEE", { locale: fr });
   const dayNum   = format(parseISO(date), "d");
@@ -776,10 +787,9 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
             </div>
           )}
 
-          {/* Workouts */}
-          {workouts.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              {workouts.map(w => renderItem("workout", w.id,
+          {/* Muscu puis énergie (ou rangées par l'appelant, ex. enchaînements) */}
+          {(() => {
+            const workoutItems: DayItem[] = workouts.map(w => ({ kind: "workout", id: w.id, node: renderItem("workout", w.id,
                 <WorkoutRow
                   key={w.id}
                   workout={w}
@@ -790,18 +800,21 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
                   onOpenEvolution={athleteId && w.session_id ? () => setEvolutionWorkout(w) : undefined}
                   athleteId={athleteId}
                 />,
-              ))}
-            </div>
-          )}
-
-          {/* Energy sessions */}
-          {energy.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              {energy.map(e => renderItem("energy", e.id,
+              ) }));
+            const energyItems: DayItem[] = energy.map(e => ({ kind: "energy", id: e.id, node: renderItem("energy", e.id,
                 <EnergyRow key={e.id} session={e} day={date} isRescheduled={rescheduledEnergyIds?.has(e.id)} athleteId={athleteId} />,
-              ))}
-            </div>
-          )}
+              ) }));
+            if (arrangeItems) {
+              const all = [...workoutItems, ...energyItems];
+              return all.length > 0 ? <div className="flex flex-col gap-1.5">{arrangeItems(all)}</div> : null;
+            }
+            return (
+              <>
+                {workoutItems.length > 0 && <div className="flex flex-col gap-1.5">{workoutItems.map(it => it.node)}</div>}
+                {energyItems.length > 0 && <div className="flex flex-col gap-1.5">{energyItems.map(it => it.node)}</div>}
+              </>
+            );
+          })()}
 
           {/* Tests */}
           {tests.length > 0 && (
