@@ -8,6 +8,7 @@ import { TONE_COLOR } from "@/lib/wellness";
 import { C, alpha } from "@/lib/theme";
 import { MONO } from "@/features/shared/components/seance/seanceUi";
 import { lastDays, periodDays, periodMean, type SantePeriod } from "@/lib/santePeriod";
+import { WellnessNudgeButton } from "@/features/coach/components/notifications/WellnessNudgeButton";
 import { DayBars, SanteKicker } from "./SanteParts";
 
 const NOTES: Array<{ key: "fatigue" | FeltKey | "doms" | "envie"; label: string }> = [
@@ -44,7 +45,10 @@ export function DeclaredWellness({ athleteId, firstName, n, onOpenWellness, peri
       <SanteKicker n={n}>Wellness déclaré</SanteKicker>
       <div style={{ borderRadius: 14, background: C.s1, border: `1px solid ${C.brd}`, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
         {!entry ? (
-          <div style={{ fontSize: 13, color: C.tx3 }}>{firstName} n’a pas encore rempli son wellness aujourd’hui.</div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 13, color: C.tx3 }}>{firstName} n’a pas encore rempli son wellness aujourd’hui.</span>
+            <WellnessNudgeButton athleteId={athleteId} firstName={firstName} />
+          </div>
         ) : (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>

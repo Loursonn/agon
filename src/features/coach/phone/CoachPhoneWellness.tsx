@@ -9,6 +9,7 @@ import { addDays, localIsoDay } from "@shared/domain/dates";
 import { toWellnessDay } from "@/lib/retoursWellness";
 import { WellnessDetailView } from "@/features/coach/components/retours/WellnessDetailView";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
+import { WellnessNudgeButton } from "@/features/coach/components/notifications/WellnessNudgeButton";
 import { CARD, Chevron, DISPLAY, KICKER, MONO, PhonePage, fmtDec, lightColor } from "./phoneUi";
 
 const LIGHT_LABEL = { green: "Vert", orange: "Orange", red: "Rouge" } as const;
@@ -66,7 +67,8 @@ export default function CoachPhoneWellness() {
   const hist = useWellnessHistory(athleteId, { from } as never);
   const [why, setWhy] = useState(false);
   const [detail, setDetail] = useState(false);
-  const { goals } = useAthleteContext();
+  const { goals, athleteProfile } = useAthleteContext();
+  const athleteFirstName = (athleteProfile?.first_name || athleteProfile?.full_name?.split(" ")[0] || "").trim();
 
   const r = light.data ?? null;
   const col = lightColor(r?.light) ?? C.tx3;
@@ -191,7 +193,10 @@ export default function CoachPhoneWellness() {
             </div>
           </>
         ) : (
-          <div style={{ fontSize: 13, color: C.tx3 }}>Pas encore de wellness aujourd’hui.</div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
+            <span style={{ fontSize: 13, color: C.tx3 }}>Pas encore de wellness aujourd’hui.</span>
+            <WellnessNudgeButton athleteId={athleteId} firstName={athleteFirstName} />
+          </div>
         )}
       </div>
 

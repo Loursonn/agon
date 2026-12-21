@@ -13,7 +13,10 @@ import { sendWebPush, type VapidKeys } from "../_shared/webPush.ts";
  *     ce qui est dû — plafond 3 par jour, créneaux 8 h / 11 h / 19 h, retour du
  *     coach au plus 1 par heure — et la fonction l'envoie ;
  *   - l'athlète lui-même (son JWT) avec `{"test": true}` : une notification
- *     d'essai sur ses appareils, 1 par minute, 10 par jour.
+ *     d'essai sur ses appareils, 1 par minute, 10 par jour ;
+ *   - le coach (son JWT) avec `{"nudge_athlete": "<id>"}` : « Ton coach attend
+ *     ton wellness », 1 par minute et par athlète, hors plafond de 3 par jour
+ *     (`notification_coach_nudge` vérifie que c'est bien son athlète).
  *
  * Secrets : VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT. Sans eux, rien
  * n'est réservé ni envoyé.
@@ -79,6 +82,23 @@ serve(async (req) => {
     const { data: auth, error: authError } = await admin.auth.getUser(bearer);
     if (authError || !auth.user) return json({ error: "Non autorisé" }, 401);
     const body = await req.json().catch(() => ({}));
+
+    // ── Relance wellness envoyée par le coach ──
+    if (typeof body?.nudge_athlete === "string") {
+      const asCoach = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { Authorization: `Bearer ${bearer}` } },
+      });
+      const { data, error } = await asCoach.rpc("notification_coach_nudge", { p_athlete: body.nudge_athlete });
+      if (error) throw new Error(`relance : ${error.message}`);
+      const row = (Array.isArray(data) ? data[0] : data) as { log_id: string | null; status: string } | null;
+      const status = row?.status ?? "forbidden";
+      if (status === "forbidden") return json({ error: "Non autorisé" }, 403);
+      if (status !== "ok" || !row?.log_id) return json({ delivered: false, status });
+      const report = await dispatchAll([{ log_id: row.log_id, user_id: body.nudge_athlete, kind: "nudge", parts: {} }], deps);
+      return json({ delivered: report.delivered > 0, status: report.delivered > 0 ? "ok" : "not_delivered" });
+    }
+
     if (body?.test !== true) return json({ error: "Requête invalide" }, 400);
 
     const { data: logId, error } = await admin.rpc("notification_claim_test", { p_user: auth.user.id });

@@ -123,3 +123,17 @@ export async function getAthletesNotificationStatus(athleteIds: string[]): Promi
   for (const r of rows as Array<{ athlete_id: string; devices: number }>) out[r.athlete_id] = r.devices;
   return out;
 }
+
+export type WellnessNudgeStatus = "ok" | "no_device" | "disabled" | "too_soon" | "not_delivered";
+
+/**
+ * Vue coach : « Ton coach attend ton wellness » sur les appareils de l'athlète.
+ * 1 par minute et par athlète, hors plafond des rappels automatiques
+ * (`notification_coach_nudge`, migration 20261221140000).
+ */
+export async function sendWellnessNudge(athleteId: string): Promise<WellnessNudgeStatus> {
+  const { data, error } = await db().functions.invoke("notifications-dispatch", { body: { nudge_athlete: athleteId } });
+  if (error) throw new ApiError("Envoi de la notification impossible", error);
+  const status = (data as { status?: string } | null)?.status;
+  return status === "ok" || status === "no_device" || status === "disabled" || status === "too_soon" ? status : "not_delivered";
+}

@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-relance-wellness-notif",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Relancer un athlète qui n'a pas rempli son wellness",
+    summary: "Quand le wellness du jour n'est pas rempli, un bouton « Envoyer une notif » prévient l'athlète sur son téléphone : « Ton coach attend ton wellness ».",
+    sections: [
+      {
+        title: "Où le trouver",
+        points: [
+          "Sur l'accueil (ligne de l'athlète dans « Aujourd'hui »), dans Santé sur ordinateur et dans le wellness sur téléphone.",
+          "Tu peux relancer une fois par minute ; ces relances ne comptent pas dans les 3 rappels automatiques du jour.",
+          "Si l'athlète n'a pas activé les notifications ou a coupé les rappels wellness, Agon te le dit au lieu d'envoyer.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-planning-enchainement-un-cadre",
     date: "2026-12-21",
     kind: "fix",

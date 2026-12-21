@@ -3975,7 +3975,7 @@ BEGIN
        AND EXISTS (SELECT 1 FROM public.push_subscriptions ps WHERE ps.user_id = p.id)
   LOOP
     SELECT count(*) INTO v_count FROM public.notification_log l
-     WHERE l.user_id = u.id AND l.kind <> 'test' AND l.sent_at >= v_day0
+     WHERE l.user_id = u.id AND l.kind NOT IN ('test', 'nudge') AND l.sent_at >= v_day0
        AND coalesce(l.delivered, 1) > 0;
 
     -- ── Retour du coach ──
@@ -4133,6 +4133,37 @@ $$;
 
 
 ALTER FUNCTION "public"."notification_claim_test"("p_user" "uuid", "p_now" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."notification_coach_nudge"("p_athlete" "uuid", "p_now" timestamp with time zone DEFAULT "now"()) RETURNS TABLE("log_id" "uuid", "status" "text")
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE v_id uuid;
+BEGIN
+  IF (SELECT auth.uid()) IS NULL OR NOT public.is_coach_of(p_athlete) THEN
+    RETURN QUERY SELECT NULL::uuid, 'forbidden'::text; RETURN;
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.notification_settings s WHERE s.user_id = p_athlete AND NOT s.wellness) THEN
+    RETURN QUERY SELECT NULL::uuid, 'disabled'::text; RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.push_subscriptions ps WHERE ps.user_id = p_athlete) THEN
+    RETURN QUERY SELECT NULL::uuid, 'no_device'::text; RETURN;
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.notification_log l
+              WHERE l.user_id = p_athlete AND l.kind = 'nudge' AND l.sent_at > p_now - interval '1 minute') THEN
+    RETURN QUERY SELECT NULL::uuid, 'too_soon'::text; RETURN;
+  END IF;
+  INSERT INTO public.notification_log (user_id, slot, kind, sent_at)
+  VALUES (p_athlete, 'nudge:' || to_char(p_now AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS'), 'nudge', p_now)
+  ON CONFLICT ON CONSTRAINT notification_log_user_id_slot_key DO NOTHING
+  RETURNING id INTO v_id;
+  RETURN QUERY SELECT v_id, CASE WHEN v_id IS NULL THEN 'too_soon' ELSE 'ok' END;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."notification_coach_nudge"("p_athlete" "uuid", "p_now" timestamp with time zone) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."notification_report"("p_log_id" "uuid", "p_delivered" integer, "p_ok_endpoints" "text"[], "p_gone_endpoints" "text"[], "p_failed_endpoints" "text"[]) RETURNS "void"
@@ -10593,7 +10624,7 @@ CREATE TABLE IF NOT EXISTS "public"."notification_log" (
     "parts" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
     "sent_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "delivered" integer,
-    CONSTRAINT "notification_log_kind_check" CHECK (("kind" = ANY (ARRAY['morning'::"text", 'wellness2'::"text", 'evening'::"text", 'coach'::"text", 'watch'::"text", 'test'::"text"])))
+    CONSTRAINT "notification_log_kind_check" CHECK (("kind" = ANY (ARRAY['morning'::"text", 'wellness2'::"text", 'evening'::"text", 'coach'::"text", 'watch'::"text", 'test'::"text", 'nudge'::"text"])))
 );
 
 
@@ -23265,6 +23296,12 @@ GRANT ALL ON FUNCTION "public"."notification_claim_due"("p_now" timestamp with t
 
 REVOKE ALL ON FUNCTION "public"."notification_claim_test"("p_user" "uuid", "p_now" timestamp with time zone) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."notification_claim_test"("p_user" "uuid", "p_now" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."notification_coach_nudge"("p_athlete" "uuid", "p_now" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."notification_coach_nudge"("p_athlete" "uuid", "p_now" timestamp with time zone) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."notification_coach_nudge"("p_athlete" "uuid", "p_now" timestamp with time zone) TO "service_role";
 
 
 

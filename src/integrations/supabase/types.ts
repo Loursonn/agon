@@ -7413,6 +7413,13 @@ export type Database = {
         Args: { p_now?: string; p_user: string }
         Returns: string
       }
+      notification_coach_nudge: {
+        Args: { p_athlete: string; p_now?: string }
+        Returns: {
+          log_id: string
+          status: string
+        }[]
+      }
       notification_report: {
         Args: {
           p_delivered: number
