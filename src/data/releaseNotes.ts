@@ -104,14 +104,14 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     id: "2026-12-21-bilan-semaine-passee",
     date: "2026-12-21",
     kind: "fix",
-    title: "Le bilan hebdo s'ouvre sur la semaine passée",
-    summary: "Le lundi, l'écran Retours s'ouvrait sur la semaine en cours et le bilan se retrouvait enregistré sur la mauvaise semaine. Il s'ouvre maintenant sur la semaine qui vient de se terminer.",
+    title: "Le bilan hebdo ne part plus sur la mauvaise semaine",
+    summary: "Le lundi, on écrivait parfois le bilan sur la semaine qui commence au lieu de celle qui vient de finir. Agon prévient maintenant quand la semaine n'est pas finie et t'emmène sur la bonne.",
     sections: [
       {
         title: "Ce qui change",
         points: [
-          "Du lundi au samedi, Retours (ordinateur et téléphone) s'ouvre sur la semaine passée ; dès le dimanche, sur la semaine qui se termine.",
-          "Si tu affiches une semaine pas finie, un bandeau « Semaine pas finie » te propose d'aller à la semaine passée.",
+          "Sur téléphone, Retours s'ouvre sur la semaine passée du lundi au samedi (dès le dimanche, sur la semaine qui se termine). Sur ordinateur, le Planning reste sur la semaine en cours pour programmer.",
+          "Sur une semaine pas finie, un bandeau « Bilan : semaine pas finie » au-dessus du bilan te propose d'aller à la semaine passée.",
           "Valider le bilan d'une semaine pas finie demande confirmation : tu peux « Enregistrer quand même » ou aller à la semaine passée.",
         ],
       },

@@ -19,8 +19,8 @@ export function UnfinishedWeekBanner({ weekStart, onGoToPastWeek }: {
     >
       <AlertTriangle size={16} className="flex-none text-agon-accent" aria-hidden />
       <div className="flex min-w-[200px] flex-1 flex-col gap-0.5">
-        <span className="text-[14px] font-semibold text-agon-tx">Semaine pas finie</span>
-        <span className="text-[12px] text-agon-tx2">Cette semaine n’est pas terminée : le bilan porte d’habitude sur la semaine passée.</span>
+        <span className="text-[14px] font-semibold text-agon-tx">Bilan : semaine pas finie</span>
+        <span className="text-[12px] text-agon-tx2">Le bilan de la semaine se fait une fois qu’elle est terminée : celui à écrire est celui de la semaine passée.</span>
       </div>
       <button
         type="button"

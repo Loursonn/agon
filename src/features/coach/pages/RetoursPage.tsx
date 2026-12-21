@@ -122,10 +122,9 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   const viewMode: ViewMode = section === "retours"
     ? (urlMode === "month" || urlMode === "cycle" ? urlMode : "week")
     : localMode;
-  const [selectedWeek, setSelectedWeek]   = useState(
-    // Retours : le bilan se fait sur la semaine passée (dès le dimanche, sur celle qui se termine).
-    () => weekFromParam(searchParams.get("week"), section === "retours" ? reviewedWeek() : undefined),
-  );
+  // Le Planning s'ouvre sur la semaine en cours (on y programme) ; le bloc bilan prévient si cette
+  // semaine n'est pas finie et propose d'aller à la semaine passée.
+  const [selectedWeek, setSelectedWeek]   = useState(() => weekFromParam(searchParams.get("week")));
   const [selectedMonth, setSelectedMonth] = useState(() => startOfMonth(selectedWeek));
   const [detailView, setDetailView]       = useState<DetailView>(() => detailFromParam(searchParams.get("detail")));
 

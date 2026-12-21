@@ -14,7 +14,7 @@ import { MONO, ORDI_CARD, KICK } from "@/features/shared/components/ordi/OrdiUi"
 import type { ActiveReferences } from "@/api/references";
 import { csProfile } from "@shared/domain/csProfile";
 import {
-  csDomains, csHrContiguousBounds, csHrZones, csPctTable, csSpeedZones, enduranceAdvice, ENDURANCE_ADVICE_THRESHOLD,
+  csDomains, csHrContiguousBounds, csHrZones, csPctTable, csSpeedZones, enduranceAdvice,
   fcMaxForZones, reserveSpeedKmh, testHrMax,
 } from "@shared/domain/csZones";
 import { useCsEfforts, useCsEffortsHr } from "@/features/shared/hooks/useCsProfile";
@@ -66,7 +66,6 @@ export function CsResultsCard({ athleteId, refs }: { athleteId: string; refs: Ac
   const hrZones = fcSel ? csHrZones(fcSel.value) : null;
   const hrBounds = fcSel ? csHrContiguousBounds(fcSel.value) : null;
   const reserve = reserveSpeedKmh(refs.Vmax?.value, cs);
-  const lowE = profile.e < ENDURANCE_ADVICE_THRESHOLD;
 
   return (
     <div style={{ ...ORDI_CARD, padding: "14px 18px", display: "flex", flexDirection: "column", gap: 14 }}>
@@ -77,12 +76,7 @@ export function CsResultsCard({ athleteId, refs }: { athleteId: string; refs: Ac
         </span>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12 }}>
-        <Stat label="Vitesse critique" value={`${fr(cs, 2)} km/h`} sub={formatPace(3600 / cs)} />
-        <Stat label="Facteur d'endurance" value={fr(profile.e, 2)} sub={lowE ? "sous 0,90" : "0,90 et plus"} />
-        <Stat label="D′ (réserve au-dessus de la VC)" value={`${Math.round(profile.dprimeM)} m`} />
-        <Stat label="Seuil 1" value={`${fr(profile.s1Kmh, 2)} km/h`} sub={`${formatPace(3600 / profile.s1Kmh)} · VC × ${fr(profile.s1Factor, 2)}`} />
-      </div>
+      {/* VC, D′, facteur d'endurance et seuil 1 sont déjà en tête du « Profil VC » juste au-dessus. */}
 
       {advice && (
         <Block title="Lecture et conseil">
