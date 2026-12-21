@@ -1,5 +1,6 @@
 import { eachDayOfInterval, startOfWeek, endOfWeek, format } from "date-fns";
 import { DayColumn, type DayColumnProps } from "./DayColumn";
+import type { DayThemeLike } from "@/lib/dayTheme";
 import type { WeeklyRetourData, WellnessDay } from "@/features/shared/types/retours.types";
 
 interface WeekViewProps {
@@ -10,9 +11,11 @@ interface WeekViewProps {
   renderItem?:  DayColumnProps["renderItem"];
   wrapDay?:     (date: string, node: React.ReactElement) => React.ReactNode;
   onDayClick?:  (date: string) => void;
+  /** Thèmes du jour indexés par date (`indexDayThemesByDate`). */
+  dayThemesByDate?: Record<string, DayThemeLike>;
 }
 
-export function WeekView({ weekData, prevWeekData, athleteId, renderItem, wrapDay = (_d, node) => node, onDayClick }: WeekViewProps) {
+export function WeekView({ weekData, prevWeekData, athleteId, renderItem, wrapDay = (_d, node) => node, onDayClick, dayThemesByDate }: WeekViewProps) {
   const weekStart = startOfWeek(new Date(weekData.start_date + "T12:00:00"), { weekStartsOn: 1 });
   const weekEnd   = endOfWeek(weekStart, { weekStartsOn: 1 });
   const days      = eachDayOfInterval({ start: weekStart, end: weekEnd });
@@ -84,6 +87,7 @@ export function WeekView({ weekData, prevWeekData, athleteId, renderItem, wrapDa
               athleteId={athleteId}
               renderItem={renderItem}
               onHeaderClick={onDayClick ? () => onDayClick(dateStr) : undefined}
+              dayTheme={dayThemesByDate?.[dateStr] ?? null}
             />,
           );
         })}
