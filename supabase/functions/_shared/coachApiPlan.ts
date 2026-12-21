@@ -24,6 +24,8 @@ export interface MesoState extends Period { macrocycle_id: string }
 export interface CycleState extends Period { mesocycle_id: string | null }
 export interface MicroState { id: string; cycle_id: string; week_number: number; start_date: string; end_date: string; is_deload: boolean }
 
+export interface LifeEventState { id: string; title: string; date_start: string; date_end: string }
+
 export interface PlanState extends CareState {
   macros: MacroState[];
   mesos: MesoState[];
@@ -31,6 +33,8 @@ export interface PlanState extends CareState {
   micros: MicroState[];
   competitions: { id: string; name: string; date: string }[];
   tests: { id: string; title: string; date: string; completed: boolean }[];
+  /** Événements de vie de l'athlète (rdv kiné, indispo, voyage…). */
+  lifeEvents: LifeEventState[];
   /** Placements existants aux dates citées par des retraits. */
   placements: { session_id: string; date: string; status: string; microcycle_id?: string | null }[];
   energyPlacements: { energy_session_id: string; date: string; status: string; microcycle_id?: string | null }[];
@@ -39,7 +43,7 @@ export interface PlanState extends CareState {
 
 export function emptyPlanState(): PlanState {
   return {
-    macros: [], mesos: [], cycles: [], micros: [], competitions: [], tests: [],
+    macros: [], mesos: [], cycles: [], micros: [], competitions: [], tests: [], lifeEvents: [],
     placements: [], energyPlacements: [], themeDates: [],
   };
 }
@@ -50,6 +54,12 @@ export const VOLUME_TYPES = ["progressive", "ondulant", "plateau", "polarize"] a
 export const ZONES = ["Z1", "Z2", "Z3", "Z4", "Z5"] as const;
 export const COMPETITION_TYPES = ["competition", "match", "stage", "off", "autre"] as const;
 export const PRIORITIES = ["A", "B", "C"] as const;
+/** Types d'événements de vie (contrainte `athlete_life_events_kind_check`). */
+export const LIFE_EVENT_KINDS = ["stage", "voyage", "examen", "soin", "rdv", "autre"] as const;
+/** Comme l'app : un soin ou un rendez-vous ne rend pas indisponible par défaut. */
+export function lifeEventUnavailableByDefault(kind: string): boolean {
+  return kind !== "soin" && kind !== "rdv";
+}
 export const TEST_TYPES = ["musculation", "endurance", "vitesse", "puissance", "souplesse", "autre"] as const;
 
 type MesoFields = {
@@ -82,7 +92,26 @@ export type PlanOp =
   | { op: "delete_competition"; id: string; name: string }
   | { op: "create_test"; row: { id: string; title: string; date: string; type: string; description: string | null } }
   | { op: "update_test"; id: string; title: string; patch: { title?: string; date?: string; type?: string; description?: string | null } }
-  | { op: "delete_test"; id: string; title: string };
+  | { op: "delete_test"; id: string; title: string }
+  | { op: "create_life_event"; row: LifeEventRow }
+  | { op: "update_life_event"; id: string; title: string; patch: Partial<Omit<LifeEventRow, "id">> }
+  | { op: "delete_life_event"; id: string; title: string };
+
+export type LifeEventRow = {
+  id: string;
+  title: string;
+  date_start: string;
+  date_end: string;
+  kind: typeof LIFE_EVENT_KINDS[number];
+  unavailable: boolean;
+  location: string | null;
+};
+
+/** Opérations sur les événements de vie, acceptées aussi par une semaine. */
+export const LIFE_EVENT_OPS = ["create_life_event", "update_life_event", "delete_life_event"] as const;
+export function isLifeEventOpName(v: unknown): v is typeof LIFE_EVENT_OPS[number] {
+  return typeof v === "string" && (LIFE_EVENT_OPS as readonly string[]).includes(v);
+}
 
 export const PLAN_OPS = [
   "create_macrocycle", "update_macrocycle", "delete_macrocycle",
@@ -92,6 +121,7 @@ export const PLAN_OPS = [
   "stop_recurrence", "archive_session",
   "create_competition", "update_competition", "delete_competition",
   "create_test", "update_test", "delete_test",
+  ...LIFE_EVENT_OPS,
 ] as const;
 
 // ── Dates ───────────────────────────────────────────────────────────────────
@@ -199,6 +229,20 @@ function findIn<T extends { id: string }>(list: T[], id: string, what: string, p
 
 function name(v: unknown, path: string) {
   return reqText(v, 80, path);
+}
+
+function lifeTitle(v: unknown, path: string) {
+  return reqText(v, 120, path);
+}
+
+function lifeLocation(v: unknown, path: string): string | null {
+  if (v === undefined || v === null) return null;
+  return cleanText(v, 200, path) || null;
+}
+
+function bool(v: unknown, path: string): boolean {
+  if (typeof v !== "boolean") fail(path, "true ou false attendu");
+  return v as boolean;
 }
 
 function objective(v: unknown, path: string): string | null {
@@ -522,6 +566,54 @@ export function parsePlanOp(raw: Obj, path: string, ctx: PlanCtx): PlanOp {
       const c = findIn(st.competitions, idOf(raw.id, `${path}.id`), "compétition", `${path}.id`);
       st.competitions = st.competitions.filter((x) => x.id !== c.id);
       return { op: "delete_competition", id: c.id, name: c.name };
+    }
+
+    // ── Événements de vie ──
+    case "create_life_event": {
+      onlyKeys(raw, ["op", "title", "date_start", "date_end", "kind", "unavailable", "location"], path);
+      const date_start = date(raw.date_start, `${path}.date_start`, ctx);
+      const date_end = raw.date_end === undefined || raw.date_end === null ? date_start : date(raw.date_end, `${path}.date_end`, ctx);
+      if (date_end < date_start) fail(`${path}.date_end`, "date de fin avant la date de début");
+      const kind = raw.kind === undefined ? "autre" : oneOf(raw.kind, LIFE_EVENT_KINDS, `${path}.kind`);
+      const row: LifeEventRow = {
+        id: ctx.newId(),
+        title: lifeTitle(raw.title, `${path}.title`),
+        date_start,
+        date_end,
+        kind,
+        unavailable: raw.unavailable === undefined ? lifeEventUnavailableByDefault(kind) : bool(raw.unavailable, `${path}.unavailable`),
+        location: lifeLocation(raw.location, `${path}.location`),
+      };
+      st.lifeEvents.push({ id: row.id, title: row.title, date_start, date_end });
+      return { op: "create_life_event", row };
+    }
+    case "update_life_event": {
+      onlyKeys(raw, ["op", "id", "title", "date_start", "date_end", "kind", "unavailable", "location"], path);
+      const e = findIn(st.lifeEvents, idOf(raw.id, `${path}.id`), "événement", `${path}.id`);
+      const patch: Partial<Omit<LifeEventRow, "id">> = {};
+      if (raw.title !== undefined) patch.title = lifeTitle(raw.title, `${path}.title`);
+      if (raw.date_start !== undefined) patch.date_start = date(raw.date_start, `${path}.date_start`, ctx);
+      if (raw.date_end !== undefined) patch.date_end = date(raw.date_end, `${path}.date_end`, ctx);
+      if (raw.kind !== undefined) patch.kind = oneOf(raw.kind, LIFE_EVENT_KINDS, `${path}.kind`);
+      if (raw.unavailable !== undefined) patch.unavailable = bool(raw.unavailable, `${path}.unavailable`);
+      if (raw.location !== undefined) patch.location = lifeLocation(raw.location, `${path}.location`);
+      if (Object.keys(patch).length === 0) fail(path, "rien à modifier");
+      // Un événement d'un jour déplacé reste d'un jour.
+      if (patch.date_start !== undefined && patch.date_end === undefined && e.date_end === e.date_start) {
+        patch.date_end = patch.date_start;
+      }
+      const start = patch.date_start ?? e.date_start;
+      const end = patch.date_end ?? e.date_end;
+      if (end < start) fail(`${path}.date_end`, "date de fin avant la date de début");
+      const was = e.title;
+      Object.assign(e, { title: patch.title ?? e.title, date_start: start, date_end: end });
+      return { op: "update_life_event", id: e.id, title: was, patch };
+    }
+    case "delete_life_event": {
+      onlyKeys(raw, ["op", "id"], path);
+      const e = findIn(st.lifeEvents, idOf(raw.id, `${path}.id`), "événement", `${path}.id`);
+      st.lifeEvents = st.lifeEvents.filter((x) => x.id !== e.id);
+      return { op: "delete_life_event", id: e.id, title: e.title };
     }
 
     // ── Tests ──

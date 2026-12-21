@@ -363,6 +363,18 @@ export async function applyPlanOp(
       return;
     }
 
+    case "create_life_event":
+      // Pas de coach_id dans la table : l'événement est à l'athlète.
+      return insert(db, "athlete_life_events", [{ ...op.row, athlete_id: athleteId }], journal);
+    case "update_life_event":
+      return update(db, "athlete_life_events", await athleteRow(db, athleteId, "athlete_life_events", op.id, "l'événement"), op.patch, journal, scope);
+    case "delete_life_event": {
+      const ev = await athleteRow(db, athleteId, "athlete_life_events", op.id, "l'événement");
+      check(await db.from("athlete_life_events").delete().eq("id", op.id).eq("athlete_id", athleteId), "athlete_life_events");
+      journal.push({ t: "deleted", table: "athlete_life_events", rows: [ev] });
+      return;
+    }
+
     case "create_test":
       return insert(db, "test_sessions", [{ ...op.row, ...mine, completed: false }], journal);
     case "update_test": {
@@ -493,12 +505,12 @@ export async function undoProgSessionFields(
 
 const WITH_ATHLETE = new Set<RowTable>([
   "macrocycles", "cycles", "competitions", "test_sessions", "workout_logs", "energy_session_assignments",
-  "doc_assignments", "habits",
+  "doc_assignments", "habits", "athlete_life_events",
 ]);
 
 /** Tables de la périodisation, des compétitions et des tests (étape `inserted`). */
 export const PLAN_INSERTED = new Set<InsertedTable>([
-  "macrocycles", "mesocycles", "cycles", "microcycles", "competitions", "test_sessions",
+  "macrocycles", "mesocycles", "cycles", "microcycles", "competitions", "test_sessions", "athlete_life_events",
 ]);
 
 /**

@@ -18,6 +18,7 @@ import { describeOp, namesFrom } from "@/lib/coachApiDraftText";
 import type { ProgSessionShape } from "@shared/coachApiOps.ts";
 import { WeekDraftPreview } from "./WeekDraftPreview";
 import { PlanDraftPreview } from "./PlanDraftPreview";
+import { isLifeEventOpName } from "@shared/coachApiPlan.ts";
 
 const KIND_LABEL: Record<CoachApiDraft["kind"], string> = {
   axe: "Axe de travail",
@@ -89,9 +90,9 @@ function DraftCard({ draft, athleteId }: { draft: CoachApiDraft; athleteId: stri
         <div style={{ fontSize: 12, color: C.tx2, lineHeight: 1.5, whiteSpace: "pre-wrap", marginBottom: 10 }}>{draft.body}</div>
       )}
 
-      {draft.kind === "semaine" ? (
+      {draft.kind === "semaine" && !draft.ops.some((o) => isLifeEventOpName(o.op)) ? (
         <WeekDraftPreview athleteId={athleteId} ops={draft.ops} prog={progShape} />
-      ) : draft.kind === "plan" ? (
+      ) : draft.kind === "plan" || draft.kind === "semaine" ? (
         <PlanDraftPreview athleteId={athleteId} ops={draft.ops} prog={progShape} names={names} />
       ) : draft.ops.length > 0 && (
         <ul style={{ margin: "0 0 10px", padding: "0 0 0 16px", display: "flex", flexDirection: "column", gap: 4 }}>

@@ -10,6 +10,9 @@ import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Dumbbell, Zap, FlaskConical, Ruler } from "lucide-react";
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { WeekView } from "@/features/coach/components/retours/WeekView";
+import type { DayItem } from "@/features/coach/components/retours/DayColumn";
+import { DayEventBanners } from "./calendar/DayEventBanners";
+import { dayBannerEvents } from "./calendar/dayBannerEvents";
 import type { WeeklyRetourData } from "@/features/shared/types/retours.types";
 import { RetoursDragItem, RetoursDropDay } from "./calendar/RetoursDnd";
 import { C, alpha } from "@/lib/theme";
@@ -52,7 +55,7 @@ function WeekProgramBlock({ on, children }: { on: boolean; children: React.React
   );
 }
 import { useActiveChainsByDay, useFollowChainMove, useSessionChainsRange } from "@/features/shared/hooks/useSessionChains";
-import { chainSlotsByKey, type ActiveChain } from "@shared/domain/sessionChains";
+import { chainSlotsByKey, orderWithChains, type ActiveChain } from "@shared/domain/sessionChains";
 import { calEventChainKey } from "@/lib/sessionChainKeys";
 import { ChainMoveDialog } from "@/features/shared/components/ChainMoveDialog";
 
@@ -612,6 +615,12 @@ export function CalendarMonthView({
                 athleteId={athleteId}
                 dayThemesByDate={dayThemesByDate}
                 onDayClick={(d) => { setDrawerDay(parseISO(d)); setDrawerInitialEvent(null); }}
+                renderDayTop={(d) => (
+                  <DayEventBanners
+                    events={dayBannerEvents(eventsByDate[d])}
+                    onOpen={(ev) => handleEventClick(parseISO(d), ev)}
+                  />
+                )}
                 wrapDay={(d, node) => <RetoursDropDay key={d} date={d}>{node}</RetoursDropDay>}
                 renderItem={(kind, id, node) => {
                   if (pendingDeleteIds.has(id)) return null;
@@ -620,10 +629,7 @@ export function CalendarMonthView({
                   // Séance d'énergie pas encore faite : même aperçu que la muscu, avec « Modifier la séance »
                   // (avant, la carte de la semaine ne montrait que le prévu). Les boutons de la carte gardent leur clic.
                   const editEnergy = kind === "energy" && ev.status !== "completed" && opensInPreview(ev);
-                  // Séance d'un enchaînement : même repère qu'en Mois (cadre pointillé, rang, récup).
-                  const chainKey = calEventChainKey(ev);
-                  const slot = chainKey ? chainSlotsByKey(chainsByDay.get(ev.date) ?? []).get(chainKey) : undefined;
-                  const item = (
+                  return (
                     <RetoursDragItem key={id} event={ev} athleteId={athleteId} coachId={coachId}>
                       {editEnergy ? (
                         <div
@@ -637,21 +643,54 @@ export function CalendarMonthView({
                       ) : node}
                     </RetoursDragItem>
                   );
-                  if (!slot) return item;
-                  return (
-                    <div
-                      key={id}
-                      title={slot.chain.items[0]?.warmup ? "Enchaînement : la première séance sert d'échauffement" : "Enchaînement : séances à faire dans cet ordre"}
-                      className="flex min-w-0 flex-col gap-1 rounded-[12px] border border-dashed border-agon-brd-l p-1.5"
-                    >
-                      <span className="truncate px-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-agon-tx2">
-                        Enchaînement · {slot.position}/{slot.total}
-                        {slot.position > 1 && slot.item.restBeforeMin ? ` · récup ${slot.item.restBeforeMin} min` : ""}
-                        {slot.position === 1 && slot.item.warmup ? " · échauffement" : ""}
-                      </span>
-                      {item}
-                    </div>
-                  );
+                }}
+                arrangeItems={(items) => {
+                  // Séances d'un enchaînement : un seul cadre pointillé « Enchaînement », séances dans l'ordre
+                  // (même repère qu'en Mois). Les autres gardent leur place.
+                  const shown = items.filter((it) => it.node != null);
+                  const date = shown.map((it) => eventsById.get(it.id)?.date).find(Boolean);
+                  const chains = date ? chainsByDay.get(date) ?? [] : [];
+                  if (chains.length === 0) return shown.map((it) => it.node);
+                  const keyOf = (it: DayItem) => {
+                    const ev = eventsById.get(it.id);
+                    return (ev && calEventChainKey(ev)) ?? `x:${it.id}`;
+                  };
+                  const slots = chainSlotsByKey(chains);
+                  const ordered = orderWithChains(shown, keyOf, chains);
+                  const out: React.ReactNode[] = [];
+                  for (let i = 0; i < ordered.length; i++) {
+                    const slot = slots.get(keyOf(ordered[i]));
+                    if (!slot) { out.push(ordered[i].node); continue; }
+                    const group: DayItem[] = [];
+                    while (i < ordered.length && slots.get(keyOf(ordered[i]))?.chain.id === slot.chain.id) group.push(ordered[i++]);
+                    i--;
+                    out.push(
+                      <div
+                        key={`chain-${slot.chain.id}`}
+                        title={slot.chain.items[0]?.warmup ? "Enchaînement : la première séance sert d'échauffement" : "Enchaînement : séances à faire dans cet ordre"}
+                        className="flex min-w-0 flex-col gap-1.5 rounded-[12px] border border-dashed border-agon-brd-l p-1.5"
+                      >
+                        <span className="truncate px-0.5 font-mono text-[11px] uppercase tracking-[0.04em] text-agon-tx2">
+                          Enchaînement
+                        </span>
+                        {group.map((it) => {
+                          const s2 = slots.get(keyOf(it))!;
+                          return (
+                            <div key={it.id} className="flex min-w-0 flex-col gap-1">
+                              {s2.position > 1 && s2.item.restBeforeMin ? (
+                                <span className="px-0.5 font-mono text-[11px] text-agon-tx3">Récup {s2.item.restBeforeMin} min</span>
+                              ) : null}
+                              {it.node}
+                              {s2.position === 1 && s2.item.warmup ? (
+                                <span className="truncate px-0.5 text-[11px] text-agon-tx2">Échauffement</span>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                      </div>,
+                    );
+                  }
+                  return out;
                 }}
               />
             ) : isLoading ? (

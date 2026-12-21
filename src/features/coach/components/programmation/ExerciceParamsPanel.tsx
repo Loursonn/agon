@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react"
 import { cn } from "@/lib/utils";
-import { ChevronDown, Video } from "lucide-react"
+import { ChevronDown, PlayCircle, Video } from "lucide-react"
+import { resolveExerciseVideo } from "@shared/domain/youtube"
+import { useAuth } from "@/hooks/useAuth"
+import { useExerciseBankVideos } from "./hooks/useExerciseBankVideos"
+import { ExerciceVideoDialog } from "./ExerciceVideoDialog"
 import type { Exercice, ExerciceParams, ClusterConfig, ParamValue } from "./types"
 import { defaultExerciceParams } from "./types"
 import { ExerciceSearch } from "./ExerciceSearch"
@@ -226,6 +230,11 @@ export function ExerciceParamsPanel({
 }: ExerciceParamsProps) {
   const [showSearch, setShowSearch] = useState(!exercice.exercise_name)
   const [showMethodPicker, setShowMethodPicker] = useState(false)
+  const [showVideo, setShowVideo] = useState(false)
+  const { profile } = useAuth()
+  const canEditBank = !!(profile?.is_certified_coach || profile?.is_admin)
+  const { data: bankVideos } = useExerciseBankVideos()
+  const video = resolveExerciseVideo(exercice, bankVideos ?? {})
   const { data: methods = [] } = useTrainingMethods()
   const { best: bestRM } = useExerciceRM(athleteId, exercice)
 
@@ -294,6 +303,29 @@ export function ExerciceParamsPanel({
           )}>
             {exercice.exercise_name || "Choisir un exercice…"}
           </button>
+        )}
+        {!showSearch && exercice.exercise_name && exercice.mode !== 'libre' && (
+          <button
+            type="button"
+            onClick={() => setShowVideo(true)}
+            data-video={video ? video.source : "aucune"}
+            className={cn(
+              "mt-2 flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-[12px] font-semibold",
+              video ? "text-agon-accent hover:underline" : "text-agon-tx3 hover:text-agon-tx2",
+            )}
+          >
+            <PlayCircle size={14} />
+            {video ? "Voir la vidéo de l'exercice" : "Aucune vidéo pour cet exercice · en ajouter une"}
+          </button>
+        )}
+        {showVideo && (
+          <ExerciceVideoDialog
+            exercice={exercice}
+            video={video}
+            canEditBank={canEditBank}
+            onChange={onChange}
+            onClose={() => setShowVideo(false)}
+          />
         )}
       </Section>
 

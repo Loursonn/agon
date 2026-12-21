@@ -38,6 +38,75 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-planning-enchainement-un-cadre",
+    date: "2026-12-21",
+    kind: "fix",
+    title: "Planning : un seul cadre par enchaînement en vue Semaine",
+    summary: "Les séances enchaînées d'un même jour sont de nouveau réunies dans un seul cadre « Enchaînement », dans l'ordre, au lieu d'un cadre par séance.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Vue Semaine : un enchaînement (par exemple pliométrie puis VO2) tient dans un seul cadre pointillé, titré « Enchaînement » une seule fois.",
+          "Les séances y sont rangées dans l'ordre de l'enchaînement, musculation et énergie mélangées, avec la récup et l'échauffement entre elles.",
+          "Les séances seules et le statut de chaque séance (« À faire », faite…) ne bougent pas.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-video-exercice-fiche",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "La vidéo de l'exercice en un clic dans sa fiche",
+    summary: "Quand tu ouvres un exercice d'une séance, un lien sous son nom ouvre sa vidéo de démonstration, ou te dit qu'il n'y en a pas.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Sous le nom de l'exercice : « Voir la vidéo de l'exercice » s'il en a une.",
+          "Sinon : « Aucune vidéo pour cet exercice », avec la possibilité d'en ajouter une (lien YouTube).",
+          "Marche dans le Planning comme dans l'éditeur de programme.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-planning-semaine-evenements-athlete",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Planning Semaine : les événements de tes athlètes en un coup d'œil",
+    summary: "Voyage, examen, kiné, compétition : ce que l'athlète ajoute dans son calendrier s'affiche en haut de son jour, sans ouvrir le jour.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "En vue Semaine du Planning, chaque événement de l'athlète apparaît en bandeau en tête du jour, avec son type (voyage, soin, examen…).",
+          "« indispo » signale les jours où l'athlète ne peut pas s'entraîner.",
+          "Les compétitions s'y affichent aussi, en rouge, comme en vue Mois.",
+          "Un clic sur le bandeau ouvre le détail du jour.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-api-coach-evenements-de-vie",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Ton assistant IA peut noter les indispos de tes athlètes",
+    summary: "Rdv kiné, examen, voyage, vacances : l'assistant propose de les ajouter au calendrier de l'athlète. Tu valides, et « Annuler » remet tout comme avant.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Dans une proposition de l'assistant (planification ou semaine), il peut ajouter, modifier ou retirer un événement du calendrier de l'athlète.",
+          "L'athlète est indisponible par défaut, sauf pour un soin ou un rdv.",
+          "Annuler la proposition retire les événements ajoutés et remet ceux modifiés ou retirés.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-planning-suppression-annuler",
     date: "2026-12-21",
     kind: "fix",

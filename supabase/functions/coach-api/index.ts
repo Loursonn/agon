@@ -26,6 +26,7 @@ import { buildFiches, buildHabits, buildPeriodisation, buildSummary, energyModal
 import { runPlanNeeds } from "../_shared/domain/plannedRunKm.ts";
 import { addDays } from "../_shared/domain/dates.ts";
 import type { CareState } from "../_shared/coachApiCare.ts";
+import { emptyPlanState, type LifeEventState } from "../_shared/coachApiPlan.ts";
 import { cleanText, Invalid, isObj, oneOf, onlyKeys, reqText } from "../_shared/coachApiCheck.ts";
 import { collectDocIds } from "../_shared/fiches.ts";
 import { API_FICHE_CATEGORIES, ficheDeleteRefusal } from "../_shared/coachApiFiches.ts";
@@ -331,10 +332,11 @@ async function planState(admin: SupabaseClient, athleteId: string, dates: string
       .in("cycle_id", cycles.map((c) => c.id)).limit(3000),
     "microcycles",
   );
-  const [competitions, tests, placements, energyPlacements, themes] = await Promise.all([
+  const [competitions, tests, lifeEvents, placements, energyPlacements, themes] = await Promise.all([
     // Annulées exclues (cancelled_at) : l'assistant ne planifie pas autour.
     q(admin.from("competitions").select("id, name, date, type, priority, location").eq("athlete_id", athleteId).is("cancelled_at", null).order("date").limit(500), "competitions"),
     q(admin.from("test_sessions").select("id, title, date, type, completed").eq("athlete_id", athleteId).order("date").limit(500), "test_sessions"),
+    lifeEventState(admin, athleteId),
     dates.length === 0 ? [] : q(
       admin.from("workout_logs").select("session_id, scheduled_date, status, microcycle_id").eq("athlete_id", athleteId).in("scheduled_date", dates),
       "workout_logs",
@@ -347,11 +349,25 @@ async function planState(admin: SupabaseClient, athleteId: string, dates: string
   ]);
   return {
     macros, mesos, cycles, micros,
-    competitions, tests: tests.map((t) => ({ ...t, completed: t.completed === true })),
+    competitions, tests: tests.map((t) => ({ ...t, completed: t.completed === true })), lifeEvents,
     placements: placements.map((p) => ({ session_id: p.session_id, date: p.scheduled_date, status: p.status, microcycle_id: p.microcycle_id })),
     energyPlacements: energyPlacements.map((p) => ({ energy_session_id: p.energy_session_id, date: p.scheduled_date, status: p.status, microcycle_id: p.microcycle_id })),
     themeDates: themes.map((t) => t.date),
   } as unknown as PlanState;
+}
+
+/** Événements de vie de l'athlète, pour les modifier ou les supprimer par id. */
+async function lifeEventState(admin: SupabaseClient, athleteId: string): Promise<LifeEventState[]> {
+  const { data, error } = await admin.from("athlete_life_events")
+    .select("id, title, date_start, date_end").eq("athlete_id", athleteId).order("date_start").limit(1000);
+  if (error) throw new Error(`athlete_life_events: ${error.message}`);
+  return (data ?? []) as LifeEventState[];
+}
+
+/** Une semaine qui touche aux événements de vie : on charge seulement ceux-là. */
+function hasLifeEventOp(raw: unknown): boolean {
+  const ops = (raw as { ops?: unknown } | null)?.ops;
+  return Array.isArray(ops) && ops.some((o) => typeof (o as { op?: unknown } | null)?.op === "string" && /_life_event$/.test((o as { op: string }).op));
 }
 
 /** Jours cités par les retraits d'une planification (avant validation). */
@@ -506,7 +522,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
       .eq("athlete_id", athlete.id).gte("date", from).lte("date", to)
       .order("date").limit(200),
     admin.from("athlete_life_events")
-      .select("date_start, date_end, title")
+      .select("id, date_start, date_end, title, kind, unavailable")
       .eq("athlete_id", athlete.id).lte("date_start", to).gte("date_end", from)
       .order("date_start").limit(100),
     // Colonnes en liste blanche : ni titre, ni diagnostic, ni notes.
@@ -851,6 +867,8 @@ async function postDraft(admin: SupabaseClient, caller: Caller, athleteId: strin
     energy: kind === "semaine" || kind === "plan" ? await energyForAthlete(admin, caller.coachId, athleteId) : undefined,
     plan: kind === "plan"
       ? { ...await planState(admin, athleteId, removalDates(raw)), ...careState(await careData(admin, caller.coachId, athleteId)) }
+      : kind === "semaine" && hasLifeEventOp(raw)
+      ? { ...emptyPlanState(), lifeEvents: await lifeEventState(admin, athleteId) }
       : undefined,
     videos: kind === "programme" && hasVideoOp(raw) ? await videoBank(admin, caller.coachId) : undefined,
     athleteId,
