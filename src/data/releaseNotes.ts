@@ -38,6 +38,33 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-21-resultats-test-vc",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Résultats du test de vitesse critique plus détaillés, et zones FC plus claires",
+    summary: "Après un test VC, le profil sportif donne les zones de vitesse, les zones de FC et un conseil d'entraînement. Le panneau des zones FC peut reprendre la FC max des tests.",
+    sections: [
+      {
+        title: "Résultats du test VC",
+        points: [
+          "Profil sportif › Cardio : une carte « Résultats du test VC » montre la VC et son allure, la réserve D′, le facteur d'endurance et le seuil 1.",
+          "Selon le facteur d'endurance, un conseil de séances types (intervalles longs sous la VC, ou courts au-dessus) avec les allures à viser.",
+          "Six zones de vitesse en % de la VC (km/h et allure), trois domaines d'intensité et une table « % de VC → allure » de 80 à 110 %.",
+          "Zones de FC en % de la FC max, calculées avec la FC max la plus haute entre tests et profil (l'écran dit laquelle).",
+          "Si le profil a une vitesse max (sprint), la vitesse de réserve (Vmax − VC) s'affiche.",
+        ],
+      },
+      {
+        title: "Zones de fréquence cardiaque",
+        points: [
+          "Nouveau bouton « Calculer depuis les tests VC » : propose la FC max atteinte aux tests et recalcule les zones ; rien n'est modifié tant que tu n'as pas validé.",
+          "SV1 et SV2 ne se déduisent pas d'un test de VC : ils restent à saisir ou à prendre d'un test de seuil.",
+          "Nouveau bloc « Source des valeurs » : pour FC max, FC repos, SV1 et SV2, la valeur utilisée, d'où elle vient (test VC, montre, saisie) et la règle de priorité.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-pct-vc-estimee",
     date: "2026-12-21",
     kind: "feature",
