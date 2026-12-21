@@ -9,6 +9,7 @@
  */
 import { REFERENCE_UNITS, normalizeMetricName, type ReferenceKey } from "../domain/performance.ts";
 import { NAMED_PACES, namedPaceDef, namedPaceSpeedRange } from "../domain/namedPaces.ts";
+import { estimateVcFromVma, VC_ESTIMATED_LABEL } from "../domain/vcEstimate.ts";
 import type { AgonTarget, AthleteTrainingContext, GarminSport, GarminTargetType } from "./types.ts";
 
 export interface StepTarget {
@@ -159,7 +160,14 @@ export function convertTarget(t: AgonTarget | undefined, sport: GarminSport, ctx
       return { targetType: speedType(sport), low, high, label: low === high ? `${label} · ${pace(high)}` : `${label} · ${pace(high)}–${pace(low)}` };
     }
     case "pace_test_pct": {
-      const ref = refOf(ctx, t.test_metric);
+      let ref = refOf(ctx, t.test_metric);
+      // % VC sans VC : estimée depuis la VMA, et dite dans le libellé de la montre.
+      let estimated = false;
+      if ((!ref || ref.unit !== "km/h") && /^vc$/i.test(String(t.test_metric).trim())) {
+        const vma = refOf(ctx, "VMA");
+        const vc = vma && vma.unit === "km/h" ? estimateVcFromVma(vma.value) : null;
+        if (vc) { ref = { value: vc, unit: "km/h" }; estimated = true; }
+      }
       if (!ref || ref.unit !== "km/h" || !ok(t.min) || !ok(t.max)) {
         return { ...textOnly, label: `${label} (${t.test_metric} non renseignée dans Agon)` };
       }
@@ -167,7 +175,7 @@ export function convertTarget(t: AgonTarget | undefined, sport: GarminSport, ctx
       const low = round3((ref.value * a) / 100 / 3.6);
       const high = round3((ref.value * b) / 100 / 3.6);
       const pace = (ms: number) => fmtPace(1000 / ms);
-      return { targetType: speedType(sport), low, high, label: `${label} · ${pace(high)}–${pace(low)}` };
+      return { targetType: speedType(sport), low, high, label: estimated ? `${label} · ≈ ${pace(high)}–${pace(low)} (${VC_ESTIMATED_LABEL})` : `${label} · ${pace(high)}–${pace(low)}` };
     }
     case "power": {
       if (!ok(t.min) || !ok(t.max)) return textOnly;

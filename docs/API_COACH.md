@@ -356,6 +356,14 @@ qu'enregistrée), `libelle` (« SV2 », « 90–95 % VMA »), `allure_min_km` et
 `vitesse_kmh` (`null` sans VMA ni VC). `GET /seances-energie` donne les mêmes
 `cibles_allure`, sans allure (séances de banque, sans athlète).
 
+**% VC.** `{ "kind": "pace_test_pct", "test_metric": "VC", "min": 90, "max": 95 }`
+programme « 90–95 % VC » (même forme que le % VMA ; `min` = `max` pour une
+valeur unique). Sans VC mais avec une VMA, l'allure est estimée (VC ≈ 0,85 ×
+VMA) : la cible de `cibles_allure` porte alors `estimee: true` et son
+`libelle` finit par « (VC estimée depuis la VMA) ». Sans VC ni VMA :
+`allure_min_km` et `vitesse_kmh` valent `null`. Le champ `estimee` est
+absent le reste du temps (ajout rétrocompatible).
+
 ### Séances énergétiques : sport et km prévus
 
 Chaque séance de `seances_energie` (`/summary` sur la période, `/program` sur

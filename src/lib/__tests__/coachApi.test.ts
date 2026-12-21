@@ -128,7 +128,7 @@ describe("description d'une semaine", () => {
     expect(energyStepLines(steps)).toEqual([
       "Échauffement 10' @ Zone 2",
       "6 ×",
-      "  Effort 400 m @ 95–100% VMA",
+      "  Effort 400 m @ 95–100 % VMA",
       "  Récup 1'",
     ]);
   });

@@ -59,6 +59,18 @@ describe("cibles calculées par Agon", () => {
     expect(t.low).toBeCloseTo((18 * 0.9) / 3.6, 3);
     expect(t.high).toBeCloseTo((18 * 0.95) / 3.6, 3);
   });
+  it("% VC → vitesse de la VC ; sans VC, estimée depuis la VMA et dite dans le libellé", () => {
+    const withVc: AthleteTrainingContext = { ...ctx, refs: { ...ctx.refs, VC: { value: 15, unit: "km/h" } } };
+    const real = convertTarget({ kind: "pace_test_pct", test_metric: "VC", min: 90, max: 95 }, "RUNNING", withVc);
+    expect(real.low).toBeCloseTo((15 * 0.9) / 3.6, 3);
+    expect(real.label).not.toContain("estimée");
+    const est = convertTarget({ kind: "pace_test_pct", test_metric: "VC", min: 90, max: 95 }, "RUNNING", ctx);
+    expect(est.low).toBeCloseTo((18 * 0.85 * 0.9) / 3.6, 3);
+    expect(est.label).toContain("VC estimée depuis la VMA");
+    const none = convertTarget({ kind: "pace_test_pct", test_metric: "VC", min: 90, max: 95 }, "RUNNING", empty);
+    expect(none.targetType).toBeNull();
+    expect(none.label).toContain("VC non renseignée");
+  });
   it("allure min/km → m/s (borne basse = allure la plus lente)", () => {
     const t = convertTarget({ kind: "pace", min_s_per_unit: 240, max_s_per_unit: 255, unit: "min_per_km" }, "RUNNING", ctx);
     expect(t.low).toBeCloseTo(1000 / 255, 3);

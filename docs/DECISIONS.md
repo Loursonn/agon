@@ -2927,3 +2927,8 @@ Décisions d'Hugo (questions du 21/12), migration `20261221100000_athlete_notifi
 - **Vue coach** : cloche barrée dans la liste des athlètes + ligne sur la fiche (nombre d'appareils, rien d'autre).
 - **Confidentialité** : messages sans donnée de santé, chiffrés de bout en bout jusqu'au service de push du navigateur (Apple, Google, Mozilla) ; politique mise à jour (`LEGAL_VERSION` 2026-12-21) sans re-solliciter l'accord socle ; export RGPD sans adresse d'envoi ni clés.
 - Non fait : notifications natives (APNs / FCM) pour l'app Capacitor de 2027.
+
+## 2026-12-21 — % VC sans vitesse critique : estimée depuis la VMA
+- **Règle** : VC ≈ 0,85 × VMA (littérature : 80–90 %), constante `VC_FROM_VMA_FACTOR` (`_shared/domain/vcEstimate.ts`), déjà celle du km prévisionnel par défaut.
+- **Marquage** : l'estimation est toujours signalée (« ≈ », « VC estimée depuis la VMA ») dans l'éditeur, l'aperçu, la séance de l'athlète, la montre Garmin et l'API coach (`estimee: true`). Sans VC ni VMA : « — ».
+- **Isolée des allures nommées** : une VC estimée n'ancre pas SV1/SV2 (elles gardent leur repli en % VMA).
