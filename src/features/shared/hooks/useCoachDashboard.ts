@@ -26,6 +26,8 @@ export interface TodayAthlete {
   athleteId: string;
   athleteName: string;
   sessions: TodaySession[];
+  /** Wellness du jour rempli (note calculable) ; sinon, à relancer. */
+  hasWellness: boolean;
   /** Score du wellness saisi aujourd'hui (domaine wellness) ; null = pas de saisie ou incomplète. */
   wellnessScore: number | null;
   wellnessColor: string;
@@ -102,13 +104,8 @@ export function useCoachDashboard() {
       logsByAthlete[r.athlete_id].push(r);
     });
 
-    const seenIds = new Set([
-      ...Object.keys(logsByAthlete),
-      ...Object.keys(wellMap),
-    ]);
-
+    // Tous les athlètes suivis, même sans séance ni wellness aujourd'hui.
     return athletes
-      .filter((a) => seenIds.has(a.id))
       .map((a) => {
         const entry = wellMap[a.id];
         const score = wellnessScore(entry);
@@ -122,6 +119,7 @@ export function useCoachDashboard() {
             status:      l.status,
             rpeScore:    l.rpe_score,
           })),
+          hasWellness:   score != null,
           wellnessScore: score,
           // Couleur et mot : ceux du feu ; sans feu ce matin, note neutre et « — ».
           wellnessColor: saved ? LIGHT_COLOR[saved.light] : C.tx3,
@@ -156,6 +154,7 @@ export function useCoachDashboard() {
     missedSessions,
     upcomingTests,
     isLoadingToday:  logsQ.isLoading || wellQ.isLoading,
+    isErrorToday:    logsQ.isError || wellQ.isError,
     isLoadingMissed: missedQ.isLoading,
     isLoadingTests:  testsQ.isLoading,
   };

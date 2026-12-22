@@ -17,6 +17,7 @@ import { Avatar, CARD, DISPLAY, KICKER, MONO, PhonePage, Section, Tag, dash, row
 import { useCoachDayWorkouts, yesterdayIso } from "./useCoachPhoneDay";
 import { WeekStepper } from "@/features/coach/components/retours/WeekStepper";
 import { useWeekValidations } from "@/features/shared/hooks/useWeeklyCoachRetour";
+import { TODAY_GROUP_LABEL, groupTodayAthletes } from "@/lib/todayGroups";
 import { reviewedWeek, weekValidationRows } from "@/lib/weekValidation";
 
 const ICON_BTN = { background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex" } as const;
@@ -176,10 +177,11 @@ export default function CoachPhoneHome() {
   const doneCount = yesterdayRows.filter((r) => r.log?.status === "completed").length;
 
   // ── 03 Aujourd'hui ─────────────────────────────────────────────────────────
-  const todayRows = useMemo(() => {
-    const byId = new Map(todayAthletes.map((t) => [t.athleteId, t]));
-    return athletes.map((a) => ({ athlete: a, t: byId.get(a.id) ?? null }));
-  }, [todayAthletes, athletes]);
+  // Tous les athlètes, rangés par urgence comme sur l'ordinateur.
+  const todayGroups = useMemo(
+    () => groupTodayAthletes(todayAthletes, { injuries, alerts, missed: missedSessions, unfinished }),
+    [todayAthletes, injuries, alerts, missedSessions, unfinished],
+  );
 
   const weekEnd = addDays(today, 7);
   const todoCount = todos.length + pendingReviews.length;
@@ -282,31 +284,34 @@ export default function CoachPhoneHome() {
       </Section>
 
       <Section n={3} title="Aujourd’hui" right={<span style={KICKER}>Wellness</span>}>
-        {athletes.length > 0 && (
-          <Rows>
-            {todayRows.map(({ athlete, t }, i) => {
-              const s = t?.sessions[0] ?? null;
+        {todayGroups.map((g) => (
+          <div key={g.key} role="group" aria-label={TODAY_GROUP_LABEL[g.key]}>
+            <div style={{ ...KICKER, margin: "4px 0 6px" }}>{TODAY_GROUP_LABEL[g.key]} · {g.rows.length}</div>
+            <Rows>
+            {g.rows.map(({ athlete: t }, i) => {
+              const s = t.sessions[0] ?? null;
               return (
-                <button key={athlete.id} type="button" onClick={() => open(`/coach/athletes/${athlete.id}/planning`)} style={{
+                <button key={t.athleteId} type="button" onClick={() => open(`/coach/athletes/${t.athleteId}/planning`)} style={{
                   display: "flex", alignItems: "center", gap: 10, padding: "10px 0", width: "100%", textAlign: "left",
                   background: "none", border: "none", boxShadow: rowLine(i), color: C.tx, fontFamily: "inherit", cursor: "pointer",
                 }}>
-                  <Avatar name={athlete.full_name} size={32} />
+                  <Avatar name={t.athleteName} size={32} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{athlete.full_name}</div>
+                    <div style={{ fontSize: 13.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.athleteName}</div>
                     <div style={{ fontSize: 12, color: C.tx2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                       {s ? s.sessionName ?? "Séance" : "Repos"}
                     </div>
                   </div>
                   <span style={{ fontSize: 11, color: C.tx3, whiteSpace: "nowrap" }}>{s ? SESSION_STATUS_LABEL[sessionDisplayStatus({ status: s.status })] : isLoadingToday ? "" : "Repos"}</span>
-                  <span style={{ ...MONO, fontSize: 14, minWidth: 26, textAlign: "right", color: t?.wellnessScore != null ? t.wellnessColor : C.tx3 }}>
-                    {dash(t?.wellnessScore)}
+                  <span style={{ ...MONO, fontSize: 14, minWidth: 26, textAlign: "right", color: t.wellnessScore != null ? t.wellnessColor : C.tx3 }}>
+                    {dash(t.wellnessScore)}
                   </span>
                 </button>
               );
             })}
-          </Rows>
-        )}
+            </Rows>
+          </div>
+        ))}
       </Section>
 
       {competitions.length > 0 && (

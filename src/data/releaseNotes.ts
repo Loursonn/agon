@@ -38,6 +38,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-22-accueil-tous-athletes",
+    date: "2026-12-22",
+    kind: "feature",
+    title: "Accueil : tous tes athlètes dans « Aujourd'hui », rangés par urgence",
+    summary: "« Aujourd'hui » montre maintenant tous les athlètes que tu suis, même au repos ou sans wellness, avec les plus urgents en premier.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "Cinq groupes, dans l'ordre : Blessé / malade, Alerte wellness, À traiter (séance manquée hier ou jamais clôturée), Wellness non rempli, Rien à signaler.",
+          "Chaque athlète apparaît une seule fois, avec sa séance du jour et son wellness. S'il a plusieurs signaux, ils sont tous affichés sous son nom sur ordinateur : un clic ouvre la bonne page.",
+          "Dans « Wellness non rempli », « Envoyer une notif » relance l'athlète directement depuis l'accueil sur ordinateur.",
+          "Sur téléphone, la liste « Aujourd'hui » suit les mêmes groupes.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-22-wellness-planning-semaine",
     date: "2026-12-22",
     kind: "fix",

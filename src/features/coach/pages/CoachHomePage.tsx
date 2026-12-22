@@ -8,17 +8,14 @@
  * couleurs calculées (alerte, wellness, priorité) restent en ligne.
  * Breakpoints : marges et tuiles se resserrent sous `md` / `sm`, colonnes à partir de `lg`.
  */
-import { rpeColor } from "@/lib/rpeScale";
 import { useMemo, useState, type ReactNode } from "react";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
-import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useNavigate } from "react-router-dom";
 import { format, parseISO, formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Check, ChevronRight, Users } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/features/shared/components/EmptyState";
-import { useCoachDashboard, type SessionStatus } from "@/features/shared/hooks/useCoachDashboard";
+import { useCoachDashboard } from "@/features/shared/hooks/useCoachDashboard";
 import { usePlanningMargin } from "@/features/shared/hooks/usePlanningMargin";
 import { usePerformanceReviews, useReviewMeasurement } from "@/features/shared/hooks/useReferences";
 import type { PerformanceReview } from "@/api/references";
@@ -27,7 +24,6 @@ import { useUpcomingCompetitions } from "@/features/shared/hooks/useUpcomingComp
 import { useRecentActivity } from "@/features/shared/hooks/useRecentActivity";
 import { useUnfinishedWorkouts } from "@/features/shared/hooks/useUnfinishedWorkouts";
 import { useWellnessAlerts } from "@/features/shared/hooks/useWellnessAlerts";
-import { LIGHT_LABEL } from "@/features/shared/components/WellnessLightBadge";
 import { useAuth } from "@/hooks/useAuth";
 import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -37,46 +33,12 @@ import { CoachUpdatesCard } from "@/features/coach/components/updates/CoachUpdat
 import { WeekStepper } from "@/features/coach/components/retours/WeekStepper";
 import { useWeekValidations } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { reviewedWeek, weekValidationRows } from "@/lib/weekValidation";
-import { WellnessNudgeButton } from "@/features/coach/components/notifications/WellnessNudgeButton";
+import { TodayAthletes } from "@/features/coach/components/home/TodayAthletes";
+import { Avatar, ELLIPSIS, KICK, PANEL, Pill, ROW_BTN, ROW_LINE } from "@/features/coach/components/home/homeUi";
+import { groupTodayAthletes } from "@/lib/todayGroups";
 import { addDays } from "@shared/domain/dates";
 
 // ── Petits éléments de la planche ─────────────────────────────────────────────
-
-const KICK = "agon-mono text-[10px] uppercase tracking-[0.14em] text-agon-tx3";
-/** Filet entre deux lignes d'une liste. */
-const ROW_LINE = "border-b border-agon-sable/[0.08] last:border-b-0";
-const PANEL = "overflow-hidden rounded-[14px] border border-agon-sable/[0.12] bg-agon-s1";
-const ROW_BTN = "flex w-full cursor-pointer items-center border-0 bg-transparent text-left";
-const ELLIPSIS = "overflow-hidden text-ellipsis whitespace-nowrap";
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  return name.slice(0, 2).toUpperCase();
-}
-
-/** Pastille pleine (« Terminé », « RPE 7 ») ; `null` = contour neutre (« Planifié »). */
-function Pill({ color, children }: { color: string | null; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "agon-mono flex-none whitespace-nowrap rounded-full text-[11px] font-medium uppercase leading-[1.3] tracking-[0.08em]",
-        color ? "px-[9px] py-1 text-agon-ink" : "border border-agon-brd-l bg-agon-sable/[0.06] px-2 py-0.5 text-agon-tx2",
-      )}
-      style={color ? { background: color } : undefined}
-    >
-      {children}
-    </span>
-  );
-}
-
-/** Rond d'initiales : plein de la couleur (wellness, alerte), sinon neutre. */
-function Avatar({ name, color }: { name: string; color?: string | null }) {
-  const base = "agon-mono flex size-[38px] flex-none items-center justify-center rounded-full text-[12px]";
-  return color
-    ? <span className={cn(base, "font-medium text-agon-ink")} style={{ background: color, boxShadow: `0 0 0 3px ${alpha(color, 0.18)}` }}>{initials(name)}</span>
-    : <span className={cn(base, "border border-agon-sable/[0.22] bg-agon-s2 text-agon-tx2")}>{initials(name)}</span>;
-}
 
 function SectionHead({ n, children }: { n: number; children: ReactNode }) {
   return (
@@ -110,7 +72,7 @@ function Loading({ n = 3 }: { n?: number }) {
   );
 }
 
-/** Carte d'alerte teintée (Blessé, À traiter, Alertes wellness, À clôturer…) : aplat 12 %, liseré 3 px. */
+/** Carte teintée (À clôturer, À anticiper, Compétitions…) : aplat 12 %, liseré 3 px. */
 function TintCard({ color, borderAlpha = 0.42, onClick, children, compact = false }: {
   color: string; borderAlpha?: number; onClick?: () => void; children: ReactNode;
   /** Colonne de droite : espacement 14 px (12 px pour les compétitions via `gap`) et marges 16 px. */
@@ -145,35 +107,6 @@ function TwoLines({ title, sub }: { title: ReactNode; sub: ReactNode }) {
 
 const Chevron = () => <ChevronRight size={16} strokeWidth={1.5} className="flex-none text-agon-tx3" aria-hidden />;
 
-// ── Séance du jour ────────────────────────────────────────────────────────────
-
-
-
-/** Case de la séance : pleine (cochée) une fois commencée, en contour tant qu'elle est planifiée. */
-function SessionBox({ status }: { status: SessionStatus }) {
-  const planned = status === "planned";
-  return planned
-    ? <span aria-hidden className="size-5 flex-none rounded-[6px] border-[1.5px] border-agon-accent bg-agon-accent/[0.12]" />
-    : (
-      <span aria-hidden className="flex size-5 flex-none items-center justify-center rounded-[6px] bg-agon-accent">
-        <Check size={13} strokeWidth={2.5} className="text-agon-ink" />
-      </span>
-    );
-}
-
-function WellnessBox({ score, color }: { score: number | null; color: string }) {
-  const box = "agon-mono relative flex h-9 w-16 items-center justify-center overflow-hidden rounded-[8px] border text-[22px] leading-none";
-  if (score == null) {
-    return <span className={cn(box, "border-agon-sable/[0.12] bg-agon-sable/[0.04] text-agon-tx3")}>—</span>;
-  }
-  return (
-    <span className={box} style={{ background: alpha(color, 0.14), borderColor: alpha(color, 0.45), color }}>
-      {score}
-      <span aria-hidden className="absolute bottom-0 left-0 h-[3px]" style={{ width: `${Math.max(0, Math.min(100, score))}%`, background: color }} />
-    </span>
-  );
-}
-
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function CoachHomePage() {
@@ -181,7 +114,7 @@ export default function CoachHomePage() {
   const { profile, athletes, user, canCoachSelf } = useAuth();
   const isCoachAthlete = profile?.role === "coach_athlete";
 
-  const { todayAthletes, missedSessions, upcomingTests, isLoadingToday, isLoadingMissed, isLoadingTests } = useCoachDashboard();
+  const { todayAthletes, missedSessions, upcomingTests, isLoadingToday, isErrorToday, isLoadingMissed, isLoadingTests } = useCoachDashboard();
   const { cycles: endingSoon, isLoading: loadMargin }   = usePlanningMargin(14);
   // Valeurs envoyées par les athlètes (VMA, FC max…) qui attendent l'accord du
   // coach : validées, elles deviennent la référence qui calcule allures et zones.
@@ -211,6 +144,15 @@ export default function CoachHomePage() {
     [athletes, isCoachAthlete, canCoachSelf, user],
   );
   const { data: unfinished = [] } = useUnfinishedWorkouts(athleteIds);
+  // Tous les athlètes suivis, chacun dans son groupe le plus urgent.
+  const todayGroups = useMemo(
+    () => groupTodayAthletes(todayAthletes, { injuries: wellnessInjuries, alerts: wellnessAlerts, missed: missedSessions, unfinished }),
+    [todayAthletes, wellnessInjuries, wellnessAlerts, missedSessions, unfinished],
+  );
+  const otherUnfinished = useMemo(
+    () => unfinished.filter((w) => !athletes.some((a) => a.id === w.athleteId)),
+    [unfinished, athletes],
+  );
   const athleteNameById = useMemo(
     () => new Map(athletes.map((a) => [a.id, a.full_name ?? "Athlète"])),
     [athletes],
@@ -296,112 +238,20 @@ export default function CoachHomePage() {
           <div className="flex min-w-0 flex-col gap-8 lg:col-span-2">
 
             <Section n={nx()} title="Aujourd’hui">
-              {isLoadingToday ? <Loading /> : todayAthletes.length === 0 ? (
-                <Empty>Aucune séance planifiée aujourd’hui</Empty>
+              {isLoadingToday ? <Loading /> : isErrorToday ? (
+                <Empty>Suivi du jour non chargé : vérifie ta connexion</Empty>
+              ) : todayGroups.length === 0 ? (
+                <Empty>Aucun athlète suivi</Empty>
               ) : (
-                <div className={PANEL}>
-                  {todayAthletes.map((a) => (
-                    <button
-                      key={a.athleteId}
-                      type="button"
-                      onClick={() => navigate(`/coach/athletes/${a.athleteId}/planning`)}
-                      className={cn(ROW_BTN, ROW_LINE, "gap-4 px-[18px] py-3.5 text-agon-tx hover:bg-[rgba(255,255,255,0.02)]")}
-                    >
-                      <Avatar name={a.athleteName} color={a.wellnessScore != null ? a.wellnessColor : null} />
-                      <div className="w-[140px] min-w-0 flex-none">
-                        <div className={cn(ELLIPSIS, "text-[14px] font-medium")}>{a.athleteName}</div>
-                        <div className="text-[11px] text-agon-tx3">{a.wellnessLabel ?? "—"}</div>
-                      </div>
-                      <div className="flex min-w-0 flex-1 flex-col gap-[5px]">
-                        <span className={KICK}>Séance du jour</span>
-                        <div className="flex flex-col gap-1.5">
-                          {a.sessions.length === 0 ? (
-                            <span className="flex h-6 items-center gap-2">
-                              <span aria-hidden className="size-5 flex-none rounded-[6px] border-[1.5px] border-agon-tx3 bg-agon-pierre/[0.12]" />
-                              <span className="text-[13px] text-agon-tx3">Repos</span>
-                            </span>
-                          ) : a.sessions.map((s) => (
-                            <span key={s.id} className="flex h-6 min-w-0 items-center gap-2 whitespace-nowrap">
-                              <SessionBox status={s.status} />
-                              <span className="overflow-hidden text-ellipsis text-[13.5px] font-medium">{s.sessionName ?? "Séance"}</span>
-                              <SessionStatusBadge status={sessionDisplayStatus({ status: s.status })} size="sm" />
-                              {s.rpeScore != null && <Pill color={rpeColor(s.rpeScore)}>RPE {s.rpeScore}</Pill>}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="flex min-w-[92px] flex-none flex-col items-end gap-[5px]">
-                        <span className={KICK}>Wellness</span>
-                        <WellnessBox score={a.wellnessScore} color={a.wellnessColor} />
-                        {a.wellnessScore == null && <WellnessNudgeButton athleteId={a.athleteId} firstName={a.athleteName?.split(" ")[0] ?? ""} inRow />}
-                      </div>
-                      <Chevron />
-                    </button>
-                  ))}
-                </div>
+                <TodayAthletes groups={todayGroups} onOpen={navigate} />
               )}
             </Section>
 
-            {/* Blessé / malade — réponse du wellness (aujourd'hui ou hier) */}
-            {wellnessInjuries.length > 0 && (
-              <Section n={nx()} title="Blessé / malade">
-                <div className="flex flex-col gap-2">
-                  {wellnessInjuries.map((a) => (
-                    <TintCard key={`${a.athleteId}_${a.day}`} color={C.rouge} onClick={() => navigate(`/coach/athletes/${a.athleteId}/suivi?view=wellness`)}>
-                      <Avatar name={a.athleteName} color={C.rouge} />
-                      <TwoLines title={a.athleteName} sub={`${a.day === localISO() ? "Aujourd’hui" : "Hier"} — ${a.note}`} />
-                      <Pill color={C.rouge}>Blessé</Pill>
-                      <Chevron />
-                    </TintCard>
-                  ))}
-                </div>
-              </Section>
-            )}
-
-            {/* À traiter — séances manquées */}
-            {missedSessions.length > 0 && (
-              <Section n={nx()} title="À traiter">
-                <div className="flex flex-col gap-2">
-                  {missedSessions.map((m) => (
-                    <TintCard key={`${m.athleteId}_${m.date}`} color={C.o} onClick={() => navigate(`/coach/athletes/${m.athleteId}/planning`)}>
-                      <Avatar name={m.athleteName} color={C.o} />
-                      <TwoLines title={m.athleteName} sub={`${m.sessionName ?? "Séance"} — non réalisée hier`} />
-                      <Pill color={C.rouge}>Manqué</Pill>
-                      <Chevron />
-                    </TintCard>
-                  ))}
-                </div>
-              </Section>
-            )}
-
-            {/* Alertes wellness — feu du matin (orange / rouge), sinon écart à l'habitude */}
-            {wellnessAlerts.length > 0 && (
-              <Section n={nx()} title="Alertes wellness">
-                <div className="flex flex-col gap-2">
-                  {wellnessAlerts.map((a) => {
-                    const alerte = a.level === "alerte";
-                    const accent = alerte ? C.rouge : C.o;
-                    return (
-                      <TintCard key={a.athleteId} color={accent} onClick={() => navigate(`/coach/athletes/${a.athleteId}/suivi?view=wellness`)}>
-                        <Avatar name={a.athleteName} color={accent} />
-                        <TwoLines
-                          title={a.athleteName}
-                          sub={a.text}
-                        />
-                        <Pill color={accent}>{a.light ? LIGHT_LABEL[a.light] : alerte ? "Alerte" : "À surveiller"}</Pill>
-                        <Chevron />
-                      </TintCard>
-                    );
-                  })}
-                </div>
-              </Section>
-            )}
-
-            {/* Séances à clôturer */}
-            {unfinished.length > 0 && (
+            {/* Séances à clôturer hors liste « Aujourd’hui » (coach qui se coache sans figurer dans ses athlètes) */}
+            {otherUnfinished.length > 0 && (
               <Section n={nx()} title="Séances à clôturer">
                 <div className="flex flex-col gap-2">
-                  {unfinished.slice(0, 8).map((w) => {
+                  {otherUnfinished.slice(0, 8).map((w) => {
                     const name = athleteNameById.get(w.athleteId)
                       ?? (w.athleteId === user?.id ? (profile?.full_name ?? "Moi") : "Athlète");
                     return (
