@@ -1491,6 +1491,76 @@ export type Database = {
           },
         ]
       }
+      cs_effort_decisions: {
+        Row: {
+          activity_id: string
+          athlete_id: string
+          decided_at: string
+          decided_by: string | null
+          decision: string
+          duration_s: number
+          id: string
+          result_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          activity_id: string
+          athlete_id: string
+          decided_at?: string
+          decided_by?: string | null
+          decision: string
+          duration_s: number
+          id?: string
+          result_id?: string | null
+        }
+        Update: {
+          activity_id?: string
+          athlete_id?: string
+          decided_at?: string
+          decided_by?: string | null
+          decision?: string
+          duration_s?: number
+          id?: string
+          result_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cs_effort_decisions_activity_id_fkey"
+            columns: ["activity_id"]
+            isOneToOne: false
+            referencedRelation: "ai_provider_activities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cs_effort_decisions_activity_id_fkey"
+            columns: ["activity_id"]
+            isOneToOne: false
+            referencedRelation: "provider_activities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cs_effort_decisions_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cs_effort_decisions_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cs_effort_decisions_result_id_fkey"
+            columns: ["result_id"]
+            isOneToOne: false
+            referencedRelation: "athlete_test_results"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cycle_days: {
         Row: {
           athlete_id: string
@@ -6872,6 +6942,10 @@ export type Database = {
         Args: { p_athlete: string }
         Returns: Database["public"]["Enums"]["data_source"][]
       }
+      apply_cs_hr_max: {
+        Args: { p_athlete: string; p_value: number }
+        Returns: undefined
+      }
       apply_hr_zone_model_to_past: { Args: { p_id: string }; Returns: number }
       auto_link_day: {
         Args: { p_athlete: string; p_day: string }
@@ -7074,9 +7148,11 @@ export type Database = {
       }
       cs_efforts_hr: {
         Args: { p_athlete: string }
-        Returns: { hr_max: number | null; result_id: string }[]
+        Returns: {
+          hr_max: number
+          result_id: string
+        }[]
       }
-      apply_cs_hr_max: { Args: { p_athlete: string; p_value: number }; Returns: undefined }
       cs_profile_write_ref: {
         Args: {
           p_athlete: string

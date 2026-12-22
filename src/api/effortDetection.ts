@@ -106,14 +106,10 @@ export async function detectRecentEfforts(athleteId: string, fromDay: string): P
 
 export type EffortDecision = "counted" | "ignored";
 
-// Table absente des types générés tant que la migration n'est pas régénérée.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const untyped = () => db() as any;
-
 /** Clés `activité:durée` déjà tranchées (comptées ou ignorées). */
 export async function listEffortDecisions(athleteId: string): Promise<Array<{ activityId: string; durationS: number; decision: EffortDecision }>> {
   const rows = unwrapRows(
-    await untyped().from("cs_effort_decisions").select("activity_id, duration_s, decision").eq("athlete_id", athleteId),
+    await db().from("cs_effort_decisions").select("activity_id, duration_s, decision").eq("athlete_id", athleteId),
     "décisions sur les efforts détectés",
   ) as Array<{ activity_id: string; duration_s: number; decision: EffortDecision }>;
   return rows.map((r) => ({ activityId: r.activity_id, durationS: Number(r.duration_s), decision: r.decision }));
@@ -124,7 +120,7 @@ async function recordDecision(
 ): Promise<void> {
   const me = (await db().auth.getSession()).data.session?.user.id ?? null;
   check(
-    await untyped().from("cs_effort_decisions").upsert(
+    await db().from("cs_effort_decisions").upsert(
       {
         athlete_id: athleteId, activity_id: activityId, duration_s: durationS, decision,
         result_id: resultId, decided_by: me, decided_at: new Date().toISOString(),

@@ -961,6 +961,27 @@ COMMENT ON FUNCTION "public"."ai_eligible_sources"("p_athlete" "uuid") IS 'Sourc
 
 
 
+CREATE OR REPLACE FUNCTION "public"."apply_cs_hr_max"("p_athlete" "uuid", "p_value" integer) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF NOT ((SELECT public.i_am_coach()) AND public.is_coach_of(p_athlete)) THEN
+    RAISE EXCEPTION 'réservé au coach de l''athlète' USING ERRCODE = '42501';
+  END IF;
+  IF p_value IS NULL OR p_value NOT BETWEEN 100 AND 250 THEN
+    RAISE EXCEPTION 'FC max invalide' USING ERRCODE = '22023';
+  END IF;
+  UPDATE public.performance_logs SET is_active_reference = false
+   WHERE athlete_id = p_athlete AND metric_name = 'FCmax' AND is_active_reference;
+  INSERT INTO public.performance_logs (athlete_id, metric_type, metric_name, value, unit, date, is_active_reference, coach_validated, notes, created_by)
+  VALUES (p_athlete, 'reference', 'FCmax', p_value, 'bpm', current_date, true, true, 'profil VC', (SELECT auth.uid()));
+END $$;
+
+
+ALTER FUNCTION "public"."apply_cs_hr_max"("p_athlete" "uuid", "p_value" integer) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."apply_hr_zone_model_to_past"("p_id" "uuid") RETURNS integer
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1752,6 +1773,26 @@ $$;
 
 
 ALTER FUNCTION "public"."cs_efforts"("p_athlete" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."cs_efforts_hr"("p_athlete" "uuid") RETURNS TABLE("result_id" "uuid", "hr_max" integer)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT e.result_id,
+         (SELECT round(atv.value)::integer
+            FROM public.athlete_test_values atv
+            JOIN public.test_variables tv ON tv.id = atv.variable_id
+           WHERE atv.result_id = e.result_id AND tv.key IN ('hr_max', 'fc_max')
+             AND atv.value BETWEEN 80 AND 250
+           ORDER BY tv.key LIMIT 1)
+    FROM public._cs_efforts(p_athlete) e
+   WHERE p_athlete = (SELECT auth.uid())
+      OR ((SELECT public.i_am_coach()) AND public.is_coach_of(p_athlete));
+$$;
+
+
+ALTER FUNCTION "public"."cs_efforts_hr"("p_athlete" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."cs_profile_write_ref"("p_athlete" "uuid", "p_metric" "text", "p_value" numeric, "p_unit" "text", "p_day" "date") RETURNS "void"
@@ -9544,6 +9585,27 @@ COMMENT ON COLUMN "public"."competitions"."rpe_score" IS 'RPE de la compétition
 
 
 
+CREATE TABLE IF NOT EXISTS "public"."cs_effort_decisions" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "athlete_id" "uuid" NOT NULL,
+    "activity_id" "uuid" NOT NULL,
+    "duration_s" integer NOT NULL,
+    "decision" "text" NOT NULL,
+    "result_id" "uuid",
+    "decided_by" "uuid",
+    "decided_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "cs_effort_decisions_decision_check" CHECK (("decision" = ANY (ARRAY['counted'::"text", 'ignored'::"text"]))),
+    CONSTRAINT "cs_effort_decisions_duration_s_check" CHECK ((("duration_s" >= 60) AND ("duration_s" <= 3600)))
+);
+
+
+ALTER TABLE "public"."cs_effort_decisions" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."cs_effort_decisions" IS 'Efforts de 3/6/12 min détectés dans une séance de course : compté comme test ou ignoré par le coach (jamais reproposé).';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."user_consents" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "user_id" "uuid" NOT NULL,
@@ -11511,6 +11573,16 @@ ALTER TABLE ONLY "public"."competitions"
 
 
 
+ALTER TABLE ONLY "public"."cs_effort_decisions"
+    ADD CONSTRAINT "cs_effort_decisions_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."cs_effort_decisions"
+    ADD CONSTRAINT "cs_effort_decisions_unique" UNIQUE ("activity_id", "duration_s");
+
+
+
 ALTER TABLE ONLY "public"."cycle_days"
     ADD CONSTRAINT "cycle_days_pkey" PRIMARY KEY ("athlete_id", "day");
 
@@ -12183,6 +12255,18 @@ CREATE INDEX "competitions_cancelled_by_fk_idx" ON "public"."competitions" USING
 
 
 CREATE INDEX "competitions_coach_id_fk_idx" ON "public"."competitions" USING "btree" ("coach_id");
+
+
+
+CREATE INDEX "cs_effort_decisions_athlete_idx" ON "public"."cs_effort_decisions" USING "btree" ("athlete_id");
+
+
+
+CREATE INDEX "cs_effort_decisions_decided_by_idx" ON "public"."cs_effort_decisions" USING "btree" ("decided_by");
+
+
+
+CREATE INDEX "cs_effort_decisions_result_idx" ON "public"."cs_effort_decisions" USING "btree" ("result_id");
 
 
 
@@ -13527,6 +13611,26 @@ ALTER TABLE ONLY "public"."competitions"
 
 
 
+ALTER TABLE ONLY "public"."cs_effort_decisions"
+    ADD CONSTRAINT "cs_effort_decisions_activity_id_fkey" FOREIGN KEY ("activity_id") REFERENCES "public"."provider_activities"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."cs_effort_decisions"
+    ADD CONSTRAINT "cs_effort_decisions_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."cs_effort_decisions"
+    ADD CONSTRAINT "cs_effort_decisions_decided_by_fkey" FOREIGN KEY ("decided_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."cs_effort_decisions"
+    ADD CONSTRAINT "cs_effort_decisions_result_id_fkey" FOREIGN KEY ("result_id") REFERENCES "public"."athlete_test_results"("id") ON DELETE SET NULL;
+
+
+
 ALTER TABLE ONLY "public"."cycle_days"
     ADD CONSTRAINT "cycle_days_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
@@ -14689,6 +14793,27 @@ CREATE POLICY "competitions_update" ON "public"."competitions" FOR UPDATE USING 
 
 
 CREATE POLICY "competitions_update_athlete" ON "public"."competitions" FOR UPDATE USING (("athlete_id" = ( SELECT "auth"."uid"() AS "uid"))) WITH CHECK (("athlete_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+ALTER TABLE "public"."cs_effort_decisions" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "cs_effort_decisions_delete" ON "public"."cs_effort_decisions" FOR DELETE TO "authenticated" USING ((( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")));
+
+
+
+CREATE POLICY "cs_effort_decisions_insert" ON "public"."cs_effort_decisions" FOR INSERT TO "authenticated" WITH CHECK ((( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id") AND (EXISTS ( SELECT 1
+   FROM "public"."provider_activities" "a"
+  WHERE (("a"."id" = "cs_effort_decisions"."activity_id") AND ("a"."athlete_id" = "cs_effort_decisions"."athlete_id"))))));
+
+
+
+CREATE POLICY "cs_effort_decisions_select" ON "public"."cs_effort_decisions" FOR SELECT TO "authenticated" USING ((( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")));
+
+
+
+CREATE POLICY "cs_effort_decisions_update" ON "public"."cs_effort_decisions" FOR UPDATE TO "authenticated" USING ((( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))) WITH CHECK ((( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")));
 
 
 
@@ -18066,6 +18191,12 @@ GRANT ALL ON FUNCTION "public"."any_column_privs_are"("name", "name", "name", "n
 
 
 
+REVOKE ALL ON FUNCTION "public"."apply_cs_hr_max"("p_athlete" "uuid", "p_value" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."apply_cs_hr_max"("p_athlete" "uuid", "p_value" integer) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."apply_cs_hr_max"("p_athlete" "uuid", "p_value" integer) TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."apply_hr_zone_model_to_past"("p_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."apply_hr_zone_model_to_past"("p_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."apply_hr_zone_model_to_past"("p_id" "uuid") TO "service_role";
@@ -18921,6 +19052,12 @@ GRANT ALL ON FUNCTION "public"."create_cycle"("p_athlete" "uuid", "p_name" "text
 REVOKE ALL ON FUNCTION "public"."cs_efforts"("p_athlete" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cs_efforts"("p_athlete" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."cs_efforts"("p_athlete" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."cs_efforts_hr"("p_athlete" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."cs_efforts_hr"("p_athlete" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."cs_efforts_hr"("p_athlete" "uuid") TO "service_role";
 
 
 
@@ -25803,6 +25940,11 @@ GRANT ALL ON TABLE "public"."coach_test_fiches" TO "service_role";
 GRANT ALL ON TABLE "public"."competitions" TO "anon";
 GRANT ALL ON TABLE "public"."competitions" TO "authenticated";
 GRANT ALL ON TABLE "public"."competitions" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."cs_effort_decisions" TO "authenticated";
+GRANT ALL ON TABLE "public"."cs_effort_decisions" TO "service_role";
 
 
 
