@@ -18,7 +18,8 @@ ALTER TABLE public.test_definitions
 DO $$ BEGIN
   ALTER TABLE public.test_definitions
     ADD CONSTRAINT test_definitions_cs_distance_m_check
-    CHECK (cs_distance_m IS NULL OR (cs_distance_m BETWEEN 400 AND 10000 AND cs_effort_s IS NULL));
+    -- Sans BETWEEN : Postgres l'imbrique, et la CI (R2) verrait un écart de parenthèses avec schema.sql.
+    CHECK (cs_distance_m IS NULL OR (cs_distance_m >= 400 AND cs_distance_m <= 10000 AND cs_effort_s IS NULL));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 COMMENT ON COLUMN public.test_definitions.cs_distance_m IS
   'Effort maximal de course sur cette distance (m), résultat = temps : entre dans le profil de vitesse critique.';
