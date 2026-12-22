@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-23-sept-allures-telephone",
+    date: "2026-12-23",
+    kind: "fix",
+    title: "Les 7 allures se lisent sur téléphone",
+    summary: "Dans le profil sportif, la carte « Les 7 allures » était écrasée sur un écran de téléphone.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Sur téléphone, le nom de l'allure et sa règle sont en haut, l'allure et les km/h juste en dessous.",
+          "Le crayon pour fixer une allure à la main fonctionne aussi sur petit écran.",
+          "Sur ordinateur, rien ne change.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-22-test-vc-efforts-libres",
     date: "2026-12-22",
     kind: "feature",
