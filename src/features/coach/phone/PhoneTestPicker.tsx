@@ -57,7 +57,7 @@ export function PhoneTestPicker({ coachId, athleteId, date, pending, onPick }: {
         <>
           {title("Vitesse critique", 2)}
           <div style={{ ...CARD, padding: "2px 14px", background: C.bg }}>
-            {row("vc", "Test VC : 3 efforts, 3 dates", 0, () => setVcMode("vc"), "Choisir")}
+            {row("vc", "Test VC : 3 à 6 efforts", 0, () => setVcMode("vc"), "Choisir")}
             {row("vc-semaine", "Semaine de tests endurance", 1, () => setVcMode("semaine"), "Choisir")}
           </div>
           {title("Biométrie", 1)}

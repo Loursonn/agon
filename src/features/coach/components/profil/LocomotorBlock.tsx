@@ -1,6 +1,5 @@
 /**
- * Profil locomoteur : où se situent la VC et la vitesse maximale, quel type de
- * coureur, quel travail privilégier. Sans Vmax, elle s'estime depuis un temps
+ * Profil locomoteur : vitesse maximale, type de coureur, travail à privilégier. Sans Vmax, elle s'estime depuis un temps
  * sur 100 m (test « Sprint 100 m » ou saisie du coach).
  */
 import { useState } from "react";
@@ -36,8 +35,8 @@ export function LocomotorBlock({ athleteId, csKmh, e, vmaxKmh, sprint, saving, o
   const typed = draft.trim() ? Number(draft.replace(",", ".")) : null;
   const time = typed ?? sprint?.timeS ?? null;
   const estimate = vmaxFrom100m(time);
-  const reserve = reserveSpeedKmh(vmaxKmh, csKmh);
-  const profile = reserve != null ? locomotorProfile(e, vmaxKmh, intermittent) : null;
+  // Vmax sous la VC : valeur fausse, pas de profil.
+  const profile = reserveSpeedKmh(vmaxKmh, csKmh) != null ? locomotorProfile(e, vmaxKmh, intermittent) : null;
 
   const toggle = (on: boolean) => {
     setIntermittent(on);
@@ -46,9 +45,9 @@ export function LocomotorBlock({ athleteId, csKmh, e, vmaxKmh, sprint, saving, o
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {profile && reserve != null && vmaxKmh ? (
+      {profile && vmaxKmh ? (
         <>
-          <CapacityBar csKmh={csKmh} vmaxKmh={vmaxKmh} reserve={reserve} />
+          <div style={{ fontSize: 13, color: C.tx2 }}>Vmax : <span style={{ ...MONO, color: C.tx }}>{fr(vmaxKmh)} km/h</span></div>
           <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: C.tx, cursor: "pointer" }}>
             <input type="checkbox" checked={intermittent} onChange={(ev) => toggle(ev.target.checked)} />
             Sport intermittent (football, rugby, basket…)
@@ -80,31 +79,6 @@ export function LocomotorBlock({ athleteId, csKmh, e, vmaxKmh, sprint, saving, o
         ) : typed != null ? (
           <span style={{ color: C.o }}>Temps attendu entre {fr(SPRINT_100M_RANGE[0])} et {SPRINT_100M_RANGE[1]} s</span>
         ) : null}
-      </div>
-    </div>
-  );
-}
-
-/** Barre des vitesses : 0 → VC (aérobie), VC → Vmax (réserve anaérobie). */
-function CapacityBar({ csKmh, vmaxKmh, reserve }: { csKmh: number; vmaxKmh: number; reserve: number }) {
-  const share = (csKmh / vmaxKmh) * 100;
-  const seg = { display: "flex", flexDirection: "column" as const, gap: 2, padding: "8px 10px", minWidth: 0 };
-  return (
-    <div role="img" aria-label={`Aérobie jusqu'à ${fr(csKmh)} km/h, anaérobie jusqu'à ${fr(vmaxKmh)} km/h`}>
-      <div style={{ display: "flex", borderRadius: 8, overflow: "hidden", border: `1px solid ${C.brd}` }}>
-        <div style={{ ...seg, width: `${share}%`, background: `${C.b}30`, borderRight: `2px solid ${C.tx}` }}>
-          <span style={{ fontSize: 11.5, color: C.tx2 }}>Aérobie</span>
-          <span style={{ ...MONO, fontSize: 13, color: C.tx }}>{Math.round(share)} %</span>
-        </div>
-        <div style={{ ...seg, flex: 1, background: `${C.r}30` }}>
-          <span style={{ fontSize: 11.5, color: C.tx2 }}>Réserve anaérobie</span>
-          <span style={{ ...MONO, fontSize: 13, color: C.tx }}>{fr(reserve)} km/h</span>
-        </div>
-      </div>
-      <div style={{ ...MONO, position: "relative", height: 18, fontSize: 11, color: C.tx3, marginTop: 4 }}>
-        <span>0</span>
-        <span style={{ position: "absolute", left: `${share}%`, transform: "translateX(-50%)", color: C.tx2 }}>VC {fr(csKmh)}</span>
-        <span style={{ position: "absolute", right: 0 }}>Vmax {fr(vmaxKmh)}</span>
       </div>
     </div>
   );

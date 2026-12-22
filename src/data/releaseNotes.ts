@@ -38,6 +38,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-22-test-vc-efforts-libres",
+    date: "2026-12-22",
+    kind: "feature",
+    title: "Test de vitesse critique : tes propres efforts, et un écran plus simple",
+    summary: "Tu choisis librement 3 à 6 efforts, en minutes ou en mètres, mélangés si tu veux : par exemple 1 200 m, 6 min et 12 min. Les résultats vont à l'essentiel.",
+    sections: [
+      {
+        title: "Programmer le test",
+        points: [
+          "« Programmer un test VC » : écris la valeur de chaque effort et choisis minutes ou mètres. « 7:30 » marche aussi.",
+          "Plus besoin de créer le test dans ta banque avant : une valeur nouvelle y est ajoutée toute seule, prête à resservir.",
+          "Agon te prévient si tes efforts sont trop proches : le plus long doit durer au moins 30 % de plus que le plus court.",
+        ],
+      },
+      {
+        title: "Lire les résultats",
+        points: [
+          "Le profil sportif garde la VC, D′, le facteur d'endurance, le seuil 1, la lecture et le conseil, le type de coureur et la Vmax estimée.",
+          "La courbe, le tableau des allures par % de VC, les domaines d'intensité et la barre aérobie / anaérobie ne s'affichent plus. Les allures restent dans les séances.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-22-assiduite-unique",
     date: "2026-12-22",
     kind: "feature",

@@ -8,6 +8,7 @@ import {
   completeTestSession,
   createTestDefinition,
   deleteTestResult,
+  ensureCsTest,
   fillCoachTestSession,
   getCategoryTestSeries,
   getTestProgression,
@@ -73,6 +74,36 @@ describe("définitions", () => {
     expect(pickDefinitionByName(defs, "Saut")?.id).toBe("global-old");
     expect(pickDefinitionByName(defs.slice(0, 1), " saut")?.id).toBe("custom-old");
     expect(pickDefinitionByName(defs, "Course")).toBeNull();
+  });
+
+  it("effort VC libre : reprend la banque, sinon crée un test une seule fois", async () => {
+    const { db, tables } = fakeDb({
+      test_definitions: [
+        def("t6", { name: "Course 6 min", is_global: true, cs_effort_s: 360 }),
+        def("hyrox", { name: "Course 1200 m", is_global: true }),
+      ],
+    });
+    setDbForTests(db);
+    expect(await ensureCsTest("c1", { kind: "temps", value: 360 })).toBe("Course 6 min");
+    expect(tables.test_definitions).toHaveLength(2);
+    expect(await ensureCsTest("c1", { kind: "distance", value: 1200 })).toBe("Course 1 200 m");
+    expect(await ensureCsTest("c1", { kind: "distance", value: 1200 })).toBe("Course 1 200 m");
+    expect(tables.test_definitions).toHaveLength(3);
+    expect(tables.test_definitions[2]).toMatchObject({ created_by: "c1", is_global: false, cs_distance_m: 1200, cs_effort_s: null, category: "endurance" });
+    expect(tables.test_variables.map((v) => v.key)).toEqual(["time_s", "hr_avg", "hr_max"]);
+  });
+
+  it("effort VC libre : évite un nom déjà pris par un autre test, même d'un autre coach", async () => {
+    const { db, tables } = fakeDb({
+      test_definitions: [
+        def("x", { name: "course 8 min", created_by: "c2" }), // pas un effort de VC : le résultat s'y perdrait
+        def("y", { name: "Course 9 min", created_by: "c2", cs_effort_s: 540 }),
+      ],
+    });
+    setDbForTests(db);
+    expect(await ensureCsTest("c1", { kind: "temps", value: 480 })).toBe("Course 8 min (VC)");
+    expect(await ensureCsTest("c1", { kind: "temps", value: 540 })).toBe("Course 9 min");
+    expect(tables.test_definitions.filter((d) => d.created_by === "c1")).toHaveLength(2);
   });
 
   it("création : la définition est retirée si les variables échouent", async () => {

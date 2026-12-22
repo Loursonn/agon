@@ -1,10 +1,11 @@
 /**
  * Profil sportif › « Résultats du test VC » : ce que le coach lit après les
- * efforts de 3, 6 et 12 min — chiffres clés, lecture du facteur d'endurance et
- * conseil d'entraînement, zones de vitesse (% VC), domaines d'intensité, zones
- * de FC (% FC max), table « % de VC → allure », courbe vitesse / durée, profil
- * locomoteur. Calculs : `@shared/domain/csZones` et `csLocomotor` (purs, testés). Choix des efforts : carte
- * « Profil VC » juste au-dessus.
+ * efforts — lecture du facteur d'endurance et conseil d'entraînement, zones de
+ * vitesse (% VC), zones de FC (% FC max), type de coureur et Vmax estimée.
+ * Écran allégé à la demande d'Hugo (2026-12-22) : courbe vitesse / durée, table
+ * « % de VC → allure » et domaines d'intensité ne s'affichent plus, leurs
+ * calculs restent. Calculs : `@shared/domain/csZones` et `csLocomotor` (purs,
+ * testés). Choix des efforts : carte « Profil VC » juste au-dessus.
  */
 import type { ReactNode } from "react";
 import { C } from "@/lib/theme";
@@ -14,14 +15,13 @@ import { MONO, ORDI_CARD, KICK } from "@/features/shared/components/ordi/OrdiUi"
 import type { ActiveReferences } from "@/api/references";
 import { csProfile } from "@shared/domain/csProfile";
 import {
-  csDomains, csHrContiguousBounds, csHrZones, csPctTable, csSpeedZones, enduranceAdvice,
+  csHrContiguousBounds, csHrZones, csSpeedZones, enduranceAdvice,
   fcMaxForZones, testHrMax,
 } from "@shared/domain/csZones";
 import { hrThresholdFromAverages } from "@shared/domain/csLocomotor";
 import { useCsEfforts, useCsEffortsHr, useCsEffortsHrAvg } from "@/features/shared/hooks/useCsProfile";
 import { useAthleteTestResults } from "@/features/shared/hooks/tests/useAthleteTests";
 import { SPRINT_100M_ID } from "@/lib/vcTestPlan";
-import { CsSpeedCurve } from "./CsSpeedCurve";
 import { LocomotorBlock } from "./LocomotorBlock";
 
 const fr = (v: number, d: number) => v.toFixed(d).replace(".", ",");
@@ -42,6 +42,8 @@ function Block({ title, hint, children }: { title: string; hint?: string; childr
   );
 }
 
+/** Ligne qui passe sur deux niveaux quand la place manque (téléphone). */
+const WRAP_ROW: React.CSSProperties = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 10px", minHeight: 32, padding: "4px 0", boxSizing: "border-box", fontSize: 13, color: C.tx };
 const ROW: React.CSSProperties = { display: "grid", alignItems: "center", gap: 10, minHeight: 32, fontSize: 13, color: C.tx };
 
 export function CsResultsCard({ athleteId, refs, saving, onSaveVmax }: {
@@ -57,9 +59,7 @@ export function CsResultsCard({ athleteId, refs, saving, onSaveVmax }: {
 
   const cs = profile.csKmh;
   const speed = csSpeedZones(cs)!;
-  const domains = csDomains(cs)!;
   const advice = enduranceAdvice(profile.e, cs);
-  const table = csPctTable(cs);
   const testMax = testHrMax(efforts.map((e) => ({ used: e.used, hrMax: hrByResult?.[e.resultId] })));
   const fcSel = fcMaxForZones(testMax, refs.FCmax?.value);
   const hrZones = fcSel ? csHrZones(fcSel.value) : null;
@@ -84,10 +84,6 @@ export function CsResultsCard({ athleteId, refs, saving, onSaveVmax }: {
 
       {/* VC, D′, facteur d'endurance et seuil 1 sont déjà en tête du « Profil VC » juste au-dessus. */}
 
-      <Block title="Courbe vitesse / durée" hint="ce que l'athlète peut tenir selon la durée">
-        <CsSpeedCurve profile={profile} efforts={efforts} />
-      </Block>
-
       {advice && (
         <Block title="Lecture et conseil">
           <div style={{ padding: "10px 12px", borderRadius: 10, background: C.s2, border: `1px solid ${C.brdL}` }}>
@@ -95,10 +91,10 @@ export function CsResultsCard({ athleteId, refs, saving, onSaveVmax }: {
             <div style={{ fontSize: 12.5, color: C.tx2, lineHeight: 1.5, marginTop: 4 }}>{advice.text}</div>
             <div role="list" aria-label="Séances types" style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
               {advice.sessions.map((s) => (
-                <div key={s.label} role="listitem" style={{ ...ROW, gridTemplateColumns: "110px 1fr auto", minHeight: 28 }}>
-                  <span style={MONO}>{s.label}</span>
-                  <span style={{ color: C.tx2 }}>à {pct(s.pctLo)}–{pct(s.pctHi)} % de la VC</span>
-                  <span style={{ ...MONO, color: C.tx }}>{paceRange(s.slowPaceS, s.fastPaceS)} /km</span>
+                <div key={s.label} role="listitem" style={{ ...WRAP_ROW, minHeight: 28 }}>
+                  <span style={{ ...MONO, width: 95 }}>{s.label}</span>
+                  <span style={{ color: C.tx2, flex: "1 1 150px" }}>à {pct(s.pctLo)}–{pct(s.pctHi)} % de la VC</span>
+                  <span style={{ ...MONO, color: C.tx, marginLeft: "auto" }}>{paceRange(s.slowPaceS, s.fastPaceS)} /km</span>
                 </div>
               ))}
             </div>
@@ -109,33 +105,14 @@ export function CsResultsCard({ athleteId, refs, saving, onSaveVmax }: {
       <Block title="Zones de vitesse" hint="en % de la VC">
         <div role="table" aria-label="Zones de vitesse">
           {speed.map((z, i) => (
-            <div key={z.key} role="row" style={{ ...ROW, gridTemplateColumns: "10px 100px 90px 1fr auto", borderTop: i ? `1px solid ${C.brd}` : "none" }}>
+            <div key={z.key} role="row" style={{ ...WRAP_ROW, borderTop: i ? `1px solid ${C.brd}` : "none" }}>
               <span aria-hidden style={{ width: 4, height: 18, borderRadius: 2, background: zoneColor(i + 1, 6) }} />
-              <span>{z.label}</span>
-              <span style={{ ...MONO, color: C.tx3 }}>{z.hi == null ? `≥ ${pct(z.lo)} %` : `${pct(z.lo)}–${pct(z.hi)} %`}</span>
-              <span style={{ ...MONO, color: C.tx2 }}>
+              <span style={{ width: 100, marginLeft: 6 }}>{z.label}</span>
+              <span style={{ ...MONO, color: C.tx3, width: 90 }}>{z.hi == null ? `≥ ${pct(z.lo)} %` : `${pct(z.lo)}–${pct(z.hi)} %`}</span>
+              <span style={{ ...MONO, color: C.tx2, flex: "1 1 120px" }}>
                 {z.hiKmh == null ? `≥ ${fr(z.loKmh, 1)}` : `${fr(z.loKmh, 1)}–${fr(z.hiKmh, 1)}`} km/h
               </span>
-              <span style={{ ...MONO, textAlign: "right" }}>{paceRange(z.slowPaceS, z.fastPaceS)} /km</span>
-            </div>
-          ))}
-        </div>
-      </Block>
-
-      <Block title="Domaines d'intensité">
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 8 }}>
-          {domains.map((d) => (
-            <div key={d.key} style={{ padding: "8px 10px", borderRadius: 10, border: `1px solid ${C.brd}` }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
-                <span>{d.label}</span>
-                <span style={{ ...MONO, fontSize: 11.5, color: C.tx3 }}>
-                  {d.lo == null ? `< ${pct(d.hi!)} % VC` : d.hi == null ? `> ${pct(d.lo)} % VC` : `${pct(d.lo)}–${pct(d.hi)} % VC`}
-                </span>
-              </div>
-              <div style={{ ...MONO, fontSize: 11.5, color: C.tx2, marginTop: 2 }}>
-                {d.loKmh == null ? `moins de ${fr(d.hiKmh!, 1)}` : d.hiKmh == null ? `plus de ${fr(d.loKmh, 1)}` : `${fr(d.loKmh, 1)}–${fr(d.hiKmh, 1)}`} km/h
-              </div>
-              <div style={{ fontSize: 11.5, color: C.tx3, lineHeight: 1.4, marginTop: 4 }}>{d.meaning}</div>
+              <span style={{ ...MONO, marginLeft: "auto" }}>{paceRange(z.slowPaceS, z.fastPaceS)} /km</span>
             </div>
           ))}
         </div>
@@ -180,19 +157,7 @@ export function CsResultsCard({ athleteId, refs, saving, onSaveVmax }: {
         )}
       </Block>
 
-      <Block title="Allure selon le % de VC">
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8 }}>
-          {table.map((r) => (
-            <div key={r.pct} style={{ padding: "6px 10px", borderRadius: 8, border: `1px solid ${r.pct === 100 ? C.ac : C.brd}` }}>
-              <div style={{ ...MONO, fontSize: 11, color: C.tx3 }}>{r.pct} % VC</div>
-              <div style={{ ...MONO, fontSize: 14, color: C.tx }}>{formatPace(r.paceS)}</div>
-              <div style={{ ...MONO, fontSize: 11, color: C.tx2 }}>{fr(r.kmh, 1)} km/h</div>
-            </div>
-          ))}
-        </div>
-      </Block>
-
-      <Block title="Profil locomoteur" hint="vitesse critique et vitesse maximale">
+      <Block title="Type de coureur et vitesse maximale">
         <LocomotorBlock
           key={athleteId} athleteId={athleteId} csKmh={cs} e={profile.e} vmaxKmh={refs.Vmax?.value}
           sprint={sprint} saving={saving} onSaveVmax={onSaveVmax}

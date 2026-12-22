@@ -80,7 +80,7 @@ export function PlanningBankBand({
     <div className="px-3.5 pb-3 pt-2.5">
       {onPlanVcTests && (
         <div role="group" aria-label="Programmer plusieurs tests" className="mb-2.5 flex flex-wrap gap-1.5">
-          {([["vc", "Test VC : 3 efforts, 3 dates"], ["semaine", "Semaine de tests endurance"]] as const).map(([mode, label]) => (
+          {([["vc", "Test VC : 3 à 6 efforts"], ["semaine", "Semaine de tests endurance"]] as const).map(([mode, label]) => (
             <button key={mode} type="button" onClick={() => onPlanVcTests(mode)}
               className="inline-flex h-[30px] cursor-pointer items-center rounded-[10px] border border-agon-type-test/60 bg-transparent px-3 text-[12.5px] font-medium text-agon-tx">
               {label}

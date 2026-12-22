@@ -51,7 +51,7 @@ export function CsProfileCard({ athleteId }: { athleteId: string }) {
       <details style={{ fontSize: 12.5, color: C.tx2, lineHeight: 1.55 }}>
         <summary style={{ cursor: "pointer", color: C.tx }}>Comment faire les tests</summary>
         <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
-          <li>2 ou 3 efforts à fond, entre 3 et 12 min : par exemple 3, 6 et 12 min, ou 1 000, 2 000 et 3 000 m.</li>
+          <li>3 à 6 efforts à fond, entre 3 et 12 min : par exemple 3, 6 et 12 min, ou 1 200 m, 6 min et 12 min.</li>
           <li>Un effort par jour, avec au moins un jour facile entre deux.</li>
           <li>20 min d'échauffement, parcours plat et mesuré, toujours le même, sans vent si possible.</li>
           <li>Allure la plus régulière possible, à fond jusqu'au bout.</li>

@@ -357,7 +357,7 @@ export function QuickAddDialog({
             {tab === "test" && (
               <>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {([["vc", "Test VC : 3 efforts, 3 dates"], ["semaine", "Semaine de tests endurance"]] as const).map(([mode, label]) => (
+                  {([["vc", "Test VC : 3 à 6 efforts"], ["semaine", "Semaine de tests endurance"]] as const).map(([mode, label]) => (
                     <button key={mode} type="button" onClick={() => { setVcPlan({ mode, date: dateStr }); handleClose(); }}
                       style={{ ...itemBtn(false, H.caramel), width: "auto", flex: "1 1 150px", borderColor: H.caramel + "60" }}>
                       {label}

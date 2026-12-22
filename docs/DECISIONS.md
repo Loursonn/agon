@@ -2967,3 +2967,11 @@ Règles d'Hugo, appliquées par `_shared/domain/sessionState.ts` (seul endroit),
 
 - **Copie de sécurité** (`session_status_backup`, migration `20261222230000`, demandée par Hugo) : statut, date de fin, ancienne date et heure de mise à jour de chaque séance, rien d'autre. Aucun accès depuis l'app, effacée avec le compte, pas dans l'export (ces valeurs y sont déjà). Retour arrière écrit dans la migration. Créée après la reprise du passé : les valeurs réécrites par elle (séances validées par leur RPE, anciennes dates des jumelles) y sont vides. **À supprimer plus tard, avec l'accord d'Hugo.**
 - **Limite des anciens repos** : avant ce jour, rien ne disait qui avait passé une séance en repos. Ils comptent comme retirés par le coach, donc non dus, même si c'était l'athlète.
+
+## 2026-12-22 — Test VC : efforts libres et écran allégé (P47)
+
+Appel Hugo + Titouan du 22/12, sans migration :
+- **Efforts libres** : 3 à 6 efforts, en minutes (1 à 60) ou en mètres (400 à 10 000), mélangés si besoin. Saisie et règles : `src/lib/vcTestPlan.ts`.
+- **Test créé au passage** (`ensureCsTest`, `src/api/tests.ts`) : un effort présent dans la banque commune ou celle du coach est repris, sinon un test du coach est créé (« Course 1 200 m », « Course 7 min 30 »). Le résultat retrouve son test par le nom, tous coachs confondus : si le nom est déjà pris par un test qui n'est pas ce même effort, on ajoute « (VC) ». « Course 1200 m » (HYROX) n'est toujours pas un effort de VC.
+- **Efforts trop proches** : la règle des 1,3 ne change pas. L'écran prévient dès la programmation, sauf si temps et distances sont mélangés (la durée d'une distance n'est connue qu'après le test).
+- **Écran** : la courbe vitesse / durée, la table des % de VC, la barre du profil locomoteur et les domaines d'intensité (question du 22/12) ne s'affichent plus. `csCurve`, `csPctTable` et `csDomains` restent dans `_shared/domain`. Les zones de vitesse et de FC partiront avec P46.

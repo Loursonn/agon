@@ -37,6 +37,8 @@ import {
   type CreateAnalysisInput,
   type HyroxAthleteProfile,
 } from "@/api/hyrox";
+import { ensureCsTest, invalidateTestDefinitions } from "@/api/tests";
+import type { VcEffort } from "@/lib/vcTestPlan";
 import type {
   AthleteContext, AxesPlan, BatteryResult, GridSet, HyroxTestAnalysisRow, HyroxTestAxesDraftRow, ValidatedAxes,
 } from "@/lib/hyrox/tests";
@@ -109,6 +111,32 @@ export function useScheduleTestWeek(athleteId: string) {
       toast.success(n > 1 ? `${n} tests programmés` : n === 1 ? "1 test programmé" : "Rien à programmer");
     },
     onError: () => toast.error("Erreur lors de la programmation"),
+  });
+}
+
+/** Élément d'un plan de test VC : effort libre, ou test de la banque par son nom. */
+export type VcPlanItem = { date: string } & ({ effort: VcEffort } | { name: string });
+
+/** Pose un plan de test VC ; un effort absent de la banque y est ajouté au passage. */
+export function useScheduleVcPlan(athleteId: string) {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: async (items: VcPlanItem[]) => {
+      if (!user) throw new Error("Session expirée");
+      const rows: { name: string; date: string }[] = [];
+      // L'un après l'autre : deux fois le même effort ne crée qu'un test.
+      for (const i of items) {
+        rows.push({ date: i.date, name: "effort" in i ? await ensureCsTest(user.id, i.effort) : i.name });
+      }
+      return scheduleTestWeek(athleteId, rows, user.id);
+    },
+    onSuccess: n => {
+      void invalidateBatterySessions(qc, athleteId);
+      toast.success(n > 1 ? `${n} tests programmés` : "1 test programmé");
+    },
+    onError: () => toast.error("Erreur lors de la programmation"),
+    onSettled: () => void invalidateTestDefinitions(qc),
   });
 }
 

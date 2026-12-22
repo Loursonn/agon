@@ -11,7 +11,7 @@ const defs = [
   { id: "d3", name: "Course 3 000 m", category: "endurance", cs_distance_m: 3000 },
 ];
 const sessions = [{ id: "s", title: "Course 6 min", date: "2026-12-31", completed: false }];
-vi.mock("@/features/shared/hooks/hyrox/useHyroxTests", () => ({ useScheduleTestWeek: () => mutation }));
+vi.mock("@/features/shared/hooks/hyrox/useHyroxTests", () => ({ useScheduleVcPlan: () => mutation }));
 vi.mock("@/features/shared/hooks/tests/useTestDefinitions", () => ({ useTestDefinitions: () => ({ data: defs, isLoading: false }) }));
 vi.mock("@/features/shared/hooks/tests/useAthleteTests", () => ({ useAthleteTestSessions: () => ({ data: sessions }) }));
 vi.mock("@shared/domain/dates", async (o) => ({ ...(await o<typeof import("@shared/domain/dates")>()), localIsoDay: () => "2026-12-22" }));
@@ -21,22 +21,43 @@ import { VcTestDrawer } from "../VcTestDrawer";
 const open = () => render(<VcTestDrawer open mode="vc" athleteId="a" coachId="c" onClose={() => {}} />);
 beforeEach(() => mutation.mutate.mockReset());
 
+const effort = (kind: "temps" | "distance", value: number) => ({ kind, value });
+
 describe("Programmer un test VC", () => {
   it("pose les efforts proposés, sauf celui déjà au calendrier ce jour-là", () => {
     open();
     expect(screen.getByText(/Déjà dans le calendrier/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Programmer 2 tests" }));
     expect(mutation.mutate).toHaveBeenCalledWith(
-      [{ name: "Course 3 min", date: "2026-12-29" }, { name: "Course 12 min", date: "2027-01-02" }], expect.anything(),
+      [{ effort: effort("temps", 180), date: "2026-12-29" }, { effort: effort("temps", 720), date: "2027-01-02" }], expect.anything(),
     );
   });
-  it("passe à la distance et change une date", () => {
+  it("mélange distance et temps : 1 200 m + 6 min + 12 min", () => {
     open();
-    fireEvent.click(screen.getByRole("radio", { name: "À la distance" }));
-    fireEvent.change(screen.getByLabelText("Date du test 1"), { target: { value: "2026-12-28" } });
+    fireEvent.change(screen.getByLabelText("Unité de l'effort 1"), { target: { value: "distance" } });
+    expect(screen.getByRole("button", { name: /Programmer/ })).toBeDisabled(); // valeur vide
+    fireEvent.change(screen.getByLabelText("Effort 1"), { target: { value: "1 200" } });
+    fireEvent.change(screen.getByLabelText("Date du test 2"), { target: { value: "2026-12-30" } });
     fireEvent.click(screen.getByRole("button", { name: "Programmer 3 tests" }));
     expect(mutation.mutate.mock.calls[0][0]).toEqual([
-      { name: "Course 1 000 m", date: "2026-12-28" }, { name: "Course 2 000 m", date: "2026-12-31" }, { name: "Course 3 000 m", date: "2027-01-02" },
+      { effort: effort("distance", 1200), date: "2026-12-29" }, { effort: effort("temps", 360), date: "2026-12-30" }, { effort: effort("temps", 720), date: "2027-01-02" },
     ]);
+  });
+  it("garde entre 3 et 6 efforts", () => {
+    open();
+    expect(screen.getByLabelText("Retirer le test 1")).toBeDisabled();
+    const add = screen.getByRole("button", { name: "Ajouter un effort" });
+    for (let i = 0; i < 3; i++) fireEvent.click(add);
+    expect(add).toBeDisabled();
+    expect(screen.getAllByRole("listitem")).toHaveLength(6);
+    fireEvent.click(screen.getByLabelText("Retirer le test 6"));
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+  });
+  it("la proposition à la distance garde le premier jour choisi", () => {
+    open();
+    fireEvent.change(screen.getByLabelText("Premier test le"), { target: { value: "2027-01-04" } });
+    fireEvent.click(screen.getByRole("button", { name: "1 000 / 2 000 / 3 000 m" }));
+    fireEvent.click(screen.getByRole("button", { name: "Programmer 3 tests" }));
+    expect(mutation.mutate.mock.calls[0][0].map((x: { date: string }) => x.date)).toEqual(["2027-01-04", "2027-01-06", "2027-01-08"]);
   });
 });

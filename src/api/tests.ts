@@ -12,6 +12,7 @@ import type {
 } from "@/features/shared/types/tests";
 import type { IsoDay } from "@shared/domain/dates";
 import type { BiometryLevel } from "@/features/shared/types/measurements";
+import { bankTestFor, effortLabel, effortTestName, type VcEffort } from "@/lib/vcTestPlan";
 import { check, db, unwrap, unwrapRows } from "./client";
 import { invalidateReferences } from "./references";
 
@@ -193,6 +194,63 @@ export async function createTestDefinition(coachId: string, input: CreateTestDef
     check(res, "Variables du test non créées");
   }
   return def;
+}
+
+const HR_VARIABLES = [
+  { key: "hr_avg", label: "FC moyenne" },
+  { key: "hr_max", label: "FC max" },
+].map((v) => ({ ...v, unit: "bpm", value_type: "number" as const, better_when: "higher" as const }));
+
+/** Définition d'un effort de vitesse critique libre, sur le modèle des tests communs. */
+function csTestInput(name: string, effort: VcEffort): CreateTestDefinitionInput {
+  const dist = effort.kind === "distance";
+  const label = effortLabel(effort);
+  const main = dist
+    ? { key: "time_s", label: "Temps", unit: "s", value_type: "duration" as const, better_when: "lower" as const }
+    : { key: "distance_m", label: "Distance", unit: "m", value_type: "number" as const, better_when: "higher" as const };
+  return {
+    name, category: "endurance", articulation: null, media_url: null, fill_mode: "self",
+    description: `${label} ${dist ? "le plus vite possible" : "à fond"} : point de la vitesse critique.`,
+    protocol: `Échauffement 20 min. ${label} à fond sur parcours plat mesuré (piste idéale), allure régulière. Noter ${dist ? "le temps" : "la distance (ou l'allure moyenne)"}, la FC moyenne et la FC max.`,
+    cs_effort_s: dist ? null : effort.value,
+    cs_distance_m: dist ? effort.value : null,
+    variables: [main, ...HR_VARIABLES].map((v) => ({ ...v, extrap_metric: null, extrap_op: null, extrap_factor: null })),
+  };
+}
+
+/**
+ * Nom du test à poser au calendrier pour un effort libre (1 200 m, 7 min…) :
+ * celui de la banque s'il existe, sinon un test du coach créé ici.
+ *
+ * Le résultat retrouve son test par le nom, tous coachs confondus (trigger
+ * `sync_test_session_to_results`). Un nom déjà pris par un test qui n'est pas
+ * ce même effort perdrait la VC : on passe alors au nom suivant.
+ */
+export async function ensureCsTest(coachId: string, effort: VcEffort): Promise<string> {
+  const column = effort.kind === "distance" ? "cs_distance_m" : "cs_effort_s";
+  const bank = unwrapRows(
+    await untyped()
+      .from("test_definitions")
+      .select("id, name, category, cs_effort_s, cs_distance_m")
+      .eq(column, effort.value)
+      .or(`is_global.eq.true,created_by.eq.${coachId}`)
+      .order("created_at"),
+    "Banque de tests non chargée",
+  ) as { id: string; name: string; cs_effort_s: number | null; cs_distance_m: number | null }[];
+  const known = bankTestFor(bank, effort);
+  if (known) return known.name;
+
+  const base = effortTestName([], effort);
+  for (const name of [base, `${base} (VC)`, `${base} (VC 2)`, `${base} (VC 3)`]) {
+    const taken = unwrapRows(
+      await untyped().from("test_definitions").select(`id, ${column}`).ilike("name", name),
+      "Banque de tests non chargée",
+    ) as Record<string, unknown>[];
+    if (taken.some((d) => d[column] !== effort.value)) continue;
+    await createTestDefinition(coachId, csTestInput(name, effort));
+    return name;
+  }
+  throw new Error(`Test « ${base} » non créé : nom déjà pris`);
 }
 
 /**
