@@ -5655,6 +5655,48 @@ export type Database = {
           },
         ]
       }
+      session_status_backup: {
+        Row: {
+          athlete_id: string
+          completed_at: string | null
+          copied_at: string
+          original_scheduled_date: string | null
+          session_id: string
+          session_type: string
+          status: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          completed_at?: string | null
+          copied_at?: string
+          original_scheduled_date?: string | null
+          session_id: string
+          session_type: string
+          status?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          athlete_id?: string
+          completed_at?: string | null
+          copied_at?: string
+          original_scheduled_date?: string | null
+          session_id?: string
+          session_type?: string
+          status?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_status_backup_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       specific_blocks: {
         Row: {
           coach_id: string

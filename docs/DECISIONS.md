@@ -2965,3 +2965,5 @@ Règles d'Hugo, appliquées par `_shared/domain/sessionState.ts` (seul endroit),
 - **Journal** `session_events` (qui, quand, pourquoi), écrit par des déclencheurs ; lu par l'athlète, ses coachs et le staff autorisé ; dans l'export RGPD ; effacé avec le compte.
 - **Compteurs de la semaine sur l'accueil et le Programme de l'athlète** : ils restent « faites sur prévues » (avancement), pas une assiduité.
 
+- **Copie de sécurité** (`session_status_backup`, migration `20261222230000`, demandée par Hugo) : statut, date de fin, ancienne date et heure de mise à jour de chaque séance, rien d'autre. Aucun accès depuis l'app, effacée avec le compte, pas dans l'export (ces valeurs y sont déjà). Retour arrière écrit dans la migration. Créée après la reprise du passé : les valeurs réécrites par elle (séances validées par leur RPE, anciennes dates des jumelles) y sont vides. **À supprimer plus tard, avec l'accord d'Hugo.**
+- **Limite des anciens repos** : avant ce jour, rien ne disait qui avait passé une séance en repos. Ils comptent comme retirés par le coach, donc non dus, même si c'était l'athlète.

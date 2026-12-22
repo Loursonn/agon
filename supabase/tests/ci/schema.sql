@@ -11500,6 +11500,26 @@ CREATE TABLE IF NOT EXISTS "public"."session_events" (
 ALTER TABLE "public"."session_events" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."session_status_backup" (
+    "session_type" "text" NOT NULL,
+    "session_id" "uuid" NOT NULL,
+    "athlete_id" "uuid" NOT NULL,
+    "status" "text",
+    "completed_at" timestamp with time zone,
+    "original_scheduled_date" "date",
+    "updated_at" timestamp with time zone,
+    "copied_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "session_status_backup_session_type_check" CHECK (("session_type" = ANY (ARRAY['workout'::"text", 'energy'::"text"])))
+);
+
+
+ALTER TABLE "public"."session_status_backup" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."session_status_backup" IS 'Copie des statuts au 22/12/2026 (retour arrière de 20261222220000). Temporaire.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."specific_blocks" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "coach_id" "uuid" NOT NULL,
@@ -12374,6 +12394,11 @@ ALTER TABLE ONLY "public"."session_chains"
 
 ALTER TABLE ONLY "public"."session_events"
     ADD CONSTRAINT "session_events_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."session_status_backup"
+    ADD CONSTRAINT "session_status_backup_pkey" PRIMARY KEY ("session_type", "session_id");
 
 
 
@@ -13299,6 +13324,10 @@ CREATE INDEX "session_events_athlete_idx" ON "public"."session_events" USING "bt
 
 
 CREATE INDEX "session_events_ref_idx" ON "public"."session_events" USING "btree" ("ref_id");
+
+
+
+CREATE INDEX "session_status_backup_athlete" ON "public"."session_status_backup" USING "btree" ("athlete_id");
 
 
 
@@ -14648,6 +14677,11 @@ ALTER TABLE ONLY "public"."session_events"
 
 ALTER TABLE ONLY "public"."session_events"
     ADD CONSTRAINT "session_events_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."session_status_backup"
+    ADD CONSTRAINT "session_status_backup_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
 
 
@@ -16368,6 +16402,9 @@ CASE "kind"
     ELSE 'seances'::"text"
 END, 'read'::"text"))));
 
+
+
+ALTER TABLE "public"."session_status_backup" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."specific_blocks" ENABLE ROW LEVEL SECURITY;
@@ -26760,6 +26797,10 @@ GRANT ALL ON TABLE "public"."seasons" TO "service_role";
 
 GRANT ALL ON TABLE "public"."session_events" TO "service_role";
 GRANT SELECT ON TABLE "public"."session_events" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."session_status_backup" TO "service_role";
 
 
 
