@@ -6,11 +6,12 @@ import { isToday, format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { sessionDisplayStatus, SESSION_STATUS_LABEL, type SessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
-import { Check, X, ChevronDown, ChevronUp, Hourglass } from "lucide-react";
+import { Check, X, ChevronDown, ChevronUp, Heart, Hourglass } from "lucide-react";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { localISO } from "@/lib/date";
 import { wellnessView } from "@/lib/wellness";
-import { WELLNESS_ITEMS, WELLNESS_ITEM_LABEL, WELLNESS_ITEM_SHORT } from "@shared/domain/wellness";
+import { WELLNESS_ITEMS, WELLNESS_ITEM_LABEL } from "@shared/domain/wellness";
 import { DayDetailPanel } from "./DayDetailPanel";
 import { LinkActivityButton } from "./LinkActivityDialog";
 import { SessionEvolutionDrawer } from "./SessionEvolutionDrawer";
@@ -148,19 +149,42 @@ function StatusIcon({ status }: { status: string }) {
 function WellnessBlock({ wellness, onClick }: { wellness: WellnessDay; onClick: () => void }) {
   // Score recalculé par le domaine (le `score` reçu n'est pas lu : il valait 0
   // quand il manquait). Le feu du matin est le seul verdict coloré (29/11) : la note /100 reste neutre.
-  // Les 5 réponses passent au survol, le détail au clic (chantier ergonomie 17/12).
+  // Note et 5 réponses toujours visibles, sur leur propre ligne : dans l'en-tête, la pastille
+  // de thème poussait la note hors du cadre (retour d'Hugo du 22/12).
   const { items, score } = wellnessView(wellness);
   const answers = WELLNESS_ITEMS.map((k) => `${WELLNESS_ITEM_LABEL[k]} ${items[k] ?? "—"}`).join(" · ");
   return (
     <button
       type="button"
-      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      onClick={onClick}
+      aria-label={`Wellness du jour : ${score ?? "—"} sur 100. Voir le détail`}
       title={`Wellness du jour — ${answers}`}
-      className="ml-auto flex cursor-pointer items-baseline gap-0.5 rounded-[6px] border-none bg-transparent px-1.5 py-0.5 hover:bg-agon-s2"
+      className="flex w-full cursor-pointer flex-col gap-1.5 rounded-[9px] border border-agon-brd-l bg-agon-s1 px-1.5 py-1.5 text-left hover:bg-agon-s2"
     >
-      <span className="tabular-nums text-[13px] leading-none text-agon-tx">{score ?? "—"}</span>
-      <span className="tabular-nums text-[9.5px] text-agon-tx3">/100</span>
+      <span className="flex w-full items-center gap-1 whitespace-nowrap">
+        <span className="text-[10px] tracking-tight text-agon-tx2">Wellness</span>
+        <span className="ml-auto flex flex-none items-baseline gap-0.5">
+          <span className="tabular-nums text-[15px] font-semibold leading-none text-agon-tx">{score ?? "—"}</span>
+          <span className="tabular-nums text-[9.5px] text-agon-tx3">/100</span>
+        </span>
+      </span>
+      <span className="grid w-full grid-cols-5 gap-0.5 border-t border-agon-brd pt-1 text-center tabular-nums text-[11px] text-agon-tx">
+        {WELLNESS_ITEMS.map((k) => (
+          <span key={k} title={`${WELLNESS_ITEM_LABEL[k]} : ${items[k] ?? "—"} / 5`}>{items[k] ?? "—"}</span>
+        ))}
+      </span>
     </button>
+  );
+}
+
+/** Jour passé ou en cours sans wellness : on le dit, au lieu de laisser un vide. */
+function WellnessMissing() {
+  return (
+    <div title="Wellness non rempli" className="flex items-center gap-1 rounded-[9px] border border-dashed border-agon-brd px-2 py-1.5 text-[11px] text-agon-tx3">
+      <Heart size={11} aria-hidden className="flex-none" />
+      <span className="min-w-0 truncate">Wellness</span>
+      <span className="ml-auto">—</span>
+    </div>
   );
 }
 
@@ -771,11 +795,15 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
               {dayThemeChipLabel(dayTheme)}
             </span>
           )}
-          {wellness && <WellnessBlock wellness={wellness} onClick={() => setShowWellness(true)} />}
         </div>
 
         {/* Body */}
         <div className="flex flex-1 flex-col gap-1.5 p-2">
+
+          {/* Wellness : premier de la colonne, aligné d'un jour à l'autre */}
+          {wellness
+            ? <WellnessBlock wellness={wellness} onClick={() => setShowWellness(true)} />
+            : date <= localISO(new Date()) && <WellnessMissing />}
 
           {topSlot}
 

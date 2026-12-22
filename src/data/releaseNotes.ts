@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-22-wellness-planning-semaine",
+    date: "2026-12-22",
+    kind: "fix",
+    title: "Le wellness est de retour dans le Planning semaine",
+    summary: "La note de wellness n'était plus visible sur les jours de la semaine. Elle a retrouvé sa place en haut de chaque jour.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "Planning › Semaine : chaque jour affiche la note sur 100 et les 5 réponses (récupération, sommeil, sérénité, énergie, fraîcheur).",
+          "Un clic sur le wellness ouvre le détail du jour.",
+          "Un jour passé sans réponse affiche « — », pour voir tout de suite ce qui manque.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-efforts-detectes-vc",
     date: "2026-12-21",
     kind: "feature",
