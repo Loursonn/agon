@@ -2,6 +2,7 @@ import { ShareSessionButton } from "@/features/athlete/components/share/ShareSes
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import type { WeekSession } from "@/features/shared/hooks/useActivePlan";
 import { isMissedWeekSession } from "@/features/athlete/components/program/programUtils";
+import { useBackToClose } from "@/features/shared/hooks/useBackToClose";
 import { useWorkoutSession } from "@/features/shared/hooks/useWorkoutSession";
 import { WorkoutBlocsPreview } from "@/features/athlete/components/workout-detail/WorkoutBlocsPreview";
 
@@ -18,6 +19,7 @@ export function WorkoutPreviewDrawer({
 }: {
   session: WeekSession;
   today: string;
+  /** Change de page : naviguer avec `replace: true` (voir useBackToClose). */
   onStart?: () => void;
   onReschedule: () => void;
   /** Partage en story : le tiroir se ferme, la page ouvre le partage. */
@@ -25,6 +27,7 @@ export function WorkoutPreviewDrawer({
   onClose: () => void;
 }) {
   const workout = useWorkoutSession(session.id);
+  useBackToClose(onClose);
   const isPast = session.scheduledDate < today;
   const canMove = !isPast || isMissedWeekSession(session, today);
 

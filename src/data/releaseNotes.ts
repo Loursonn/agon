@@ -38,6 +38,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-22-apercu-exercice-athlete",
+    date: "2026-12-22",
+    kind: "feature",
+    title: "Tes athlètes découvrent chaque exercice avant de démarrer",
+    summary: "Dans l'aperçu d'une séance de muscu, un appui sur un exercice ouvre sa vidéo, sa prescription et ton commentaire. Plus besoin de lancer la séance pour les voir.",
+    sections: [
+      {
+        title: "Ce que voit l'athlète",
+        points: [
+          "Un ▶ signale les exercices qui ont une vidéo. Si tu as mis une vidéo propre à la séance, c'est elle qui s'affiche.",
+          "La fiche montre les séries, la charge, le RIR, le tempo et ton commentaire en entier. « Précédent » et « Suivant » font défiler toute la séance.",
+          "La consigne de chaque bloc s'affiche maintenant sous son titre, dès l'aperçu.",
+          "Regarder un exercice ne démarre pas la séance et ne lance pas le chrono.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-22-assistant-sans-montre",
     date: "2026-12-22",
     kind: "fix",
