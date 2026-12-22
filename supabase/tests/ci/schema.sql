@@ -105,19 +105,28 @@ CREATE OR REPLACE FUNCTION "public"."_cs_efforts"("p_athlete" "uuid") RETURNS TA
     SET "search_path" TO 'public'
     AS $$
   WITH e AS (
-    SELECT r.id, r.performed_at, r.created_at, d.cs_effort_s, r.cs_included,
-           (SELECT atv.value FROM public.athlete_test_values atv
-              JOIN public.test_variables tv ON tv.id = atv.variable_id
-             WHERE atv.result_id = r.id AND tv.unit = 'm' AND tv.key IN ('distance_m', 'distance')
-             ORDER BY tv.key LIMIT 1) AS distance_m
+    SELECT r.id, r.performed_at, r.created_at, r.cs_included,
+           -- Même test = même durée (positif) ou même distance (négatif).
+           coalesce(d.cs_effort_s, -d.cs_distance_m) AS kind,
+           coalesce(d.cs_effort_s,
+             (SELECT round(atv.value)::integer FROM public.athlete_test_values atv
+                JOIN public.test_variables tv ON tv.id = atv.variable_id
+               WHERE atv.result_id = r.id AND tv.unit = 's' AND tv.key IN ('time_s', 'time')
+                 AND atv.value BETWEEN 30 AND 7200
+               ORDER BY tv.key LIMIT 1)) AS duration_s,
+           coalesce(d.cs_distance_m::numeric,
+             (SELECT atv.value FROM public.athlete_test_values atv
+                JOIN public.test_variables tv ON tv.id = atv.variable_id
+               WHERE atv.result_id = r.id AND tv.unit = 'm' AND tv.key IN ('distance_m', 'distance')
+               ORDER BY tv.key LIMIT 1)) AS distance_m
       FROM public.athlete_test_results r
       JOIN public.test_definitions d ON d.id = r.test_definition_id
-     WHERE r.athlete_id = p_athlete AND d.cs_effort_s IS NOT NULL
+     WHERE r.athlete_id = p_athlete AND (d.cs_effort_s IS NOT NULL OR d.cs_distance_m IS NOT NULL)
   ), v AS (
-    SELECT e.*, row_number() OVER (PARTITION BY e.cs_effort_s ORDER BY e.performed_at DESC, e.created_at DESC) AS rn
-      FROM e WHERE e.distance_m > 0
+    SELECT e.*, row_number() OVER (PARTITION BY e.kind ORDER BY e.performed_at DESC, e.created_at DESC) AS rn
+      FROM e WHERE e.distance_m > 0 AND e.duration_s > 0
   )
-  SELECT v.id, v.performed_at, v.created_at, v.cs_effort_s, v.distance_m, v.cs_included,
+  SELECT v.id, v.performed_at, v.created_at, v.duration_s, v.distance_m, v.cs_included,
          coalesce(v.cs_included, v.rn = 1)
     FROM v;
 $$;
@@ -1793,6 +1802,26 @@ $$;
 
 
 ALTER FUNCTION "public"."cs_efforts_hr"("p_athlete" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."cs_efforts_hr_avg"("p_athlete" "uuid") RETURNS TABLE("result_id" "uuid", "hr_avg" integer)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT e.result_id,
+         (SELECT round(atv.value)::integer
+            FROM public.athlete_test_values atv
+            JOIN public.test_variables tv ON tv.id = atv.variable_id
+           WHERE atv.result_id = e.result_id AND tv.key IN ('hr_avg', 'fc_moy')
+             AND atv.value BETWEEN 60 AND 240
+           ORDER BY tv.key DESC LIMIT 1)
+    FROM public._cs_efforts(p_athlete) e
+   WHERE p_athlete = (SELECT auth.uid())
+      OR ((SELECT public.i_am_coach()) AND public.is_coach_of(p_athlete));
+$$;
+
+
+ALTER FUNCTION "public"."cs_efforts_hr_avg"("p_athlete" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."cs_profile_write_ref"("p_athlete" "uuid", "p_metric" "text", "p_value" numeric, "p_unit" "text", "p_day" "date") RETURNS "void"
@@ -5184,15 +5213,15 @@ CREATE OR REPLACE FUNCTION "public"."recompute_cs_profile"("p_athlete" "uuid") R
     SET "search_path" TO 'public'
     AS $$
 DECLARE
-  v_n int; v_durations int; v_slope numeric; v_inter numeric; v_r2 numeric; v_eb numeric; v_day date;
+  v_n int; v_ratio numeric; v_slope numeric; v_inter numeric; v_r2 numeric; v_eb numeric; v_day date;
   v_cs numeric; v_e numeric; v_f numeric;
 BEGIN
-  SELECT count(*), count(DISTINCT duration_s),
+  SELECT count(*), max(duration_s)::numeric / nullif(min(duration_s), 0),
          regr_slope(distance_m, duration_s), regr_intercept(distance_m, duration_s), regr_r2(distance_m, duration_s),
          regr_slope(ln(distance_m / duration_s * 3.6), ln(duration_s)), max(performed_at)
-    INTO v_n, v_durations, v_slope, v_inter, v_r2, v_eb, v_day
+    INTO v_n, v_ratio, v_slope, v_inter, v_r2, v_eb, v_day
     FROM public._cs_efforts(p_athlete) WHERE used;
-  IF v_durations < 2 OR v_slope IS NULL OR v_slope <= 0 OR v_eb IS NULL THEN
+  IF coalesce(v_ratio, 1) < 1.3 OR v_slope IS NULL OR v_slope <= 0 OR v_eb IS NULL THEN
     RETURN NULL;
   END IF;
   v_cs := v_slope * 3.6;
@@ -6405,7 +6434,7 @@ BEGIN
   SELECT r.athlete_id INTO v_athlete
     FROM public.athlete_test_results r
     JOIN public.test_definitions d ON d.id = r.test_definition_id
-   WHERE r.id = p_result_id AND d.cs_effort_s IS NOT NULL;
+   WHERE r.id = p_result_id AND (d.cs_effort_s IS NOT NULL OR d.cs_distance_m IS NOT NULL);
   IF v_athlete IS NULL THEN RAISE EXCEPTION 'Effort de vitesse critique introuvable'; END IF;
   IF NOT ((SELECT public.i_am_coach()) AND public.is_coach_of(v_athlete)) THEN
     RAISE EXCEPTION 'Réservé au coach de l''athlète' USING ERRCODE = '42501';
@@ -7679,7 +7708,8 @@ BEGIN
     FROM public.athlete_test_results r
     JOIN public.test_definitions d ON d.id = r.test_definition_id
     JOIN public.test_variables tv ON tv.id = NEW.variable_id
-   WHERE r.id = NEW.result_id AND d.cs_effort_s IS NOT NULL AND tv.unit = 'm';
+   WHERE r.id = NEW.result_id
+     AND ((d.cs_effort_s IS NOT NULL AND tv.unit = 'm') OR (d.cs_distance_m IS NOT NULL AND tv.unit = 's'));
   IF v_athlete IS NOT NULL THEN
     PERFORM public.recompute_cs_profile(v_athlete);
   END IF;
@@ -11217,6 +11247,8 @@ CREATE TABLE IF NOT EXISTS "public"."test_definitions" (
     "battery_session" "text",
     "battery_order" integer,
     "cs_effort_s" integer,
+    "cs_distance_m" integer,
+    CONSTRAINT "test_definitions_cs_distance_m_check" CHECK ((("cs_distance_m" IS NULL) OR ((("cs_distance_m" >= 400) AND ("cs_distance_m" <= 10000)) AND ("cs_effort_s" IS NULL)))),
     CONSTRAINT "test_definitions_cs_effort_s_check" CHECK ((("cs_effort_s" IS NULL) OR (("cs_effort_s" >= 60) AND ("cs_effort_s" <= 3600)))),
     CONSTRAINT "test_definitions_fill_mode_check" CHECK (("fill_mode" = ANY (ARRAY['self'::"text", 'coach'::"text"]))),
     CONSTRAINT "test_definitions_kind_check" CHECK (("kind" = ANY (ARRAY['preset'::"text", 'custom'::"text"])))
@@ -11235,6 +11267,10 @@ COMMENT ON COLUMN "public"."test_definitions"."battery_session" IS 'Séance de l
 
 
 COMMENT ON COLUMN "public"."test_definitions"."cs_effort_s" IS 'Effort maximal de course de cette durée (s) : entre dans le profil de vitesse critique.';
+
+
+
+COMMENT ON COLUMN "public"."test_definitions"."cs_distance_m" IS 'Effort maximal de course sur cette distance (m), résultat = temps : entre dans le profil de vitesse critique.';
 
 
 
@@ -19058,6 +19094,12 @@ GRANT ALL ON FUNCTION "public"."cs_efforts"("p_athlete" "uuid") TO "service_role
 REVOKE ALL ON FUNCTION "public"."cs_efforts_hr"("p_athlete" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cs_efforts_hr"("p_athlete" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."cs_efforts_hr"("p_athlete" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."cs_efforts_hr_avg"("p_athlete" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."cs_efforts_hr_avg"("p_athlete" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."cs_efforts_hr_avg"("p_athlete" "uuid") TO "service_role";
 
 
 

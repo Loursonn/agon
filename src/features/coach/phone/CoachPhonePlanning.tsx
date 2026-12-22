@@ -318,7 +318,7 @@ function AddSessionSheet({ athleteId, coachId, date, onAdd, onAddTest, onClose, 
             ))}
           </div>
           {mode === "test" ? (
-            <PhoneTestPicker coachId={coachId} pending={pending} onPick={onAddTest} />
+            <PhoneTestPicker coachId={coachId} athleteId={athleteId} date={date} pending={pending} onPick={onAddTest} />
           ) : isLoading ? null : prog.length === 0 ? (
             <div style={{ fontSize: 13, color: C.tx2 }}>Aucune séance dans son programme.</div>
           ) : (

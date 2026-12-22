@@ -41,6 +41,8 @@ import { DOW_LABELS, TEST_COLOR, BIO_COLOR, BIO_BANK_ID, BIO_TITLE, TYPE_COLOR, 
 import { findCurrentCycleId, dayCollisionDetection } from "./calendar/calendarUtils";
 import { DroppableDay } from "./calendar/DroppableDay";
 import { PlanningBank } from "./calendar/PlanningBank";
+import { VcTestDrawer } from "@/features/coach/components/tests/VcTestDrawer";
+import type { VcPlanMode } from "@/lib/vcTestPlan";
 import { PlanningBankBand } from "./calendar/PlanningBankBand";
 import { PlanningBlock } from "@/features/coach/components/retours/PlanningBlock";
 import { wellnessView } from "@/lib/wellness";
@@ -122,6 +124,7 @@ export function CalendarMonthView({
   const [drawerInitialEvent, setDrawerInitialEvent] = useState<CalEvent | null>(null);
   const [previewEvent, setPreviewEvent] = useState<CalEvent | null>(null);
   const [quickAddDay, setQuickAddDay]   = useState<Date | null>(null);
+  const [vcPlan, setVcPlan]             = useState<VcPlanMode | null>(null);
   const [pendingBioDate, setPendingBioDate] = useState<string | null>(null);
   const [activeDragId, setActiveDragId]     = useState<string | null>(null);
   const [activeDragEvent, setActiveDragEvent] = useState<CalEvent | null>(null);
@@ -581,6 +584,7 @@ export function CalendarMonthView({
           <WeekProgramBlock on={isWeek && !!retoursWeek}>
           {isWeek && (
             <PlanningBankBand
+              onPlanVcTests={setVcPlan}
               embedded={!!retoursWeek}
               sessions={pickableProg}
               energySessions={energySessions}
@@ -845,6 +849,7 @@ export function CalendarMonthView({
         />
       )}
 
+      <VcTestDrawer open={!!vcPlan} mode={vcPlan ?? "vc"} athleteId={athleteId} coachId={coachId} onClose={() => setVcPlan(null)} />
       <QuickAddDialog
         open={!!quickAddDay}
         onClose={() => setQuickAddDay(null)}

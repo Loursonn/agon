@@ -640,7 +640,10 @@ export default function ProfilSportifPage({ section }: { section: ProfilSportifS
                 onUse={(v) => upsert.mutate({ metricName: "VC", value: v, unit: "km/h" })}
               />
               <CsProfileCard athleteId={athleteId!} />
-              <CsResultsCard athleteId={athleteId!} refs={refs} />
+              <CsResultsCard
+                athleteId={athleteId!} refs={refs} saving={upsert.isPending}
+                onSaveVmax={(v) => upsert.mutate({ metricName: "Vmax", value: v, unit: "km/h" })}
+              />
               <EffortProposalsCard athleteId={athleteId!} />
               <NamedPacesTable
                 athleteId={athleteId!}

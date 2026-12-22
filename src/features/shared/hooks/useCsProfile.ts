@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { testHrMax } from "@shared/domain/csZones";
-import { applyCsHrMax, csProfileKeys, invalidateCsProfile, listCsEfforts, listCsEffortsHr, setCsEffortIncluded, type CsEffortRow } from "@/api/csProfile";
+import { applyCsHrMax, csProfileKeys, invalidateCsProfile, listCsEfforts, listCsEffortsHr, listCsEffortsHrAvg, setCsEffortIncluded, type CsEffortRow } from "@/api/csProfile";
 import { invalidateReferences } from "@/api/references";
 
 export function useCsEfforts(athleteId: string | null | undefined) {
@@ -32,6 +32,17 @@ export function useCsEffortsHr(athleteId: string | null | undefined) {
     staleTime: 5 * 60_000,
     retry: false,
     queryFn: () => listCsEffortsHr(athleteId!),
+  });
+}
+
+/** FC moyenne saisie sur chaque effort de test, par résultat. Comme la FC max, une erreur ne bloque pas l'écran. */
+export function useCsEffortsHrAvg(athleteId: string | null | undefined) {
+  return useQuery<Record<string, number>>({
+    queryKey: csProfileKeys.hrAvg(athleteId ?? ""),
+    enabled: !!athleteId,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: () => listCsEffortsHrAvg(athleteId!),
   });
 }
 

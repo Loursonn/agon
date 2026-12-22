@@ -110,8 +110,16 @@ const untyped = () => db() as any;
 
 const byLabel = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label);
 
-function withSortedVariables<T extends { test_variables?: TestVariable[] | null }>(d: T): T {
-  return { ...d, test_variables: [...(d.test_variables ?? [])].sort(byLabel) };
+/**
+ * Variables triées par libellé ; pour un effort de vitesse critique, la mesure
+ * qui compte passe devant les FC (temps sur une distance, distance sur un temps).
+ */
+export function withSortedVariables<
+  T extends { test_variables?: TestVariable[] | null; cs_effort_s?: number | null; cs_distance_m?: number | null },
+>(d: T): T {
+  const main = d.cs_distance_m ? ["time_s", "time"] : d.cs_effort_s ? ["distance_m", "distance"] : [];
+  const rank = (v: TestVariable) => (main.includes(v.key) ? 0 : 1);
+  return { ...d, test_variables: [...(d.test_variables ?? [])].sort((x, y) => rank(x) - rank(y) || byLabel(x, y)) };
 }
 
 /**
@@ -163,6 +171,7 @@ const definitionFields = (input: CreateTestDefinitionInput) => ({
   description: input.description.trim() || null,
   protocol: input.protocol.trim() ? { text: input.protocol.trim() } : null,
   cs_effort_s: input.cs_effort_s ?? null,
+  cs_distance_m: input.cs_distance_m ?? null,
 });
 
 /** Crée un test du coach et ses variables (la définition est retirée si les variables échouent). */

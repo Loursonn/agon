@@ -24,6 +24,7 @@ import {
   saveTestResult,
   testKeys,
   updateTestDefinition,
+  withSortedVariables,
 } from "@/api/tests";
 
 afterEach(() => setDbForTests(null));
@@ -39,6 +40,15 @@ const def = (id: string, o: Partial<Row> = {}): Row => ({
 });
 
 describe("définitions", () => {
+  it("met la mesure principale d'un effort VC avant les FC", () => {
+    const v = (key: string, label: string) => ({ id: key, key, label }) as never;
+    const keys = (d: { test_variables?: unknown }) => (d.test_variables as { key: string }[]).map((x) => x.key);
+    const hr = [v("hr_max", "FC max"), v("hr_avg", "FC moyenne")];
+    expect(keys(withSortedVariables({ cs_distance_m: 1500, test_variables: [...hr, v("time_s", "Temps")] }))).toEqual(["time_s", "hr_max", "hr_avg"]);
+    expect(keys(withSortedVariables({ cs_effort_s: 360, test_variables: [...hr, v("distance_m", "Distance")] }))[0]).toBe("distance_m");
+    expect(keys(withSortedVariables({ test_variables: [v("time_s", "Temps"), ...hr] }))[0]).toBe("hr_max");
+  });
+
   it("tests globaux + ceux du coach, variables triées par libellé", async () => {
     const { db } = fakeDb({
       test_definitions: [

@@ -6,6 +6,7 @@ import {
   invalidateTests,
   listCurrentValues,
   listTestResults,
+  listTestSessions,
   saveTestResult,
   testKeys,
 } from '@/api/tests';
@@ -19,6 +20,16 @@ export function useAthleteTestResults(athleteId: string) {
     queryFn:  () => listTestResults(athleteId),
     staleTime: STALE_MS,
     enabled:  !!athleteId,
+  });
+}
+
+/** Séances de test de l'athlète (prévues et faites). */
+export function useAthleteTestSessions(athleteId: string, enabled = true) {
+  return useQuery({
+    queryKey: testKeys.sessions(athleteId),
+    queryFn:  () => listTestSessions(athleteId),
+    staleTime: STALE_MS,
+    enabled:  enabled && !!athleteId,
   });
 }
 

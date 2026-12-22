@@ -51,6 +51,8 @@ export interface TestDefinition {
   battery?: string | null;
   /** Effort maximal de course de cette durée (s) : son résultat nourrit le profil de vitesse critique. */
   cs_effort_s?: number | null;
+  /** Effort maximal de course sur cette distance (m), résultat = temps ; exclusif de `cs_effort_s`. */
+  cs_distance_m?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -153,6 +155,8 @@ export interface CreateTestDefinitionInput {
   protocol: string;
   /** Durée (s) si le test est un effort de vitesse critique, sinon null. */
   cs_effort_s?: number | null;
+  /** Distance (m) si le test est un effort de vitesse critique à distance fixe, sinon null. */
+  cs_distance_m?: number | null;
   variables: CreateVariableInput[];
 }
 
@@ -167,6 +171,8 @@ export interface UpdateTestDefinitionInput {
   protocol: string;
   /** Durée (s) si le test est un effort de vitesse critique, sinon null. */
   cs_effort_s?: number | null;
+  /** Distance (m) si le test est un effort de vitesse critique à distance fixe, sinon null. */
+  cs_distance_m?: number | null;
   variables: CreateVariableInput[];
 }
 

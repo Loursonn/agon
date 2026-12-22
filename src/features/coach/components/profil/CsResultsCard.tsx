@@ -2,8 +2,8 @@
  * Profil sportif › « Résultats du test VC » : ce que le coach lit après les
  * efforts de 3, 6 et 12 min — chiffres clés, lecture du facteur d'endurance et
  * conseil d'entraînement, zones de vitesse (% VC), domaines d'intensité, zones
- * de FC (% FC max), table « % de VC → allure », vitesse de réserve.
- * Calculs : `@shared/domain/csZones` (pur, testé). Choix des efforts : carte
+ * de FC (% FC max), table « % de VC → allure », courbe vitesse / durée, profil
+ * locomoteur. Calculs : `@shared/domain/csZones` et `csLocomotor` (purs, testés). Choix des efforts : carte
  * « Profil VC » juste au-dessus.
  */
 import type { ReactNode } from "react";
@@ -15,9 +15,14 @@ import type { ActiveReferences } from "@/api/references";
 import { csProfile } from "@shared/domain/csProfile";
 import {
   csDomains, csHrContiguousBounds, csHrZones, csPctTable, csSpeedZones, enduranceAdvice,
-  fcMaxForZones, reserveSpeedKmh, testHrMax,
+  fcMaxForZones, testHrMax,
 } from "@shared/domain/csZones";
-import { useCsEfforts, useCsEffortsHr } from "@/features/shared/hooks/useCsProfile";
+import { hrThresholdFromAverages } from "@shared/domain/csLocomotor";
+import { useCsEfforts, useCsEffortsHr, useCsEffortsHrAvg } from "@/features/shared/hooks/useCsProfile";
+import { useAthleteTestResults } from "@/features/shared/hooks/tests/useAthleteTests";
+import { SPRINT_100M_ID } from "@/lib/vcTestPlan";
+import { CsSpeedCurve } from "./CsSpeedCurve";
+import { LocomotorBlock } from "./LocomotorBlock";
 
 const fr = (v: number, d: number) => v.toFixed(d).replace(".", ",");
 const frDay = (d: string) => d.split("-").reverse().join("/");
@@ -37,21 +42,15 @@ function Block({ title, hint, children }: { title: string; hint?: string; childr
   );
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 11, color: C.tx3 }}>{label}</div>
-      <div style={{ ...MONO, fontSize: 20, color: C.tx }}>{value}</div>
-      {sub && <div style={{ ...MONO, fontSize: 11.5, color: C.tx2 }}>{sub}</div>}
-    </div>
-  );
-}
-
 const ROW: React.CSSProperties = { display: "grid", alignItems: "center", gap: 10, minHeight: 32, fontSize: 13, color: C.tx };
 
-export function CsResultsCard({ athleteId, refs }: { athleteId: string; refs: ActiveReferences }) {
+export function CsResultsCard({ athleteId, refs, saving, onSaveVmax }: {
+  athleteId: string; refs: ActiveReferences; saving: boolean; onSaveVmax: (kmh: number) => void;
+}) {
   const { data: efforts = [], isLoading } = useCsEfforts(athleteId);
   const { data: hrByResult } = useCsEffortsHr(athleteId);
+  const { data: hrAvgByResult } = useCsEffortsHrAvg(athleteId);
+  const { data: results = [] } = useAthleteTestResults(athleteId);
   if (isLoading) return null;
   const profile = csProfile(efforts.map((e) => ({ ...e, included: e.used })));
   if (!profile) return null;
@@ -65,7 +64,14 @@ export function CsResultsCard({ athleteId, refs }: { athleteId: string; refs: Ac
   const fcSel = fcMaxForZones(testMax, refs.FCmax?.value);
   const hrZones = fcSel ? csHrZones(fcSel.value) : null;
   const hrBounds = fcSel ? csHrContiguousBounds(fcSel.value) : null;
-  const reserve = reserveSpeedKmh(refs.Vmax?.value, cs);
+  const hrThreshold = hrThresholdFromAverages(
+    efforts.filter((e) => e.used).map((e) => ({ durationS: e.durationS, hrAvg: hrAvgByResult?.[e.resultId] })),
+    fcSel?.value,
+  );
+  const lastSprint = results
+    .filter((r) => r.test_definition_id === SPRINT_100M_ID && Number(r.athlete_test_values?.[0]?.value) > 0)
+    .reduce<(typeof results)[number] | null>((best, r) => (!best || r.performed_at > best.performed_at ? r : best), null);
+  const sprint = lastSprint ? { timeS: Number(lastSprint.athlete_test_values![0].value), day: lastSprint.performed_at } : null;
 
   return (
     <div style={{ ...ORDI_CARD, padding: "14px 18px", display: "flex", flexDirection: "column", gap: 14 }}>
@@ -77,6 +83,10 @@ export function CsResultsCard({ athleteId, refs }: { athleteId: string; refs: Ac
       </div>
 
       {/* VC, D′, facteur d'endurance et seuil 1 sont déjà en tête du « Profil VC » juste au-dessus. */}
+
+      <Block title="Courbe vitesse / durée" hint="ce que l'athlète peut tenir selon la durée">
+        <CsSpeedCurve profile={profile} efforts={efforts} />
+      </Block>
 
       {advice && (
         <Block title="Lecture et conseil">
@@ -132,6 +142,12 @@ export function CsResultsCard({ athleteId, refs }: { athleteId: string; refs: Ac
       </Block>
 
       <Block title="Zones de fréquence cardiaque" hint="en % de la FC max">
+        {hrThreshold != null && (
+          <div style={{ fontSize: 12.5, color: C.tx2, lineHeight: 1.5 }}>
+            FC au seuil estimée : <span style={{ ...MONO, color: C.tx }}>≈ {hrThreshold} bpm</span>, d'après la FC moyenne des efforts.
+            C'est un repère : les zones ci-dessous restent calculées sur la FC max.
+          </div>
+        )}
         {hrZones && fcSel ? (
           <>
             <div style={{ fontSize: 12.5, color: C.tx2 }}>
@@ -176,14 +192,12 @@ export function CsResultsCard({ athleteId, refs }: { athleteId: string; refs: Ac
         </div>
       </Block>
 
-      {reserve != null && refs.Vmax && (
-        <Block title="Profil de vitesse" hint="Vmax sprint du profil sportif">
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 12 }}>
-            <Stat label="Vmax (sprint)" value={`${fr(refs.Vmax.value, 1)} km/h`} />
-            <Stat label="Vitesse de réserve" value={`${fr(reserve, 1)} km/h`} sub="Vmax − VC" />
-          </div>
-        </Block>
-      )}
+      <Block title="Profil locomoteur" hint="vitesse critique et vitesse maximale">
+        <LocomotorBlock
+          key={athleteId} athleteId={athleteId} csKmh={cs} e={profile.e} vmaxKmh={refs.Vmax?.value}
+          sprint={sprint} saving={saving} onSaveVmax={onSaveVmax}
+        />
+      </Block>
     </div>
   );
 }

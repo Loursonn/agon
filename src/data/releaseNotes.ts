@@ -38,6 +38,34 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-22-programmer-test-vc",
+    date: "2026-12-22",
+    kind: "feature",
+    title: "Programmer un test de vitesse critique, et un profil plus complet",
+    summary: "Trois efforts et trois dates proposés en un clic, au temps ou à la distance. Le profil montre en plus la courbe de l'athlète, son type de coureur et le travail à privilégier.",
+    sections: [
+      {
+        title: "Programmer les tests",
+        points: [
+          "Dans le profil sportif de l'athlète, « Programmer un test VC » propose trois efforts et trois dates avec un jour de repos entre chaque. Tu changes ce que tu veux avant de valider.",
+          "Au choix : au temps (3, 6 et 12 min) ou à la distance (1 000, 2 000 et 3 000 m).",
+          "« Semaine de tests endurance » fait la même chose avec un sprint 100 m en plus, et tu peux y ajouter les autres tests d'endurance de ta banque.",
+          "Les deux boutons sont aussi dans le planning, quand vous ajoutez un test, sur ordinateur et sur téléphone.",
+          "Dans ta banque, un test de vitesse critique peut maintenant se faire sur une distance fixe : l'athlète note son temps.",
+        ],
+      },
+      {
+        title: "Lire le profil",
+        points: [
+          "Une courbe montre la vitesse que l'athlète peut tenir selon la durée, avec ses efforts mesurés.",
+          "Le profil locomoteur compare vitesse critique et vitesse maximale, donne le type de coureur et le travail à privilégier. Une case adapte la lecture aux sports intermittents.",
+          "Un temps sur 100 m suffit pour estimer la vitesse maximale.",
+          "La fréquence cardiaque moyenne des efforts donne un repère de fréquence au seuil. Les zones restent calculées sur la fréquence maximale.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-22-accueil-tous-athletes",
     date: "2026-12-22",
     kind: "feature",

@@ -2932,3 +2932,12 @@ Décisions d'Hugo (questions du 21/12), migration `20261221100000_athlete_notifi
 - **Règle** : VC ≈ 0,85 × VMA (littérature : 80–90 %), constante `VC_FROM_VMA_FACTOR` (`_shared/domain/vcEstimate.ts`), déjà celle du km prévisionnel par défaut.
 - **Marquage** : l'estimation est toujours signalée (« ≈ », « VC estimée depuis la VMA ») dans l'éditeur, l'aperçu, la séance de l'athlète, la montre Garmin et l'API coach (`estimee: true`). Sans VC ni VMA : « — ».
 - **Isolée des allures nommées** : une VC estimée n'ancre pas SV1/SV2 (elles gardent leur repli en % VMA).
+
+## 2026-12-22 — Test VC : temps ou distance, semaine endurance, profil locomoteur
+
+- **Programmer un test VC** : trois efforts et trois dates proposés (mardi, jeudi, samedi de la semaine qui vient, ou à partir du jour cliqué dans le Planning), tout se change avant de valider. Au temps (3 / 6 / 12 min) ou à la distance (1 000 / 2 000 / 3 000 m). « Semaine de tests endurance » = sprint 100 m + les trois efforts, et tout test d'endurance de la banque peut s'ajouter. Logique : `src/lib/vcTestPlan.ts`.
+- **Effort à distance fixe** : `test_definitions.cs_distance_m` (exclusif de `cs_effort_s`), résultat = temps (`time_s`). « Le plus récent » se compte par test, pas par durée. « Course 1200 m » (HYROX) n'est pas marquée : cela changerait la VC d'athlètes déjà testés.
+- **Durées trop proches** : pas de VC si la plus longue fait moins de 1,3 fois la plus courte (SQL et TypeScript).
+- **Profil locomoteur** (`_shared/domain/csLocomotor.ts`) : seuils et orientations relevés dans le calculateur de Rémi Rivet (E 0,85 ; Vmax 27 km/h, 28 en sport intermittent). La Vmax depuis un 100 m est une droite calée sur deux points de ce calculateur (12 s et 15 s) : une estimation, que le coach valide.
+- **FC** : les zones restent en % de la FC max. La FC moyenne des efforts donne seulement un repère de FC au seuil. Aucune étude trouvée ne compare directement FC moyenne et FC max sur des efforts de 3, 6 et 12 min.
+- **Limite connue** : la case « sport intermittent » est gardée dans le navigateur du coach, pas en base.

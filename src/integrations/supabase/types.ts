@@ -5751,6 +5751,7 @@ export type Database = {
           category: string | null
           created_at: string | null
           created_by: string | null
+          cs_distance_m: number | null
           cs_effort_s: number | null
           description: string | null
           fill_mode: string
@@ -5771,6 +5772,7 @@ export type Database = {
           category?: string | null
           created_at?: string | null
           created_by?: string | null
+          cs_distance_m?: number | null
           cs_effort_s?: number | null
           description?: string | null
           fill_mode?: string
@@ -5790,6 +5792,7 @@ export type Database = {
           category?: string | null
           created_at?: string | null
           created_by?: string | null
+          cs_distance_m?: number | null
           cs_effort_s?: number | null
           description?: string | null
           fill_mode?: string
@@ -7150,6 +7153,13 @@ export type Database = {
         Args: { p_athlete: string }
         Returns: {
           hr_max: number
+          result_id: string
+        }[]
+      }
+      cs_efforts_hr_avg: {
+        Args: { p_athlete: string }
+        Returns: {
+          hr_avg: number
           result_id: string
         }[]
       }
