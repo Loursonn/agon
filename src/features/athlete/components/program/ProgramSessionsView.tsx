@@ -397,7 +397,7 @@ export function ProgramSessionsView() {
           today={today}
           onStart={viewOnly ? undefined : (() => {
             setWorkoutPreview(null);
-            navigate("/athlete/program/workout/" + workoutPreview.id, { state: START_NOW });
+            navigate("/athlete/program/workout/" + workoutPreview.id, { state: START_NOW, replace: true });
           })}
           onReschedule={() => { setRescheduleTarget(workoutPreview); setWorkoutPreview(null); }}
           onShare={() => { setShareTarget({ kind: "workout", id: workoutPreview.id }); setWorkoutPreview(null); }}
