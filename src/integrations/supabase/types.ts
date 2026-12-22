@@ -6278,6 +6278,7 @@ export type Database = {
           sleep_hours: number | null
           sleep_interrupt_note: string | null
           sleep_interrupted: boolean | null
+          sleep_source: string | null
           sommeil: number | null
           stress: number | null
           updated_at: string
@@ -6308,6 +6309,7 @@ export type Database = {
           sleep_hours?: number | null
           sleep_interrupt_note?: string | null
           sleep_interrupted?: boolean | null
+          sleep_source?: string | null
           sommeil?: number | null
           stress?: number | null
           updated_at?: string
@@ -6337,6 +6339,7 @@ export type Database = {
           sleep_hours?: number | null
           sleep_interrupt_note?: string | null
           sleep_interrupted?: boolean | null
+          sleep_source?: string | null
           sommeil?: number | null
           stress?: number | null
           updated_at?: string
@@ -7359,6 +7362,7 @@ export type Database = {
           sleep_hours: number | null
           sleep_interrupt_note: string | null
           sleep_interrupted: boolean | null
+          sleep_source: string | null
           sommeil: number | null
           stress: number | null
           updated_at: string

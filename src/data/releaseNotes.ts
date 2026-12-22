@@ -38,6 +38,29 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-22-assistant-sans-montre",
+    date: "2026-12-22",
+    kind: "fix",
+    title: "Assistant IA : plus aucune valeur venue d'une montre",
+    summary: "Trois valeurs calculées ou recopiées depuis la montre pouvaient encore arriver à ton assistant. C'est corrigé. Rien ne change dans tes écrans.",
+    sections: [
+      {
+        title: "Ce que ton assistant ne reçoit plus",
+        points: [
+          "Le feu (vert, orange, rouge) du bilan hebdo de l'athlète. Tu le vois toujours dans Agon.",
+          "Les heures de sommeil relevées par la montre. Celles que l'athlète saisit lui-même arrivent toujours, comme sa note de sommeil de 1 à 5.",
+          "Une vitesse critique calculée avec un effort trouvé dans une sortie. Ton assistant part alors de la VMA.",
+        ],
+      },
+      {
+        title: "À savoir",
+        points: [
+          "Pour les nuits déjà enregistrées, Agon ne sait pas si elles viennent de la montre. Si l'athlète a une montre reliée, ton assistant ne les voit pas.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-22-programmer-test-vc",
     date: "2026-12-22",
     kind: "feature",

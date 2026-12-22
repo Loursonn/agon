@@ -60,6 +60,12 @@ export type DomsLevels = Record<string, DomsLevel>;
 /** Carte douleur (2ᵉ corps du wellness, 14/11) : zone → note 0-10. */
 export type PainLevels = Record<string, number>;
 
+export type SleepSource = "watch" | "manual";
+
+export function readSleepSource(v: unknown): SleepSource | null {
+  return v === "watch" || v === "manual" ? v : null;
+}
+
 export interface WellnessSleep {
   bedtime: HourMinute | null;
   wake: HourMinute | null;
@@ -67,6 +73,11 @@ export interface WellnessSleep {
   hours: number | null;
   interrupted: boolean | null;
   interruptNote: string | null;
+  /**
+   * D'où vient la nuit : relevée par la montre ou déclarée. null = inconnu
+   * (saisies d'avant le 22/12/2026). Une nuit de montre ne part jamais vers une IA.
+   */
+  source: SleepSource | null;
 }
 
 export interface DomsWorkout {
@@ -219,6 +230,7 @@ export function parseWellnessEntry(raw: unknown, key?: string | null, archived =
     const day = (key != null ? toIsoDay(key) : null) ?? raw.day;
     return {
       ...raw, day, archived: raw.archived || archived,
+      sleep: { ...raw.sleep, source: readSleepSource(raw.sleep.source) },
       domsLevels: readDomsLevels(raw.domsLevels), envie: readItem(raw.envie),
       painLevels: readPainLevels(raw.painLevels), pain: painOf(raw.pain, readPainLevels(raw.painLevels)),
       sick: typeof raw.sick === "boolean" ? raw.sick : null,
@@ -240,6 +252,7 @@ export function parseWellnessEntry(raw: unknown, key?: string | null, archived =
       })(),
       interrupted: typeof raw.sleepInterrupt === "boolean" ? raw.sleepInterrupt : null,
       interruptNote: text(raw.sleepInterruptNote),
+      source: readSleepSource(raw.sleepSource),
     },
     domsZones: Array.isArray(raw.domsZones) ? raw.domsZones.filter((z): z is string => typeof z === "string") : [],
     domsPoints: points(raw.domsPoints),
@@ -323,11 +336,12 @@ export interface WellnessRow {
   doms_workout_id?: string | null;
   doms_workout_name?: string | null;
   pain_levels?: unknown;
+  sleep_source?: string | null;
 }
 
 /** Colonnes à lire dans `wellness_entries` pour `wellnessRowToEntry`. */
 export const WELLNESS_ROW_COLUMNS =
-  "athlete_id, day, fatigue, sommeil, stress, energie, doms, bedtime, wake, sleep_hours, sleep_interrupted, sleep_interrupt_note, doms_zones, doms_points, injury_note, weight_kg, archived, envie, pain, sick, doms_levels, doms_workout_id, doms_workout_name, pain_levels";
+  "athlete_id, day, fatigue, sommeil, stress, energie, doms, bedtime, wake, sleep_hours, sleep_interrupted, sleep_interrupt_note, doms_zones, doms_points, injury_note, weight_kg, archived, envie, pain, sick, doms_levels, doms_workout_id, doms_workout_name, pain_levels, sleep_source";
 
 function toHm(v: unknown): HourMinute | null {
   const m = typeof v === "string" ? /^(\d{1,2}):(\d{2})/.exec(v) : null;
@@ -355,6 +369,7 @@ export function wellnessRowToEntry(row: WellnessRow): WellnessEntry | null {
       hours: hours != null && hours >= 0 && hours <= 24 ? hours : null,
       interrupted: typeof row.sleep_interrupted === "boolean" ? row.sleep_interrupted : null,
       interruptNote: row.sleep_interrupt_note?.trim() || null,
+      source: readSleepSource(row.sleep_source),
     },
     domsZones: Array.isArray(row.doms_zones) ? row.doms_zones.filter((z): z is string => typeof z === "string") : [],
     domsPoints: points(row.doms_points),
@@ -409,6 +424,7 @@ export function toLegacyEntry(e: WellnessEntry): Record<string, unknown> {
   if (e.sleep.bedtime) out.coucher = e.sleep.bedtime;
   if (e.sleep.wake) out.reveil = e.sleep.wake;
   if (e.sleep.hours != null) out.sleepDur = e.sleep.hours;
+  if (e.sleep.source) out.sleepSource = e.sleep.source;
   out.sleepInterrupt = e.sleep.interrupted;
   out.sleepInterruptNote = e.sleep.interruptNote;
   out.injComment = e.injuryNote;

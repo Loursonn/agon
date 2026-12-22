@@ -108,7 +108,6 @@ describe("details_sante", () => {
     expect(d.bilans_hebdo[1]).toEqual({
       semaine_du: "2026-11-03",
       envoye_le: "2026-11-09",
-      feu: "orange",
       notes: { semaine: 4, energie: 2, motivation: 5, charge_de_vie: 1, nutrition: null },
       engagements: ["tenu", "pas_tenu", null],
       blocage: "vie",
@@ -116,7 +115,7 @@ describe("details_sante", () => {
       retour_coach: true,
       reaction_au_retour: "feu",
     });
-    expect(d.bilans_hebdo[0]).toMatchObject({ feu: "vert", douleur: null, retour_coach: false, reaction_au_retour: null });
+    expect(d.bilans_hebdo[0]).toMatchObject({ douleur: null, retour_coach: false, reaction_au_retour: null });
   });
 
   it("suivi de blessure : zone de la blessure, après séance, période et type d'entrée respectés", async () => {
@@ -125,6 +124,11 @@ describe("details_sante", () => {
       { date: "2026-11-04", zone: "Genou D", douleur: 4, apres_seance: true },
       { date: "2026-11-05", zone: "Genou D", douleur: 3, apres_seance: false },
     ]);
+  });
+
+  it("le feu du bilan, calculé avec la montre, ne sort pas", async () => {
+    const d = (await summary(true)).details_sante;
+    for (const b of d.bilans_hebdo) expect(b).not.toHaveProperty("feu");
   });
 
   it("aucun texte libre, aucun autre athlète", async () => {

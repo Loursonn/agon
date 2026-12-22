@@ -36,7 +36,7 @@ describe("parseWellnessEntry", () => {
     const e = parseWellnessEntry(raw(), "20261107")!;
     expect(e.day).toBe("2026-11-07");
     expect(e.items).toEqual({ fatigue: 4, sommeil: 3, stress: 4, energie: 5, doms: 4 });
-    expect(e.sleep).toEqual({ bedtime: { h: 23, m: 0 }, wake: { h: 7, m: 15 }, hours: 8.3, interrupted: false, interruptNote: null });
+    expect(e.sleep).toEqual({ bedtime: { h: 23, m: 0 }, wake: { h: 7, m: 15 }, hours: 8.3, interrupted: false, interruptNote: null, source: null });
     expect(e.domsZones).toEqual(["quadri"]);
     expect(e.domsPoints).toEqual([{ id: "p1", x: 10, y: 20, side: "front", intensity: 6 }]);
     expect(e.injuryNote).toBeNull();

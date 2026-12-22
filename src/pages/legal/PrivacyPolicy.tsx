@@ -302,7 +302,7 @@ export default function PrivacyPolicy() {
           le texte du 15 novembre 2026, la douleur et la maladie déclarées le matin, vos courbatures
           et douleurs par zone, la douleur notée pour une blessure et votre bilan hebdomadaire (vos
           notes de 1 à 5, vos engagements tenus ou non, la cause d'un blocage, la douleur de la
-          semaine, le feu du matin) — jamais vos commentaires libres sur vos séances, votre
+          semaine) — jamais vos commentaires libres sur vos séances, votre
           ressenti ou vos blessures, ni les phrases de votre bilan. Il aide votre coach à
           planifier et à périodiser votre entraînement, et peut l'inscrire dans Agon (séances,
           cycles, compétitions, tests, fiches, habitudes) — uniquement à la demande de votre coach,
@@ -383,10 +383,11 @@ export default function PrivacyPolicy() {
         <P>
           <strong>Ne sont jamais transmis à une intelligence artificielle</strong>, ni à l'API Claude
           d'Agon ni à l'assistant de votre coach : les données de vos montres Garmin et COROS et leur copie
-          intégrale, vos photos du corps, votre suivi du cycle, la charge calculée et les phrases de votre bilan
-          hebdomadaire. La douleur et la maladie déclarées le matin, votre bilan hebdomadaire et le
-          feu du matin ne sont jamais transmis à l'API Claude d'Agon ; seul l'assistant de votre
-          coach les reçoit, dans les limites décrites plus haut et si vous avez accepté le texte du
+          intégrale, les valeurs qui en viennent (nuit relevée par la montre, vitesse critique tirée
+          d'une sortie, feu du matin), vos photos du corps, votre suivi du cycle, la charge calculée
+          et les phrases de votre bilan hebdomadaire. La douleur et la maladie déclarées le matin et
+          votre bilan hebdomadaire ne sont jamais transmis à l'API Claude d'Agon ; seul l'assistant
+          de votre coach les reçoit, dans les limites décrites plus haut et si vous avez accepté le texte du
           15 novembre 2026.
         </P>
 

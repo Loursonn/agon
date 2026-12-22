@@ -2941,3 +2941,12 @@ Décisions d'Hugo (questions du 21/12), migration `20261221100000_athlete_notifi
 - **Profil locomoteur** (`_shared/domain/csLocomotor.ts`) : seuils et orientations relevés dans le calculateur de Rémi Rivet (E 0,85 ; Vmax 27 km/h, 28 en sport intermittent). La Vmax depuis un 100 m est une droite calée sur deux points de ce calculateur (12 s et 15 s) : une estimation, que le coach valide.
 - **FC** : les zones restent en % de la FC max. La FC moyenne des efforts donne seulement un repère de FC au seuil. Aucune étude trouvée ne compare directement FC moyenne et FC max sur des efforts de 3, 6 et 12 min.
 - **Limite connue** : la case « sport intermittent » est gardée dans le navigateur du coach, pas en base.
+
+## 2026-12-22 — Montre et IA : les valeurs recopiées ne sortent plus
+
+Les vues `ai_provider_*` protégeaient les données brutes, pas leurs copies. Règle d'Hugo : les données Garmin et COROS ne partent jamais vers l'IA, même déduites. Code : `_shared/watchOrigin.ts`, migration `20261222180000_wellness_sleep_source.sql`.
+- **Feu du bilan hebdo** : retiré de l'API coach (calculé avec la VFC et la FC de repos). Il reste visible dans Agon.
+- **Sommeil du wellness** : l'origine est enregistrée (`sleep_source` : `watch`, `manual`, vide = inconnue). L'API n'envoie que les nuits déclarées. Origine inconnue : envoyée seulement si l'athlète n'a jamais relié de montre (accord de synchro ou connexion). « Corriger » sans changer les heures reste une nuit de montre.
+- **Synthèse IA de l'athlète** (`athlete-insights`) : le téléphone n'envoie que des moyennes, impossibles à trier. Avec une montre, aucun chiffre de sommeil ne part, même déclaré.
+- **Vitesse critique** : si elle s'appuie sur un effort détecté dans une sortie, l'API ne la lit pas et l'estime depuis la VMA. Un fichier importé à la main est traité comme une montre.
+- **Textes** : politique de confidentialité et accord IA alignés. On envoie moins : `LEGAL_VERSION` inchangée, personne n'est re-sollicité.

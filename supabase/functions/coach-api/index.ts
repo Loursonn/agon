@@ -21,6 +21,7 @@ import {
 import { ApplyConflict, applyDraft, parseUndo, UndoConflict, undoSteps } from "../_shared/coachApiApply.ts";
 import { readSummaryHealth } from "../_shared/coachApiHealth.ts";
 import { readHealthDetails } from "../_shared/coachApiHealthDetails.ts";
+import { analysesWithoutWatch, readWatchEfforts, refsWithoutWatch } from "../_shared/watchOrigin.ts";
 import { type PaceAnalysisRow, type PaceRefRow, paceRefsFrom, paceTargetsOf } from "../_shared/coachApiPaces.ts";
 import { buildFiches, buildHabits, buildPeriodisation, buildSummary, energyModality, energyPlannedKm, energySessionsOut, firstName, parsePeriod, readProgram, type SummaryInput } from "../_shared/coachApiRead.ts";
 import { runPlanNeeds } from "../_shared/domain/plannedRunKm.ts";
@@ -581,23 +582,26 @@ async function readZoneBounds(admin: SupabaseClient, athleteId: string, day: str
 
 /**
  * Références de course de l'athlète au jour (même calcul que les écrans de
- * séance, `useAthletePaceRefs`) : deux lectures légères, aucune série.
+ * séance, `useAthletePaceRefs`), sans la VC tirée d'une montre : lectures
+ * légères, aucune série.
  */
 async function readPaceRefs(admin: SupabaseClient, athleteId: string): Promise<Record<string, number>> {
   const day = todayParis();
-  const [refs, analyses] = await Promise.all([
+  const [watch, refs, analyses] = await Promise.all([
+    // Un effort relevé par la montre ne doit pas ressortir en allure.
+    readWatchEfforts(admin, athleteId),
     admin.from("performance_logs")
-      .select("metric_name, value, date")
+      .select("metric_name, value, date, notes")
       .eq("athlete_id", athleteId).eq("is_active_reference", true).limit(500),
     admin.from("hyrox_test_analyses")
-      .select("date, running:outputs->scores->running")
+      .select("date, source_result_ids, running:outputs->scores->running")
       .eq("athlete_id", athleteId).lte("date", day).limit(200),
   ]);
   if (refs.error) throw new Error("performance_logs: " + refs.error.message);
   if (analyses.error) throw new Error("hyrox_test_analyses: " + analyses.error.message);
   return paceRefsFrom(
-    (refs.data ?? []) as PaceRefRow[],
-    (analyses.data ?? []) as unknown as PaceAnalysisRow[],
+    refsWithoutWatch((refs.data ?? []) as Array<PaceRefRow & { notes: string | null }>, watch),
+    analysesWithoutWatch((analyses.data ?? []) as unknown as Array<PaceAnalysisRow & { source_result_ids: unknown }>, watch),
     day,
   );
 }

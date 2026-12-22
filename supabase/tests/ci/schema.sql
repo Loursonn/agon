@@ -2790,6 +2790,7 @@ CREATE TABLE IF NOT EXISTS "public"."wellness_entries" (
     "doms_workout_id" "uuid",
     "doms_workout_name" "text",
     "pain_levels" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "sleep_source" "text",
     CONSTRAINT "wellness_entries_doms_check" CHECK ((("doms" >= (1)::numeric) AND ("doms" <= (5)::numeric))),
     CONSTRAINT "wellness_entries_doms_levels_check" CHECK (("jsonb_typeof"("doms_levels") = 'object'::"text")),
     CONSTRAINT "wellness_entries_doms_points_check" CHECK (("jsonb_typeof"("doms_points") = 'array'::"text")),
@@ -2800,6 +2801,7 @@ CREATE TABLE IF NOT EXISTS "public"."wellness_entries" (
     CONSTRAINT "wellness_entries_pain_check" CHECK ((("pain" >= 0) AND ("pain" <= 10))),
     CONSTRAINT "wellness_entries_pain_levels_check" CHECK (("jsonb_typeof"("pain_levels") = 'object'::"text")),
     CONSTRAINT "wellness_entries_sleep_hours_check" CHECK ((("sleep_hours" >= (0)::numeric) AND ("sleep_hours" <= (24)::numeric))),
+    CONSTRAINT "wellness_entries_sleep_source_check" CHECK (("sleep_source" = ANY (ARRAY['watch'::"text", 'manual'::"text"]))),
     CONSTRAINT "wellness_entries_sommeil_check" CHECK ((("sommeil" >= (1)::numeric) AND ("sommeil" <= (5)::numeric))),
     CONSTRAINT "wellness_entries_stress_check" CHECK ((("stress" >= (1)::numeric) AND ("stress" <= (5)::numeric))),
     CONSTRAINT "wellness_entries_weight_kg_check" CHECK (("weight_kg" > (0)::numeric))
@@ -2810,6 +2812,10 @@ ALTER TABLE "public"."wellness_entries" OWNER TO "postgres";
 
 
 COMMENT ON TABLE "public"."wellness_entries" IS 'Wellness, une ligne par athlète et par jour. Étape 1 : projection d''app_data (asp:wh, asp:blockHistory) tenue par trigger ; lecture seule pour les clients. docs/SANTE_TABLES.md';
+
+
+
+COMMENT ON COLUMN "public"."wellness_entries"."sleep_source" IS 'Origine de la nuit : watch (montre), manual (déclarée), NULL (inconnue). Une nuit de montre ne part jamais vers une IA (_shared/watchOrigin.ts).';
 
 
 
@@ -2839,6 +2845,8 @@ BEGIN
   r.bedtime := public.health_hm(p_v->'coucher');
   r.wake    := public.health_hm(p_v->'reveil');
   r.sleep_hours := CASE WHEN public.health_num(p_v->'sleepDur') BETWEEN 0 AND 24 THEN public.health_num(p_v->'sleepDur') END;
+  -- Nuit relevée par la montre ou déclarée ; autre valeur ou absent : inconnu.
+  r.sleep_source := CASE WHEN p_v->>'sleepSource' IN ('watch', 'manual') THEN p_v->>'sleepSource' END;
   r.sleep_interrupted := CASE WHEN jsonb_typeof(p_v->'sleepInterrupt') = 'boolean' THEN (p_v->>'sleepInterrupt')::boolean END;
   r.sleep_interrupt_note := public.health_text(p_v->'sleepInterruptNote');
 
@@ -3106,10 +3114,10 @@ BEGIN
   )
   INSERT INTO public.wellness_entries AS t (
     athlete_id, day, fatigue, sommeil, stress, energie, doms, bedtime, wake, sleep_hours,
-    sleep_interrupted, sleep_interrupt_note, doms_zones, doms_points, injury_note, weight_kg, archived, envie, pain, sick, doms_levels, doms_workout_id, doms_workout_name, pain_levels)
+    sleep_interrupted, sleep_interrupt_note, doms_zones, doms_points, injury_note, weight_kg, archived, envie, pain, sick, doms_levels, doms_workout_id, doms_workout_name, pain_levels, sleep_source)
   SELECT p_athlete, day, fatigue, sommeil, stress, energie, doms, bedtime, wake, sleep_hours,
          sleep_interrupted, sleep_interrupt_note, doms_zones, doms_points, injury_note, weight_kg, archived,
-         envie, pain, sick, doms_levels, doms_workout_id, doms_workout_name, pain_levels
+         envie, pain, sick, doms_levels, doms_workout_id, doms_workout_name, pain_levels, sleep_source
     FROM src
   ON CONFLICT (athlete_id, day) DO UPDATE SET
     fatigue = EXCLUDED.fatigue, sommeil = EXCLUDED.sommeil, stress = EXCLUDED.stress,
@@ -3120,16 +3128,16 @@ BEGIN
     weight_kg = EXCLUDED.weight_kg, archived = EXCLUDED.archived, envie = EXCLUDED.envie,
     pain = EXCLUDED.pain, sick = EXCLUDED.sick, doms_levels = EXCLUDED.doms_levels,
     doms_workout_id = EXCLUDED.doms_workout_id, doms_workout_name = EXCLUDED.doms_workout_name,
-    pain_levels = EXCLUDED.pain_levels, updated_at = now()
+    pain_levels = EXCLUDED.pain_levels, sleep_source = EXCLUDED.sleep_source, updated_at = now()
   WHERE (t.fatigue, t.sommeil, t.stress, t.energie, t.doms, t.bedtime, t.wake, t.sleep_hours,
          t.sleep_interrupted, t.sleep_interrupt_note, t.doms_zones, t.doms_points, t.injury_note,
-         t.weight_kg, t.archived, t.envie, t.pain, t.sick, t.doms_levels, t.doms_workout_id, t.doms_workout_name, t.pain_levels)
+         t.weight_kg, t.archived, t.envie, t.pain, t.sick, t.doms_levels, t.doms_workout_id, t.doms_workout_name, t.pain_levels, t.sleep_source)
         IS DISTINCT FROM
         (EXCLUDED.fatigue, EXCLUDED.sommeil, EXCLUDED.stress, EXCLUDED.energie, EXCLUDED.doms,
          EXCLUDED.bedtime, EXCLUDED.wake, EXCLUDED.sleep_hours, EXCLUDED.sleep_interrupted,
          EXCLUDED.sleep_interrupt_note, EXCLUDED.doms_zones, EXCLUDED.doms_points, EXCLUDED.injury_note,
          EXCLUDED.weight_kg, EXCLUDED.archived, EXCLUDED.envie, EXCLUDED.pain, EXCLUDED.sick,
-         EXCLUDED.doms_levels, EXCLUDED.doms_workout_id, EXCLUDED.doms_workout_name, EXCLUDED.pain_levels);
+         EXCLUDED.doms_levels, EXCLUDED.doms_workout_id, EXCLUDED.doms_workout_name, EXCLUDED.pain_levels, EXCLUDED.sleep_source);
 END;
 $_$;
 
