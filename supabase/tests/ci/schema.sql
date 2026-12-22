@@ -156,8 +156,16 @@ CREATE TABLE IF NOT EXISTS "public"."energy_session_assignments" (
     "activity_url" "text",
     "activity_type" "text",
     "distance_km" numeric(6,2),
+    "validation_source" "text",
+    "cancel_kind" "text",
+    "cancel_reason" "text",
+    "moved_to" "date",
+    "original_scheduled_date" "date",
     CONSTRAINT "energy_session_assignments_activity_type_check" CHECK (("activity_type" = ANY (ARRAY['course'::"text", 'velo'::"text", 'rameur'::"text", 'natation'::"text", 'autre'::"text"]))),
+    CONSTRAINT "energy_session_assignments_cancel_kind_check" CHECK (("cancel_kind" = ANY (ARRAY['athlete'::"text", 'coach'::"text"]))),
+    CONSTRAINT "energy_session_assignments_cancel_reason_check" CHECK (("cancel_reason" = ANY (ARRAY['maladie'::"text", 'douleur'::"text", 'blessure'::"text", 'imprevu'::"text", 'autre'::"text"]))),
     CONSTRAINT "energy_session_assignments_distance_km_check" CHECK ((("distance_km" IS NULL) OR ("distance_km" >= (0)::numeric))),
+    CONSTRAINT "energy_session_assignments_validation_source_check" CHECK (("validation_source" = ANY (ARRAY['rpe'::"text", 'auto'::"text"]))),
     CONSTRAINT "esa_status_check" CHECK (("status" = ANY (ARRAY['planned'::"text", 'in_progress'::"text", 'completed'::"text", 'missed'::"text", 'skipped'::"text"])))
 );
 
@@ -409,6 +417,66 @@ $$;
 ALTER FUNCTION "public"."_sync_competition_link_from_race"("p_competition" "uuid", "p_activity" "uuid", "p_previous" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") RETURNS boolean
+    LANGUAGE "sql" IMMUTABLE PARALLEL SAFE
+    AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM jsonb_each(
+      CASE WHEN jsonb_typeof(mods -> 'sessionSets') = 'object' THEN mods -> 'sessionSets' ELSE '{}'::jsonb END
+    ) AS ex(ex_id, ex_rows)
+    CROSS JOIN LATERAL jsonb_array_elements(
+      CASE WHEN jsonb_typeof(ex.ex_rows) = 'array' THEN ex.ex_rows ELSE '[]'::jsonb END
+    ) AS s(item)
+    WHERE jsonb_typeof(s.item) = 'object'
+      AND (
+        (s.item ? 'kg'   AND jsonb_typeof(s.item -> 'kg')   <> 'null') OR
+        (s.item ? 'reps' AND jsonb_typeof(s.item -> 'reps') <> 'null')
+      )
+  );
+$$;
+
+
+ALTER FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") IS 'true si athlete_modifications contient au moins une série avec charge ou reps.';
+
+
+
+CREATE OR REPLACE FUNCTION "public"."workout_sets_done"("mods" "jsonb") RETURNS integer
+    LANGUAGE "sql" IMMUTABLE PARALLEL SAFE
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT count(*)::int
+  FROM jsonb_each(CASE WHEN jsonb_typeof(mods -> 'sessionSets') = 'object' THEN mods -> 'sessionSets' ELSE '{}'::jsonb END) AS ex(ex_id, ex_rows)
+  CROSS JOIN LATERAL jsonb_array_elements(
+    CASE WHEN jsonb_typeof(ex.ex_rows) = 'array' THEN ex.ex_rows ELSE '[]'::jsonb END
+  ) AS s(item)
+  WHERE jsonb_typeof(s.item) = 'object' AND ex.ex_id NOT LIKE 'ajout-%'
+    AND s.item ->> 'done' = 'true' AND COALESCE(s.item ->> 'skipped', 'false') <> 'true';
+$$;
+
+
+ALTER FUNCTION "public"."workout_sets_done"("mods" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."workout_sets_total"("mods" "jsonb") RETURNS integer
+    LANGUAGE "sql" IMMUTABLE PARALLEL SAFE
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT count(*)::int
+  FROM jsonb_each(CASE WHEN jsonb_typeof(mods -> 'sessionSets') = 'object' THEN mods -> 'sessionSets' ELSE '{}'::jsonb END) AS ex(ex_id, ex_rows)
+  CROSS JOIN LATERAL jsonb_array_elements(
+    CASE WHEN jsonb_typeof(ex.ex_rows) = 'array' THEN ex.ex_rows ELSE '[]'::jsonb END
+  ) AS s(item)
+  WHERE jsonb_typeof(s.item) = 'object' AND ex.ex_id NOT LIKE 'ajout-%';
+$$;
+
+
+ALTER FUNCTION "public"."workout_sets_total"("mods" "jsonb") OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."workout_logs" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "athlete_id" "uuid" NOT NULL,
@@ -431,9 +499,20 @@ CREATE TABLE IF NOT EXISTS "public"."workout_logs" (
     "coach_alert" boolean DEFAULT false NOT NULL,
     "week_number" integer,
     "run_distance_km" numeric(6,2),
+    "validation_source" "text",
+    "cancel_kind" "text",
+    "cancel_reason" "text",
+    "moved_to" "date",
+    "added_by_athlete" boolean DEFAULT false NOT NULL,
+    "sets_total" integer GENERATED ALWAYS AS ("public"."workout_sets_total"("athlete_modifications")) STORED,
+    "sets_done" integer GENERATED ALWAYS AS ("public"."workout_sets_done"("athlete_modifications")) STORED,
+    "has_entries" boolean GENERATED ALWAYS AS ("public"."workout_log_has_entries"("athlete_modifications")) STORED,
+    CONSTRAINT "workout_logs_cancel_kind_check" CHECK (("cancel_kind" = ANY (ARRAY['athlete'::"text", 'coach'::"text"]))),
+    CONSTRAINT "workout_logs_cancel_reason_check" CHECK (("cancel_reason" = ANY (ARRAY['maladie'::"text", 'douleur'::"text", 'blessure'::"text", 'imprevu'::"text", 'autre'::"text"]))),
     CONSTRAINT "workout_logs_rpe_score_check" CHECK ((("rpe_score" >= 1) AND ("rpe_score" <= 10))),
     CONSTRAINT "workout_logs_run_distance_km_check" CHECK ((("run_distance_km" IS NULL) OR ("run_distance_km" >= (0)::numeric))),
-    CONSTRAINT "workout_logs_status_check" CHECK (("status" = ANY (ARRAY['planned'::"text", 'in_progress'::"text", 'completed'::"text", 'missed'::"text", 'skipped'::"text"])))
+    CONSTRAINT "workout_logs_status_check" CHECK (("status" = ANY (ARRAY['planned'::"text", 'in_progress'::"text", 'completed'::"text", 'missed'::"text", 'skipped'::"text"]))),
+    CONSTRAINT "workout_logs_validation_source_check" CHECK (("validation_source" = ANY (ARRAY['rpe'::"text", 'auto'::"text"])))
 );
 
 
@@ -1419,14 +1498,13 @@ DECLARE
   v_count integer;
 BEGIN
   UPDATE public.workout_logs
-  SET status       = 'completed',
-      completed_at = COALESCE(completed_at, (scheduled_date + TIME '18:00') AT TIME ZONE 'UTC'),
-      updated_at   = now()
-  WHERE status = 'planned'
-    AND scheduled_date < CURRENT_DATE
-    AND scheduled_date >= CURRENT_DATE - 30
-    AND public.workout_log_has_entries(athlete_modifications);
-
+     SET status            = 'completed',
+         validation_source = CASE WHEN rpe_score IS NOT NULL THEN 'rpe' ELSE 'auto' END,
+         completed_at      = COALESCE(completed_at, (scheduled_date + TIME '18:00') AT TIME ZONE 'UTC'),
+         updated_at        = now()
+   WHERE status IN ('planned', 'in_progress')
+     AND scheduled_date < CURRENT_DATE
+     AND (rpe_score IS NOT NULL OR (sets_total > 0 AND sets_done * 5 >= sets_total * 4));
   GET DIAGNOSTICS v_count = ROW_COUNT;
   RETURN v_count;
 END;
@@ -1521,6 +1599,43 @@ $$;
 ALTER FUNCTION "public"."coach_profile_visible"("p_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."coaching_start"("p_athlete" "uuid") RETURNS "date"
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_set   date;
+  v_since date;
+  v_first date;
+BEGIN
+  IF auth.uid() IS NOT NULL AND NOT (
+    p_athlete = auth.uid()
+    OR public.is_coach_of(p_athlete)
+    OR public.staff_can(p_athlete, 'logs', 'read')
+    OR public.staff_can(p_athlete, 'seances', 'read')
+  ) THEN
+    RAISE EXCEPTION 'Accès refusé' USING ERRCODE = '42501';
+  END IF;
+  SELECT coaching_start_date, (coalesce(activated_at, created_at) AT TIME ZONE 'Europe/Paris')::date
+    INTO v_set, v_since FROM public.profiles WHERE id = p_athlete;
+  IF v_set IS NOT NULL THEN
+    RETURN v_set;
+  END IF;
+  SELECT min(d) INTO v_first FROM (
+    SELECT min(scheduled_date) AS d FROM public.workout_logs
+     WHERE athlete_id = p_athlete AND status <> 'skipped' AND scheduled_date >= v_since
+    UNION ALL
+    SELECT min(scheduled_date) FROM public.energy_session_assignments
+     WHERE athlete_id = p_athlete AND status <> 'skipped' AND scheduled_date >= v_since
+  ) x;
+  RETURN v_first;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."coaching_start"("p_athlete" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."competitions_stamp_cancel"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     SET "search_path" TO 'public'
@@ -1569,6 +1684,7 @@ BEGIN
 
   UPDATE public.energy_session_assignments
      SET status              = 'completed',
+         validation_source   = NULL,
          block_logs          = COALESCE(block_logs, '{}'::jsonb) || COALESCE(p_block_logs, '{}'::jsonb),
          notes               = COALESCE(NULLIF(btrim(p_notes), ''), notes),
          actual_duration_min = COALESCE(p_duration_min, actual_duration_min),
@@ -1613,6 +1729,7 @@ BEGIN
 
   UPDATE public.workout_logs
      SET status                = 'completed',
+         validation_source     = NULL,
          completed_at          = COALESCE(completed_at, now()),
          athlete_modifications = v_mods,
          run_distance_km       = COALESCE(p_run_km, run_distance_km),
@@ -2557,7 +2674,8 @@ DECLARE
   allowed text[] := ARRAY[
     'first_name', 'last_name', 'full_name', 'age', 'birth_date', 'height_cm',
     'gender', 'weight_kg', 'body_fat_pct', 'base_metabolism',
-    'is_hyrox_athlete', 'hyrox_category', 'habit_tracker_enabled', 'home_hidden_sections'
+    'is_hyrox_athlete', 'hyrox_category', 'habit_tracker_enabled', 'home_hidden_sections',
+    'coaching_start_date'
   ];
 BEGIN
   IF auth.uid() IS NULL OR auth.uid() = OLD.id OR auth.uid() IS NOT DISTINCT FROM OLD.coach_id THEN
@@ -3561,17 +3679,28 @@ CREATE OR REPLACE FUNCTION "public"."mark_missed_workouts"() RETURNS integer
     SET "search_path" TO 'public'
     AS $$
 DECLARE
-  v_count integer;
+  v_workouts integer;
+  v_energy   integer;
 BEGIN
   UPDATE public.workout_logs
-  SET status = 'missed', updated_at = now()
-  WHERE status = 'planned'
-    AND scheduled_date < CURRENT_DATE
-    AND scheduled_date >= CURRENT_DATE - 30
-    AND NOT public.workout_log_has_entries(athlete_modifications);
+     SET status = 'missed', updated_at = now()
+   WHERE status = 'planned'
+     AND scheduled_date < CURRENT_DATE
+     AND rpe_score IS NULL
+     AND NOT public.workout_log_has_entries(athlete_modifications)
+     AND sets_done = 0;
+  GET DIAGNOSTICS v_workouts = ROW_COUNT;
 
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  RETURN v_count;
+  UPDATE public.energy_session_assignments a
+     SET status = 'missed'
+   WHERE a.status = 'planned'
+     AND a.scheduled_date < CURRENT_DATE
+     AND a.rpe_score IS NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM jsonb_each(COALESCE(a.block_logs, '{}'::jsonb)) b WHERE b.value ->> 'done' = 'true'
+     );
+  GET DIAGNOSTICS v_energy = ROW_COUNT;
+  RETURN v_workouts + v_energy;
 END;
 $$;
 
@@ -3579,7 +3708,7 @@ $$;
 ALTER FUNCTION "public"."mark_missed_workouts"() OWNER TO "postgres";
 
 
-COMMENT ON FUNCTION "public"."mark_missed_workouts"() IS 'Marque missed les séances passées SANS aucune saisie. Les séances travaillées sont clôturées par close_unfinished_workouts().';
+COMMENT ON FUNCTION "public"."mark_missed_workouts"() IS 'Marque missed les séances passées (muscu et endurance) sans aucune saisie ni RPE.';
 
 
 
@@ -6433,6 +6562,23 @@ COMMENT ON FUNCTION "public"."set_coach_override"("p_log" "uuid", "p_override" "
 
 
 
+CREATE OR REPLACE FUNCTION "public"."set_coaching_start"("p_athlete" "uuid", "p_date" "date") RETURNS "date"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_coach_of(p_athlete) THEN
+    RAISE EXCEPTION 'Accès refusé' USING ERRCODE = '42501';
+  END IF;
+  UPDATE public.profiles SET coaching_start_date = p_date WHERE id = p_athlete;
+  RETURN public.coaching_start(p_athlete);
+END;
+$$;
+
+
+ALTER FUNCTION "public"."set_coaching_start"("p_athlete" "uuid", "p_date" "date") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."set_cs_effort_included"("p_result_id" "uuid", "p_included" boolean) RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -6578,8 +6724,19 @@ BEGIN
   IF p_rpe IS NOT NULL AND (p_rpe < 1 OR p_rpe > 10) THEN
     RAISE EXCEPTION 'RPE entre 1 et 10' USING ERRCODE = '22023';
   END IF;
-  UPDATE public.energy_session_assignments SET rpe_score = p_rpe WHERE id = p_assignment
-  RETURNING * INTO v_row;
+
+  IF p_rpe IS NOT NULL AND v_row.status IN ('planned', 'in_progress', 'missed')
+     AND v_row.scheduled_date < (now() AT TIME ZONE 'Europe/Paris')::date THEN
+    UPDATE public.energy_session_assignments
+       SET rpe_score = p_rpe, status = 'completed', validation_source = 'rpe'
+     WHERE id = p_assignment RETURNING * INTO v_row;
+  ELSIF p_rpe IS NULL AND v_row.validation_source = 'rpe' THEN
+    UPDATE public.energy_session_assignments
+       SET rpe_score = NULL, status = 'planned'
+     WHERE id = p_assignment RETURNING * INTO v_row;
+  ELSE
+    UPDATE public.energy_session_assignments SET rpe_score = p_rpe WHERE id = p_assignment RETURNING * INTO v_row;
+  END IF;
   RETURN v_row;
 END;
 $$;
@@ -6951,8 +7108,21 @@ BEGIN
   IF p_rpe IS NOT NULL AND (p_rpe < 1 OR p_rpe > 10) THEN
     RAISE EXCEPTION 'RPE entre 1 et 10' USING ERRCODE = '22023';
   END IF;
-  UPDATE public.workout_logs SET rpe_score = p_rpe WHERE id = p_log
-  RETURNING * INTO v_row;
+
+  IF p_rpe IS NOT NULL AND v_row.status IN ('planned', 'in_progress', 'missed')
+     AND v_row.scheduled_date < (now() AT TIME ZONE 'Europe/Paris')::date THEN
+    UPDATE public.workout_logs
+       SET rpe_score = p_rpe, status = 'completed', validation_source = 'rpe',
+           completed_at = COALESCE(completed_at, now())
+     WHERE id = p_log RETURNING * INTO v_row;
+  ELSIF p_rpe IS NULL AND v_row.validation_source = 'rpe' THEN
+    -- « Annuler » : la validation venait du RPE, elle part avec lui.
+    UPDATE public.workout_logs
+       SET rpe_score = NULL, status = 'planned', completed_at = NULL
+     WHERE id = p_log RETURNING * INTO v_row;
+  ELSE
+    UPDATE public.workout_logs SET rpe_score = p_rpe WHERE id = p_log RETURNING * INTO v_row;
+  END IF;
   RETURN v_row;
 END;
 $$;
@@ -7950,6 +8120,27 @@ $$;
 ALTER FUNCTION "public"."tg_plan_links_relink_hyrox"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."tg_profile_activated"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF coalesce(OLD.is_pending, false) AND NOT coalesce(NEW.is_pending, false) THEN
+    NEW.activated_at := now();
+  END IF;
+  -- La date se choisit par le coach, jamais par l'athlète.
+  IF NEW.coaching_start_date IS DISTINCT FROM OLD.coaching_start_date
+     AND auth.uid() IS NOT NULL AND NOT public.is_coach_of(OLD.id) THEN
+    RAISE EXCEPTION 'Seul le coach choisit le début du coaching' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."tg_profile_activated"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."tg_race_watch_to_competition"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -7967,6 +8158,128 @@ $$;
 
 
 ALTER FUNCTION "public"."tg_race_watch_to_competition"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."tg_session_journal"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_uid    uuid := auth.uid();
+  v_row    jsonb;
+  v_name   text;
+  v_action text;
+  v_from   date;
+  v_to     date;
+  v_role   text;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    -- Supprimer un compte efface ses séances : rien à tracer.
+    IF OLD.status = 'skipped' OR NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = OLD.athlete_id) THEN
+      RETURN NULL;
+    END IF;
+    v_row := to_jsonb(OLD);
+    v_action := 'removed';
+    v_from := OLD.scheduled_date;
+  ELSE
+    v_row := to_jsonb(NEW);
+    IF NEW.status = 'skipped' AND (TG_OP = 'INSERT' OR OLD.status <> 'skipped') THEN
+      v_from := NEW.scheduled_date;
+      IF NEW.moved_to IS NOT NULL THEN
+        v_action := 'moved';
+        v_to := NEW.moved_to;
+      ELSE
+        v_action := CASE WHEN NEW.cancel_kind = 'athlete' THEN 'cancelled' ELSE 'removed' END;
+      END IF;
+    ELSIF TG_OP = 'UPDATE' AND OLD.status = 'skipped' AND NEW.status <> 'skipped' THEN
+      v_action := 'restored';
+      v_to := NEW.scheduled_date;
+    ELSIF TG_OP = 'UPDATE' AND NEW.status <> 'skipped' AND NEW.scheduled_date <> OLD.scheduled_date THEN
+      v_action := 'moved';
+      v_from := OLD.scheduled_date;
+      v_to := NEW.scheduled_date;
+    ELSE
+      RETURN NULL;
+    END IF;
+  END IF;
+
+  IF TG_TABLE_NAME = 'workout_logs' THEN
+    v_name := v_row ->> 'session_name';
+  ELSE
+    SELECT name INTO v_name FROM public.energy_sessions WHERE id = (v_row ->> 'energy_session_id')::uuid;
+  END IF;
+  v_role := CASE
+    WHEN v_action = 'cancelled' THEN 'athlete'
+    WHEN v_action = 'removed' AND TG_OP <> 'DELETE' THEN 'coach'
+    WHEN v_uid = (v_row ->> 'athlete_id')::uuid THEN 'athlete'
+    ELSE 'coach'
+  END;
+
+  INSERT INTO public.session_events (athlete_id, kind, ref_id, session_name, action, from_date, to_date, actor_id, actor_role, reason)
+  VALUES (
+    (v_row ->> 'athlete_id')::uuid,
+    CASE TG_TABLE_NAME WHEN 'workout_logs' THEN 'workout' ELSE 'energy' END,
+    (v_row ->> 'id')::uuid, v_name, v_action, v_from, v_to,
+    (SELECT id FROM public.profiles WHERE id = v_uid), v_role,
+    CASE WHEN v_action = 'cancelled' THEN v_row ->> 'cancel_reason' END
+  );
+  RETURN NULL;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."tg_session_journal"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."tg_session_state_before"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_uid     uuid := auth.uid();
+  v_athlete boolean;
+BEGIN
+  -- Un compte « athlete » n'agit que comme athlète ; un coach-athlète dit
+  -- lui-même de quel écran il agit (cancel_kind), sinon c'est le coach.
+  v_athlete := v_uid IS NOT NULL AND v_uid = NEW.athlete_id
+    AND EXISTS (SELECT 1 FROM public.profiles WHERE id = v_uid AND role = 'athlete');
+
+  IF TG_OP = 'INSERT' THEN
+    IF TG_TABLE_NAME = 'workout_logs' THEN
+      IF NEW.rescheduled_by_athlete AND v_uid = NEW.athlete_id AND NEW.status <> 'skipped' THEN
+        NEW.added_by_athlete := true;
+      END IF;
+    END IF;
+    IF NEW.status = 'skipped' AND NEW.moved_to IS NULL THEN
+      NEW.cancel_kind := CASE WHEN v_athlete THEN 'athlete' ELSE COALESCE(NEW.cancel_kind, 'coach') END;
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.status = 'skipped' THEN
+    IF OLD.status <> 'skipped' AND NEW.moved_to IS NULL THEN
+      NEW.cancel_kind := CASE WHEN v_athlete THEN 'athlete' ELSE COALESCE(NEW.cancel_kind, 'coach') END;
+    END IF;
+  ELSIF OLD.status = 'skipped' THEN
+    NEW.cancel_kind := NULL;
+    NEW.cancel_reason := NULL;
+    NEW.moved_to := NULL;
+  END IF;
+
+  IF OLD.status = 'completed' AND NEW.status <> 'completed' THEN
+    NEW.validation_source := NULL;
+  END IF;
+
+  IF NEW.scheduled_date <> OLD.scheduled_date
+     AND NEW.original_scheduled_date IS NOT DISTINCT FROM OLD.original_scheduled_date THEN
+    NEW.original_scheduled_date := COALESCE(OLD.original_scheduled_date, OLD.scheduled_date);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."tg_session_state_before"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."tg_test_session_assignments"() RETURNS "trigger"
@@ -8738,33 +9051,6 @@ $$;
 
 
 ALTER FUNCTION "public"."workout_log_athlete_id"("p_log_id" "uuid") OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") RETURNS boolean
-    LANGUAGE "sql" IMMUTABLE PARALLEL SAFE
-    AS $$
-  SELECT EXISTS (
-    SELECT 1
-    FROM jsonb_each(
-      CASE WHEN jsonb_typeof(mods -> 'sessionSets') = 'object' THEN mods -> 'sessionSets' ELSE '{}'::jsonb END
-    ) AS ex(ex_id, ex_rows)
-    CROSS JOIN LATERAL jsonb_array_elements(
-      CASE WHEN jsonb_typeof(ex.ex_rows) = 'array' THEN ex.ex_rows ELSE '[]'::jsonb END
-    ) AS s(item)
-    WHERE jsonb_typeof(s.item) = 'object'
-      AND (
-        (s.item ? 'kg'   AND jsonb_typeof(s.item -> 'kg')   <> 'null') OR
-        (s.item ? 'reps' AND jsonb_typeof(s.item -> 'reps') <> 'null')
-      )
-  );
-$$;
-
-
-ALTER FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") OWNER TO "postgres";
-
-
-COMMENT ON FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") IS 'true si athlete_modifications contient au moins une série avec charge ou reps.';
-
 
 
 CREATE TABLE IF NOT EXISTS "public"."account_deletions" (
@@ -10854,6 +11140,8 @@ CREATE TABLE IF NOT EXISTS "public"."profiles" (
     "client_build" "text",
     "client_build_at" timestamp with time zone,
     "onboarded_at" timestamp with time zone,
+    "coaching_start_date" "date",
+    "activated_at" timestamp with time zone,
     CONSTRAINT "profiles_booking_url_chk" CHECK ((("booking_url" IS NULL) OR ("booking_url" ~ '^https://([a-z0-9-]+\.)*calendly\.com/[^\s]+$'::"text"))),
     CONSTRAINT "profiles_gender_check" CHECK (("gender" = ANY (ARRAY['male'::"text", 'female'::"text"]))),
     CONSTRAINT "profiles_hyrox_category_check" CHECK (("hyrox_category" = ANY (ARRAY['open'::"text", 'pro'::"text"]))),
@@ -10894,6 +11182,10 @@ COMMENT ON COLUMN "public"."profiles"."hyrox_category" IS 'Catégorie HYROX de l
 
 
 COMMENT ON COLUMN "public"."profiles"."onboarded_at" IS 'Fin (ou saut) du premier lancement athlète ; null = à montrer';
+
+
+
+COMMENT ON COLUMN "public"."profiles"."coaching_start_date" IS '« Début du coaching » choisi par le coach ; NULL = 1re séance prévue après l''activation du compte (coaching_start)';
 
 
 
@@ -11183,6 +11475,29 @@ CREATE TABLE IF NOT EXISTS "public"."seasons" (
 
 
 ALTER TABLE "public"."seasons" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."session_events" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "athlete_id" "uuid" NOT NULL,
+    "kind" "text" NOT NULL,
+    "ref_id" "uuid" NOT NULL,
+    "session_name" "text",
+    "action" "text" NOT NULL,
+    "from_date" "date",
+    "to_date" "date",
+    "actor_id" "uuid",
+    "actor_role" "text" NOT NULL,
+    "reason" "text",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "session_events_action_check" CHECK (("action" = ANY (ARRAY['moved'::"text", 'cancelled'::"text", 'removed'::"text", 'restored'::"text"]))),
+    CONSTRAINT "session_events_actor_role_check" CHECK (("actor_role" = ANY (ARRAY['athlete'::"text", 'coach'::"text"]))),
+    CONSTRAINT "session_events_kind_check" CHECK (("kind" = ANY (ARRAY['workout'::"text", 'energy'::"text"]))),
+    CONSTRAINT "session_events_reason_check" CHECK (("reason" = ANY (ARRAY['maladie'::"text", 'douleur'::"text", 'blessure'::"text", 'imprevu'::"text", 'autre'::"text"])))
+);
+
+
+ALTER TABLE "public"."session_events" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."specific_blocks" (
@@ -12054,6 +12369,11 @@ ALTER TABLE ONLY "public"."seasons"
 
 ALTER TABLE ONLY "public"."session_chains"
     ADD CONSTRAINT "session_chains_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."session_events"
+    ADD CONSTRAINT "session_events_pkey" PRIMARY KEY ("id");
 
 
 
@@ -12970,6 +13290,18 @@ CREATE INDEX "session_chains_created_by_fk_idx" ON "public"."session_chains" USI
 
 
 
+CREATE INDEX "session_events_actor_idx" ON "public"."session_events" USING "btree" ("actor_id");
+
+
+
+CREATE INDEX "session_events_athlete_idx" ON "public"."session_events" USING "btree" ("athlete_id", "created_at" DESC);
+
+
+
+CREATE INDEX "session_events_ref_idx" ON "public"."session_events" USING "btree" ("ref_id");
+
+
+
 CREATE INDEX "specific_blocks_quality_id_fk_idx" ON "public"."specific_blocks" USING "btree" ("quality_id");
 
 
@@ -13230,6 +13562,22 @@ CREATE OR REPLACE TRIGGER "provider_tokens_drop_secrets" AFTER DELETE ON "public
 
 
 
+CREATE OR REPLACE TRIGGER "session_journal" AFTER INSERT OR DELETE OR UPDATE OF "status", "scheduled_date" ON "public"."energy_session_assignments" FOR EACH ROW EXECUTE FUNCTION "public"."tg_session_journal"();
+
+
+
+CREATE OR REPLACE TRIGGER "session_journal" AFTER INSERT OR DELETE OR UPDATE OF "status", "scheduled_date" ON "public"."workout_logs" FOR EACH ROW EXECUTE FUNCTION "public"."tg_session_journal"();
+
+
+
+CREATE OR REPLACE TRIGGER "session_state_before" BEFORE INSERT OR UPDATE ON "public"."energy_session_assignments" FOR EACH ROW EXECUTE FUNCTION "public"."tg_session_state_before"();
+
+
+
+CREATE OR REPLACE TRIGGER "session_state_before" BEFORE INSERT OR UPDATE ON "public"."workout_logs" FOR EACH ROW EXECUTE FUNCTION "public"."tg_session_state_before"();
+
+
+
 CREATE OR REPLACE TRIGGER "set_app_feedback_updated_at" BEFORE UPDATE ON "public"."app_feedback" FOR EACH ROW EXECUTE FUNCTION "public"."set_updated_at"();
 
 
@@ -13363,6 +13711,10 @@ CREATE OR REPLACE TRIGGER "trg_prevent_flag_update" BEFORE UPDATE ON "public"."p
 
 
 CREATE OR REPLACE TRIGGER "trg_prevent_hyrox_flag_update" BEFORE UPDATE ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."prevent_hyrox_flag_self_update"();
+
+
+
+CREATE OR REPLACE TRIGGER "trg_profile_activated" BEFORE UPDATE ON "public"."profiles" FOR EACH ROW EXECUTE FUNCTION "public"."tg_profile_activated"();
 
 
 
@@ -14286,6 +14638,16 @@ ALTER TABLE ONLY "public"."session_chains"
 
 ALTER TABLE ONLY "public"."session_chains"
     ADD CONSTRAINT "session_chains_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."session_events"
+    ADD CONSTRAINT "session_events_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."session_events"
+    ADD CONSTRAINT "session_events_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
 
 
@@ -15994,6 +16356,17 @@ ALTER TABLE "public"."session_chains" ENABLE ROW LEVEL SECURITY;
 
 
 CREATE POLICY "session_chains_select" ON "public"."session_chains" FOR SELECT TO "authenticated" USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))));
+
+
+
+ALTER TABLE "public"."session_events" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "session_events_select" ON "public"."session_events" FOR SELECT TO "authenticated" USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")) OR (( SELECT "public"."i_am_staff"() AS "i_am_staff") AND "public"."staff_can"("athlete_id",
+CASE "kind"
+    WHEN 'workout'::"text" THEN 'logs'::"text"
+    ELSE 'seances'::"text"
+END, 'read'::"text"))));
 
 
 
@@ -18100,6 +18473,24 @@ GRANT ALL ON FUNCTION "public"."_vol"("name", "name", "name"[]) TO "service_role
 
 
 
+GRANT ALL ON FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") TO "anon";
+GRANT ALL ON FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."workout_sets_done"("mods" "jsonb") TO "anon";
+GRANT ALL ON FUNCTION "public"."workout_sets_done"("mods" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."workout_sets_done"("mods" "jsonb") TO "service_role";
+
+
+
+GRANT ALL ON FUNCTION "public"."workout_sets_total"("mods" "jsonb") TO "anon";
+GRANT ALL ON FUNCTION "public"."workout_sets_total"("mods" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."workout_sets_total"("mods" "jsonb") TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."workout_logs" TO "anon";
 GRANT ALL ON TABLE "public"."workout_logs" TO "authenticated";
 GRANT ALL ON TABLE "public"."workout_logs" TO "service_role";
@@ -18524,6 +18915,12 @@ GRANT ALL ON FUNCTION "public"."coach_preview_by_code"("p_code" "text") TO "serv
 REVOKE ALL ON FUNCTION "public"."coach_profile_visible"("p_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."coach_profile_visible"("p_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."coach_profile_visible"("p_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."coaching_start"("p_athlete" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."coaching_start"("p_athlete" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."coaching_start"("p_athlete" "uuid") TO "service_role";
 
 
 
@@ -24662,6 +25059,12 @@ GRANT ALL ON FUNCTION "public"."set_coach_override"("p_log" "uuid", "p_override"
 
 
 
+REVOKE ALL ON FUNCTION "public"."set_coaching_start"("p_athlete" "uuid", "p_date" "date") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."set_coaching_start"("p_athlete" "uuid", "p_date" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."set_coaching_start"("p_athlete" "uuid", "p_date" "date") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."set_cs_effort_included"("p_result_id" "uuid", "p_included" boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."set_cs_effort_included"("p_result_id" "uuid", "p_included" boolean) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."set_cs_effort_included"("p_result_id" "uuid", "p_included" boolean) TO "service_role";
@@ -25219,8 +25622,23 @@ GRANT ALL ON FUNCTION "public"."tg_plan_links_relink_hyrox"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."tg_profile_activated"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_profile_activated"() TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."tg_race_watch_to_competition"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."tg_race_watch_to_competition"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."tg_session_journal"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_session_journal"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."tg_session_state_before"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_session_state_before"() TO "service_role";
 
 
 
@@ -25748,12 +26166,6 @@ GRANT ALL ON FUNCTION "public"."wellness_set_day"("p_athlete" "uuid", "p_day" "d
 GRANT ALL ON FUNCTION "public"."workout_log_athlete_id"("p_log_id" "uuid") TO "anon";
 GRANT ALL ON FUNCTION "public"."workout_log_athlete_id"("p_log_id" "uuid") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."workout_log_athlete_id"("p_log_id" "uuid") TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") TO "anon";
-GRANT ALL ON FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") TO "authenticated";
-GRANT ALL ON FUNCTION "public"."workout_log_has_entries"("mods" "jsonb") TO "service_role";
 
 
 
@@ -26343,6 +26755,11 @@ GRANT ALL ON TABLE "public"."roadmap_votes" TO "service_role";
 GRANT ALL ON TABLE "public"."seasons" TO "anon";
 GRANT ALL ON TABLE "public"."seasons" TO "authenticated";
 GRANT ALL ON TABLE "public"."seasons" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."session_events" TO "service_role";
+GRANT SELECT ON TABLE "public"."session_events" TO "authenticated";
 
 
 

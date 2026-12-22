@@ -31,7 +31,7 @@ export function ActivePlanCard({ meso }: { meso: ActiveMesocycle }) {
         ))}
       </div>
       <div className="agon-mono text-[11px] text-agon-tx3">
-        {meso.completionPct} % des séances faites{meso.frequency != null ? ` · ${meso.frequency} par semaine` : ""}
+        {meso.completionPct != null ? `${meso.completedLogs} sur ${meso.totalLogs} séances faites · ${meso.completionPct} %` : "Assiduité : —"}{meso.frequency != null ? ` · ${meso.frequency} par semaine` : ""}
       </div>
     </div>
   );

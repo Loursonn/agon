@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { attendanceOf, attendanceText, type Attendance, type Judged } from "@shared/domain/sessionState";
+import { useAttendance } from "@/features/shared/hooks/useAttendance";
 import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { bodyZoneLabel, levelsList } from "@/lib/bodyZones";
@@ -92,18 +94,25 @@ function AccordionHeader({
   );
 }
 
+const workoutAttendance = (judged: Judged[], from: string, to: string) =>
+  attendanceOf(judged.filter((j) => j.facts.kind === "workout"), from, to);
+
+/** « 3 sur 4 faites » ; sans séance due, le nombre de séances posées. */
+const countLabel = (a: Attendance, planned: number) =>
+  a.due > 0 ? `${attendanceText(a)} faites` : planned > 0 ? `${planned} à venir` : "—";
+
 // ── Log row ───────────────────────────────────────────────────────────────────
 
 function LogRow({ log, onCopy, onDelete }: { log: HistoLog; onCopy: () => void; onDelete: () => void }) {
   const [confirm, setConfirm] = useState(false);
-  const st = sessionDisplayStatus({ status: log.status, date: log.scheduled_date });
+  const st = sessionDisplayStatus({ ...log, kind: "workout", date: log.scheduled_date });
   return (
     <div className="flex items-center gap-2 rounded border border-agon-brd bg-agon-s2 px-2.5 py-[7px]">
       <div className="min-w-0 flex-1">
         <div className="truncate text-[12px] font-semibold text-agon-tx">{log.session_name}</div>
         <div className="text-[10px] text-agon-tx3">{fmtDate(log.scheduled_date)}</div>
       </div>
-      <SessionStatusBadge status={st} size="sm" />
+      <SessionStatusBadge status={st} reason={log.cancel_reason} size="sm" />
       {confirm ? (
         <div className="flex shrink-0 gap-1.5">
           <button onClick={() => setConfirm(false)} className={CANCEL_BTN}>Annuler</button>
@@ -176,8 +185,9 @@ function CopyDialog({
 // ── Cycle content (semaines + logs) ───────────────────────────────────────────
 
 function CycleContent({
-  cycle, logs, onCopy, onDelete,
+  cycle, logs, judged, onCopy, onDelete,
 }: {
+  judged: Judged[];
   cycle: Cycle;
   logs: HistoLog[];
   onCopy: (log: HistoLog) => void;
@@ -189,12 +199,12 @@ function CycleContent({
       {weeks.map((w, i) => {
         const wLogs = logs.filter((l) => l.scheduled_date >= w.start && l.scheduled_date <= w.end);
         if (wLogs.length === 0) return null;
-        const done = wLogs.filter((l) => l.status === "completed").length;
+        const att = workoutAttendance(judged, w.start, w.end);
         return (
           <div key={w.start}>
             <div className="mb-[5px] flex justify-between text-[10px] font-bold uppercase tracking-[0.4px] text-agon-tx3">
               <span>Semaine {i + 1} · {fmtRange(w.start, w.end)}</span>
-              <span className={done === wLogs.length && wLogs.length > 0 ? "text-agon-succes" : "text-agon-tx3"}>{done}/{wLogs.length} faites</span>
+              <span className={att.due > 0 && att.done === att.due ? "text-agon-succes" : "text-agon-tx3"}>{countLabel(att, wLogs.length)}</span>
             </div>
             <div className="flex flex-col gap-[5px]">
               {wLogs.map((l) => (
@@ -373,6 +383,8 @@ export function WellnessHistory() {
 export function HistoriqueTab() {
   const { athleteId } = useAthleteContext();
   const { data, isLoading } = useHistorique(athleteId);
+  // Une seule lecture pour tous les cycles : mêmes nombres que les Retours.
+  const { judged } = useAttendance(athleteId, "2020-01-01", localISO(new Date()));
   const del = useDeleteWorkoutLog(athleteId);
   const copy = useCopySessionAsType();
 
@@ -405,11 +417,8 @@ export function HistoriqueTab() {
   }, [data]);
   const [orphansOpen, setOrphansOpen] = useState(false);
 
-  const cycleStats = (c: Cycle) => {
-    const logs = logsInRange(c.start_date, c.end_date);
-    const done = logs.filter((l) => l.status === "completed").length;
-    return `${done}/${logs.length} faites`;
-  };
+  const cycleStats = (c: Cycle) =>
+    countLabel(workoutAttendance(judged, c.start_date, c.end_date), logsInRange(c.start_date, c.end_date).length);
 
   return (
     <div>
@@ -438,6 +447,7 @@ export function HistoriqueTab() {
                 <CycleContent
                   cycle={c}
                   logs={logsInRange(c.start_date, c.end_date)}
+                  judged={judged}
                   onCopy={(l) => setCopyLog(l)}
                   onDelete={(id) => del.mutate(id)}
                 />

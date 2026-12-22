@@ -4,7 +4,7 @@
  * compétitions, et les fiches posées sur ce jour.
  */
 import { C } from "@/lib/theme";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { eventStatusInput, isDoneStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { TYPE_COLOR } from "@/lib/peps";
 import type { UnifiedCalendarEvent } from "@/features/shared/hooks/useUnifiedCalendar";
@@ -16,11 +16,11 @@ import { KIND_COLOR, KIND_LABEL } from "@/features/coach/components/energy/energ
 import { formatBlocTiming, formatExercice } from "../../lib/formatPrescription";
 
 function StatusBadge({ event, watchDone }: { event: UnifiedCalendarEvent; watchDone?: boolean }) {
-  const st = sessionDisplayStatus({ status: event.status, date: event.date, partial: !!event.partial, watch_run: watchDone ? true : null });
+  const st = sessionDisplayStatus({ ...eventStatusInput(event), watch_run: watchDone ? true : null });
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
       <SessionStatusBadge status={st} size="sm" />
-      {st === "done" && event.rpe != null && <span style={{ fontSize: 10, color: C.tx3 }}>RPE {event.rpe}</span>}
+      {isDoneStatus(st) && event.rpe != null && <span style={{ fontSize: 10, color: C.tx3 }}>RPE {event.rpe}</span>}
     </span>
   );
 }

@@ -374,6 +374,31 @@ VMA) : la cible de `cibles_allure` porte alors `estimee: true` et son
 `allure_min_km` et `vitesse_kmh` valent `null`. Le champ `estimee` est
 absent le reste du temps (ajout rétrocompatible).
 
+### Assiduité et état des séances (`/summary`)
+
+Même règle et mêmes nombres que dans l'application (depuis le 22/12/2026).
+`assiduite` porte sur la période, musculation et séances énergétiques :
+
+| Champ | Sens |
+|---|---|
+| `faites` / `dues` | l'assiduité : toujours les donner ensemble (« 18 sur 21 ») |
+| `pourcentage` | `null` si aucune séance n'est due : ne pas écrire 0 |
+| `dont_faites_en_partie` | moins de 80 % des séries ou blocs prévus, comptées faites |
+| `sans_reponse` | jour passé, sans validation |
+| `annulees` | annulées par l'athlète, dues |
+| `en_plus` | ajoutées par l'athlète, hors calcul |
+| `repoussees_apres_la_periode` | déplacées après la période, hors calcul |
+| `debut_du_coaching` | rien n'est compté avant ce jour |
+
+Une séance n'est due qu'une fois son jour passé (ou dès qu'elle est faite).
+Une séance retirée par le coach n'est pas due, ni une annulation couverte par
+une douleur, une maladie, une blessure ou une indisponibilité.
+
+`statut` de chaque séance : `a_faire`, `faite`, `faite_en_partie`,
+`sans_reponse`, `annulee`, `retiree` ; `deplacee_du` / `deplacee_au` quand la
+séance a changé de jour. La raison d'une annulation n'est pas transmise. Les
+tests et compétitions restent dans `evenements`.
+
 ### Séances énergétiques : sport et km prévus
 
 Chaque séance de `seances_energie` (`/summary` sur la période, `/program` sur

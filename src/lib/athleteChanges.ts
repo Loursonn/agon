@@ -5,6 +5,7 @@
  * Une modification, c'est :
  *   - une séance dont l'athlète a changé la date (`rescheduled_by_athlete`),
  *     sauf s'il l'a remise à sa date d'origine ;
+ *   - une séance qu'il a passée en repos, avec sa raison ;
  *   - des séries ou exercices ajoutés en plus du programme (`bonusSets`,
  *     `customExercises`, ancien format encore présent sur de vieilles séances ;
  *     `addedExercises`, exercices ajoutés pendant la séance depuis le 16/11/2026).
@@ -18,6 +19,7 @@
  */
 
 import { addedExercisesOf } from "@shared/domain/athleteMods";
+import { CANCEL_REASON_LABEL, type CancelReason } from "@shared/domain/sessionState";
 
 export interface AthleteChangeInput {
   id: string;
@@ -28,6 +30,9 @@ export interface AthleteChangeInput {
   rescheduledByAthlete: boolean;
   coachAlert: boolean;
   athleteModifications: { bonusSets?: unknown; customExercises?: unknown; addedExercises?: unknown } | null;
+  /** Passée en repos par l'athlète, et pourquoi. */
+  cancelled?: boolean;
+  cancelReason?: string | null;
   /** Dernière écriture sur la séance (approxime le moment du changement). */
   updatedAt?: string | null;
 }
@@ -40,6 +45,8 @@ export interface AthleteChange {
   /** Date d'avant le déplacement ; null si pas déplacée ou origine inconnue. */
   movedFrom: string | null;
   moved: boolean;
+  cancelled: boolean;
+  cancelReason: string | null;
   addedSets: number;
   addedExercises: number;
   coachAlert: boolean;
@@ -68,10 +75,11 @@ export function toAthleteChange(log: AthleteChangeInput): AthleteChange | null {
   const orig = log.recordedOriginalDate;
   // Remise à sa date d'origine : plus de changement. Origine inconnue
   // (`moveWorkoutToDayByAthlete` ne la garde pas) : déplacée quand même.
-  const moved = log.rescheduledByAthlete && orig !== log.scheduledDate;
+  const cancelled = log.cancelled === true;
+  const moved = !cancelled && log.rescheduledByAthlete && orig !== log.scheduledDate;
   const addedSets = countBonusSets(log.athleteModifications?.bonusSets);
   const addedExercises = countAddedExercises(log.athleteModifications);
-  if (!moved && addedSets === 0 && addedExercises === 0) return null;
+  if (!cancelled && !moved && addedSets === 0 && addedExercises === 0) return null;
   return {
     key: `${log.id}@${log.scheduledDate}`,
     id: log.id,
@@ -79,6 +87,8 @@ export function toAthleteChange(log: AthleteChangeInput): AthleteChange | null {
     scheduledDate: log.scheduledDate,
     movedFrom: moved ? orig : null,
     moved,
+    cancelled,
+    cancelReason: cancelled ? log.cancelReason ?? null : null,
     addedSets,
     addedExercises,
     coachAlert: log.coachAlert,
@@ -114,6 +124,10 @@ export function unseenChanges(changes: readonly AthleteChange[], seen: ReadonlyS
 /** Ce qui a changé, en une phrase courte. */
 export function describeChange(c: AthleteChange, fmtDay: (day: string) => string): string {
   const parts: string[] = [];
+  if (c.cancelled) {
+    const why = c.cancelReason ? CANCEL_REASON_LABEL[c.cancelReason as CancelReason] : undefined;
+    parts.push(`passée en repos le ${fmtDay(c.scheduledDate)}${why ? ` (${why.toLowerCase()})` : ""}`);
+  }
   if (c.moved) parts.push(c.movedFrom ? `déplacée du ${fmtDay(c.movedFrom)} au ${fmtDay(c.scheduledDate)}` : `déplacée au ${fmtDay(c.scheduledDate)}`);
   if (c.addedSets > 0) parts.push(`+${c.addedSets} série${c.addedSets > 1 ? "s" : ""} bonus`);
   if (c.addedExercises > 0) parts.push(`+${c.addedExercises} exercice${c.addedExercises > 1 ? "s" : ""} ajouté${c.addedExercises > 1 ? "s" : ""}`);

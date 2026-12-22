@@ -3,6 +3,7 @@
  * comparatif semaine par semaine, séries par groupe et course, santé, et pour
  * un cycle l'évolution des exercices clés et les tests passés.
  */
+import { useAttendance } from "@/features/shared/hooks/useAttendance";
 import { useMemo, type ReactNode } from "react";
 import { C, alpha } from "@/lib/theme";
 import { useMuscleVolume } from "@/features/coach/components/programmation/hooks/useMuscleVolume";
@@ -61,7 +62,8 @@ export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, sh
   hideHealth?: boolean;
 }) {
   const weeks = useMemo(() => weeksBetween(from, to), [from, to]);
-  const stats = useMemo(() => weekStats(weeks, data, runSummary), [weeks, data, runSummary]);
+  const { judged } = useAttendance(athleteId, weeks[0], addDaysIso(weeks[weeks.length - 1], 6));
+  const stats = useMemo(() => weekStats(weeks, data, runSummary, judged), [weeks, data, runSummary, judged]);
   const { byWeek } = useMuscleVolume(athleteId, weeks[0], addDaysIso(weeks[weeks.length - 1], 6));
   const today = localIsoDay();
   const isFuture = (m: string) => m > today;
@@ -75,7 +77,7 @@ export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, sh
   }, [weeks, byWeek]);
 
   const rows: { label: string; color: string; cell: (s: WeekStats) => string; value: (s: WeekStats) => number | null }[] = [
-    { label: "Séances faites", color: C.g, cell: (s) => `${s.sessionsDone}/${s.sessionsTotal}`, value: (s) => (s.sessionsTotal ? s.sessionsDone / s.sessionsTotal : null) },
+    { label: "Séances faites", color: C.g, cell: (s) => (s.sessionsTotal ? `${s.sessionsDone}/${s.sessionsTotal}` : "—"), value: (s) => (s.sessionsTotal ? s.sessionsDone / s.sessionsTotal : null) },
     { label: "Séries réalisées", color: C.ac, cell: (s) => `${s.setsDone}${s.setsPlanned ? ` / ${s.setsPlanned}` : ""}`, value: (s) => s.setsDone },
     { label: "Course (km)", color: C.b, cell: (s) => fmt(s.km), value: (s) => s.km },
     { label: "Charge (UA)", color: C.ac, cell: (s) => (s.load ? s.load.toLocaleString("fr-FR") : "—"), value: (s) => s.load || null },

@@ -479,15 +479,17 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
 
   await logAccess(admin, caller, "GET /athletes/:id/summary", athlete.id);
 
-  const [{ values }, health, details, logs, prs, acts, days, themes, energy, comps, tests, life, injuries, excluded, paceRefs] = await Promise.all([
+  // Au-delà de la période : les séances repoussées sont comptées à part.
+  const until = addDays(to, 60);
+  const [{ values }, health, details, logs, prs, acts, days, themes, energy, comps, tests, life, injuries, excluded, paceRefs, start] = await Promise.all([
     appData(admin, athlete.id, ["asp:goals", "asp:prog"]),
     // Wellness (archives comprises), pesées, objectif de poids : tables santé.
     readSummaryHealth(admin, athlete.id, from, to),
     // Douleur, maladie, bilan hebdo : seulement sous le texte IA qui les nomme.
     athlete.health_details ? readHealthDetails(admin, athlete.id, from, to) : Promise.resolve(null),
     admin.from("workout_logs")
-      .select("scheduled_date, session_id, session_name, status, rpe_score, duration_s, athlete_modifications")
-      .eq("athlete_id", athlete.id).gte("scheduled_date", from).lte("scheduled_date", to)
+      .select("scheduled_date, session_id, session_name, status, rpe_score, duration_s, athlete_modifications, validation_source, cancel_kind, cancel_reason, moved_to, original_scheduled_date, added_by_athlete, sets_total, sets_done, has_entries")
+      .eq("athlete_id", athlete.id).gte("scheduled_date", from).lte("scheduled_date", until)
       .order("scheduled_date").limit(500),
     admin.from("exercise_pr_logs")
       .select("date, exercise_ref, kg")
@@ -509,8 +511,8 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
       .eq("athlete_id", athlete.id).gte("date", from).lte("date", to)
       .order("date").limit(500),
     admin.from("energy_session_assignments")
-      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, energy_sessions(name, session_kind, modality, total_duration_s, total_distance_m, intervals)")
-      .eq("athlete_id", athlete.id).gte("scheduled_date", from).lte("scheduled_date", to)
+      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, block_logs, validation_source, cancel_kind, cancel_reason, moved_to, original_scheduled_date, energy_sessions(name, session_kind, modality, total_duration_s, total_distance_m, intervals)")
+      .eq("athlete_id", athlete.id).gte("scheduled_date", from).lte("scheduled_date", until)
       .order("scheduled_date").limit(500),
     // Pas `athlete_comment` ni `notes` : texte libre. Annulées exclues.
     admin.from("competitions")
@@ -537,8 +539,9 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     admin.from("data_source_policies").select("source").eq("ai_allowed", false),
     // VMA, VC retenue, seuil 1 : les allures de course de l'athlète.
     readPaceRefs(admin, athlete.id),
+    admin.rpc("coaching_start", { p_athlete: athlete.id }),
   ]);
-  for (const r of [logs, prs, acts, days, themes, energy, comps, tests, life, injuries, excluded]) if (r.error) throw new Error(r.error.message);
+  for (const r of [logs, prs, acts, days, themes, energy, comps, tests, life, injuries, excluded, start]) if (r.error) throw new Error(r.error.message);
 
   const energyLogs = (energy.data ?? []) as unknown as NonNullable<SummaryInput["energyLogs"]>;
   // Bornes FC du jour seulement si un bloc en durée est ciblé en zone FC
@@ -551,6 +554,8 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     athlete,
     from,
     to,
+    today: todayParis(),
+    coachingStart: (start.data as string | null) ?? null,
     appData: values,
     health,
     healthDetails: details,

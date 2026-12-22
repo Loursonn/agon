@@ -1,3 +1,4 @@
+import { judge, workoutFacts } from "@shared/domain/sessionState";
 import { describe, expect, it } from "vitest";
 import { energyDoneMinutes, exerciseTrends, weekStats, weeksBetween } from "@/lib/retoursPeriod";
 import type { EnergySessionDetail, WorkoutDetail } from "@/features/shared/types/retours.types";
@@ -42,7 +43,10 @@ describe("retoursPeriod", () => {
         "2026-11-10": { date: "2026-11-10", wellness: { score: 4, sommeil: 4, fatigue: 3, stress: 3, energie: 4, pain: 2 }, workouts_completed: 1, has_competition: false, has_test: false },
         "2026-11-13": { date: "2026-11-13", wellness: { score: 3, sommeil: 2, fatigue: 2, stress: 3, energie: 3, pain: 4 }, workouts_completed: 0, has_competition: false, has_test: false },
       },
-    }, () => ({ km: 32.44, watchKm: 24 }));
+    }, () => ({ km: 32.44, watchKm: 24 }), judge([
+      workoutFacts({ scheduled_date: "2026-11-10", status: "completed" }),
+      workoutFacts({ scheduled_date: "2026-11-13", status: "missed" }),
+    ], { today: "2026-11-16" }));
     expect(s).toMatchObject({ sessionsDone: 1, sessionsTotal: 2, setsDone: 2, setsPlanned: 8, km: 32.4, rpeAvg: 7, load: 420, wellness: 3.5, sommeil: 3, pain: 4 });
   });
 

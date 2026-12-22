@@ -4,7 +4,7 @@ import { WatchRunTag } from "@/features/shared/components/WatchRunTag";
 import { X, Moon, Sunrise, CheckCircle2, Zap, ChevronDown, ChevronUp, Footprints, BarChart2 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { isUnansweredStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { LinkActivityButton } from "./LinkActivityDialog";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { C } from "@/lib/theme";
@@ -426,6 +426,7 @@ function EnergyCard({ e, day, athleteId }: { e: EnergySessionDetail; day: string
   const doneCount  = blEntries.filter(([, b]) => b.done).length;
   const totalCount = blEntries.length;
   const hasDetail  = blEntries.length > 0 || !!e.note || e.rpe_score != null;
+  const shown      = sessionDisplayStatus({ ...e, kind: "energy", date: day, energy_sessions: { intervals: e.intervals } });
 
   return (
     <div className={cn("mb-2 overflow-hidden rounded-[4px] border-l-[3px] bg-agon-s2", tone.bar)}>
@@ -450,14 +451,10 @@ function EnergyCard({ e, day, athleteId }: { e: EnergySessionDetail; day: string
           {dur  && <span className="text-[10px] text-agon-tx3">{dur}</span>}
           {dist && <span className="text-[10px] text-agon-tx3">{dist}</span>}
           {e.rpe_score != null && <span className="text-[10px] font-bold text-agon-tx3">RPE {e.rpe_score}</span>}
-          {e.watch_run && !e.completed && !e.partial
-            ? <WatchRunTag match={e.watch_run} size={9} />
-            : (
-              e.partial
-                ? <span className={cn("text-[9px] font-bold", tone.text)}>Partielle {doneCount}/{totalCount}</span>
-                : <SessionStatusBadge status={sessionDisplayStatus({ ...e, date: day })} size="sm" />
-            )}
-          {(e.plan_linked || (!e.watch_run && sessionDisplayStatus({ ...e, date: day }) === "missed")) && (
+          {e.watch_run && !e.completed && !e.partial && <WatchRunTag match={e.watch_run} size={9} />}
+          {e.partial && <span className={cn("text-[9px] font-bold", tone.text)}>{doneCount}/{totalCount} blocs</span>}
+          <SessionStatusBadge status={shown} size="sm" />
+          {(e.plan_linked || (!e.watch_run && isUnansweredStatus(shown))) && (
             <LinkActivityButton
               athleteId={athleteId}
               planned={{ kind: "energy", id: e.id, date: day, label: e.session_label }}

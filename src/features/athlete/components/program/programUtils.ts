@@ -1,6 +1,6 @@
 import { MONTHS_FR } from "@/features/athlete/components/program/programConstants";
 import type { WeekDay, WeekSession } from "@/features/shared/hooks/useActivePlan";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { isUnansweredStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -16,9 +16,9 @@ export function isoFromDate(d: Date): string {
 }
 // ── Reschedule drawer ─────────────────────────────────────────────────────────
 
-/** Séance ratée : manquée, ou prévue un jour passé (le cron ne l'a pas encore marquée). */
+/** Séance ratée : jour passé sans la faire (« Manquée » ou « À confirmer »). */
 export function isMissedWeekSession(s: WeekSession, today: string): boolean {
-  return sessionDisplayStatus({ status: s.status, date: s.scheduledDate }, today) === "missed";
+  return isUnansweredStatus(sessionDisplayStatus(s.state, today));
 }
 export function localMonday(): string {
   const d = new Date();

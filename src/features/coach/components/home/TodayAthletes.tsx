@@ -11,7 +11,6 @@ import { C, alpha } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { localISO } from "@/lib/date";
 import { rpeColor } from "@/lib/rpeScale";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { TODAY_GROUP_LABEL, type TodayGroup, type TodayGroupKey, type TodayReason } from "@/lib/todayGroups";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { LIGHT_LABEL } from "@/features/shared/components/WellnessLightBadge";
@@ -56,7 +55,9 @@ function reasonView(r: TodayReason): { tag: string; color: string; text: string;
       return { tag: r.light ? LIGHT_LABEL[r.light] : red ? "Alerte" : "À surveiller", color: red ? C.rouge : C.o, text: r.text, tab: "wellness" };
     }
     case "missed":
-      return { tag: "Manqué", color: C.rouge, text: `${r.sessionName ?? "Séance"} — non réalisée hier`, tab: "planning" };
+      return r.state === "to_confirm"
+        ? { tag: "À confirmer", color: C.o, text: `${r.sessionName ?? "Séance"} — commencée hier, jamais validée`, tab: "planning" }
+        : { tag: "Manqué", color: C.rouge, text: `${r.sessionName ?? "Séance"} — non réalisée hier`, tab: "planning" };
     case "unfinished": {
       const s = r.loggedSets > 1 ? "s" : "";
       return {
@@ -93,7 +94,7 @@ function AthleteRow({ a, reasons, onOpen }: { a: TodayAthlete; reasons: TodayRea
               <span key={s.id} className="flex h-6 min-w-0 items-center gap-2 whitespace-nowrap">
                 <SessionBox status={s.status} />
                 <span className="overflow-hidden text-ellipsis text-[13.5px] font-medium">{s.sessionName ?? "Séance"}</span>
-                <SessionStatusBadge status={sessionDisplayStatus({ status: s.status })} size="sm" />
+                <SessionStatusBadge status={s.state} size="sm" />
                 {s.rpeScore != null && <Pill color={rpeColor(s.rpeScore)}>RPE {s.rpeScore}</Pill>}
               </span>
             ))}

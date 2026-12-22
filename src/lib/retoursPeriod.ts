@@ -2,6 +2,7 @@
  * Retours sur une période (mois, cycle) : agrégats par semaine civile et
  * évolution des exercices. Pur, testable.
  */
+import { attendanceOf, type Judged } from "@shared/domain/sessionState";
 import type { DailyData, EnergySessionDetail, TestDetail, WorkoutDetail } from "@/features/shared/types/retours.types";
 
 const DAY_MS = 86_400_000;
@@ -75,6 +76,8 @@ export function weekStats(
   weeks: readonly string[],
   data: PeriodData,
   runSummary: (start: string, end: string) => { km: number; watchKm: number },
+  /** Séances de la période jugées par la règle commune : faites ÷ dues. */
+  judged: readonly Judged[] = [],
 ): WeekStats[] {
   return weeks.map((monday) => {
     const sunday = addDaysIso(monday, 6);
@@ -96,11 +99,12 @@ export function weekStats(
     const days = Object.values(data.daily_data).filter((d) => inWeek(d.date) && d.wellness);
     const pains = days.map((d) => d.wellness!.pain).filter((p): p is number => p != null && p > 0);
     const { km, watchKm } = runSummary(monday, sunday);
+    const attendance = attendanceOf(judged, monday, sunday);
 
     return {
       monday,
-      sessionsDone: wDone.length + eDone.length,
-      sessionsTotal: w.length + e.length,
+      sessionsDone: attendance.done,
+      sessionsTotal: attendance.due,
       setsDone, setsPlanned,
       km: Math.round(km * 10) / 10,
       watchKm: Math.round(watchKm * 10) / 10,

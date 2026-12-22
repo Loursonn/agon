@@ -2017,17 +2017,22 @@ export type Database = {
           actual_duration_min: number | null
           athlete_id: string
           block_logs: NonNullable<Json>
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_id: string | null
           created_at: string
           distance_km: number | null
           energy_session_id: string
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
+          original_scheduled_date: string | null
           rpe_score: number | null
           scheduled_date: string
           status: string
           updated_at: string
+          validation_source: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2036,17 +2041,22 @@ export type Database = {
           actual_duration_min?: number | null
           athlete_id: string
           block_logs?: NonNullable<Json>
+          cancel_kind?: string | null
+          cancel_reason?: string | null
           coach_id?: string | null
           created_at?: string
           distance_km?: number | null
           energy_session_id: string
           id?: string
           microcycle_id?: string | null
+          moved_to?: string | null
           notes?: string | null
+          original_scheduled_date?: string | null
           rpe_score?: number | null
           scheduled_date: string
           status?: string
           updated_at?: string
+          validation_source?: string | null
         }
         Update: {
           activity_type?: string | null
@@ -2054,17 +2064,22 @@ export type Database = {
           actual_duration_min?: number | null
           athlete_id?: string
           block_logs?: NonNullable<Json>
+          cancel_kind?: string | null
+          cancel_reason?: string | null
           coach_id?: string | null
           created_at?: string
           distance_km?: number | null
           energy_session_id?: string
           id?: string
           microcycle_id?: string | null
+          moved_to?: string | null
           notes?: string | null
+          original_scheduled_date?: string | null
           rpe_score?: number | null
           scheduled_date?: string
           status?: string
           updated_at?: string
+          validation_source?: string | null
         }
         Relationships: [
           {
@@ -4432,6 +4447,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          activated_at: string | null
           age: number | null
           base_metabolism: number | null
           birth_date: string | null
@@ -4442,6 +4458,7 @@ export type Database = {
           coach_code: string | null
           coach_hidden: boolean
           coach_id: string | null
+          coaching_start_date: string | null
           created_at: string | null
           first_name: string | null
           full_name: string
@@ -4463,6 +4480,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          activated_at?: string | null
           age?: number | null
           base_metabolism?: number | null
           birth_date?: string | null
@@ -4473,6 +4491,7 @@ export type Database = {
           coach_code?: string | null
           coach_hidden?: boolean
           coach_id?: string | null
+          coaching_start_date?: string | null
           created_at?: string | null
           first_name?: string | null
           full_name: string
@@ -4493,6 +4512,7 @@ export type Database = {
           weight_kg?: number | null
         }
         Update: {
+          activated_at?: string | null
           age?: number | null
           base_metabolism?: number | null
           birth_date?: string | null
@@ -4503,6 +4523,7 @@ export type Database = {
           coach_code?: string | null
           coach_hidden?: boolean
           coach_id?: string | null
+          coaching_start_date?: string | null
           created_at?: string | null
           first_name?: string | null
           full_name?: string
@@ -5573,6 +5594,67 @@ export type Database = {
           },
         ]
       }
+      session_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_role: string
+          athlete_id: string
+          created_at: string
+          from_date: string | null
+          id: string
+          kind: string
+          reason: string | null
+          ref_id: string
+          session_name: string | null
+          to_date: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_role: string
+          athlete_id: string
+          created_at?: string
+          from_date?: string | null
+          id?: string
+          kind: string
+          reason?: string | null
+          ref_id: string
+          session_name?: string | null
+          to_date?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_role?: string
+          athlete_id?: string
+          created_at?: string
+          from_date?: string | null
+          id?: string
+          kind?: string
+          reason?: string | null
+          ref_id?: string
+          session_name?: string | null
+          to_date?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_events_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_events_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       specific_blocks: {
         Row: {
           coach_id: string
@@ -6440,15 +6522,20 @@ export type Database = {
       }
       workout_logs: {
         Row: {
+          added_by_athlete: boolean
           athlete_id: string
           athlete_modifications: Json | null
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_alert: boolean
           coach_id: string | null
           completed_at: string | null
           created_at: string
           duration_s: number | null
+          has_entries: boolean | null
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
           rescheduled_by_athlete: boolean
@@ -6457,22 +6544,30 @@ export type Database = {
           scheduled_date: string
           session_id: string
           session_name: string
+          sets_done: number | null
+          sets_total: number | null
           started_at: string | null
           status: string
           updated_at: string
+          validation_source: string | null
           week_number: number | null
         }
         ComputedFields: never
         Insert: {
+          added_by_athlete?: boolean
           athlete_id: string
           athlete_modifications?: Json | null
+          cancel_kind?: string | null
+          cancel_reason?: string | null
           coach_alert?: boolean
           coach_id?: string | null
           completed_at?: string | null
           created_at?: string
           duration_s?: number | null
+          has_entries?: never
           id?: string
           microcycle_id?: string | null
+          moved_to?: string | null
           notes?: string | null
           original_scheduled_date?: string | null
           rescheduled_by_athlete?: boolean
@@ -6481,21 +6576,29 @@ export type Database = {
           scheduled_date?: string
           session_id: string
           session_name: string
+          sets_done?: never
+          sets_total?: never
           started_at?: string | null
           status?: string
           updated_at?: string
+          validation_source?: string | null
           week_number?: number | null
         }
         Update: {
+          added_by_athlete?: boolean
           athlete_id?: string
           athlete_modifications?: Json | null
+          cancel_kind?: string | null
+          cancel_reason?: string | null
           coach_alert?: boolean
           coach_id?: string | null
           completed_at?: string | null
           created_at?: string
           duration_s?: number | null
+          has_entries?: never
           id?: string
           microcycle_id?: string | null
+          moved_to?: string | null
           notes?: string | null
           original_scheduled_date?: string | null
           rescheduled_by_athlete?: boolean
@@ -6504,9 +6607,12 @@ export type Database = {
           scheduled_date?: string
           session_id?: string
           session_name?: string
+          sets_done?: never
+          sets_total?: never
           started_at?: string | null
           status?: string
           updated_at?: string
+          validation_source?: string | null
           week_number?: number | null
         }
         Relationships: [
@@ -6808,17 +6914,22 @@ export type Database = {
           actual_duration_min: number | null
           athlete_id: string
           block_logs: NonNullable<Json>
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_id: string | null
           created_at: string
           distance_km: number | null
           energy_session_id: string
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
+          original_scheduled_date: string | null
           rpe_score: number | null
           scheduled_date: string
           status: string
           updated_at: string
+          validation_source: string | null
         }
         SetofOptions: {
           from: "*"
@@ -6864,15 +6975,20 @@ export type Database = {
       _workout_log_for_write: {
         Args: { p_coach_only?: boolean; p_log: string }
         Returns: {
+          added_by_athlete: boolean
           athlete_id: string
           athlete_modifications: Json | null
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_alert: boolean
           coach_id: string | null
           completed_at: string | null
           created_at: string
           duration_s: number | null
+          has_entries: boolean | null
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
           rescheduled_by_athlete: boolean
@@ -6881,9 +6997,12 @@ export type Database = {
           scheduled_date: string
           session_id: string
           session_name: string
+          sets_done: number | null
+          sets_total: number | null
           started_at: string | null
           status: string
           updated_at: string
+          validation_source: string | null
           week_number: number | null
         }
         SetofOptions: {
@@ -6963,15 +7082,20 @@ export type Database = {
       cancel_workout_entries: {
         Args: { p_log: string }
         Returns: {
+          added_by_athlete: boolean
           athlete_id: string
           athlete_modifications: Json | null
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_alert: boolean
           coach_id: string | null
           completed_at: string | null
           created_at: string
           duration_s: number | null
+          has_entries: boolean | null
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
           rescheduled_by_athlete: boolean
@@ -6980,9 +7104,12 @@ export type Database = {
           scheduled_date: string
           session_id: string
           session_name: string
+          sets_done: number | null
+          sets_total: number | null
           started_at: string | null
           status: string
           updated_at: string
+          validation_source: string | null
           week_number: number | null
         }
         SetofOptions: {
@@ -7000,6 +7127,7 @@ export type Database = {
       coach_code_exists: { Args: { p_code: string }; Returns: boolean }
       coach_preview_by_code: { Args: { p_code: string }; Returns: string }
       coach_profile_visible: { Args: { p_id: string }; Returns: boolean }
+      coaching_start: { Args: { p_athlete: string }; Returns: string }
       col_is_null:
         | {
             Args: {
@@ -7053,17 +7181,22 @@ export type Database = {
           actual_duration_min: number | null
           athlete_id: string
           block_logs: NonNullable<Json>
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_id: string | null
           created_at: string
           distance_km: number | null
           energy_session_id: string
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
+          original_scheduled_date: string | null
           rpe_score: number | null
           scheduled_date: string
           status: string
           updated_at: string
+          validation_source: string | null
         }
         SetofOptions: {
           from: "*"
@@ -7080,15 +7213,20 @@ export type Database = {
           p_run_km?: number
         }
         Returns: {
+          added_by_athlete: boolean
           athlete_id: string
           athlete_modifications: Json | null
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_alert: boolean
           coach_id: string | null
           completed_at: string | null
           created_at: string
           duration_s: number | null
+          has_entries: boolean | null
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
           rescheduled_by_athlete: boolean
@@ -7097,9 +7235,12 @@ export type Database = {
           scheduled_date: string
           session_id: string
           session_name: string
+          sets_done: number | null
+          sets_total: number | null
           started_at: string | null
           status: string
           updated_at: string
+          validation_source: string | null
           week_number: number | null
         }
         SetofOptions: {
@@ -7549,15 +7690,20 @@ export type Database = {
       patch_workout_entries: {
         Args: { p_log: string; p_patch: Json }
         Returns: {
+          added_by_athlete: boolean
           athlete_id: string
           athlete_modifications: Json | null
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_alert: boolean
           coach_id: string | null
           completed_at: string | null
           created_at: string
           duration_s: number | null
+          has_entries: boolean | null
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
           rescheduled_by_athlete: boolean
@@ -7566,9 +7712,12 @@ export type Database = {
           scheduled_date: string
           session_id: string
           session_name: string
+          sets_done: number | null
+          sets_total: number | null
           started_at: string | null
           status: string
           updated_at: string
+          validation_source: string | null
           week_number: number | null
         }
         SetofOptions: {
@@ -7793,17 +7942,22 @@ export type Database = {
           actual_duration_min: number | null
           athlete_id: string
           block_logs: NonNullable<Json>
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_id: string | null
           created_at: string
           distance_km: number | null
           energy_session_id: string
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
+          original_scheduled_date: string | null
           rpe_score: number | null
           scheduled_date: string
           status: string
           updated_at: string
+          validation_source: string | null
         }
         SetofOptions: {
           from: "*"
@@ -7815,15 +7969,20 @@ export type Database = {
       reopen_workout: {
         Args: { p_log: string }
         Returns: {
+          added_by_athlete: boolean
           athlete_id: string
           athlete_modifications: Json | null
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_alert: boolean
           coach_id: string | null
           completed_at: string | null
           created_at: string
           duration_s: number | null
+          has_entries: boolean | null
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
           rescheduled_by_athlete: boolean
@@ -7832,9 +7991,12 @@ export type Database = {
           scheduled_date: string
           session_id: string
           session_name: string
+          sets_done: number | null
+          sets_total: number | null
           started_at: string | null
           status: string
           updated_at: string
+          validation_source: string | null
           week_number: number | null
         }
         SetofOptions: {
@@ -7970,15 +8132,20 @@ export type Database = {
       set_coach_override: {
         Args: { p_log: string; p_override: Json }
         Returns: {
+          added_by_athlete: boolean
           athlete_id: string
           athlete_modifications: Json | null
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_alert: boolean
           coach_id: string | null
           completed_at: string | null
           created_at: string
           duration_s: number | null
+          has_entries: boolean | null
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
           rescheduled_by_athlete: boolean
@@ -7987,9 +8154,12 @@ export type Database = {
           scheduled_date: string
           session_id: string
           session_name: string
+          sets_done: number | null
+          sets_total: number | null
           started_at: string | null
           status: string
           updated_at: string
+          validation_source: string | null
           week_number: number | null
         }
         SetofOptions: {
@@ -7998,6 +8168,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_coaching_start: {
+        Args: { p_athlete: string; p_date: string }
+        Returns: string
       }
       set_cs_effort_included: {
         Args: { p_included: boolean; p_result_id: string }
@@ -8039,17 +8213,22 @@ export type Database = {
           actual_duration_min: number | null
           athlete_id: string
           block_logs: NonNullable<Json>
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_id: string | null
           created_at: string
           distance_km: number | null
           energy_session_id: string
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
+          original_scheduled_date: string | null
           rpe_score: number | null
           scheduled_date: string
           status: string
           updated_at: string
+          validation_source: string | null
         }
         SetofOptions: {
           from: "*"
@@ -8130,15 +8309,20 @@ export type Database = {
       set_workout_rpe: {
         Args: { p_log: string; p_rpe: number }
         Returns: {
+          added_by_athlete: boolean
           athlete_id: string
           athlete_modifications: Json | null
+          cancel_kind: string | null
+          cancel_reason: string | null
           coach_alert: boolean
           coach_id: string | null
           completed_at: string | null
           created_at: string
           duration_s: number | null
+          has_entries: boolean | null
           id: string
           microcycle_id: string | null
+          moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
           rescheduled_by_athlete: boolean
@@ -8147,9 +8331,12 @@ export type Database = {
           scheduled_date: string
           session_id: string
           session_name: string
+          sets_done: number | null
+          sets_total: number | null
           started_at: string | null
           status: string
           updated_at: string
+          validation_source: string | null
           week_number: number | null
         }
         SetofOptions: {
@@ -8323,6 +8510,8 @@ export type Database = {
       }
       workout_log_athlete_id: { Args: { p_log_id: string }; Returns: string }
       workout_log_has_entries: { Args: { mods: Json }; Returns: boolean }
+      workout_sets_done: { Args: { mods: Json }; Returns: number }
+      workout_sets_total: { Args: { mods: Json }; Returns: number }
     }
     Enums: {
       consent_purpose:

@@ -2,6 +2,7 @@
  * athleteTrends — calculs purs des tendances athlète (Mon profil).
  * Fenêtre glissante de N jours comparée à la fenêtre précédente de même durée.
  */
+import { attendanceOf, type Judged } from "@shared/domain/sessionState";
 import { localISO, normalizeDayKey } from "@/lib/date";
 import type { WellnessData } from "@/features/shared/types/athlete";
 
@@ -156,25 +157,14 @@ export function recentProgress(prs: PRRow[], days: number, today = new Date()): 
   return out.sort((a, b) => ((b.gain ?? 0) / (b.prevKg || 1)) - ((a.gain ?? 0) / (a.prevKg || 1)) || (a.date < b.date ? 1 : -1));
 }
 
-// ── Assiduité : séances réalisées / séances prescrites ───────────────────────
-// Séances prescrites = muscu (workout_logs) + énergie / spécifique
-// (energy_session_assignments) de la période, hors « skipped » (séance retirée
-// ou déplacée par le coach / l'athlète : plus prescrite à cette date).
-// Une séance du jour pas encore faite n'est pas encore due : comptée seulement
-// une fois réalisée.
+// ── Assiduité : faites ÷ dues ───────────────────────────────────────────────
+// La règle est celle de toute l'app (`@shared/domain/sessionState`).
 
-export interface WorkoutRow { scheduled_date: string; status: string }
 export interface Attendance { done: number; planned: number; pct: number | null }
 
-export function attendance(logs: WorkoutRow[], w: Window, today = localISO(new Date())): Attendance {
-  const inP = logs.filter(l =>
-    l.scheduled_date && inWin(l.scheduled_date, w)
-    && l.status !== "skipped"
-    && (l.scheduled_date < today || l.status === "completed"),
-  );
-  const done = inP.filter(l => l.status === "completed").length;
-  const planned = inP.length;
-  return { done, planned, pct: planned ? Math.round((done / planned) * 100) : null };
+export function attendance(sessions: readonly Judged[], w: Window): Attendance {
+  const a = attendanceOf(sessions, w.start, w.end);
+  return { done: a.done, planned: a.due, pct: a.pct };
 }
 
 // ── Phrases automatiques (règles) ─────────────────────────────────────────────
@@ -218,8 +208,8 @@ export function ruleInsights(s: TrendSummary): string[] {
   }
   if (s.attendance.pct !== null && s.attendance.planned >= 2) {
     out.push({ prio: s.attendance.pct < 70 ? 8 : 4, text: s.attendance.pct >= 90
-      ? `Assiduité excellente : ${s.attendance.done}/${s.attendance.planned} séances réalisées.`
-      : `${s.attendance.done}/${s.attendance.planned} séances réalisées (${s.attendance.pct} %).` });
+      ? `Assiduité excellente : ${s.attendance.done} sur ${s.attendance.planned} séances faites.`
+      : `${s.attendance.done} sur ${s.attendance.planned} séances faites (${s.attendance.pct} %).` });
   }
   if (s.weight.delta !== null && Math.abs(s.weight.delta) >= 0.5) {
     const towards = s.weightTarget !== null && s.weight.prev !== null

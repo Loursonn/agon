@@ -1,7 +1,7 @@
 import { START_NOW } from "@/lib/workoutStart";
 import { ShareSessionButton, ShareSessionLauncher, type ShareTarget } from "@/features/athlete/components/share/ShareSessionButton";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { eventStatusInput, isDoneStatus, isOutStatus, isUnansweredStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { AllCompetitionsSheet } from "@/features/athlete/components/AllCompetitionsSheet";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { C } from "@/lib/theme";
@@ -277,21 +277,21 @@ export default function TodayPage() {
 
   // Semaine de l'accueil : teinte du thème, une pastille par séance (couleur du type ;
   // statut commun src/lib/sessionStatus.ts : vert si faite, orange si manquée).
-  const wSt = (date: string, done: boolean) => sessionDisplayStatus({ status: done ? "completed" : "planned", date }, today);
-  const eSt = (ev: UnifiedCalendarEvent) => sessionDisplayStatus({ status: ev.status, date: ev.date, partial: !!ev.partial, watch_run: watchLinked.has(`energy:${ev.id}`) ? true : null }, today);
-  const wDone = (x: { isCompleted: boolean; workoutLogId?: string }) => x.isCompleted || watchLinked.has(`workout:${x.workoutLogId}`);
+  // La montre ne change rien en musculation ; en endurance elle donne « À confirmer ».
+  const eSt = (ev: UnifiedCalendarEvent) => sessionDisplayStatus({ ...eventStatusInput(ev), watch_run: watchLinked.has(`energy:${ev.id}`) ? true : null }, today);
+  const wDone = (x: { isCompleted: boolean }) => x.isCompleted;
   const weekStripDays: WeekStripDay[] = weekDays.map((day) => {
     const dayEnergy = energyByDate.get(day.date) ?? [];
     const dayFree = freeSessions.filter((f) => f.date === day.date && f.sport);
     const dots = [
-      ...day.sessions.map((x) => { const st = wSt(day.date, wDone(x)); return st === "done" ? TYPE_COLOR.fait : st === "missed" ? C.o : TYPE_COLOR.muscu; }),
-      ...dayEnergy.map((ev) => { const st = eSt(ev); return st === "done" ? TYPE_COLOR.fait : st === "missed" ? C.o : ev.sessionKind === "specifique" ? TYPE_COLOR.hyrox : TYPE_COLOR.energie; }),
+      ...day.sessions.map((x) => { const st = sessionDisplayStatus(x.statusInput, today); return isDoneStatus(st) ? TYPE_COLOR.fait : isUnansweredStatus(st) ? C.o : TYPE_COLOR.muscu; }),
+      ...dayEnergy.map((ev) => { const st = eSt(ev); return isDoneStatus(st) ? TYPE_COLOR.fait : isUnansweredStatus(st) ? C.o : ev.sessionKind === "specifique" ? TYPE_COLOR.hyrox : TYPE_COLOR.energie; }),
       ...day.tests.map((t) => (t.completed ? TYPE_COLOR.fait : TYPE_COLOR.test)),
       ...dayFree.map(() => TYPE_COLOR.fait),
     ];
-    const liveEnergy = dayEnergy.filter((ev) => eSt(ev) !== "cancelled");
+    const liveEnergy = dayEnergy.filter((ev) => !isOutStatus(eSt(ev)));
     const planned = day.sessions.length + liveEnergy.length;
-    const done = day.sessions.filter(wDone).length + liveEnergy.filter((ev) => eSt(ev) === "done").length;
+    const done = day.sessions.filter(wDone).length + liveEnergy.filter((ev) => isDoneStatus(eSt(ev))).length;
     return {
       day,
       theme: dayThemesByDate[day.date] ?? null,
@@ -306,12 +306,12 @@ export default function TodayPage() {
   const weekCount = weekDays.reduce(
     (acc, day) => {
       const dayEnergy = energyByDate.get(day.date) ?? [];
-      const liveEnergy = dayEnergy.filter((ev) => eSt(ev) !== "cancelled");
+      const liveEnergy = dayEnergy.filter((ev) => !isOutStatus(eSt(ev)));
       const chains = chainsOfDay(day.date, day.sessions, liveEnergy);
       acc.planned += countWithChains([...day.sessions.map((w) => workoutKey(w.session.id)), ...liveEnergy.map((ev) => energyKey(ev.id))], chains);
       acc.done += countDoneWithChains([
         ...day.sessions.filter(wDone).map((w) => workoutKey(w.session.id)),
-        ...liveEnergy.filter((ev) => eSt(ev) === "done").map((ev) => energyKey(ev.id)),
+        ...liveEnergy.filter((ev) => isDoneStatus(eSt(ev))).map((ev) => energyKey(ev.id)),
       ], chains);
       return acc;
     },
@@ -320,11 +320,11 @@ export default function TodayPage() {
 
   // ── Aujourd'hui : compétition, séances, test, compétition passée à raconter ──
   const EKL: Record<string, string> = { vo2: "VO₂", tempo: "Tempo", seuil: "Seuil", footing: "Footing", fartlek: "Fartlek", specifique: "HYROX", autre: "Énergie", custom: "Énergie" };
-  const liveTodayEnergy = todayEnergySessions.filter((ev) => eSt(ev) !== "cancelled");
+  const liveTodayEnergy = todayEnergySessions.filter((ev) => !isOutStatus(eSt(ev)));
   const todayChains = chainsOfDay(today, workouts, liveTodayEnergy);
   const todayChainSlots = chainSlotsByKey(todayChains);
   const pendingWorkouts = workouts.filter((w) => !wDone(w) && !todayChainSlots.has(workoutKey(w.session.id)));
-  const pendingEnergy = todayEnergySessions.filter((ev) => !["done", "cancelled"].includes(eSt(ev)) && !todayChainSlots.has(energyKey(ev.id)));
+  const pendingEnergy = todayEnergySessions.filter((ev) => !isDoneStatus(eSt(ev)) && !isOutStatus(eSt(ev)) && !todayChainSlots.has(energyKey(ev.id)));
   const totalToday = countWithChains([...workouts.map((w) => workoutKey(w.session.id)), ...liveTodayEnergy.map((ev) => energyKey(ev.id))], todayChains);
   // Enchaînements du jour dont une séance reste à faire (variante B).
   const chainCards = todayChains.flatMap((ch) => {
@@ -348,7 +348,7 @@ export default function TodayPage() {
       const open = () => { if (hyrox && !viewOnly) navigate(`/athlete/specific/${ev.id}`); else setEnergyPreview(ev); haptic(); };
       return [{
         key, title: ev.title, typeLabel: EKL[ev.sessionKind ?? ""] ?? TYPE_LABEL.energie,
-        color: hyrox ? TYPE_COLOR.hyrox : TYPE_COLOR.energie, done: eSt(ev) === "done",
+        color: hyrox ? TYPE_COLOR.hyrox : TYPE_COLOR.energie, done: isDoneStatus(eSt(ev)),
         warmup: it.warmup, restBeforeMin: it.restBeforeMin, detail: (() => { const d = (ev.raw.energy_sessions as { total_duration_s?: number | null } | null | undefined)?.total_duration_s; return d != null && d > 0 ? formatDuration(d) : undefined; })(),
         badge: <WatchPushBadge athleteId={athleteId} kind="energy" sourceId={ev.id} />,
         onDetail: open,

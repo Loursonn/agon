@@ -5,29 +5,32 @@
 import { STALE_MS } from "@/lib/queryCache";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getAiInsights, getTrendSessions, profileKeys } from "@/api/profile";
+import { getAiInsights, profileKeys } from "@/api/profile";
+import { assiduityKeys, getJudgedSessions } from "@/api/assiduity";
+import type { Judged } from "@shared/domain/sessionState";
 import { localISO } from "@/lib/date";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { usePRLogs } from "@/features/shared/hooks/usePRLogs";
 import {
   windows, wellnessTrend, weightTrend, sleepScore, recentProgress, attendance, ruleInsights,
 } from "@/lib/athleteTrends";
-import type { TrendSummary, WorkoutRow } from "@/lib/athleteTrends";
+import type { TrendSummary } from "@/lib/athleteTrends";
 
 const NO_PRS: never[] = [];
-const NO_LOGS: WorkoutRow[] = [];
+const NO_LOGS: Judged[] = [];
 
 export function useAthleteTrends(days: number): { summary: TrendSummary; ready: boolean } {
   const { athleteId, wellnessHistory, weightLog, goals, bodyWeight, nutritionStrategy } = useAthleteContext();
   const { data: prs = NO_PRS, isSuccess: prsReady } = usePRLogs(athleteId);
   const { cur, prev } = windows(days);
 
+  // Muscu + énergie / spécifique, jugées par la règle commune.
+  const today = localISO();
   const { data: logs = NO_LOGS, isSuccess: logsReady } = useQuery({
-    queryKey: profileKeys.trendSessions(athleteId, prev.start, cur.end),
+    queryKey: [...assiduityKeys.judged(athleteId, prev.start, cur.end), today],
     enabled: !!athleteId,
     staleTime: STALE_MS,
-    // Muscu + énergie / spécifique : toutes les séances prescrites
-    queryFn: async (): Promise<WorkoutRow[]> => (await getTrendSessions(athleteId, prev.start, cur.end)) as WorkoutRow[],
+    queryFn: () => getJudgedSessions(athleteId, prev.start, cur.end, today),
   });
 
   const summary = useMemo<TrendSummary>(() => ({
@@ -80,7 +83,8 @@ function toAiPayload(s: TrendSummary) {
     sommeil: s.sleep && { score: s.sleep.score, heures_moy: s.sleep.avgHours, objectif_h: s.sleep.targetHours, ecart_coucher_min: s.sleep.bedtimeDeviationMin },
     sommeil_score_periode_prec: s.prevSleep?.score ?? null,
     fatigue_moy_1a5: s.fatigue.value, stress_moy_1a5: s.stress.value,
-    seances: s.attendance, seances_periode_prec: s.prevAttendance,
+    seances: { done: s.attendance.done, total: s.attendance.planned },
+    seances_periode_prec: { done: s.prevAttendance.done, total: s.prevAttendance.planned },
     records: s.progress.slice(0, 5).map(p => ({ exercice: p.exercise, kg: p.kg, gain_kg: p.gain })),
   };
 }

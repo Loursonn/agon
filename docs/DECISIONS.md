@@ -2950,3 +2950,18 @@ Les vues `ai_provider_*` protégeaient les données brutes, pas leurs copies. R�
 - **Synthèse IA de l'athlète** (`athlete-insights`) : le téléphone n'envoie que des moyennes, impossibles à trier. Avec une montre, aucun chiffre de sommeil ne part, même déclaré.
 - **Vitesse critique** : si elle s'appuie sur un effort détecté dans une sortie, l'API ne la lit pas et l'estime depuis la VMA. Un fichier importé à la main est traité comme une montre.
 - **Textes** : politique de confidentialité et accord IA alignés. On envoie moins : `LEGAL_VERSION` inchangée, personne n'est re-sollicité.
+
+## 2026-12-22 — Un seul état par séance, une seule règle d'assiduité (P45, étape 1)
+
+Règles d'Hugo, appliquées par `_shared/domain/sessionState.ts` (seul endroit), lues dans le front par `src/api/assiduity.ts`. Migration `20261222220000_assiduite_etat_unique.sql`, tests `supabase/tests/session_state.sql`.
+
+- **Assiduité = faites ÷ dues**, muscu + endurance. « — » si rien n'est dû. Une séance du jour devient due le lendemain, ou dès qu'elle est faite.
+- **États** : à faire, faite (validée ou RPE), faite en partie (< 80 %, comptée faite), à confirmer (due, non faite), manquée, annulée par l'athlète, retirée par le coach (non due), déplacée (étiquette, comptée une fois). Ajoutée par l'athlète : « en plus ». Avant le « Début du coaching » : rien.
+- **Excuses d'une annulation** : douleur dès **4/10** (choix d'Hugo), maladie, blessure, événement « indisponible ». L'athlète donne la raison en un tap (Maladie, Douleur, Blessure, Imprévu, Autre ; pas de texte libre).
+- **Montre** : elle ne change jamais un compte. Elle ne fait que passer une endurance « manquée » en « à confirmer ». L'API et l'IA n'en lisent rien, et disent « sans réponse » pour les deux états.
+- **Muscu non validée** : ≥ 80 % des séries cochées = faite ; une saisie = à confirmer ; rien = manquée. Une ancienne clôture de nuit sous 80 % n'est pas une validation : à confirmer.
+- **Passé** : un passage en repos ancien, sans auteur connu, compte comme retiré ; avec une jumelle à 6 jours ou moins, comme déplacé.
+- **RPE** sur une séance passée non validée : la base la valide (`validation_source = 'rpe'`) ; retirer le RPE l'annule.
+- **Journal** `session_events` (qui, quand, pourquoi), écrit par des déclencheurs ; lu par l'athlète, ses coachs et le staff autorisé ; dans l'export RGPD ; effacé avec le compte.
+- **Compteurs de la semaine sur l'accueil et le Programme de l'athlète** : ils restent « faites sur prévues » (avancement), pas une assiduité.
+

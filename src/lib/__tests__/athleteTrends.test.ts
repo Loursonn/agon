@@ -1,3 +1,4 @@
+import { judge, workoutFacts } from "@shared/domain/sessionState";
 import { describe, it, expect } from "vitest";
 import { windows, wellnessTrend, weightTrend, sleepScore, recentProgress, attendance, ruleInsights } from "../athleteTrends";
 import type { TrendSummary } from "../athleteTrends";
@@ -79,26 +80,27 @@ describe("recentProgress", () => {
 });
 
 describe("attendance", () => {
-  it("faites / prévues", () => {
+  const judged = (rows: { scheduled_date: string; status: string; cancel_kind?: string }[], today: string) =>
+    judge(rows.map((r) => workoutFacts(r)), { today });
+
+  it("faites / dues", () => {
     const a = attendance(
-      [{ scheduled_date: "2026-10-01", status: "completed" }, { scheduled_date: "2026-10-02", status: "planned" }, { scheduled_date: "2026-08-01", status: "completed" }],
+      judged([{ scheduled_date: "2026-10-01", status: "completed" }, { scheduled_date: "2026-10-02", status: "planned" }, { scheduled_date: "2026-08-01", status: "completed" }], "2026-10-07"),
       { start: "2026-09-08", end: "2026-10-07" },
     );
     expect(a).toEqual({ done: 1, planned: 2, pct: 50 });
   });
 
-  it("ignore les séances retirées (skipped) et celles du jour pas encore faites", () => {
-    const w = { start: "2026-10-01", end: "2026-10-07" };
+  it("ignore les séances retirées et celles du jour pas encore faites", () => {
     const a = attendance(
-      [
+      judged([
         { scheduled_date: "2026-10-02", status: "completed" },
-        { scheduled_date: "2026-10-03", status: "skipped" },   // retirée : pas prescrite
-        { scheduled_date: "2026-10-04", status: "missed" },    // prescrite, ratée
-        { scheduled_date: "2026-10-07", status: "planned" },   // aujourd'hui, pas encore due
-        { scheduled_date: "2026-10-07", status: "completed" }, // aujourd'hui, faite
-      ],
-      w,
-      "2026-10-07",
+        { scheduled_date: "2026-10-03", status: "skipped", cancel_kind: "coach" }, // retirée : pas due
+        { scheduled_date: "2026-10-04", status: "missed" },                        // due, ratée
+        { scheduled_date: "2026-10-07", status: "planned" },                       // aujourd'hui, pas encore due
+        { scheduled_date: "2026-10-07", status: "completed" },                     // aujourd'hui, faite
+      ], "2026-10-07"),
+      { start: "2026-10-01", end: "2026-10-07" },
     );
     expect(a).toEqual({ done: 2, planned: 3, pct: 67 });
   });

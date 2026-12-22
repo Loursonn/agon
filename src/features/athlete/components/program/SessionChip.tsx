@@ -1,5 +1,5 @@
 import { ShareSessionButton } from "@/features/athlete/components/share/ShareSessionButton";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { isDoneStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { DOW_SHORT_FR, ENERGY_KIND_LABEL } from "@/features/athlete/components/program/programConstants";
 import { ProgramSessionCard } from "@/features/athlete/components/program/ProgramSessionCard";
 import { TYPE_COLOR, TYPE_LABEL } from "@/lib/peps";
@@ -22,7 +22,7 @@ export function SessionChip({
   /** Jour même, séance de musculation à faire : démarre directement. */
   onStart?: (s: WeekSession) => void;
 }) {
-  const isDone   = session.status === "completed";
+  const isDone   = isDoneStatus(sessionDisplayStatus(session.state, today));
   const isMissed = isMissedWeekSession(session, today);
   const hyrox    = session.kind === "energy" && session.sessionKind === "specifique";
   const color    = session.kind === "workout" ? TYPE_COLOR.muscu : hyrox ? TYPE_COLOR.hyrox : TYPE_COLOR.energie;
@@ -42,7 +42,7 @@ export function SessionChip({
       title={session.sessionName}
       done={isDone}
       muted={isMissed}
-      badge={sessionDisplayStatus({ status: session.status, date: session.scheduledDate }, today)}
+      badge={sessionDisplayStatus(session.state, today)}
       status={moved}
       statusColor={TYPE_COLOR.hyrox}
       highlight={isToday && canAct}

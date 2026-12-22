@@ -86,6 +86,7 @@ export interface EnergySessionDetail {
   status: string;
   completed: boolean;
   partial: boolean;
+  validation_source?: "rpe" | "auto" | null;
   duration_min: number | null;   // energy_sessions.total_duration_s / 60 (planned)
   actual_duration_min: number | null; // athlete-reported actual duration
   distance_m: number | null;     // energy_sessions.total_distance_m
@@ -136,6 +137,11 @@ export interface WeeklyRetourData {
     duration_s: number | null;
     notes: string | null;
     rpe_score: number | null;
+    /** Validée sans clic (RPE ou clôture de nuit), séries prévues et faites : voir sessionState. */
+    validation_source?: "rpe" | "auto" | null;
+    sets_done?: number | null;
+    sets_total?: number | null;
+    has_entries?: boolean | null;
     wellness_day: number | null;
     /** Douleur pendant la séance (question de fin de séance) : zone → note 1-10. */
     pain_levels?: Record<string, number>;
@@ -216,6 +222,11 @@ export interface WorkoutDetail {
   duration_s: number | null;
   notes: string | null;
   rpe_score: number | null;
+  /** Validée sans clic (RPE ou clôture de nuit), séries prévues et faites : voir sessionState. */
+  validation_source?: "rpe" | "auto" | null;
+  sets_done?: number | null;
+  sets_total?: number | null;
+  has_entries?: boolean | null;
   wellness_day: number | null;
   /** Douleur pendant la séance (question de fin de séance) : zone → note 1-10. */
   pain_levels?: Record<string, number>;

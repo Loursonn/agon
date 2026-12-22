@@ -66,6 +66,7 @@ const base = {
   athlete: { id: "a1", first_name: "Léa", full_name: "Léa Démo" },
   from: "2026-11-02",
   to: "2026-11-08",
+  today: "2026-11-09",
   appData: {},
   prog: [],
   workoutLogs: [],

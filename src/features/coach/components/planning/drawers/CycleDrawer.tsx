@@ -1,3 +1,5 @@
+import { useAttendance } from "@/features/shared/hooks/useAttendance";
+import { isDoneStatus, isOutStatus, isUnansweredStatus, sessionDisplayStatus, type SessionDisplayStatus } from "@/lib/sessionStatus";
 import { STALE_MS } from "@/lib/queryCache";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -19,6 +21,7 @@ import { deleteCycle as deleteCycleRow, invalidateCycles, setCycleDates, updateP
 interface WorkoutRow {
   id: string; session_name: string; scheduled_date: string;
   status: string; rpe: number | null;
+  state: SessionDisplayStatus;
 }
 
 function useCycleSessions(athleteId: string, startDate: string, endDate: string) {
@@ -35,6 +38,8 @@ function useCycleSessions(athleteId: string, startDate: string, endDate: string)
       return data.map((w) => ({
         id: w.id, session_name: w.session_name, scheduled_date: w.scheduled_date,
         status: w.status, rpe: w.rpe_score,
+        // État de la séance par la règle commune (même affichage qu'ailleurs).
+        state: sessionDisplayStatus({ ...w, kind: "workout", date: w.scheduled_date }),
       }));
     },
   });
@@ -42,9 +47,9 @@ function useCycleSessions(athleteId: string, startDate: string, endDate: string)
 
 // ── Status icon ───────────────────────────────────────────────────────────────
 
-function StatusIcon({ status }: { status: string }) {
-  if (status === "completed") return <CheckCircle2 size={13} style={{ color: C.g, flexShrink: 0 }} />;
-  if (status === "skipped")   return <Circle size={13} style={{ color: C.r, flexShrink: 0 }} />;
+function StatusIcon({ state }: { state: SessionDisplayStatus }) {
+  if (isDoneStatus(state)) return <CheckCircle2 size={13} style={{ color: C.g, flexShrink: 0 }} />;
+  if (isOutStatus(state) || isUnansweredStatus(state)) return <Circle size={13} style={{ color: C.r, flexShrink: 0 }} />;
   return <Clock size={13} style={{ color: C.tx3, flexShrink: 0 }} />;
 }
 
@@ -196,7 +201,7 @@ export function CycleDrawer({
 
   const numWeeks = Math.max(1, differenceInWeeks(parseISO(endDate), parseISO(startDate)) + 1);
 
-  const completed = sessions.filter((s) => s.status === "completed").length;
+  const { attendance } = useAttendance(athleteId, startDate, endDate);
   const total     = sessions.length;
   const avgRpe    = sessions.filter((s) => s.rpe != null).length > 0
     ? (sessions.reduce((sum, s) => sum + (s.rpe ?? 0), 0) / sessions.filter((s) => s.rpe != null).length).toFixed(1)
@@ -550,7 +555,7 @@ export function CycleDrawer({
           <div style={{ display: "flex", gap: 8 }}>
             {[
               { label: "Total séances", val: String(total) },
-              { label: "Réalisées",     val: `${completed} / ${total}` },
+              { label: "Faites / dues", val: attendance && attendance.due > 0 ? `${attendance.done} / ${attendance.due}` : "—" },
               ...(avgRpe ? [{ label: "RPE moyen", val: avgRpe }] : []),
             ].map(({ label, val }) => (
               <div key={label} style={{ flex: 1, background: C.s2, borderRadius: 4, padding: "8px 10px" }}>
@@ -574,7 +579,7 @@ export function CycleDrawer({
             <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
               {sessions.map((s) => (
                 <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", borderRadius: 4, background: s.status === "completed" ? C.gS : C.s2, border: "1px solid " + (s.status === "completed" ? C.g + "25" : C.brd) }}>
-                  <StatusIcon status={s.status} />
+                  <StatusIcon state={s.state} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, color: C.tx, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.session_name}</div>
                     <div style={{ fontSize: 10, color: C.tx3 }}>{format(parseISO(s.scheduled_date), "EEE d MMM", { locale: fr })}</div>

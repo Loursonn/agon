@@ -16,10 +16,10 @@ export function PastCycleCard({ cycle }: { cycle: PastCycle }) {
         </div>
       </div>
       <div style={{ textAlign: "right", flexShrink: 0 }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: cycle.completionPct >= 80 ? C.g : C.tx2 }}>
-          {cycle.completionPct}%
+        <div style={{ fontSize: 15, fontWeight: 800, color: (cycle.completionPct ?? 0) >= 80 ? C.g : C.tx2 }}>
+          {cycle.completionPct != null ? `${cycle.completionPct}%` : "—"}
         </div>
-        <div style={{ fontSize: 9, color: C.tx3 }}>{cycle.completedLogs}/{cycle.totalLogs} séances</div>
+        <div style={{ fontSize: 9, color: C.tx3 }}>{cycle.totalLogs > 0 ? `${cycle.completedLogs} sur ${cycle.totalLogs} séances` : "aucune séance due"}</div>
       </div>
     </div>
   );

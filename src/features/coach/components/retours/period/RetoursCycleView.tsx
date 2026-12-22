@@ -4,6 +4,8 @@
  * exercices, course, santé, tests), comparée à la période précédente du même
  * niveau.
  */
+import { useAttendance } from "@/features/shared/hooks/useAttendance";
+import { attendanceOf, attendanceText, type Judged } from "@shared/domain/sessionState";
 import { useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { C } from "@/lib/theme";
@@ -60,16 +62,16 @@ function usePeriodData(athleteId: string | undefined, period: Period | null): { 
   return { data, loading };
 }
 
-function totals(period: Period | null, data: PeriodData | null, runSummary: (a: string, b: string) => { km: number; watchKm: number }) {
+function totals(period: Period | null, data: PeriodData | null, runSummary: (a: string, b: string) => { km: number; watchKm: number }, judged: Judged[]) {
   if (!period || !data) return null;
   const today = localIsoDay();
   const end = period.end_date < today ? period.end_date : today;
-  const s = weekStats(weeksBetween(period.start_date, end), data, runSummary);
-  const done = s.reduce((a, w) => a + w.sessionsDone, 0);
-  const total = s.reduce((a, w) => a + w.sessionsTotal, 0);
+  const s = weekStats(weeksBetween(period.start_date, end), data, runSummary, judged);
+  const att = attendanceOf(judged, period.start_date, period.end_date);
   const wl = s.map((w) => w.wellness).filter((v): v is number => v != null);
   return {
-    assiduite: total ? Math.round((done / total) * 100) : null,
+    assiduite: att.pct,
+    seances: attendanceText(att),
     series: s.reduce((a, w) => a + w.setsDone, 0),
     km: Math.round(s.reduce((a, w) => a + w.km, 0) * 10) / 10,
     wellness: wl.length ? Math.round((wl.reduce((a, b) => a + b, 0) / wl.length) * 10) / 10 : null,
@@ -103,8 +105,10 @@ export function RetoursCycleView({ athleteId, runSummary }: {
 
   const cur = usePeriodData(athleteId, current);
   const prev = usePeriodData(athleteId, previous);
-  const tc = totals(current, cur.data, runSummary);
-  const tp = totals(previous, prev.data, runSummary);
+  const curAtt = useAttendance(current ? athleteId : undefined, current?.start_date ?? today, current?.end_date ?? today);
+  const prevAtt = useAttendance(previous ? athleteId : undefined, previous?.start_date ?? today, previous?.end_date ?? today);
+  const tc = totals(current, cur.data, runSummary, curAtt.judged);
+  const tp = totals(previous, prev.data, runSummary, prevAtt.judged);
 
   const delta = (a: number | null | undefined, b: number | null | undefined, unit: string, pts = false) => {
     if (a == null || b == null || !previous) return null;
@@ -158,10 +162,10 @@ export function RetoursCycleView({ athleteId, runSummary }: {
 
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {([
-              ["Assiduité", tc?.assiduite != null ? `${tc.assiduite} %` : "—", delta(tc?.assiduite, tp?.assiduite, "pts", true)],
+              ["Assiduité", tc?.assiduite != null ? `${tc.assiduite} % · ${tc.seances}` : "—", delta(tc?.assiduite, tp?.assiduite, "pts", true)],
               ["Séries réalisées", tc ? fmt(tc.series, 0) : "—", delta(tc?.series, tp?.series, "")],
               ["Course", tc ? `${fmt(tc.km)} km` : "—", delta(tc?.km, tp?.km, "")],
-              ["Bien-être moyen", tc?.wellness != null ? `${fmt(tc.wellness)} / 5` : "—", delta(tc?.wellness, tp?.wellness, "", true)],
+              ["Bien-être moyen", tc?.wellness != null ? `${fmt(tc.wellness)} / 100` : "—", delta(tc?.wellness, tp?.wellness, "", true)],
             ] as const).map(([label, value, d]) => (
               <div key={label} className="flex flex-col gap-1 rounded-[14px] border border-agon-brd bg-agon-s1 p-4">
                 <span className="text-[12px] text-agon-tx3">{label}</span>

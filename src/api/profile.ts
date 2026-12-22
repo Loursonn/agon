@@ -44,8 +44,6 @@ export const profileKeys = {
    * À passer sous `['profile', aid, …]` quand il appellera `invalidateProfile`.
    */
   articular: (aid: string) => ["articularProfile", aid] as const,
-  /** Ancienne valeur gardée : `invalidateWorkouts` vise le préfixe `athlete-trend-sessions`. */
-  trendSessions: (aid: string, from: IsoDay, to: IsoDay) => ["athlete-trend-sessions", aid, from, to] as const,
   /** Ancienne valeur gardée : `invalidateWellness` / `invalidateWorkouts` visent `athlete-insights`. */
   insights: (aid: string, day: IsoDay, days: number) => ["athlete-insights", aid, day, days] as const,
 };
@@ -55,7 +53,6 @@ export function invalidateProfile(qc: QueryClient, athleteId: string): Promise<v
   return Promise.all([
     qc.invalidateQueries({ queryKey: profileKeys.all(athleteId) }),
     qc.invalidateQueries({ queryKey: ["articularProfile", athleteId] }),
-    qc.invalidateQueries({ queryKey: ["athlete-trend-sessions", athleteId] }),
     qc.invalidateQueries({ queryKey: ["athlete-insights", athleteId] }),
   ]).then(() => undefined);
 }
@@ -633,20 +630,6 @@ export async function saveWeightGoal(athleteId: string, targetKg: number | null)
 }
 
 // ── Tendances (Mon profil) ────────────────────────────────────────────────────
-
-export interface TrendSessionRow { scheduled_date: string; status: string | null }
-
-/** Séances prescrites (muscu + énergie / spécifique) entre deux jours inclus, pour l'assiduité. */
-export async function getTrendSessions(athleteId: string, from: IsoDay, to: IsoDay): Promise<TrendSessionRow[]> {
-  const [workouts, energy] = await Promise.all([
-    db().from("workout_logs").select("scheduled_date, status").eq("athlete_id", athleteId).gte("scheduled_date", from).lte("scheduled_date", to),
-    db().from("energy_session_assignments").select("scheduled_date, status").eq("athlete_id", athleteId).gte("scheduled_date", from).lte("scheduled_date", to),
-  ]);
-  return [
-    ...unwrapRows(workouts, "Lecture des séances impossible"),
-    ...unwrapRows(energy, "Lecture des séances énergie impossible"),
-  ] as TrendSessionRow[];
-}
 
 /**
  * Phrases de synthèse rédigées par l'IA (Edge Function `athlete-insights`) à

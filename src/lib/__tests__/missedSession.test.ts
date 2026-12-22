@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest";
 import { isMissedSession, isUntouchedSession } from "../missedSession";
 
 describe("isUntouchedSession", () => {
+  it("une série saisie ou cochée rend la séance commencée", () => {
+    const sets = (row: Record<string, unknown>) => ({ sessionSets: { e1: [row] } });
+    expect(isUntouchedSession({ status: "planned", athlete_modifications: sets({ kg: 80, reps: 5 }) })).toBe(false);
+    expect(isUntouchedSession({ status: "missed", athlete_modifications: sets({ done: true }) })).toBe(false);
+    expect(isUntouchedSession({ status: "planned", has_entries: true })).toBe(false);
+    expect(isUntouchedSession({ status: "planned", athlete_modifications: sets({ done: false }) })).toBe(true);
+  });
+
   it("prévue ou manquée sans saisie : déplaçable", () => {
     expect(isUntouchedSession({ status: "planned" })).toBe(true);
     expect(isUntouchedSession({ status: "missed", notes: "  " })).toBe(true);

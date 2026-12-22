@@ -18,6 +18,7 @@
  *
  * Module pur, testé par vitest.
  */
+import { attendanceOf, energyFacts, excuseFinder, judge, PUBLIC_STATE, workoutFacts, type ExcuseSources, type Judged } from "./domain/sessionState.ts";
 import { addedExerciseNames } from "./domain/athleteMods.ts";
 import { exportableInjuries } from "./domain/injuries.ts";
 import { wellnessEntries, wellnessScore } from "./domain/wellness.ts";
@@ -165,10 +166,40 @@ function withList<K extends string, T>(key: K, list: T[]): Partial<Record<K, T[]
   return list.length > 0 ? ({ [key]: list } as Record<K, T[]>) : {};
 }
 
+/** Colonnes d'état d'une séance (règle `domain/sessionState`), jamais transmises telles quelles. */
+export interface SessionStateColumns {
+  validation_source?: string | null;
+  cancel_kind?: string | null;
+  cancel_reason?: string | null;
+  moved_to?: string | null;
+  original_scheduled_date?: string | null;
+  added_by_athlete?: boolean | null;
+  sets_total?: number | null;
+  sets_done?: number | null;
+  has_entries?: boolean | null;
+}
+
+/**
+ * Ce que l'assistant lit d'une séance : l'état de la règle commune. « Manquée » et
+ * « à confirmer » se confondent (`sans_reponse`) : les distinguer révélerait ce
+ * que la montre a vu. La raison d'une annulation ne sort pas.
+ */
+function publicState({ facts, verdict }: Judged) {
+  return {
+    statut: PUBLIC_STATE[verdict.state],
+    ...(facts.movedTo ? { deplacee_au: facts.movedTo } : {}),
+    ...(facts.originalDate && facts.originalDate !== facts.date ? { deplacee_du: facts.originalDate } : {}),
+  };
+}
+
 export interface SummaryInput {
   athlete: { id: string; first_name: string | null; full_name: string | null };
   from: string;
   to: string;
+  /** Jour courant (Paris) : une séance n'est due qu'une fois son jour passé. */
+  today: string;
+  /** « Début du coaching » (RPC `coaching_start`) : rien n'est compté avant. */
+  coachingStart?: string | null;
   /** Valeurs `app_data` par clé : asp:goals. */
   appData: Record<string, unknown>;
   /** Wellness, pesées et objectif de poids : tables santé (`readSummaryHealth`). */
@@ -187,7 +218,7 @@ export interface SummaryInput {
     rpe_score: number | null;
     duration_s: number | null;
     athlete_modifications: unknown;
-  }>;
+  } & SessionStateColumns>;
   prs: Array<{ date: string; exercise_ref: string; kg: number }>;
   activities: Array<Record<string, unknown>>;
   dailies: Array<Record<string, unknown>>;
@@ -226,7 +257,9 @@ export interface SummaryInput {
       /** Étapes : cibles d'allure (`cibles_allure`) et km prévus. */
       intervals?: unknown;
     } | null;
-  }>;
+    /** Blocs cochés : lus pour compter, jamais transmis. */
+    block_logs?: unknown;
+  } & SessionStateColumns>;
   /**
    * Références de course de l'athlète (`paceRefsFrom`) : VMA, VC retenue,
    * seuil 1, allures fixées. Absentes : ni `allures`, ni allure sous les cibles.
@@ -392,6 +425,20 @@ export function buildSummary(input: SummaryInput) {
   const energyLogs = (input.energyLogs ?? []).filter((l) => inRange(l.scheduled_date, from, to));
   const planned = energyPlannedKm(energyLogs, input.paceRefs, input.zoneBounds);
   const kmTotal = plannedKmBetween(planned.runs, from, to);
+  // Même règle et mêmes nombres que l'application (`domain/sessionState`), montre écartée.
+  const ctx = {
+    today: input.today,
+    coachingStart: input.coachingStart ?? null,
+    excused: excuseFinder({
+      wellness,
+      injuries: (input.injuries ?? []) as ExcuseSources["injuries"],
+      events: (input.lifeEvents ?? []) as ExcuseSources["events"],
+    }),
+  };
+  const workouts = judge(input.workoutLogs.map((l) => workoutFacts(l as never)), ctx);
+  const energy = judge((input.energyLogs ?? []).map((l) => energyFacts(l as never)), ctx);
+  const attendance = attendanceOf([...workouts, ...energy], from, to);
+  const energyStates = energy.filter((j) => inRange(j.facts.date, from, to));
 
   return {
     athlete: { id: input.athlete.id, prenom: firstName(input.athlete) },
@@ -428,15 +475,28 @@ export function buildSummary(input: SummaryInput) {
       .map((p) => ({ date: p.day, kg: num(p.kg, 20, 400) }))
       .filter((p) => p.kg !== null),
     blessures: exportableInjuries(input.injuries ?? [], from, to),
+    // Faites ÷ dues, muscu et énergie ; tests et compétitions sont à part (`evenements`).
+    assiduite: {
+      debut_du_coaching: input.coachingStart ?? null,
+      faites: attendance.done,
+      dues: attendance.due,
+      pourcentage: attendance.pct,
+      dont_faites_en_partie: attendance.partial,
+      sans_reponse: attendance.toConfirm + attendance.missed,
+      annulees: attendance.cancelled,
+      en_plus: attendance.extra,
+      repoussees_apres_la_periode: attendance.postponed,
+    },
     seances: input.workoutLogs
-      .filter((l) => inRange(l.scheduled_date, from, to))
-      .sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))
-      .map((l) => ({
+      .map((l, i) => ({ l, state: workouts[i] }))
+      .filter(({ l }) => inRange(l.scheduled_date, from, to))
+      .sort((a, b) => a.l.scheduled_date.localeCompare(b.l.scheduled_date))
+      .map(({ l, state }) => ({
         date: l.scheduled_date,
         // Pour retirer une séance prévue (remove_placement).
         session_id: l.session_id,
         nom: label(l.session_name, 80),
-        statut: label(l.status, 20),
+        ...publicState(state),
         rpe: num(l.rpe_score, 1, 10),
         duree_min: l.duration_s === null ? null : num(Math.round(l.duration_s / 60), 0, 600),
         forme: num(obj(l.athlete_modifications).sessionForme, 1, 5),
@@ -487,7 +547,8 @@ export function buildSummary(input: SummaryInput) {
         intensite: label(t.intensity, 20),
         dominante: label(t.dominante, 20),
       })),
-    seances_energie: energySessionsOut(energyLogs, input.paceRefs, input.zoneBounds, planned),
+    seances_energie: energySessionsOut(energyLogs, input.paceRefs, input.zoneBounds, planned)
+      .map((out, i) => ({ ...out, ...publicState(energyStates[i]) })),
     // Total de la carte « Course à pied » du Planning sur la période.
     km_course_prevus: {
       km: kmTotal.km,

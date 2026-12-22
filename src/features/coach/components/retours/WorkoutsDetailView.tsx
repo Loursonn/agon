@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { sessionCompletion } from "@/lib/retoursCompletion";
+import { attendanceOf, attendanceText, type Judged } from "@shared/domain/sessionState";
 import { Activity, Target, Zap, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DetailModal, useThisPeriod } from "./DetailModal";
@@ -12,6 +12,10 @@ import type { WorkoutDetail, EnergySessionDetail } from "@/features/shared/types
 interface WorkoutsDetailViewProps {
   workouts: WorkoutDetail[];
   energySessions: EnergySessionDetail[];
+  /** Période affichée et ses séances jugées (mêmes nombres que la page). */
+  from: string;
+  to: string;
+  judged: Judged[];
   onClose: () => void;
 }
 
@@ -29,7 +33,7 @@ function avgNum(nums: (number | null)[]): number | null {
   return Math.round(valid.reduce((a, b) => a + b, 0) / valid.length * 10) / 10;
 }
 
-export function WorkoutsDetailView({ workouts, energySessions, onClose }: WorkoutsDetailViewProps) {
+export function WorkoutsDetailView({ workouts, energySessions, from, to, judged, onClose }: WorkoutsDetailViewProps) {
   const thisPeriod = useThisPeriod();
   const [tab, setTab] = useState<Tab>("muscu");
 
@@ -43,19 +47,17 @@ export function WorkoutsDetailView({ workouts, energySessions, onClose }: Workou
     energy:   energySessions.length,
   };
 
-  const completionRate = workouts.length > 0
-    ? Math.round(completed.length / workouts.length * 100)
-    : null;
+  const all = attendanceOf(judged, from, to);
+  const completionRate = all.pct;
   const avgRpe     = avgNum([
     ...completed.map((w) => w.rpe_score),
     ...energySessions.filter((e) => e.completed).map((e) => e.rpe_score),
   ]);
   const avgDurMin  = avgNum(completed.map((w) => w.duration_s != null ? Math.round(w.duration_s / 60) : null));
-  // Faites à la montre comprises : même règle que le compteur de la page.
-  const energy = sessionCompletion([], energySessions);
+  const energy = attendanceOf(judged.filter((j) => j.facts.kind === "energy"), from, to);
 
   return (
-    <DetailModal title="Séances" sub={<>{completed.length} / {workouts.length} séances muscu et spécifiques faites</>} onClose={onClose}>
+    <DetailModal title="Séances" sub={<>{attendanceText(all)} séances dues faites{all.partial > 0 ? ` (dont ${all.partial} en partie)` : ""}</>} onClose={onClose}>
 
         {/* Stats row */}
         <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -63,7 +65,7 @@ export function WorkoutsDetailView({ workouts, energySessions, onClose }: Workou
             { label: "Taux complétion", value: completionRate != null ? `${completionRate}%` : "—", color: completionRate != null && completionRate >= 70 ? "text-agon-succes" : "text-agon-alerte" },
             { label: "RPE moyen",       value: avgRpe != null ? `${avgRpe}/10` : "—",             color: "text-agon-accent" },
             { label: "Durée moyenne",   value: avgDurMin != null ? `${avgDurMin} min` : "—",       color: "text-agon-info" },
-            { label: "Énergie faites",  value: `${energy.done}/${energy.total}`,           color: "text-agon-alerte" },
+            { label: "Énergie faites",  value: attendanceText(energy),           color: "text-agon-alerte" },
           ].map(({ label, value, color }) => (
             <div key={label} className={STAT_CARD}>
               <div className={STAT_LABEL}>{label}</div>

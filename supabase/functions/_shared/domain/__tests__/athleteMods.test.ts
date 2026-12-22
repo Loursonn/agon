@@ -4,6 +4,7 @@ import {
   isLoggedSet, mergeEntries, withoutCoachOverride,
 } from "../athleteMods";
 import { workoutStats, mondayOf } from "../workoutStats";
+import { workoutFacts } from "../sessionState";
 
 describe("parseAthleteMods", () => {
   it("absent ou pas un objet → null", () => {
@@ -91,7 +92,8 @@ describe("mergeEntries (règle des RPC)", () => {
 
 describe("workoutStats", () => {
   const today = "2026-11-12"; // jeudi ; semaine du 2026-11-09
-  const L = (scheduled_date: string, status: string) => ({ scheduled_date, status });
+  const L = (scheduled_date: string, status: string) =>
+    workoutFacts({ scheduled_date, status, ...(status === "skipped" ? { cancel_kind: "coach" } : {}) });
 
   it("lundi ISO", () => {
     expect(mondayOf("2026-11-09")).toBe("2026-11-09");
@@ -99,7 +101,7 @@ describe("workoutStats", () => {
     expect(mondayOf("2026-11-08")).toBe("2026-11-02");
   });
 
-  it("total = séances validées ; série = semaines tenues consécutives", () => {
+  it("total = séances faites ; série = semaines tenues consécutives", () => {
     const logs = [
       L("2026-10-13", "missed"),                            // semaine du 12/10 ratée → coupe
       L("2026-10-20", "completed"),                         // semaine du 19/10 tenue
@@ -114,6 +116,14 @@ describe("workoutStats", () => {
     const logs = [L("2026-11-03", "completed"), L("2026-11-04", "missed"), L("2026-11-10", "missed")];
     expect(workoutStats(logs, today)).toEqual({ totalDone: 1, streak: 0 });
     expect(workoutStats([L("2026-11-03", "completed"), L("2026-11-10", "missed")], today)).toEqual({ totalDone: 1, streak: 1 });
+  });
+
+  it("annulée par l'athlète : casse la série, sauf excusée ou la séance du jour pas encore due", () => {
+    const rest = (scheduled_date: string, cancel_reason: string) =>
+      workoutFacts({ scheduled_date, status: "skipped", cancel_kind: "athlete", cancel_reason });
+    expect(workoutStats([L("2026-11-03", "completed"), rest("2026-11-04", "imprevu")], today).streak).toBe(0);
+    expect(workoutStats([L("2026-11-03", "completed"), rest("2026-11-04", "maladie")], today).streak).toBe(1);
+    expect(workoutStats([L("2026-11-10", "completed"), L("2026-11-12", "planned")], today).streak).toBe(1);
   });
 
   it("aucune séance → 0 / 0", () => {

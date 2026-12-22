@@ -1,3 +1,4 @@
+import { STATE_COLS } from "./workouts";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Database } from "@/integrations/supabase/types";
 import { computeOccurrences } from "@/lib/sessionOccurrence";
@@ -98,6 +99,13 @@ export interface StaffWorkoutLog {
   duration_s: number | null;
   notes: string | null;
   run_distance_km: number | null;
+  validation_source: string | null;
+  cancel_kind: string | null;
+  cancel_reason: string | null;
+  moved_to: string | null;
+  sets_total: number | null;
+  sets_done: number | null;
+  has_entries: boolean | null;
 }
 
 export interface StaffPlanItem {
@@ -284,7 +292,7 @@ export async function listStaffAthleteProfiles(): Promise<StaffAthleteProfile[]>
 export async function listStaffWorkoutLogs(athleteId: string, today: string): Promise<StaffWorkoutLog[]> {
   const rows = unwrapRows(
     await db().from("workout_logs")
-      .select("id, scheduled_date, session_name, status, rpe_score, duration_s, notes, run_distance_km")
+      .select(`id, session_name, duration_s, notes, run_distance_km, ${STATE_COLS}`)
       .eq("athlete_id", athleteId)
       .lte("scheduled_date", today)
       .order("scheduled_date", { ascending: false })

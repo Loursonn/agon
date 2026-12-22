@@ -1,3 +1,4 @@
+import { judge, workoutFacts } from "@shared/domain/sessionState";
 import { describe, expect, it } from "vitest";
 import type { WellnessEntry } from "@shared/domain/wellness";
 import type { PlannedItem, PlannedVsDoneDay } from "@/lib/plannedVsDone";
@@ -96,8 +97,13 @@ describe("bilan automatique (bloc 1)", () => {
     well("2026-11-20", { n: 1 }), // semaine d'avant
     well("2026-11-26", { n: 1, archived: true }), // bloc archivé
   ];
+  // Règle commune : 3 séances faites sur 4 dues.
+  const judged = judge(
+    ["completed", "completed", "completed", "missed"].map((status, i) => workoutFacts({ scheduled_date: `2026-11-2${3 + i}`, status })),
+    { today: "2026-11-30" },
+  );
   const s = summarizeWeek({
-    weekStart: WEEK, days, wellness,
+    weekStart: WEEK, days, wellness, judged,
     workouts: { w1: { durationS: 3600, notes: "  Squat lourd, bonnes sensations " } },
   });
 
@@ -122,7 +128,7 @@ describe("bilan automatique (bloc 1)", () => {
   it("course à pied et vélo comptés à part (le total garde les deux)", () => {
     const bike = { ...run("b1", "2026-11-25", 5400, 40_000), sport: "road_biking" };
     const swim = { ...run("n1", "2026-11-26", 1800, 2_000), sport: "lap_swimming" };
-    const w = summarizeWeek({ weekStart: WEEK, wellness: [], days: [
+    const w = summarizeWeek({ weekStart: WEEK, wellness: [], judged: [], days: [
       { date: "2026-11-24", planned: [], free: [run("r1", "2026-11-24", 3000, 10_000)] },
       { date: "2026-11-25", planned: [], free: [bike] },
       { date: "2026-11-26", planned: [], free: [swim] },
@@ -130,14 +136,14 @@ describe("bilan automatique (bloc 1)", () => {
     expect(w.runKm).toBe(10);
     expect(w.bikeKm).toBe(40);
     expect(w.distanceKm).toBe(52);
-    const onlyBike = summarizeWeek({ weekStart: WEEK, wellness: [], days: [{ date: "2026-11-25", planned: [], free: [bike] }] });
+    const onlyBike = summarizeWeek({ weekStart: WEEK, wellness: [], judged: [], days: [{ date: "2026-11-25", planned: [], free: [bike] }] });
     expect(onlyBike.runKm).toBeNull(); // affiché « — » : jamais 0
   });
 
   it("RPE moyen et séance la plus dure avec le commentaire", () => {
     expect(s.rpeAvg).toBe(7);
     expect(s.hardest).toEqual({ date: "2026-11-24", label: "Seuil 3 × 10 min", rpe: 8, comment: null });
-    const s2 = summarizeWeek({ weekStart: WEEK, days: days.slice(0, 1), wellness: [], workouts: { w1: { durationS: null, notes: " Dur " } } });
+    const s2 = summarizeWeek({ weekStart: WEEK, days: days.slice(0, 1), wellness: [], judged: [], workouts: { w1: { durationS: null, notes: " Dur " } } });
     expect(s2.hardest?.comment).toBe("Dur");
   });
 
@@ -147,7 +153,7 @@ describe("bilan automatique (bloc 1)", () => {
     expect(s.wellness.envie).toBe(3);
     expect(s.wellness.painMax).toBe(5);
     expect(s.wellness.sickDays).toBe(1);
-    const few = summarizeWeek({ weekStart: WEEK, days: [], wellness: wellness.slice(0, 2) });
+    const few = summarizeWeek({ weekStart: WEEK, days: [], wellness: wellness.slice(0, 2), judged: [] });
     expect(few.wellness.items.sommeil).toBeNull();
     expect(few.durationMin).toBeNull();
     expect(few.distanceKm).toBeNull();
@@ -344,7 +350,12 @@ describe("douleurs de la semaine (retour d'Hugo du 15/11)", () => {
 
 describe("bilan : seulement le réalisé", () => {
   it("une séance annulée n'est ni prévue ni faite ; sa sortie de montre reste comptée en libre", () => {
-    const s = summarizeWeek({ weekStart: WEEK, wellness: [], days: [
+    // Les deux séances retirées ne sont pas dues ; la troisième, passée sans rien, l'est.
+    const judged = judge([
+      workoutFacts({ scheduled_date: "2026-11-24", status: "skipped", cancel_kind: "coach" }),
+      workoutFacts({ scheduled_date: "2026-11-24", status: "planned" }),
+    ], { today: "2026-11-30" });
+    const s = summarizeWeek({ weekStart: WEEK, wellness: [], judged, days: [
       { date: "2026-11-24", free: [], planned: [
         item({ id: "e1", kind: "energy", date: "2026-11-24", label: "VMA", status: "skipped", done: true,
           activity: run("a1", "2026-11-24", 1800, 5000), rpe: { value: 9, source: "agon" } }),
@@ -360,8 +371,12 @@ describe("bilan : seulement le réalisé", () => {
   });
 
   it("séance énergie validée sans montre : durée, distance et sport saisis par l'athlète", () => {
+    const judged = judge(
+      ["completed", "completed", "missed"].map((status) => workoutFacts({ scheduled_date: "2026-11-25", status })),
+      { today: "2026-11-30" },
+    );
     const s = summarizeWeek({
-      weekStart: WEEK, wellness: [],
+      weekStart: WEEK, wellness: [], judged,
       energy: {
         e1: { durationS: 2700, distanceM: 9000, sport: "course" },
         e2: { durationS: 3600, distanceM: 30000, sport: "velo" },
@@ -382,7 +397,7 @@ describe("bilan : seulement le réalisé", () => {
 
   it("une même sortie envoyée par deux sources n'est comptée qu'une fois", () => {
     const strava = { ...run("s1", "2026-11-26", 3000, 10_000, "07:00"), source: "strava", startedAt: "2026-11-26T07:01:00Z" };
-    const s = summarizeWeek({ weekStart: WEEK, wellness: [], days: [
+    const s = summarizeWeek({ weekStart: WEEK, wellness: [], judged: [], days: [
       { date: "2026-11-26", free: [strava], planned: [
         item({ id: "e1", kind: "energy", date: "2026-11-26", label: "Footing", done: true, activity: run("g1", "2026-11-26", 3000, 10_000) }),
       ] },
@@ -393,7 +408,7 @@ describe("bilan : seulement le réalisé", () => {
   });
 
   it("muscu rattachée à une montre : sport muscu, durée de la montre", () => {
-    const s = summarizeWeek({ weekStart: WEEK, wellness: [], workouts: { w1: { durationS: 5000, notes: null } }, days: [
+    const s = summarizeWeek({ weekStart: WEEK, wellness: [], judged: [], workouts: { w1: { durationS: 5000, notes: null } }, days: [
       { date: "2026-11-23", free: [], planned: [
         item({ id: "w1", kind: "workout", date: "2026-11-23", label: "Force", status: "completed", done: true,
           activity: { ...run("m1", "2026-11-23", 3600, 0), sport: "strength_training" } }),
@@ -432,7 +447,7 @@ describe("familles de sport", () => {
   });
 
   it("km courus pendant une muscu : distance de course, durée en muscu", () => {
-    const s = summarizeWeek({ weekStart: WEEK, wellness: [], workouts: { w1: { durationS: 3600, notes: null, runKm: 2.5 } }, days: [
+    const s = summarizeWeek({ weekStart: WEEK, wellness: [], judged: [], workouts: { w1: { durationS: 3600, notes: null, runKm: 2.5 } }, days: [
       { date: "2026-11-23", free: [], planned: [item({ id: "w1", kind: "workout", date: "2026-11-23", label: "Force", status: "completed", done: true })] },
     ] });
     expect(s.runKm).toBe(2.5);

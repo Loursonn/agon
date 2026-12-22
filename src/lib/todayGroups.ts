@@ -19,13 +19,13 @@ export const TODAY_GROUP_ORDER: readonly TodayGroupKey[] = ["injury", "alert", "
 export type TodayReason =
   | { kind: "injury"; day: string; note: string }
   | { kind: "alert"; level: "alerte" | "vigilance"; light: "green" | "orange" | "red" | null; text: string }
-  | { kind: "missed"; sessionName: string | null; date: string }
+  | { kind: "missed"; sessionName: string | null; date: string; state?: string }
   | { kind: "unfinished"; id: string; sessionName: string; scheduledDate: string; loggedSets: number };
 
 export interface TodaySignals {
   injuries: ReadonlyArray<{ athleteId: string; day: string; note: string }>;
   alerts: ReadonlyArray<{ athleteId: string; level: "alerte" | "vigilance"; light: "green" | "orange" | "red" | null; text: string }>;
-  missed: ReadonlyArray<{ athleteId: string; sessionName: string | null; date: string }>;
+  missed: ReadonlyArray<{ athleteId: string; sessionName: string | null; date: string; state?: string }>;
   unfinished: ReadonlyArray<{ id: string; athleteId: string; sessionName: string; scheduledDate: string; loggedSets: number }>;
 }
 
@@ -53,7 +53,7 @@ export function groupTodayAthletes<T extends { athleteId: string; athleteName: s
     const reasons: TodayReason[] = [
       ...mine(s.injuries).map((x) => ({ kind: "injury" as const, day: x.day, note: x.note })),
       ...mine(s.alerts).map((x) => ({ kind: "alert" as const, level: x.level, light: x.light, text: x.text })),
-      ...mine(s.missed).map((x) => ({ kind: "missed" as const, sessionName: x.sessionName, date: x.date })),
+      ...mine(s.missed).map((x) => ({ kind: "missed" as const, sessionName: x.sessionName, date: x.date, state: x.state })),
       ...mine(s.unfinished).map((x) => ({ kind: "unfinished" as const, id: x.id, sessionName: x.sessionName, scheduledDate: x.scheduledDate, loggedSets: x.loggedSets })),
     ];
     const key = groupOf(reasons, athlete.hasWellness);

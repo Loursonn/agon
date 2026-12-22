@@ -7,7 +7,8 @@
  * cette sortie : la forme ne doit pas bouger d'un octet.
  * `coachApiSummary.golden.json` a été produit AVANT la migration, par l'ancien
  * `buildSummary` alimenté avec les clés `app_data` ; ce test rejoue les mêmes
- * données sous forme de lignes de tables et exige la même sortie.
+ * données sous forme de lignes de tables et exige la même sortie (depuis le
+ * 22/12/2026 : bloc `assiduite` et `statut` de la règle commune en plus).
  */
 import { describe, expect, it } from "vitest";
 import golden from "./coachApiSummary.golden.json";
@@ -53,6 +54,7 @@ const base = {
   athlete: { id: "a1", first_name: "Léa", full_name: "Léa Martin" },
   from: "2026-10-01",
   to: "2026-10-28",
+  today: "2026-10-28",
   appData: { "asp:goals": { sessionsPerWeek: 4, sleepTarget: 8, sleepBedtime: { h: 22, m: 30 } } },
   injuries: [
     { kind: "blessure", status: "en_cours", zone: "Genou G", date: "2026-09-20", pain_level: 4, title: "tendinite après l'IRM" },

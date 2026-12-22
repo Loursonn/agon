@@ -183,7 +183,7 @@ export default function CoachHomePage() {
   // Comme sur le téléphone : les 7 prochains jours, pas tous les tests à venir.
   const testsWeek = upcomingTests.filter((t) => t.date <= addDays(localISO(new Date()), 7)).length;
   const tiles = [
-    { label: "Manquées hier", count: missedSessions.length, unit: missedSessions.length > 1 ? "séances" : "séance", color: C.o, loading: isLoadingMissed },
+    { label: "Non faites hier", count: missedSessions.length, unit: missedSessions.length > 1 ? "séances" : "séance", color: C.o, loading: isLoadingMissed },
     { label: "Tests à venir", count: testsWeek, unit: "cette semaine", color: C.ame, loading: isLoadingTests },
   ];
 

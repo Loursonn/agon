@@ -24,6 +24,7 @@ import { useHyroxResults } from "@/features/shared/hooks/hyrox/useHyroxResults";
 import { formatMmSs } from "@/lib/time";
 import { localISO } from "@/lib/date";
 import { FemaleTrackingBody } from "./FemaleTrackingBody";
+import { CoachingStartField } from "./CoachingStartField";
 import { AthleteNotificationStatusLine } from "@/features/coach/components/AthleteNotificationStatusLine";
 
 // ── Palette des blocs (classes écrites en entier pour que Tailwind les génère) ──
@@ -296,6 +297,7 @@ export function ProfilGeneralTab({ corps }: { corps?: React.ReactNode } = {}) {
             {editBtn("Créer le profil", "profil")}
           </div>
         )}
+        {athleteId && <CoachingStartField athleteId={athleteId} />}
 
       </Section>
 

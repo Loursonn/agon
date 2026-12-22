@@ -8,7 +8,8 @@ import type { IsoDay } from "@shared/domain/dates";
 import { localISO } from "@/lib/date";
 import { athleteIdsExceptSelf } from "@/lib/coachRoster";
 import { wellnessScore, type WellnessEntry } from "@shared/domain/wellness";
-import { listWorkoutLogs } from "@/api/workouts";
+import { listWorkoutLogs, type WorkoutLog } from "@/api/workouts";
+import { isUnansweredStatus, sessionDisplayStatus, type SessionDisplayStatus } from "@/lib/sessionStatus";
 import { coachKeys, listUpcomingTestSessions } from "@/api/coaches";
 import { useWellnessHistories } from "./useWellness";
 import { useSavedWellnessLights } from "./useWellnessLight";
@@ -19,6 +20,8 @@ export interface TodaySession {
   id: string;
   sessionName: string | null;
   status: SessionStatus;
+  /** État affiché (règle commune, src/lib/sessionStatus). */
+  state: SessionDisplayStatus;
   rpeScore: number | null;
 }
 
@@ -42,9 +45,14 @@ export interface MissedSession {
   athleteName: string;
   sessionName: string | null;
   date: string;
+  /** « missed », ou « to_confirm » : commencée et jamais validée. */
+  state: SessionDisplayStatus;
 }
 
 const COMMON = { staleTime: STALE_MS } as const;
+
+const stateOf = (l: WorkoutLog, today: string) =>
+  sessionDisplayStatus({ ...l, kind: "workout", date: l.scheduled_date }, today);
 
 export function useCoachDashboard() {
   const { athletes, user } = useAuth();
@@ -76,7 +84,7 @@ export function useCoachDashboard() {
   // ── 3. Yesterday's missed sessions ─────────────────────────────────────────
   const missedQ = useQuery({
     queryKey: coachKeys.dashboardMissed(user?.id ?? "", yesterday),
-    queryFn: () => listWorkoutLogs({ athleteIds, from: yesterday, to: yesterday, statuses: ["missed"], withMods: false }),
+    queryFn: () => listWorkoutLogs({ athleteIds, from: yesterday, to: yesterday, excludeStatuses: ["skipped"], withMods: false }),
     enabled: !!user && athleteIds.length > 0,
     staleTime: STALE_MS,
   });
@@ -117,6 +125,7 @@ export function useCoachDashboard() {
             id:          l.id,
             sessionName: l.session_name,
             status:      l.status,
+            state:       stateOf(l, today),
             rpeScore:    l.rpe_score,
           })),
           hasWellness:   score != null,
@@ -131,16 +140,17 @@ export function useCoachDashboard() {
 
   // ── Missed sessions ─────────────────────────────────────────────────────────
   const missedSessions = useMemo<MissedSession[]>(() => {
-    return (missedQ.data ?? []).map((r) => {
+    return (missedQ.data ?? []).map((r) => ({ r, state: stateOf(r, today) })).filter((x) => isUnansweredStatus(x.state)).map(({ r, state }) => {
       const athlete = athletes.find((a) => a.id === r.athlete_id);
       return {
+        state,
         athleteId:   r.athlete_id,
         athleteName: athlete?.full_name ?? "—",
         sessionName: r.session_name,
         date:        r.scheduled_date,
       };
     });
-  }, [missedQ.data, athletes]);
+  }, [missedQ.data, athletes, today]);
 
   const upcomingTests = useMemo(() => {
     return (testsQ.data ?? []).map((t) => {

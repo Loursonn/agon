@@ -1,7 +1,7 @@
 import { C } from "@/lib/theme";
 import { TYPE_COLOR as PEPS } from "@/lib/peps";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
-import { sessionDisplayStatus, type SessionDisplayStatus } from "@/lib/sessionStatus";
+import { eventStatusInput, sessionDisplayStatus, type SessionDisplayStatus } from "@/lib/sessionStatus";
 
 export const FREE_COLOR  = PEPS.libre;  // patine (peps)
 export const TEST_COLOR  = PEPS.test;   // rose (peps)
@@ -23,5 +23,5 @@ export const TYPE_COLOR: Record<CalEvent["type"], string> = {
 /** Statut commun (src/lib/sessionStatus.ts) d'une séance muscu / énergie, sinon null. */
 export function eventDisplayStatus(event: CalEvent): SessionDisplayStatus | null {
   if (event.type !== "workout" && event.type !== "energy") return null;
-  return sessionDisplayStatus({ status: event.status, date: event.date, partial: !!event.partial });
+  return sessionDisplayStatus(eventStatusInput(event));
 }

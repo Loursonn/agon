@@ -160,6 +160,7 @@ describe("/summary — allures et cibles", () => {
     athlete: { id: "a1", first_name: "Léa", full_name: "Léa Démo" },
     from: "2026-12-01",
     to: "2026-12-14",
+    today: "2026-12-01",
     appData: {},
     health: { wellness: {}, weights: [], targetKg: null } as unknown as SummaryInput["health"],
     prog: [],

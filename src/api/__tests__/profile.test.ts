@@ -4,7 +4,7 @@ import { ApiError, setDbForTests } from "@/api/client";
 import {
   createMeasurementLog, createProfileItem, deleteMeasurementLog, deleteProfileItem, getAiInsights,
   getArticularProfile, getCoachName, getMeasurementLogs, getMeasurementPhotoUrls, getProfile, getProfileItems,
-  getBodyWeightGoal, getTrendSessions, getWeightLog, getWeightMilestones, groupArticular, invalidateProfile,
+  getBodyWeightGoal, getWeightLog, getWeightMilestones, groupArticular, invalidateProfile,
   profileKeys, recentWeights, recordWeightMilestone, saveWeight, saveWeightGoal, setMyBirthDate, BirthDateRefused, toLegacyBodyWeight, toLegacyMilestones,
   toLegacyWeightLog, updateAthleteProfile, updateMeasurementLog, updateProfileItem,
 } from "@/api/profile";
@@ -345,18 +345,6 @@ describe("api/profile — poids (tables body_weight_*)", () => {
 });
 
 describe("api/profile — tendances", () => {
-  it("getTrendSessions : muscu + énergie sur la plage ; lève si une source est illisible", async () => {
-    world({
-      workout_logs: [{ athlete_id: "a", scheduled_date: "2026-11-02", status: "completed" }, { athlete_id: "a", scheduled_date: "2026-12-01", status: "planned" }],
-      energy_session_assignments: [{ athlete_id: "a", scheduled_date: "2026-11-03", status: "missed" }],
-    });
-    expect(await getTrendSessions("a", "2026-11-01", "2026-11-30")).toEqual([
-      { athlete_id: "a", scheduled_date: "2026-11-02", status: "completed" },
-      { athlete_id: "a", scheduled_date: "2026-11-03", status: "missed" },
-    ]);
-    world({}, { failOn: { table: "energy_session_assignments", op: "select" } });
-    await expect(getTrendSessions("a", "2026-11-01", "2026-11-30")).rejects.toThrow(/séances énergie/);
-  });
 
   it("getAiInsights : phrases nettoyées (4 max), null si vide, lève si la fonction échoue", async () => {
     world({}, { fn: () => ({ data: { insights: ["Un", " ", 3, "Deux", "Trois", "Quatre", "Cinq"] }, error: null }) });
@@ -371,7 +359,7 @@ describe("api/profile — tendances", () => {
     const qc = { invalidateQueries: vi.fn().mockResolvedValue(undefined) };
     await invalidateProfile(qc as never, "a");
     const keys = qc.invalidateQueries.mock.calls.map((c) => c[0].queryKey);
-    expect(keys).toEqual([["profile", "a"], ["articularProfile", "a"], ["athlete-trend-sessions", "a"], ["athlete-insights", "a"]]);
+    expect(keys).toEqual([["profile", "a"], ["articularProfile", "a"], ["athlete-insights", "a"]]);
     expect(profileKeys.measurements("a").slice(0, 2)).toEqual(["profile", "a"]);
     expect(profileKeys.articular("a")).toEqual(["articularProfile", "a"]);
   });

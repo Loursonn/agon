@@ -38,6 +38,49 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-22-assiduite-unique",
+    date: "2026-12-22",
+    kind: "feature",
+    title: "Assiduité : les mêmes chiffres partout",
+    summary: "Chaque séance a maintenant un seul état, compté de la même façon dans l'app de l'athlète, la tienne, le bilan de la semaine et ton assistant.",
+    sections: [
+      {
+        title: "Comment c'est compté",
+        points: [
+          "Toujours « faites sur dues », par exemple 18 sur 21. Une séance du jour n'est due que le lendemain, ou dès qu'elle est faite.",
+          "Sous 80 % des séries prévues : « Faite en partie ». Commencée mais jamais validée : « À confirmer ».",
+          "Une séance que tu retires n'est pas due. Une séance déplacée compte une seule fois, à sa nouvelle date.",
+          "Une séance annulée par l'athlète reste due, sauf douleur, maladie, blessure ou indisponibilité ce jour-là.",
+          "Les anciennes séances sont reclassées avec la même règle : ton pourcentage peut bouger.",
+        ],
+      },
+      {
+        title: "Nouveau",
+        points: [
+          "Dans le profil de l'athlète, « Début du coaching » : rien n'est compté avant cette date. Tu peux la changer.",
+          "Quand l'athlète passe une séance en repos, il dit pourquoi en un tap, et tu le vois.",
+          "Une note d'effort (RPE) sur une séance passée la valide, avec « Annuler » juste après.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-22-assiduite-corrections",
+    date: "2026-12-22",
+    kind: "fix",
+    title: "Bien-être sur 100 et séances commencées protégées",
+    summary: "Deux corrections repérées en route.",
+    sections: [
+      {
+        title: "Corrigé",
+        points: [
+          "Retours par cycle : le bien-être moyen s'affichait « sur 5 » alors qu'il est sur 100.",
+          "Une séance dont l'athlète avait déjà saisi des séries pouvait encore être déplacée. Elle ne peut plus.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-22-assistant-sans-montre",
     date: "2026-12-22",
     kind: "fix",

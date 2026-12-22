@@ -1,3 +1,5 @@
+import { announceRpeValidation } from "@/lib/rpeValidation";
+import { setWorkoutRpe } from "@/api/workouts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { invalidateWorkouts, isWorkoutNotFound, listWorkoutLogs } from "@/api/workouts";
@@ -61,16 +63,20 @@ export function useUpsertWorkoutRpe(athleteId: string, sessionId: string, schedu
         throw new RpeError(browserOffline() ? RPE_UNKNOWN_OFFLINE_MESSAGE : "séance introuvable, RPE non enregistré");
       }
       const res = await submitWrite("workout.rpe", { athleteId, logId, rpe: rpeScore });
-      return { logId, rpeScore, queued: res.status === "queued" };
+      return { logId, rpeScore, queued: res.status === "queued", row: res.status === "sent" ? res.result : null };
     },
-    onSuccess: ({ logId, rpeScore, queued }) => {
+    onSuccess: ({ logId, rpeScore, queued, row }) => {
       if (queued) {
         applyOptimisticWorkout(queryClient, { athleteId, logId }, { rpe: rpeScore });
         notifyQueued();
         return;
       }
       void invalidateWorkouts(queryClient, { athleteId, logId });
-      toast.success("RPE enregistré ✓");
+      const undo = async () => {
+        await setWorkoutRpe(logId, null);
+        await invalidateWorkouts(queryClient, { athleteId, logId });
+      };
+      if (!announceRpeValidation(row, undo)) toast.success("RPE enregistré ✓");
     },
     onError: (err: unknown) => {
       if (isWorkoutNotFound(err)) {

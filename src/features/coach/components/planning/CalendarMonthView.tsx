@@ -1,3 +1,4 @@
+import { eventStatusInput, isDoneStatus, isUnansweredStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { STALE_MS } from "@/lib/queryCache";
 import { chainMoveBlocker, moveErrorMessage } from "@/lib/moveErrorMessage";
 import { useState, useCallback, useMemo, useEffect } from "react";
@@ -741,8 +742,8 @@ export function CalendarMonthView({
               {[
                 { label: "Séances",      count: events.filter((e) => e.type === "workout").length,     tone: "text-agon-accent"    },
                 { label: "Énergie",      count: events.filter((e) => e.type === "energy").length,      tone: "text-agon-info"      },
-                { label: "Complétées",   count: events.filter((e) => e.status === "completed").length, tone: "text-agon-succes"    },
-                { label: "Manquées",     count: events.filter((e) => e.status === "missed").length,    tone: "text-agon-erreur"    },
+                { label: "Complétées",   count: events.filter((e) => isDoneStatus(sessionDisplayStatus(eventStatusInput(e)))).length, tone: "text-agon-succes" },
+                { label: "Non faites",   count: events.filter((e) => (e.type === "workout" || e.type === "energy") && isUnansweredStatus(sessionDisplayStatus(eventStatusInput(e)))).length, tone: "text-agon-erreur" },
                 { label: "Tests",        count: events.filter((e) => e.type === "test").length,        tone: "text-agon-type-test" },
                 { label: "Compétitions", count: events.filter((e) => e.type === "competition" && e.status !== "cancelled").length, tone: "text-agon-erreur"    },
               ].map(({ label, count, tone }) => (
