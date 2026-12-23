@@ -7,7 +7,7 @@ import { useAttendance } from "@/features/shared/hooks/useAttendance";
 import { useMemo, type ReactNode } from "react";
 import { C, alpha } from "@/lib/theme";
 import { useMuscleVolume } from "@/features/coach/components/programmation/hooks/useMuscleVolume";
-import { rollUpToGroups } from "@/lib/muscleVolume";
+import { formatSets, rollUpToGroups } from "@/lib/muscleVolume";
 import { getMC, mL, MTREE } from "@/lib/muscles";
 import { addDaysIso, exerciseTrends, testsInPeriod, weekStats, weeksBetween, type PeriodData, type WeekStats } from "@/lib/retoursPeriod";
 import { localIsoDay } from "@shared/domain/dates";
@@ -64,7 +64,7 @@ export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, sh
   const weeks = useMemo(() => weeksBetween(from, to), [from, to]);
   const { judged } = useAttendance(athleteId, weeks[0], addDaysIso(weeks[weeks.length - 1], 6));
   const stats = useMemo(() => weekStats(weeks, data, runSummary, judged), [weeks, data, runSummary, judged]);
-  const { byWeek } = useMuscleVolume(athleteId, weeks[0], addDaysIso(weeks[weeks.length - 1], 6));
+  const { byWeek, isError: setsError } = useMuscleVolume(athleteId, weeks[0], addDaysIso(weeks[weeks.length - 1], 6));
   const today = localIsoDay();
   const isFuture = (m: string) => m > today;
 
@@ -126,7 +126,7 @@ export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, sh
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Card title="Séries réalisées par groupe" right="une barre par semaine">
           {groups.ids.length === 0 ? (
-            <div className="py-4 text-center text-[12px] text-agon-tx3">Aucune série réalisée sur la période.</div>
+            <div className="py-4 text-center text-[12px] text-agon-tx3">{setsError ? "Séries faites indisponibles pour le moment." : "Aucune série réalisée sur la période."}</div>
           ) : (
             <div className="flex flex-col gap-2.5">
               {groups.ids.map((id) => (
@@ -136,7 +136,7 @@ export function RetoursPeriodSection({ athleteId, from, to, data, runSummary, sh
                     {groups.perWeek.map((g, i) => {
                       const v = g[id]?.done ?? 0;
                       return (
-                        <div key={weeks[i]} title={`Semaine du ${short(weeks[i])} : ${v} séries`} className="flex-1 rounded-t-[3px]"
+                        <div key={weeks[i]} title={`Semaine du ${short(weeks[i])} : ${formatSets(v)} séries`} className="flex-1 rounded-t-[3px]"
                           style={{ height: `${Math.max(4, (v / groups.max) * 34)}px`, background: v ? alpha(getMC(id), 0.35 + 0.65 * ((i + 1) / groups.perWeek.length)) : C.s2 }} />
                       );
                     })}

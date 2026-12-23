@@ -9,6 +9,7 @@ import {
   type BankMuscles,
 } from "@/lib/muscleVolume";
 import { defaultExerciceParams } from "@/features/coach/components/programmation/types";
+import type { WorkoutDoneSets } from "@/api/workouts";
 import type { Exercice, ProgSession } from "@/features/coach/components/programmation/types";
 
 const ex = (id: string, exerciseId: string, sets: number, extra: Partial<Exercice> = {}): Exercice => ({
@@ -90,7 +91,7 @@ describe("computeWeeklyMuscleVolume", () => {
     expect(out["2026-10-26"].Biceps.planned).toBe(1.5);
   });
 
-  it("cumule les séances d'une semaine et sépare le terminé", () => {
+  it("cumule les séances d'une semaine et sépare le fait", () => {
     const out = computeWeeklyMuscleVolume({
       sessions: [session("A", [ex("1", "bench", 4)])],
       logs: [
@@ -99,6 +100,7 @@ describe("computeWeeklyMuscleVolume", () => {
       ],
       bank,
       weekStarts,
+      doneSets: [{ id: "l1", sets: { "1": 4 }, exercises: [] }],
     });
     expect(out["2026-10-26"].Pecs).toEqual({ planned: 8, done: 4 });
   });
@@ -142,6 +144,58 @@ describe("computeWeeklyMuscleVolume", () => {
       weekStarts,
     });
     expect(out["2026-10-26"]).toEqual({});
+  });
+});
+
+describe("séries faites", () => {
+  const legs = new Map<string, BankMuscles>([
+    ["squat", { primary: ["Quads"], secondary: ["Glutes"] }],
+    ["rdl", { primary: ["Ischios"], secondary: ["Glutes"] }],
+    ["curl", { primary: ["Ischios"], secondary: [] }],
+  ]);
+  const day = "2026-12-22";
+  const week = (doneSets: WorkoutDoneSets[] | undefined, status = "completed", exercices?: Exercice[]) =>
+    computeWeeklyMuscleVolume({
+      sessions: [session("A", exercices ?? [ex("sq", "squat", 4), ex("rd", "rdl", 5), ex("no", "inconnu", 7)])],
+      logs: [{ id: "l1", session_id: "A", scheduled_date: day, status }],
+      bank: legs,
+      weekStarts: ["2026-12-21"],
+      doneSets,
+    })["2026-12-21"];
+
+  it("1 série faite sur 16 : 1 pour les muscles du squat, 0 ailleurs", () => {
+    const out = week([{ id: "l1", sets: { sq: 1 }, exercises: [] }]);
+    expect(out.Quads).toEqual({ planned: 4, done: 1 });
+    expect(out.Ischios).toEqual({ planned: 5, done: 0 });
+    expect(out.Glutes).toEqual({ planned: 4.5, done: 0.5 });
+  });
+
+  it("séance terminée sans série cochée, ou saisie non lue : 0", () => {
+    expect(week([{ id: "l1", sets: {}, exercises: [] }]).Quads).toEqual({ planned: 4, done: 0 });
+    expect(week(undefined).Quads).toEqual({ planned: 4, done: 0 });
+  });
+
+  it("séance pas encore terminée : rien de fait", () => {
+    expect(week([{ id: "l1", sets: { sq: 2 }, exercises: [] }], "planned").Quads).toEqual({ planned: 4, done: 0 });
+  });
+
+  it("exercice de la banque ajouté par l'athlète : fait peut dépasser prévu", () => {
+    const out = week([{ id: "l1", sets: { rd: 5, "ajout-1": 3 }, exercises: [{ id: "ajout-1", exercise_id: "curl" }] }]);
+    expect(out.Ischios).toEqual({ planned: 5, done: 8 });
+  });
+
+  it("ajout au nom libre (sans exercice de la banque) : ignoré", () => {
+    expect(week([{ id: "l1", sets: { "ajout-1": 3 }, exercises: [] }]).Ischios).toEqual({ planned: 5, done: 0 });
+  });
+
+  it("la version du jour du coach l'emporte sur le programme", () => {
+    const out = week([{ id: "l1", sets: { sq: 2 }, exercises: [{ id: "sq", exercise_id: "curl", mode: "classique" }] }]);
+    expect(out.Quads.done).toBe(0);
+    expect(out.Ischios.done).toBe(2);
+  });
+
+  it("une note libre cochée ne compte pas de série", () => {
+    expect(week([{ id: "l1", sets: { sq: 1 }, exercises: [] }], "completed", [ex("sq", "squat", 4, { mode: "libre" })])).toEqual({});
   });
 });
 

@@ -59,7 +59,7 @@ interface ProgrammationViewProps {
 function ProgrammationMuscleVolume({ athleteId, rangeStart, rangeEnd }: { athleteId: string | undefined; rangeStart?: string; rangeEnd?: string }) {
   const today = localISO(new Date())
   const end = rangeEnd ?? localISO(new Date(Date.now() + 35 * 86_400_000))
-  const { weeks, byWeek, isLoading } = useMuscleVolume(athleteId, rangeStart ?? today, end)
+  const { weeks, byWeek, isLoading } = useMuscleVolume(athleteId, rangeStart ?? today, end, { withDone: false })
   return <MuscleVolumePanel weeks={weeks} byWeek={byWeek} isLoading={isLoading} />
 }
 

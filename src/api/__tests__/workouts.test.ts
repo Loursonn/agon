@@ -4,7 +4,7 @@ import { fakeDb, type Row } from "@shared/__tests__/fakeDb";
 import { mergeEntries } from "@shared/domain/athleteMods";
 import { setDbForTests } from "@/api/client";
 import {
-  listSessionOccurrenceLogs,
+  listSessionOccurrenceLogs, listDoneSets,
   deletePlannedWorkouts, listWorkoutLogs, listUnfinishedWorkouts, getPreviousLoggedWorkout,
   listAthleteChoices, completeWorkout, patchWorkoutEntries, setWorkoutRpe,
   setCoachOverride, reopenWorkout, cancelWorkoutEntries, isWorkoutAlreadyDone, removeWorkout, skipWorkout, rescheduleWorkoutByAthlete,
@@ -32,6 +32,41 @@ function seed() {
 }
 
 afterEach(() => setDbForTests(null));
+
+describe("listDoneSets", () => {
+  // La base simulée ignore les alias de `select` : les lignes portent déjà
+  // `sets`, `added` et `blocs`.
+  it("séries cochées des séances terminées de la période, avec les exercices propres au jour", async () => {
+    const done = { done: true, kg: 80, reps: 5 };
+    const { db } = fakeDb({
+      workout_logs: [
+        log("l1", {
+          status: "completed",
+          sets: { sq: [done, { done: false }, { done: true, skipped: true }], rd: [{ done: false }], ovr: [done], "ajout-1": [done, done], "ajout-2": [done] },
+          added: [{ id: "ajout-1", name: "Leg curl", exercise_id: "curl" }, { id: "ajout-2", name: "Nom libre" }],
+          blocs: [{ exercices: [{ id: "ovr", exercise_id: "press", mode: "classique", params: {} }, { id: "rd", exercise_id: "rdl" }] }],
+        }),
+        log("sans-detail", { status: "completed", sets: null, added: null, blocs: null }),
+        log("prevue", { sets: { sq: [done] } }),
+        log("hors-periode", { status: "completed", scheduled_date: "2026-11-20", sets: { sq: [done] } }),
+      ],
+    });
+    setDbForTests(db);
+    expect(await listDoneSets("a", "2026-11-09", "2026-11-15")).toEqual([
+      {
+        id: "l1",
+        sets: { sq: 1, ovr: 1, "ajout-1": 2, "ajout-2": 1 },
+        exercises: [{ id: "ovr", exercise_id: "press", mode: "classique" }, { id: "ajout-1", exercise_id: "curl" }],
+      },
+      { id: "sans-detail", sets: {}, exercises: [] },
+    ]);
+  });
+
+  it("lève si la lecture échoue", async () => {
+    setDbForTests(fakeDb({}, { table: "workout_logs", op: "select" }).db);
+    await expect(listDoneSets("a", "2026-11-09", "2026-11-15")).rejects.toThrow("Lecture des séries faites impossible");
+  });
+});
 
 describe("deletePlannedWorkouts", () => {
   it("garde une séance prévue rattachée à une activité de montre", async () => {

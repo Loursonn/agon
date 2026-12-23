@@ -11,6 +11,7 @@
  * range leurs séries dans la semaine civile (lundi) de leur date.
  */
 import type { Exercice, ExerciceMuscles, ProgSession } from "@/features/coach/components/programmation/types";
+import type { DoneExercise, WorkoutDoneSets } from "@/api/workouts";
 import { computeOccurrences, resolveExerciceParams } from "@/lib/sessionOccurrence";
 import { MTREE } from "@/lib/muscles";
 
@@ -30,7 +31,7 @@ export interface PlannedLog {
 export interface MuscleCell {
   /** Séries prévues (pondérées : secondaire = 0,5) */
   planned: number;
-  /** Séries des séances terminées */
+  /** Séries cochées par l'athlète dans les séances terminées (même pondération) */
   done: number;
 }
 
@@ -81,18 +82,25 @@ export function weekStartsBetween(startISO: string, endISO: string): string[] {
 
 /**
  * Volume par semaine civile et par muscle (ids de MTREE, sous-muscles inclus).
- * Les séances « skipped » sont ignorées ; `done` ne compte que les « completed ».
+ * Les séances « skipped » sont ignorées.
+ *
+ * `done` = séries cochées par l'athlète dans les séances « completed », exercices
+ * ajoutés de la banque compris (il peut donc dépasser `planned`). Une séance
+ * terminée sans aucune série cochée compte 0 (décisions d'Hugo, 23/12/2026).
  */
 export function computeWeeklyMuscleVolume(args: {
   sessions: ProgSession[];
   logs: PlannedLog[];
   bank: ReadonlyMap<string, BankMuscles>;
+  /** Séries faites des séances terminées (`listDoneSets`) ; absent = prévu seul. */
+  doneSets?: readonly WorkoutDoneSets[];
   /** Lundis à restituer (les semaines vides sont présentes, à vide). */
   weekStarts: string[];
 }): Record<string, WeekVolume> {
-  const { sessions, logs, bank, weekStarts } = args;
+  const { sessions, logs, bank, weekStarts, doneSets = [] } = args;
   const result: Record<string, WeekVolume> = Object.fromEntries(weekStarts.map((w) => [w, {}]));
   const sessionById = new Map(sessions.map((s) => [s.id, s]));
+  const doneByLog = new Map(doneSets.map((d) => [d.id, d]));
 
   const live = logs.filter((l) => l.status !== "skipped");
   const occ = computeOccurrences(live.map((l) => ({ id: l.id, session_id: l.session_id, scheduled_date: l.scheduled_date })));
@@ -104,21 +112,32 @@ export function computeWeeklyMuscleVolume(args: {
     const session = sessionById.get(log.session_id);
     if (!session) continue;
     const occurrence = occ.get(log.id) ?? 1;
-    const completed = log.status === "completed";
+    const add = (ex: Pick<Exercice, "muscles" | "exercise_id">, kind: keyof MuscleCell, sets: number) => {
+      const { primary, secondary } = resolveMuscles(ex, bank);
+      const put = (muscle: string, factor: number) => {
+        const cell = (bucket[muscle] ??= { planned: 0, done: 0 });
+        cell[kind] += sets * factor;
+      };
+      primary.forEach((m) => put(m, 1));
+      secondary.forEach((m) => put(m, SECONDARY_FACTOR));
+    };
 
     for (const bloc of session.blocs) {
       for (const ex of bloc.exercices) {
         const sets = exerciceSets(ex, occurrence);
-        if (!sets) continue;
-        const { primary, secondary } = resolveMuscles(ex, bank);
-        const add = (muscle: string, factor: number) => {
-          const cell = (bucket[muscle] ??= { planned: 0, done: 0 });
-          cell.planned += sets * factor;
-          if (completed) cell.done += sets * factor;
-        };
-        primary.forEach((m) => add(m, 1));
-        secondary.forEach((m) => add(m, SECONDARY_FACTOR));
+        if (sets) add(ex, "planned", sets);
       }
+    }
+
+    const done = log.status === "completed" ? doneByLog.get(log.id) : undefined;
+    if (!done) continue;
+    // La version du jour (adaptation du coach) l'emporte sur le programme.
+    const exercises = new Map<string, DoneExercise>(
+      [...session.blocs.flatMap((b) => b.exercices), ...done.exercises].map((e) => [e.id, e]),
+    );
+    for (const [exId, sets] of Object.entries(done.sets)) {
+      const ex = exercises.get(exId);
+      if (ex && ex.mode !== "libre") add(ex, "done", sets);
     }
   }
   return result;

@@ -1,6 +1,7 @@
 import type { QueryClient, Query } from "@tanstack/react-query";
 import { type IsoDay, localIsoDay } from "@shared/domain/dates";
 import {
+  addedExercisesOf,
   countLoggedSets,
   hasLoggedEntries,
   parseAthleteMods,
@@ -8,7 +9,7 @@ import {
   type AthleteMods,
 } from "@shared/domain/athleteMods";
 import { workoutStats, type WorkoutStats } from "@shared/domain/workoutStats";
-import { workoutFacts, type CancelReason } from "@shared/domain/sessionState";
+import { doneSetsByExercise, workoutFacts, type CancelReason } from "@shared/domain/sessionState";
 import { parsePrescribedWorkout, type PrescribedWorkout } from "@shared/domain/sessionEntry";
 import { ApiError, check, db, unwrap, unwrapRows } from "./client";
 import { isUntouchedSession } from "@/lib/missedSession";
@@ -146,6 +147,7 @@ export const workoutKeys = {
     ["workouts", aid, "previous", sessionId, excludeId, onOrBefore] as const,
   unfinished: (aids: readonly string[]) => ["workouts", "_many", sorted(aids), "unfinished"] as const,
   choices: (aid: string) => ["workouts", aid, "choices"] as const,
+  doneSets: (aid: string, from: IsoDay, to: IsoDay) => ["workouts", aid, "done-sets", from, to] as const,
   stats: (aid: string) => ["workouts", aid, "stats"] as const,
 };
 
@@ -172,6 +174,55 @@ export async function listWorkoutLogs(p: WorkoutListParams): Promise<WorkoutLog[
   if (p.limit) ordered = ordered.limit(p.limit);
   const rows = unwrapRows<RawRow>((await ordered) as never, "Lecture des séances impossible");
   return rows.map(toWorkoutLog);
+}
+
+/** Exercice d'une séance réalisée, réduit à ce qu'il faut pour trouver ses muscles. */
+export interface DoneExercise {
+  id: string;
+  exercise_id: string;
+  mode?: string;
+  muscles?: { primary: string[]; secondary: string[] };
+}
+
+export interface WorkoutDoneSets {
+  id: string;
+  /** Séries faites par exercice (`doneSetsByExercise`). */
+  sets: Record<string, number>;
+  /**
+   * Exercices faits propres à cette séance : version du jour du coach et ajouts
+   * de l'athlète pris dans la banque. Les autres sont dans le programme.
+   */
+  exercises: DoneExercise[];
+}
+
+/**
+ * Séries faites des séances terminées de la période. Lecture légère : seules
+ * les clés JSON utiles sont demandées, et seulement entre `from` et `to`.
+ */
+export async function listDoneSets(athleteId: string, from: IsoDay, to: IsoDay): Promise<WorkoutDoneSets[]> {
+  // Chaîne non littérale : le typage de supabase-js ne sait pas analyser `->` (TS2589).
+  const cols: string =
+    "id, sets:athlete_modifications->sessionSets, added:athlete_modifications->addedExercises, blocs:athlete_modifications->coachOverride->blocs";
+  const rows = unwrapRows<RawRow>(
+    (await db().from("workout_logs")
+      .select(cols)
+      .eq("athlete_id", athleteId)
+      .eq("status", "completed")
+      .gte("scheduled_date", from)
+      .lte("scheduled_date", to)) as never,
+    "Lecture des séries faites impossible",
+  );
+  return rows.map((r) => {
+    const sets = doneSetsByExercise(r.sets);
+    const blocs = Array.isArray(r.blocs) ? (r.blocs as { exercices?: DoneExercise[] }[]) : [];
+    const exercises: DoneExercise[] = [
+      ...blocs.flatMap((b) => b?.exercices ?? []),
+      ...addedExercisesOf({ addedExercises: r.added }).flatMap((a): DoneExercise[] => (a.exercise_id ? [{ id: a.id, exercise_id: a.exercise_id }] : [])),
+    ]
+      .filter((e) => sets[e.id])
+      .map(({ id, exercise_id, mode, muscles }) => ({ id, exercise_id, mode, muscles }));
+    return { id: String(r.id), sets, exercises };
+  });
 }
 
 export interface UnfinishedWorkout {

@@ -137,6 +137,21 @@ const numOrNull = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+/** Une série est faite quand l'athlète l'a cochée sans la marquer « sautée ». */
+export function isDoneSet(s: unknown): boolean {
+  return isObj(s) && s.done === true && s.skipped !== true;
+}
+
+/** Séries faites par exercice, d'après `sessionSets` (exercices ajoutés compris, zéros omis). */
+export function doneSetsByExercise(sessionSets: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [exId, rows] of Object.entries(isObj(sessionSets) ? sessionSets : {})) {
+    const n = Array.isArray(rows) ? rows.filter(isDoneSet).length : 0;
+    if (n > 0) out[exId] = n;
+  }
+  return out;
+}
+
 /**
  * Séries prévues, faites et saisie présente d'après `athlete_modifications`
  * (les exercices ajoutés en cours de séance ne sont pas « prévus »). Même
@@ -152,7 +167,7 @@ export function setUnits(mods: unknown): { done: number; total: number; started:
       if (s.kg != null || s.reps != null) started = true;
       if (exId.startsWith("ajout-")) continue;
       total++;
-      if (s.done === true && s.skipped !== true) done++;
+      if (isDoneSet(s)) done++;
     }
   }
   return { done, total, started };

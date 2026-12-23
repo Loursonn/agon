@@ -31,7 +31,7 @@ function weekLabel(iso: string): string {
  * Séries par muscle et par semaine : une ligne par muscle, une colonne par
  * semaine civile. Principal = 1 série, secondaire = 0,5 (2 séries pour en
  * faire 1). Partagé entre la vue Programmation (prévu) et Retours (prévu +
- * terminé).
+ * fait).
  */
 export function MuscleVolumePanel({ weeks, byWeek, isLoading, showDone = false, title = "Séries par muscle et par semaine" }: MuscleVolumePanelProps) {
   const [showSubs, setShowSubs] = useState(false)
@@ -71,7 +71,7 @@ export function MuscleVolumePanel({ weeks, byWeek, isLoading, showDone = false, 
       </div>
       <div className="mb-3 text-[11px] text-agon-tx3">
         Muscle principal = 1 série · muscle secondaire = {formatSets(SECONDARY_FACTOR)} série (2 séries pour en faire 1)
-        {showDone && " · terminé / prévu"}
+        {showDone && " · fait / prévu"}
       </div>
 
       {isLoading ? (
@@ -116,7 +116,7 @@ export function MuscleVolumePanel({ weeks, byWeek, isLoading, showDone = false, 
                       return (
                         <td
                           key={weeks[i]}
-                          title={cell ? `${mL(id)} · ${formatSets(planned)} séries prévues${showDone ? ` · ${formatSets(cell.done)} terminées` : ""}` : undefined}
+                          title={cell ? `${mL(id)} · ${formatSets(planned)} séries prévues${showDone ? ` · ${formatSets(cell.done)} faites` : ""}` : undefined}
                           className={cn(
                             "rounded-[4px] px-0.5 py-[5px] text-center font-bold tabular-nums",
                             planned ? "text-agon-tx" : "bg-agon-s2 text-agon-tx3",

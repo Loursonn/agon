@@ -38,6 +38,24 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-23-series-par-muscle-faites",
+    date: "2026-12-23",
+    kind: "fix",
+    title: "Séries par muscle : seules les séries cochées comptent",
+    summary: "Dans Suivi, onglet Performance, une séance terminée comptait toutes ses séries comme faites, même si l'athlète n'en avait fait qu'une.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "« Fait » compte maintenant les séries que l'athlète a cochées, pas celles que tu avais prévues.",
+          "Une séance terminée sans aucune série cochée compte 0 série faite.",
+          "Les exercices de la banque ajoutés par l'athlète comptent aussi : « fait » peut donc dépasser « prévu ».",
+          "Les semaines passées sont recalculées : certains chiffres vont baisser.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-23-saisies-completes",
     date: "2026-12-23",
     kind: "feature",

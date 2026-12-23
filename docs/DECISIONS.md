@@ -2989,3 +2989,10 @@ Choix d'Hugo, maquette validée. Migration `20261223100000_saisies_completes.sql
 - **Spécifique ouverte depuis Programme** : elle passait par un ancien écran qui n'affichait pas les blocs du format classique (« 0/0 blocs ») et n'enregistrait ni durée, ni distance, ni RPE, ni détail des blocs, ni commentaire. Même écran que depuis l'accueil ; l'ancien (`EnergyActiveSession`, `StepCheckRow`, `SessionPainSheet`) est supprimé.
 - **Mise en prod** : la migration **avant** le nouveau client (il lit les nouvelles colonnes) ; l'ancien client continue de marcher avec les nouvelles RPC. `coach-api` se redéploie après la migration (`non_confirme`).
 - **Limite** : sans réseau, une réponse de « Ta semaine » s'y affiche tout de suite, mais les autres écrans ne changent qu'une fois l'envoi fait.
+
+## 2026-12-23 — Séries par muscle : « fait » = séries cochées
+
+Décisions d'Hugo (questions du 23/12), sans migration. Calcul : `src/lib/muscleVolume.ts`, lecture : `listDoneSets` (`src/api/workouts.ts`), règle « série faite » : `isDoneSet` (`_shared/domain/sessionState.ts`).
+- **Fait** : les séries cochées et non sautées des séances terminées, jamais le prévu.
+- **Séance terminée sans série cochée** : 0 série faite (elle reste « Faite » pour l'assiduité).
+- **Exercice de la banque ajouté par l'athlète** : compté ; « fait » peut dépasser « prévu ». Un ajout au nom libre n'a pas de muscle connu, il ne compte pas.
