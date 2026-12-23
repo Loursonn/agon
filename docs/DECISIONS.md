@@ -3012,3 +3012,16 @@ Choix d'Hugo (questions du 23/12), sans migration ni écran. Calcul : `_shared/d
 - **« À retenir »** : 3 points forts et 2 leviers au plus, les premières règles vraies dans l'ordre. Points forts : assiduité ≥ 85 % (6 dues au moins), record battu, test meilleur que le précédent, critères ≥ 80 % (3 réponses), toutes les weekly reviews, engagements ≥ 75 % (3), wellness ≥ 80 % des jours, une note en hausse de 0,5. Leviers : douleur ≥ 4/10 pendant 3 jours, assiduité < 70 %, 3 séances sans réponse, sommeil 30 min sous l'objectif (7 nuits au moins), une note en baisse de 0,5, RIR à 1 point du visé (10 séries au moins), séries < 80 % du prévu, weekly reviews < 3 sur 4, wellness < 50 %. Seuils : `TAKEAWAY_RULES`.
 - **Étape 4** : le résultat (`Bilan`, champ `version`) est du JSON simple, à figer tel quel au partage. L'API devra figer sa propre version, sans montre.
 - **`/summary`** : prescrit en face du fait, critère, blocs cochés, `donnees_manquantes`. Que des ajouts. Le nom libre d'un exercice ajouté par l'athlète ne sort plus : c'est un texte à lui.
+
+## 2026-12-23 — L'assistant Claude du coach lit la raison des annulations (accord IA du 23/12)
+
+Suite du bilan des 4 semaines. Textes et choix validés par Hugo le 23/12, avant le code. Aucune migration.
+
+- **Ce qui part** : la raison choisie dans la liste (temps, fatigue, douleur, blessure, maladie, matériel, motivation, imprévu, autre). `raison_annulation` sur chaque séance annulée de `/summary`, `raisons_annulation` (raison et nombre) dans `/bilan`, au total et par semaine. Pas de texte libre, rien d'une montre. L'API Claude d'Agon (`athlete-insights`, `ai-program`) ne les reçoit pas.
+- **Palier** : `AI_CANCEL_REASONS_SINCE` (2026-12-23), sur le modèle de `AI_HEALTH_DETAILS_SINCE`. Un accord plus ancien reste valable et la réponse de l'API ne change pas. `aiConsentScope` (`coachApiOps.ts`) dit ce que couvre une version.
+- **Qui est re-sollicité** : ceux qui ont accepté sous un ancien texte, et ceux qui n'ont jamais répondu. Un refus donné depuis le 15/11 reste un refus (`AI_REFUSAL_SINCE`) : le nouveau texte ne fait qu'élargir. Accord socle inchangé.
+- **Un seul accord IA** : refuser le nouveau texte coupe tout l'assistant pour cet athlète, pas seulement les raisons. L'écran le dit.
+- **Nutrition** : pas citée, donc toujours pas envoyée. L'envoyer un jour demandera un nouveau texte.
+- **Politique** : § 3, 4.1 et 4.3. Le « feu » du bilan hebdo, encore cité au § 3, est retiré : il ne part plus depuis le 22/12.
+- **Nombres** : `raisons_annulation` compte aussi les annulations excusées ; le total peut dépasser `annulees` (les dues seulement).
+- **Mise en prod** : `coach-api` peut être déployée avant ou après le client. Tant que `main` ne porte pas le nouveau texte, personne n'atteint la nouvelle version.

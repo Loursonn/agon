@@ -7,6 +7,7 @@ import { getBilan } from "@/api/bilan";
 import { setDbForTests } from "@/api/client";
 import { readBilanInput, readCoachingStart } from "../bilanRead";
 import { buildBilanOut, withoutWatch } from "../coachApiBilan";
+import { AI_CANCEL_REASONS_SINCE, AI_HEALTH_DETAILS_SINCE, aiConsentScope } from "../coachApiOps";
 import { apiRunContext } from "../coachApiRead";
 import { bilanPeriod, computeBilan } from "../domain/bilan";
 import { everHadWatch, readWatchEfforts } from "../watchOrigin";
@@ -68,14 +69,16 @@ const tables = (over: Record<string, Row[]> = {}): Record<string, Row[]> => ({
 });
 const rpcs = { coaching_start: () => START };
 
-async function api(data: Record<string, Row[]>, health = true) {
+/** Par défaut : l'accord du 15/11 (détails santé, sans les raisons d'annulation). */
+async function api(data: Record<string, Row[]>, docVersion = AI_HEALTH_DETAILS_SINCE) {
+  const scope = aiConsentScope(docVersion);
   const { db } = fakeDb(data, undefined, rpcs);
   const coachingStart = await readCoachingStart(db, A);
   const p = bilanPeriod(null, null, coachingStart);
   if (p.ok === false) throw new Error(p.error);
   const raw = await readBilanInput(db, A, { period: p.period, today: TODAY, coachingStart, runContext: apiRunContext({ VMA: 18 }) });
   const clean = withoutWatch(raw, { hadWatch: await everHadWatch(db, A), efforts: await readWatchEfforts(db, A) });
-  return buildBilanOut(computeBilan(clean), { id: A, prenom: "Léa" }, { health });
+  return buildBilanOut(computeBilan(clean), { id: A, prenom: "Léa" }, { health: scope.health_details, reasons: scope.cancel_reasons });
 }
 
 afterEach(() => setDbForTests(null));
@@ -113,15 +116,35 @@ describe("bilan de l'API", () => {
     expect((await api(tables({ wellness_entries: rows, provider_connections: [] }))).bien_etre.moyennes.sommeil_h).not.toBeNull();
   });
 
-  it("ni texte libre, ni raison d'annulation, ni nutrition", async () => {
+  it("accord d'avant le 23/12 : ni texte libre, ni raison d'annulation, ni nutrition", async () => {
     const json = JSON.stringify(await api(tables()));
     for (const v of ["SECRET", "motivation", "maladie", "excus", "nutrition", "777", "\"raison"]) expect(json).not.toContain(v);
     expect(json).toContain("habitude de l'athlète n°1");
     expect(json).toContain("Marcher");
   });
 
+  it("accord du 23/12 : les raisons s'ajoutent, au total et par semaine, et rien d'autre ne change", async () => {
+    const old = await api(tables()), out = await api(tables(), AI_CANCEL_REASONS_SINCE);
+    // w3 (maladie) est excusée : comptée ici, pas dans `annulees`.
+    expect(out.seances).toMatchObject({
+      annulees: 1, raisons_annulation: [{ raison: "maladie", nombre: 1 }, { raison: "motivation", nombre: 1 }],
+    });
+    expect(out.par_semaine.map((w) => w.seances.raisons_annulation?.length)).toEqual([0, 2, 0, 0]);
+    // Sans ces champs, la réponse est celle de l'ancien accord.
+    const strip = JSON.parse(JSON.stringify(out, (k, v) => (k === "raisons_annulation" ? undefined : v)));
+    expect(strip).toEqual(JSON.parse(JSON.stringify(old)));
+    const json = JSON.stringify(out);
+    for (const v of ["SECRET", "nutrition", "777", "watch", "garmin", "5.11", "1234"]) expect(json).not.toContain(v);
+  });
+
+  it("raison absente ou inconnue : null, jamais la valeur brute", async () => {
+    const [w1, w2, w3] = tables().workout_logs;
+    const out = await api(tables({ workout_logs: [w1, { ...w2, cancel_reason: null }, { ...w3, cancel_reason: "SECRET-phrase" }] }), AI_CANCEL_REASONS_SINCE);
+    expect(out.seances.raisons_annulation).toEqual([{ raison: null, nombre: 2 }]);
+  });
+
   it("sans l'accord santé du 15/11 : ni douleur, ni maladie, ni envie, ni weekly review", async () => {
-    const out = await api(tables(), false);
+    const out = await api(tables(), "2026-10-30");
     expect(out).not.toHaveProperty("sante");
     expect(out.par_semaine.every((w) => !("sante" in w))).toBe(true);
     const json = JSON.stringify(out);

@@ -529,7 +529,7 @@ export interface BilanSessions {
   moved: { n: number; done: number };
   /** Annulées par l'athlète, avec excuse (maladie, douleur, blessure, indisponibilité) : non dues. */
   excused: number;
-  /** Raisons des annulations, dues ou excusées. App seulement. */
+  /** Raisons des annulations, dues ou excusées. API : seulement avec l'accord IA qui les nomme. */
   reasons: { reason: CancelReason | null; n: number }[];
   /** « Séance validée si… » : oui, sur les réponses données. */
   criteria: Rate & { /** Séances faites avec un critère. */ sessions: number };

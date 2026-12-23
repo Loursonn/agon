@@ -8,7 +8,7 @@ import { fakeDb } from "./fakeDb";
 import { readSummaryHealth } from "../coachApiHealth";
 import { readHealthDetails } from "../coachApiHealthDetails";
 import { buildSummary, type SummaryInput } from "../coachApiRead";
-import { AI_ASSISTANT_SINCE, AI_HEALTH_DETAILS_SINCE } from "../coachApiOps";
+import { AI_ASSISTANT_SINCE, AI_CANCEL_REASONS_SINCE, AI_HEALTH_DETAILS_SINCE, aiConsentScope } from "../coachApiOps";
 
 const blank = {
   fatigue: null, sommeil: null, stress: null, energie: null, doms: null,
@@ -142,5 +142,13 @@ describe("details_sante", () => {
 describe("versions de l'accord IA", () => {
   it("les détails santé viennent après le texte qui nomme l'assistant", () => {
     expect(AI_HEALTH_DETAILS_SINCE > AI_ASSISTANT_SINCE).toBe(true);
+  });
+
+  it("chaque texte n'ouvre que ce qu'il nomme", () => {
+    expect(aiConsentScope(AI_ASSISTANT_SINCE)).toEqual({ health_details: false, cancel_reasons: false });
+    expect(aiConsentScope(AI_HEALTH_DETAILS_SINCE)).toEqual({ health_details: true, cancel_reasons: false });
+    // Dernière version en vigueur avant le texte qui nomme les raisons.
+    expect(aiConsentScope("2026-12-21")).toEqual({ health_details: true, cancel_reasons: false });
+    expect(aiConsentScope(AI_CANCEL_REASONS_SINCE)).toEqual({ health_details: true, cancel_reasons: true });
   });
 });

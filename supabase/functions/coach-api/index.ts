@@ -15,7 +15,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
-  AI_ASSISTANT_SINCE, AI_HEALTH_DETAILS_SINCE, type DraftKind, type DraftOp, type PlanState, normName, validateDraft, type ProgSessionShape,
+  AI_ASSISTANT_SINCE, aiConsentScope, type DraftKind, type DraftOp, type PlanState, normName, validateDraft, type ProgSessionShape,
   type VideoBank, type VideoBankEntry, videoKey,
 } from "../_shared/coachApiOps.ts";
 import { ApplyConflict, applyDraft, parseUndo, UndoConflict, undoSteps } from "../_shared/coachApiApply.ts";
@@ -85,6 +85,8 @@ interface AllowedAthlete {
   full_name: string | null;
   /** Accord IA donné sous le texte qui nomme les détails santé (`AI_HEALTH_DETAILS_SINCE`). */
   health_details: boolean;
+  /** Accord IA donné sous le texte qui nomme les raisons d'annulation (`AI_CANCEL_REASONS_SINCE`). */
+  cancel_reasons: boolean;
 }
 
 /**
@@ -122,16 +124,12 @@ async function allowedAthletes(admin: SupabaseClient, coachId: string): Promise<
     .gte("doc_version", AI_ASSISTANT_SINCE);
   if (cErr) throw new Error("current_consents: " + cErr.message);
 
-  // user_id → l'accord couvre-t-il les détails santé ?
-  const ok = new Map<string, boolean>();
-  for (const c of consents ?? []) {
-    const id = c.user_id as string;
-    ok.set(id, ok.get(id) === true || String(c.doc_version) >= AI_HEALTH_DETAILS_SINCE);
-  }
+  // user_id → version du texte accepté (la vue n'a qu'une ligne par finalité).
+  const accepted = new Map((consents ?? []).map((c) => [c.user_id as string, String(c.doc_version)]));
   return new Map(
     (athletes ?? [])
-      .filter((a) => ok.has(a.id as string))
-      .map((a) => [a.id as string, { ...a, health_details: ok.get(a.id as string) === true } as AllowedAthlete]),
+      .filter((a) => accepted.has(a.id as string))
+      .map((a) => [a.id as string, { ...a, ...aiConsentScope(accepted.get(a.id as string)!) } as AllowedAthlete]),
   );
 }
 
@@ -564,6 +562,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     appData: values,
     health,
     healthDetails: details,
+    cancelReasons: athlete.cancel_reasons,
     prog: values["asp:prog"],
     workoutLogs: logs.data ?? [],
     occurrenceLogs,
@@ -610,7 +609,7 @@ async function getBilan(admin: SupabaseClient, caller: Caller, athlete: AllowedA
   const logs = input.energy.map((l) => ({ ...l, energy_sessions: energySessionOf(l, today) })) as unknown as NonNullable<SummaryInput["energyLogs"]>;
   const bounds = runPlanNeeds(energyPlannedKm(logs, paceRefs).rows).bounds ? await readZoneBounds(admin, athlete.id, today) : null;
   const bilan = computeBilan({ ...input, runContext: apiRunContext(paceRefs, bounds) });
-  return json(buildBilanOut(bilan, { id: athlete.id, prenom: firstName(athlete) }, { health: athlete.health_details }));
+  return json(buildBilanOut(bilan, { id: athlete.id, prenom: firstName(athlete) }, { health: athlete.health_details, reasons: athlete.cancel_reasons }));
 }
 
 /** Bornes FC des zones valides au jour (`hr_zone_bounds_at`) ; aucune : null. */

@@ -185,11 +185,13 @@ export interface SessionStateColumns {
 /**
  * Ce que l'assistant lit d'une séance : l'état de la règle commune. « Manquée » et
  * « à confirmer » se confondent (`sans_reponse`) : les distinguer révélerait ce
- * que la montre a vu. La raison d'une annulation ne sort pas.
+ * que la montre a vu. La raison d'une annulation (par l'athlète) ne sort que si
+ * son accord IA la nomme (`cancelReasons`).
  */
-function publicState({ facts, verdict }: Judged) {
+function publicState({ facts, verdict }: Judged, cancelReasons: boolean) {
   return {
     statut: PUBLIC_STATE[verdict.state],
+    ...(cancelReasons && verdict.state === "cancelled" ? { raison_annulation: facts.cancelReason } : {}),
     ...(facts.movedTo ? { deplacee_au: facts.movedTo } : {}),
     ...(facts.originalDate && facts.originalDate !== facts.date ? { deplacee_du: facts.originalDate } : {}),
   };
@@ -212,6 +214,8 @@ export interface SummaryInput {
    * texte IA qui les nomme ; absent sinon, et le bloc `details_sante` aussi.
    */
   healthDetails?: HealthDetailsInput | null;
+  /** L'athlète a accepté le texte IA qui nomme les raisons d'annulation (`AI_CANCEL_REASONS_SINCE`). */
+  cancelReasons?: boolean;
   prog: unknown;
   workoutLogs: Array<{
     id?: string;
@@ -572,7 +576,7 @@ export function buildSummary(input: SummaryInput) {
         // Pour retirer une séance prévue (remove_placement).
         session_id: l.session_id,
         nom: label(l.session_name, 80),
-        ...publicState(state),
+        ...publicState(state, input.cancelReasons === true),
         rpe: num(l.rpe_score, 1, 10),
         duree_min: l.duration_s === null ? null : num(Math.round(l.duration_s / 60), 0, 600),
         forme: num(obj(l.athlete_modifications).sessionForme, 1, 5),
@@ -627,7 +631,7 @@ export function buildSummary(input: SummaryInput) {
     seances_energie: energySessionsOut(readLogs, input.paceRefs, input.zoneBounds)
       .map((out, i) => ({
         ...out,
-        ...publicState(energyStates[i]),
+        ...publicState(energyStates[i], input.cancelReasons === true),
         ...(isPastSession(energyStates[i])
           ? { ...(energyItems[i].blocks ? { blocs: { coches: energyItems[i].blocks!.done, prevus: energyItems[i].blocks!.planned } } : {}), ...criterionOut(energyItems[i]) }
           : {}),

@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { AI_CONSENT_SINCE, CORE_CONSENT_SINCE, LEGAL_VERSION } from "@/lib/legal";
-import { AI_ASSISTANT_SINCE, AI_HEALTH_DETAILS_SINCE } from "@shared/coachApiOps.ts";
-import { hasDecidedSince, type ConsentState } from "@/features/shared/hooks/useConsent";
+import { AI_CONSENT_SINCE, AI_REFUSAL_SINCE, CORE_CONSENT_SINCE, LEGAL_VERSION } from "@/lib/legal";
+import { CANCEL_REASON_LABEL, CANCEL_REASONS } from "@shared/domain/sessionState.ts";
+import { AI_ASSISTANT_SINCE, AI_CANCEL_REASONS_SINCE } from "@shared/coachApiOps.ts";
+import { CONSENT_COPY, hasAnsweredAi, hasDecidedSince, type ConsentState } from "@/features/shared/hooks/useConsent";
 
 // Pas de réseau : l'auth et la lecture des accords sont remplacées par des
 // valeurs fixes ; les fonctions pures (hasDecided, hasValidCoreConsent…) restent les vraies.
@@ -61,7 +62,7 @@ describe("ConsentGate · accord IA", () => {
     expect(screen.queryByText("APP")).not.toBeInTheDocument();
   });
 
-  it("athlète qui a répondu sous le texte du 30/10 : pas d'écran, oui comme non", () => {
+  it("athlète qui a répondu sous le texte en vigueur : pas d'écran, oui comme non", () => {
     for (const granted of [true, false]) {
       consents = [core, staff, decision("ai_programming", granted, AI_CONSENT_SINCE)];
       const { unmount } = renderGate();
@@ -69,6 +70,26 @@ describe("ConsentGate · accord IA", () => {
       expect(screen.queryByText("L'IA dans ton suivi")).not.toBeInTheDocument();
       unmount();
     }
+  });
+
+  it("accord donné sous le texte précédent : la question est reposée, avec les raisons d'annulation", () => {
+    consents = [core, staff, decision("ai_programming", true, "2026-12-21")];
+    renderGate();
+    expect(screen.getByText("TEXTE MIS À JOUR")).toBeInTheDocument();
+    expect(screen.getByText(/peut maintenant lire la raison que tu choisis/)).toBeInTheDocument();
+    expect(screen.getByText(/aucune IA ne lit tes données/)).toBeInTheDocument();
+  });
+
+  it("refus donné depuis le 15/11 : il reste un refus, on n'insiste pas ; plus ancien : la question est posée", () => {
+    for (const version of [AI_REFUSAL_SINCE, "2026-12-21"]) {
+      consents = [core, staff, decision("ai_programming", false, version)];
+      const { unmount } = renderGate();
+      expect(screen.getByText("APP")).toBeInTheDocument();
+      unmount();
+    }
+    consents = [core, staff, decision("ai_programming", false, "2026-10-30")];
+    renderGate();
+    expect(screen.getByText("L'IA dans ton suivi")).toBeInTheDocument();
   });
 
   it("date de naissance inconnue : pas d'écran IA (BirthDateGate la demande avant)", () => {
@@ -152,9 +173,9 @@ describe("ConsentGate · accord IA", () => {
 
 describe("version minimale de l'accord IA", () => {
   it("est la même côté app et côté API coach, et le texte en vigueur l'atteint", () => {
-    // L'app repose la question depuis le texte qui nomme les détails santé ;
-    // l'API sert l'ancien résumé aux accords plus anciens, sans ces détails.
-    expect(AI_CONSENT_SINCE).toBe(AI_HEALTH_DETAILS_SINCE);
+    // L'app repose la question depuis le texte qui nomme les raisons d'annulation ;
+    // l'API sert la réponse d'avant aux accords plus anciens, sans ces raisons.
+    expect(AI_CONSENT_SINCE).toBe(AI_CANCEL_REASONS_SINCE);
     expect(AI_ASSISTANT_SINCE <= AI_CONSENT_SINCE).toBe(true);
     // Sinon une réponse enregistrée aujourd'hui serait déjà trop ancienne et
     // l'écran reviendrait à chaque connexion.
@@ -165,7 +186,14 @@ describe("version minimale de l'accord IA", () => {
     const list = [decision("ai_programming", true, "2026-10-27")];
     expect(hasDecidedSince(list, "ai_programming", AI_CONSENT_SINCE)).toBe(false);
     expect(hasDecidedSince([decision("ai_programming", false, "2026-10-30")], "ai_programming", AI_CONSENT_SINCE)).toBe(false);
-    expect(hasDecidedSince([decision("ai_programming", false, "2026-11-15")], "ai_programming", AI_CONSENT_SINCE)).toBe(true);
+    expect(hasDecidedSince([decision("ai_programming", false, "2026-12-23")], "ai_programming", AI_CONSENT_SINCE)).toBe(true);
     expect(hasDecidedSince(undefined, "ai_programming", AI_CONSENT_SINCE)).toBe(false);
+    expect(hasAnsweredAi(undefined)).toBe(false);
+  });
+
+  it("l'accord nomme chaque raison que l'API peut transmettre", () => {
+    for (const reason of CANCEL_REASONS) {
+      expect(CONSENT_COPY.ai_programming.detail).toContain(CANCEL_REASON_LABEL[reason].toLowerCase());
+    }
   });
 });

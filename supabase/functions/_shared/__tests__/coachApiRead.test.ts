@@ -212,6 +212,29 @@ describe("buildSummary : assiduité (règle commune)", () => {
     expect(JSON.stringify(s)).not.toContain("imprevu");
   });
 
+  it("raison d'une annulation : seulement avec l'accord du 23/12, et rien d'autre ne change", () => {
+    const energy = (over: Record<string, unknown>) => ({
+      scheduled_date: "2026-10-06", status: "skipped", rpe_score: null, actual_duration_min: null, distance_km: null, energy_sessions: null, ...over,
+    });
+    const over = {
+      injuries: [],
+      workoutLogs: [
+        log({ status: "completed", rpe_score: 7 }),
+        log({ scheduled_date: "2026-10-08", status: "skipped", cancel_kind: "athlete", cancel_reason: "imprevu" }),
+        log({ scheduled_date: "2026-10-09", status: "skipped", cancel_kind: "athlete", cancel_reason: null }),
+        log({ scheduled_date: "2026-10-10", status: "skipped", cancel_kind: "coach", cancel_reason: "fatigue" }), // retirée par le coach
+      ],
+      energyLogs: [energy({ cancel_kind: "athlete", cancel_reason: "blessure" })],
+    };
+    const old = buildSummary(input(over));
+    const s = buildSummary(input({ ...over, cancelReasons: true }));
+    expect(s.seances.map((x) => x.raison_annulation)).toEqual([undefined, "imprevu", null, undefined]);
+    expect(s.seances_energie.map((x) => x.raison_annulation)).toEqual(["blessure"]);
+    expect(JSON.stringify(old)).not.toMatch(/raison_annulation|imprevu|blessure"/);
+    const strip = JSON.parse(JSON.stringify(s, (k, v) => (k === "raison_annulation" ? undefined : v)));
+    expect(strip).toEqual(JSON.parse(JSON.stringify(old)));
+  });
+
   it("ne compte rien avant le début du coaching", () => {
     const s = buildSummary(input({
       coachingStart: "2026-10-06",

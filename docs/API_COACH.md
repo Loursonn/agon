@@ -398,8 +398,14 @@ une douleur, une maladie, une blessure ou une indisponibilité.
 
 `statut` de chaque séance : `a_faire`, `faite`, `faite_en_partie`,
 `sans_reponse`, `annulee`, `retiree` ; `deplacee_du` / `deplacee_au` quand la
-séance a changé de jour. La raison d'une annulation n'est pas transmise. Les
-tests et compétitions restent dans `evenements`.
+séance a changé de jour. Les tests et compétitions restent dans `evenements`.
+
+**Raison d'une annulation** (`raison_annulation`, séances `annulee` de `seances`
+et `seances_energie`) : seulement pour un athlète qui a accepté le texte IA du
+23 décembre 2026. Sans cet accord, le champ est absent et le reste ne change
+pas. Valeurs : `temps`, `fatigue`, `douleur`, `blessure`, `maladie`,
+`materiel`, `motivation`, `imprevu`, `autre` ; `null` si l'athlète n'en a pas
+donné. C'est un choix dans une liste, jamais une phrase de l'athlète.
 
 ### Prescrit en face du fait (`/summary`, 23/12/2026)
 
@@ -428,6 +434,7 @@ premier jour, pas des semaines du lundi au dimanche.
 |---|---|
 | `periode` | `du`, `au`, `terminee` (non : le bilan est provisoire), `calcule_le`, `debut_du_coaching` |
 | `seances` | `faites` sur `dues`, `pourcentage`, `dont_faites_en_partie`, `sans_reponse`, `annulees`, `en_plus`, `repoussees_apres`, `deplacees`, `criteres` (`atteints` sur `reponses`), `tests`, `competitions` |
+| `seances.raisons_annulation` | Liste de `raison` (mêmes valeurs que `raison_annulation` de `/summary`) et `nombre`, de la plus fréquente à la moins fréquente ; aussi dans chaque semaine de `par_semaine`. Compte toutes les annulations de l'athlète, excusées comprises : le total peut dépasser `annulees`, qui ne compte que les dues. Seulement avec l'accord IA du 23/12/2026, absent sinon ; `[]` = aucune annulation |
 | `prevu_realise` | Durée d'endurance et de musculation, km de course, séries, charge, tonnage, RIR, RPE, charge interne (voir plus bas) |
 | `par_type[]` | Les mêmes chiffres par type : `muscu`, `course`, `velo`, `natation`, `rameur`, `specifique`, `autre` |
 | `par_semaine[]` | Les mêmes chiffres de S1 à S4, avec le bien-être. `complete: false` : semaine coupée par la fin de la période |
@@ -458,8 +465,9 @@ Lire `prevu_realise` :
 - rien de la montre : ni durée, ni km, ni nuit, ni test relevé dans une sortie.
   Les km réels peuvent donc être plus bas que dans Agon. Une séance vue par la
   montre seule est `sans_reponse`, comme une séance manquée ;
-- la raison des annulations, et la nutrition : l'accord IA de l'athlète ne les
-  cite pas.
+- la nutrition : l'accord IA de l'athlète ne la cite pas ;
+- la raison des annulations, tant que l'athlète n'a pas accepté le texte IA du
+  23/12/2026.
 
 ### Séances énergétiques : sport et km prévus
 

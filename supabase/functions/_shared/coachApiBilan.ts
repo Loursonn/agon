@@ -6,13 +6,13 @@
  *  - la montre : aucune sortie n'est donnée au calcul, les nuits et les efforts
  *    de test qui en viennent sont retirés AVANT lui (`withoutWatch`), et
  *    « manquée » et « à confirmer » sont une seule ligne, `sans_reponse` ;
- *  - la raison d'une annulation et le nombre d'annulations excusées : l'accord IA
- *    ne les cite pas (choix d'Hugo du 23/12/2026 : attendre un nouvel accord) ;
  *  - la nutrition : l'accord IA ne la cite pas ;
  *  - le texte libre de l'athlète, dont le nom des habitudes qu'il s'est données.
  *
  * Douleur, maladie, envie et weekly reviews : bloc `sante`, seulement avec
  * l'accord du 15/11/2026 (comme `details_sante` de `/summary`).
+ * Raisons des annulations : `raisons_annulation`, seulement avec l'accord du
+ * 23/12/2026 (`AI_CANCEL_REASONS_SINCE`) ; sans lui, le champ est absent.
  *
  * Module pur, testé par vitest.
  */
@@ -51,9 +51,17 @@ function assiduiteOut(a: Attendance) {
   };
 }
 
-function sessionsOut(s: BilanSessions) {
+/** Ce que l'accord IA de l'athlète couvre, au-delà du texte du 30/10/2026. */
+export interface BilanConsent {
+  health: boolean;
+  reasons: boolean;
+}
+
+function sessionsOut(s: BilanSessions, opts: BilanConsent) {
   return {
     ...assiduiteOut(s.attendance),
+    // Toutes les annulations de l'athlète, excusées (non dues) comprises : le total peut dépasser `annulees`.
+    ...(opts.reasons ? { raisons_annulation: s.reasons.map((r) => ({ raison: r.reason, nombre: r.n })) } : {}),
     deplacees: { nombre: s.moved.n, dont_faites: s.moved.done },
     criteres: { atteints: s.criteria.n, reponses: s.criteria.of, pourcentage: s.criteria.pct, seances_avec_critere: s.criteria.sessions },
     tests: { faits: s.attendance.tests.done, prevus: s.attendance.tests.due },
@@ -136,7 +144,7 @@ export function gapsOut(gaps: readonly Gap[], opts: { health: boolean }) {
 
 const text = (v: string, max = 80) => v.replace(/[\r\n`$]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
-export function buildBilanOut(b: Bilan, athlete: { id: string; prenom: string }, opts: { health: boolean }) {
+export function buildBilanOut(b: Bilan, athlete: { id: string; prenom: string }, opts: BilanConsent) {
   const keep = takeaways(b, opts);
   let own = 0;
   return {
@@ -149,12 +157,12 @@ export function buildBilanOut(b: Bilan, athlete: { id: string; prenom: string },
       notes: "1 à 5, 5 = mieux", score: "0 à 100", rpe: "1 à 10", rir: "répétitions en réserve",
       charge_interne: "RPE × minutes", ...(opts.health ? { douleur: "0 à 10" } : {}),
     },
-    seances: sessionsOut(b.sessions),
+    seances: sessionsOut(b.sessions, opts),
     prevu_realise: volumeOut(b.volume),
     par_type: b.byType.map((t) => ({ type: t.type, seances: assiduiteOut(t.attendance), prevu_realise: volumeOut(t.volume) })),
     par_semaine: b.weeks.map((w) => ({
       semaine: `S${w.week.n}`, du: w.week.from, au: w.week.to, complete: w.week.full,
-      seances: sessionsOut(w.sessions),
+      seances: sessionsOut(w.sessions, opts),
       prevu_realise: volumeOut(w.volume),
       bien_etre: wellnessOut(w.wellness),
       ...(opts.health ? { sante: healthOut(w.wellness, w.reviews) } : {}),
