@@ -57,6 +57,11 @@ export function LocomotorBlock({ athleteId, csKmh, e, vmaxKmh, sprint, saving, o
             <div style={{ fontSize: 12.5, color: C.tx2, lineHeight: 1.5, marginTop: 4 }}>{profile.meaning} {profile.detail}</div>
           </div>
         </>
+      ) : vmaxKmh ? (
+        <div style={{ fontSize: 12.5, color: C.o, lineHeight: 1.5 }}>
+          La Vmax enregistrée ({fr(vmaxKmh)} km/h) n'est pas plus haute que la VC ({fr(csKmh)} km/h) : c'est impossible.
+          Corrige « Vitesse max (sprint) » dans les références, programme un « Sprint 100 m », ou entre un temps sur 100 m ci-dessous.
+        </div>
       ) : (
         <div style={{ fontSize: 12.5, color: C.tx2, lineHeight: 1.5 }}>
           Il manque la vitesse maximale (Vmax). Programme un « Sprint 100 m », ou entre un temps sur 100 m ci-dessous.

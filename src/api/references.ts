@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { check, db, unwrap, unwrapRows } from "./client";
+import { localIsoDay } from "@shared/domain/dates";
 import { isFcZoneKey, normalizeMetricName, type FcZoneKey } from "@shared/domain/performance";
 
 /**
@@ -342,7 +343,7 @@ export interface ReferenceInput {
   metricName: string;
   value: number;
   unit?: string | null;
-  /** "YYYY-MM-DD" ; défaut : aujourd'hui (côté base). */
+  /** "YYYY-MM-DD" ; défaut : aujourd'hui sur l'appareil (la base, en UTC, donnerait la veille juste après minuit). */
   date?: string | null;
   /** Ignoré si c'est l'athlète qui écrit (la base laisse « en attente »). */
   validated?: boolean;
@@ -357,7 +358,7 @@ export async function setReference(r: ReferenceInput): Promise<string> {
       p_metric: normalizeMetricName(r.metricName),
       p_value: r.value,
       p_unit: r.unit ?? null,
-      p_date: r.date ?? null,
+      p_date: r.date ?? localIsoDay(),
       p_validated: r.validated ?? true,
     }),
     "Référence non enregistrée",

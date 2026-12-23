@@ -38,6 +38,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-23-vmax-basse-date-reference",
+    date: "2026-12-23",
+    kind: "fix",
+    title: "Profil sportif : Vmax trop basse et date des références",
+    summary: "Deux petites corrections dans le profil sportif de tes athlètes.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Si la Vmax enregistrée est plus basse que la vitesse critique, Agon le dit clairement et t'explique comment la corriger. Avant, il écrivait qu'elle manquait.",
+          "Une référence ou une allure fixée juste après minuit porte la bonne date, et plus celle de la veille.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-23-sept-allures-telephone",
     date: "2026-12-23",
     kind: "fix",
