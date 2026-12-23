@@ -111,6 +111,24 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: "2026-12-23-programme-lisible-ordinateur",
+    date: "2026-12-23",
+    kind: "fix",
+    title: "Programme de l'athlète : les séances sont de nouveau lisibles",
+    summary: "Sur ordinateur, dans « Vue athlète » comme chez l'athlète, les noms des séances étaient coupés (« H… ») et les boutons se chevauchaient.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Le nom de chaque séance s'affiche en entier, avec ses boutons en dessous.",
+          "Sur un petit écran d'ordinateur, la semaine passe en liste, comme sur téléphone.",
+          "Si les séances n'arrivent pas (réseau, serveur), l'athlète voit un message et un bouton « Réessayer ». Avant, l'app affichait « Repos » ou « Aucune séance ».",
+          "Le rappel « Séance non terminée » prend moins de place sur téléphone et ne cache plus le bas de la page.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-23-series-par-muscle-faites",
     date: "2026-12-23",
     kind: "fix",

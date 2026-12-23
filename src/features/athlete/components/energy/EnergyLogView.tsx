@@ -70,7 +70,7 @@ export function EnergyLogView({
     <>
       <div onClick={onClose} aria-hidden style={{ position: "fixed", inset: 0, zIndex: 145, background: "rgba(0,0,0,0.65)" }} />
       <div role="dialog" aria-label={`Noter ma séance : ${session.name}`} style={{
-        // Au-dessus des bandeaux de l'app (« Séance non terminée », z 140-141), sous les notifications (z 150).
+        // Au-dessus des bandeaux de l'app (« Séance non terminée », z 40), sous les notifications (z 150).
         position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 146, margin: "0 auto", maxWidth: 520, maxHeight: "94dvh",
         background: C.bg, color: C.tx, borderRadius: "20px 20px 0 0", borderTop: `1px solid ${C.brdL}`,
         display: "flex", flexDirection: "column", boxShadow: "0 -12px 40px rgba(0,0,0,0.45)",
