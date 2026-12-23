@@ -6,6 +6,7 @@
 import { PLANNED_FIELDS, type PlannedField } from "@shared/domain/sessionEntry";
 import { initialRunDistance, parseKm, runDistancePayload, type ActivityType, type RunDistanceValue } from "@/features/shared/components/runDistance";
 import { energySportOf } from "./sports";
+import { isWodBlock, type SessionBlock } from "@/types/specific";
 
 export interface DeclaredValues {
   /** Minutes, saisie brute. */
@@ -79,4 +80,22 @@ export function stepKm(raw: string, delta: number): string {
 export function blocksToSend<T extends { done?: boolean; note?: string }>(blocks: Record<string, T>): Record<string, T> {
   if (Object.values(blocks).some((b) => b?.done)) return blocks;
   return Object.fromEntries(Object.entries(blocks).filter(([, b]) => b?.note?.trim()));
+}
+
+/**
+ * Format classique (spécifique) : un bloc est fait si tous ses éléments sont
+ * cochés, ou si son minuteur est allé au bout. Un bloc sans élément (une simple
+ * consigne) ne peut pas être coché : il n'est pas envoyé, ni « fait » ni « pas fait ».
+ */
+export function classiqueBlockLogs(
+  blocks: readonly SessionBlock[],
+  checks: Record<string, boolean>,
+  wodDone: ReadonlySet<string>,
+): Record<string, { done: boolean }> {
+  const out: Record<string, { done: boolean }> = {};
+  for (const b of blocks) {
+    if (isWodBlock(b)) out[b.id] = { done: wodDone.has(b.id) };
+    else if (b.items.length > 0) out[b.id] = { done: b.items.every((it) => checks[it.id]) };
+  }
+  return blocksToSend(out);
 }

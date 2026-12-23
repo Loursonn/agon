@@ -1,5 +1,6 @@
+import type { SessionBlock } from "@/types/specific";
 import { describe, expect, it } from "vitest";
-import { blocksToSend, confirmAll, declaredPayload, plannedValues, stepKm, visibleUnconfirmed, withDuration, withKm, withSport } from "../declaredValues";
+import { blocksToSend, classiqueBlockLogs, confirmAll, declaredPayload, plannedValues, stepKm, visibleUnconfirmed, withDuration, withKm, withSport } from "../declaredValues";
 
 const run = { total_duration_s: 3600, total_distance_m: 12000, modality: "course", session_kind: "seuil" };
 
@@ -33,5 +34,15 @@ describe("valeurs déclarées d'une séance d'endurance", () => {
     expect(blocksToSend({ a: { done: false, note: "" }, b: { done: false, note: "mollet" } })).toEqual({ b: { done: false, note: "mollet" } });
     const some = { a: { done: true }, b: { done: false } };
     expect(blocksToSend(some)).toBe(some);
+  });
+  it("format classique : un bloc sans élément n'est jamais « fait » d'office", () => {
+    const blocks = [
+      { id: "a", title: "Sled", items: [{ id: "a1" }, { id: "a2" }] },
+      { id: "b", title: "Consigne", items: [] },
+      { id: "w", kind: "wod", steps: [] },
+    ] as unknown as SessionBlock[];
+    expect(classiqueBlockLogs(blocks, {}, new Set())).toEqual({});
+    expect(classiqueBlockLogs(blocks, { a1: true }, new Set(["w"]))).toEqual({ a: { done: false }, w: { done: true } });
+    expect(classiqueBlockLogs(blocks, { a1: true, a2: true }, new Set())).toEqual({ a: { done: true }, w: { done: false } });
   });
 });

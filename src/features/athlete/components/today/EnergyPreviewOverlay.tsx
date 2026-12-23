@@ -241,9 +241,9 @@ export function EnergyPreviewOverlay({
     };
     return (
       <>
-        <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,0.65)" }} />
+        <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 145, background: "rgba(0,0,0,0.65)" }} />
         <div style={{
-          position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 61,
+          position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 146,
           background: C.s1, borderRadius: "6px 6px 0 0", borderTop: "1px solid " + C.brd,
           padding: "24px 20px 40px", maxHeight: "92dvh", overflowY: "auto",
         }}>

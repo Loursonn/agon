@@ -26,7 +26,7 @@ import { useSaveSessionPain } from "@/features/shared/hooks/useSessionPain";
 import { sessionPainPayload } from "@/lib/sessionPain";
 import { CriterionCard } from "@/features/athlete/components/session/CriterionCard";
 import { DeclaredValuesFields } from "@/features/athlete/components/session/DeclaredValuesFields";
-import { declaredMinutes, declaredPayload, plannedValues, withDuration, type DeclaredValues } from "@/lib/energy/declaredValues";
+import { classiqueBlockLogs, declaredMinutes, declaredPayload, plannedValues, withDuration, type DeclaredValues } from "@/lib/energy/declaredValues";
 import { energyCriterion } from "@shared/domain/sessionEntry";
 import { prescribedFromSession } from "@/api/energy";
 import type { EnergySessionAssignmentRow, EnergyStep, BlockLogs } from "@/types/energy";
@@ -209,19 +209,7 @@ export default function SpecificExecutionPage() {
       data.comment,
     ].filter(Boolean).join(" — ");
 
-    // Build block_logs from checklist
-    const blockLogsOut: BlockLogs = {};
-    if (isClassique) {
-      for (const b of blocks) {
-        if (!isWodBlock(b)) {
-          const allDone = b.items.every((it) => itemChecks[it.id]);
-          blockLogsOut[b.id] = { done: allDone };
-        } else {
-          // Bloc WOD : fait seulement si son minuteur a été lancé jusqu'au bout.
-          blockLogsOut[b.id] = { done: wodDone.has(b.id) };
-        }
-      }
-    }
+    const blockLogsOut: BlockLogs = isClassique ? classiqueBlockLogs(blocks, itemChecks, wodDone) : {};
 
     try {
       await completeMutation.mutateAsync({

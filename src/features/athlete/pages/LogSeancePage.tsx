@@ -358,8 +358,8 @@ function EnergyAthleteView({ athleteId }: { athleteId: string }) {
 
       {rpeAssignment && (
         <>
-          <div onClick={closeRpe} className="fixed inset-0 z-[100] bg-agon-ink/[0.6]" />
-          <div className="fixed inset-x-0 bottom-0 z-[101] animate-[rpeSlideUp_220ms_ease-out] max-h-[92dvh] overflow-y-auto rounded-t-[6px] border-t border-agon-brd bg-agon-s1 px-5 pb-10 pt-6">
+          <div onClick={closeRpe} className="fixed inset-0 z-[145] bg-agon-ink/[0.6]" />
+          <div className="fixed inset-x-0 bottom-0 z-[146] animate-[rpeSlideUp_220ms_ease-out] max-h-[92dvh] overflow-y-auto rounded-t-[6px] border-t border-agon-brd bg-agon-s1 px-5 pb-10 pt-6">
             <style>{`@keyframes rpeSlideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }`}</style>
             <div className="mx-auto mb-5 h-1 w-9 rounded-[2px] bg-agon-brd-l" />
             <div className="mb-1 text-[16px] font-extrabold text-agon-tx">Comment s'est passée la séance ?</div>
