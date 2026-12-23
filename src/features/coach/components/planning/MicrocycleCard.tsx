@@ -39,7 +39,7 @@ export const MicrocycleCard = memo(function MicrocycleCard({ micro, athleteId }:
         <div className="rounded-md p-1.5 bg-agon-accent/10 border border-agon-accent/20">
           <div className="text-[9px] text-white/40 mb-0.5">Séances</div>
           <div className="text-sm font-bold text-agon-accent">
-            {stats ? `${stats.completed}/${stats.planned}` : "—"}
+            {stats && stats.due > 0 ? `${stats.completed}/${stats.due}` : "—"}
           </div>
         </div>
 

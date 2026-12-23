@@ -160,7 +160,7 @@ export function EnergyRetourCard({ session }: EnergyRetourCardProps) {
   const totalCount = blVals.length;
 
   // Statut commun (src/lib/sessionStatus.ts) ; « x/y blocs » en plus si faite en partie.
-  const shown = sessionDisplayStatus({ status: session.status, date: session.date, completed: session.completed, partial: session.partial, watch_run: session.watch_run });
+  const shown = sessionDisplayStatus({ ...session, kind: "energy", energy_sessions: { intervals: session.intervals } });
 
   const blockEntries = session.block_logs
     ? Object.entries(session.block_logs).filter(([, b]) => (b as { note?: string }).note)

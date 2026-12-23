@@ -3,6 +3,8 @@ import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { X, Dumbbell, FlaskConical, Zap, Layers } from "lucide-react";
 import { C, H } from "@/lib/theme";
+import { VcTestDrawer } from "@/features/coach/components/tests/VcTestDrawer";
+import type { VcPlanMode } from "@/lib/vcTestPlan";
 import { useAssignWorkout, useCreateTestSession } from "@/features/shared/hooks/useUnifiedCalendar";
 import { useEnergySessions } from "@/features/shared/hooks/useEnergySessions";
 import { useAssignEnergySession } from "@/features/shared/hooks/useEnergyAssignments";
@@ -90,6 +92,7 @@ export function QuickAddDialog({
   const [selectedTestDef, setSelectedTestDef]   = useState<TestDefinitionWithVariables | null>(null);
   const [testTitle, setTestTitle]               = useState("");
   const [testType, setTestType]                 = useState("musculation");
+  const [vcPlan, setVcPlan]                     = useState<{ mode: VcPlanMode; date: string } | null>(null);
 
   const { mutate: assignWorkout, isPending: pendingWorkout } = useAssignWorkout();
   const { mutate: createTest,    isPending: pendingTest    } = useCreateTestSession();
@@ -97,7 +100,14 @@ export function QuickAddDialog({
   const { data: energySessions = [] } = useEnergySessions();
   const { data: testDefinitions = [] } = useTestDefinitions(coachId);
 
-  if (!open || !date) return null;
+  // Test VC / semaine endurance : le tiroir prend la suite de cette fenêtre, à partir du jour cliqué.
+  const vcDrawer = (
+    <VcTestDrawer
+      open={!!vcPlan} mode={vcPlan?.mode ?? "vc"} startDate={vcPlan?.date} athleteId={athleteId} coachId={coachId}
+      onClose={() => setVcPlan(null)}
+    />
+  );
+  if (!open || !date) return vcDrawer;
 
   const dateStr   = format(date, "yyyy-MM-dd");
   const dateLabel = format(date, "d MMMM yyyy", { locale: fr });
@@ -346,6 +356,14 @@ export function QuickAddDialog({
             {/* ── TEST (groupé par catégorie) ── */}
             {tab === "test" && (
               <>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {([["vc", "Test VC : 3 à 6 efforts"], ["semaine", "Semaine de tests endurance"]] as const).map(([mode, label]) => (
+                    <button key={mode} type="button" onClick={() => { setVcPlan({ mode, date: dateStr }); handleClose(); }}
+                      style={{ ...itemBtn(false, H.caramel), width: "auto", flex: "1 1 150px", borderColor: H.caramel + "60" }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
                 <input
                   value={testSearch}
                   onChange={e => setTestSearch(e.target.value)}

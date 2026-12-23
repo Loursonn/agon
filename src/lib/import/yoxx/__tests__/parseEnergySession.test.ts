@@ -57,6 +57,16 @@ describe("parseTarget", () => {
     expect(ok('"footing très lent"')).toEqual({ kind: "text", value: "footing très lent" });
     expect(ok("« footing »")).toEqual({ kind: "text", value: "footing" });
   });
+  it("% VC : « 90%VC », « 90 % de VC », « à 95-98 % VC », « % de la VMA »", () => {
+    const vc = (min: number, max = min) => ({ kind: "pace_test_pct", test_metric: "VC", min, max });
+    expect(ok("90%VC")).toEqual(vc(90));
+    expect(ok("90 % de VC")).toEqual(vc(90));
+    expect(ok("90 % de la VC")).toEqual(vc(90));
+    expect(ok("à 95-98 % VC")).toEqual(vc(95, 98));
+    expect(ok("@ 95-98% VC")).toEqual(vc(95, 98));
+    expect(ok("95,5 % vitesse critique")).toEqual(vc(95.5));
+    expect(ok("90 % de la VMA")).toEqual({ kind: "pace_test_pct", test_metric: "VMA", min: 90, max: 90 });
+  });
   it("zones d'allure de l'athlète (SV2, EF, tempo…) et % VMA / VC", () => {
     const zone = (z: string) => ({ kind: "pace_zone", zone: z });
     expect(ok("SV2")).toEqual(zone("sv2"));

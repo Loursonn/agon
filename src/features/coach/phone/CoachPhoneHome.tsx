@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { usePerformanceReviews, useReviewMeasurement } from "@/features/shared/hooks/useReferences";
 import type { PerformanceReview } from "@/api/references";
-import { SESSION_STATUS_LABEL, sessionDisplayStatus } from "@/lib/sessionStatus";
+import type { WorkoutLog } from "@/api/workouts";
+import { isDoneStatus, SESSION_STATUS_LABEL, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { useNavigate } from "react-router-dom";
 import { C, alpha } from "@/lib/theme";
 import { TYPE_COLOR, ROUGE } from "@/lib/peps";
@@ -17,6 +18,7 @@ import { Avatar, CARD, DISPLAY, KICKER, MONO, PhonePage, Section, Tag, dash, row
 import { useCoachDayWorkouts, yesterdayIso } from "./useCoachPhoneDay";
 import { WeekStepper } from "@/features/coach/components/retours/WeekStepper";
 import { useWeekValidations } from "@/features/shared/hooks/useWeeklyCoachRetour";
+import { TODAY_GROUP_LABEL, groupTodayAthletes } from "@/lib/todayGroups";
 import { reviewedWeek, weekValidationRows } from "@/lib/weekValidation";
 
 const ICON_BTN = { background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex" } as const;
@@ -96,6 +98,9 @@ function Rows({ children }: { children: ReactNode }) {
  * Accueil coach sur téléphone (planche CoachPhoneAccueil) : à traiter, hier
  * (fait / pas fait avec les retours), aujourd'hui, compétitions.
  */
+/** Séance faite (validée ou RPE noté), règle commune. */
+const isDoneLog = (l: WorkoutLog) => isDoneStatus(sessionDisplayStatus({ ...l, kind: "workout", date: l.scheduled_date }));
+
 export default function CoachPhoneHome() {
   const navigate = useNavigate();
   const { profile, athletes, user } = useAuth();
@@ -152,7 +157,7 @@ export default function CoachPhoneHome() {
       });
     }
     for (const m of missedSessions) {
-      out.push({ key: `mi-${m.athleteId}-${m.date}-${m.sessionName}`, athleteId: m.athleteId, name: m.athleteName, tag: "Manquée", color: C.o, text: `${m.sessionName ?? "Séance"} non réalisée hier`, action: "Replanifier", to: `/coach/athletes/${m.athleteId}/planning` });
+      out.push({ key: `mi-${m.athleteId}-${m.date}-${m.sessionName}`, athleteId: m.athleteId, name: m.athleteName, tag: m.state === "to_confirm" ? "À confirmer" : "Manquée", color: C.o, text: `${m.sessionName ?? "Séance"} ${m.state === "to_confirm" ? "commencée hier, jamais validée" : "non réalisée hier"}`, action: "Replanifier", to: `/coach/athletes/${m.athleteId}/planning` });
     }
     for (const w of unfinished.slice(0, 8)) {
       out.push({ key: `un-${w.id}`, athleteId: w.athleteId, name: nameOf.get(w.athleteId) ?? "—", tag: "À clôturer", color: C.o, text: `${w.sessionName || "Séance"} du ${shortDate(w.scheduledDate).toLowerCase()} jamais terminée`, action: "Clôturer", to: `/coach/athletes/${w.athleteId}/planning` });
@@ -165,21 +170,22 @@ export default function CoachPhoneHome() {
     const logs = yQ.data ?? [];
     const rows = athletes.map((a) => {
       const mine = logs.filter((l) => l.athlete_id === a.id && l.status !== "skipped");
-      const done = mine.find((l) => l.status === "completed") ?? null;
+      const done = mine.find(isDoneLog) ?? null;
       return { athlete: a, log: done ?? mine[0] ?? null };
     });
     // Faites d'abord, puis non faites, puis repos.
-    const rank = (r: (typeof rows)[number]) => (!r.log ? 2 : r.log.status === "completed" ? 0 : 1);
+    const rank = (r: (typeof rows)[number]) => (!r.log ? 2 : isDoneLog(r.log) ? 0 : 1);
     return rows.sort((x, y) => rank(x) - rank(y));
   }, [yQ.data, athletes]);
   const withSession = yesterdayRows.filter((r) => r.log).length;
-  const doneCount = yesterdayRows.filter((r) => r.log?.status === "completed").length;
+  const doneCount = yesterdayRows.filter((r) => r.log && isDoneLog(r.log)).length;
 
   // ── 03 Aujourd'hui ─────────────────────────────────────────────────────────
-  const todayRows = useMemo(() => {
-    const byId = new Map(todayAthletes.map((t) => [t.athleteId, t]));
-    return athletes.map((a) => ({ athlete: a, t: byId.get(a.id) ?? null }));
-  }, [todayAthletes, athletes]);
+  // Tous les athlètes, rangés par urgence comme sur l'ordinateur.
+  const todayGroups = useMemo(
+    () => groupTodayAthletes(todayAthletes, { injuries, alerts, missed: missedSessions, unfinished }),
+    [todayAthletes, injuries, alerts, missedSessions, unfinished],
+  );
 
   const weekEnd = addDays(today, 7);
   const todoCount = todos.length + pendingReviews.length;
@@ -215,7 +221,7 @@ export default function CoachPhoneHome() {
       </div>
       <div style={{ display: "flex", gap: 8 }}>
         <Counter value={todoCount} label="À traiter" color={ROUGE} />
-        <Counter value={missedSessions.length} label="Manquée hier" color={C.o} />
+        <Counter value={missedSessions.length} label="Non faite hier" color={C.o} />
         <Counter value={testsWeek} label="Tests semaine" color={TYPE_COLOR.test} />
       </div>
 
@@ -247,7 +253,7 @@ export default function CoachPhoneHome() {
           <Rows>
             {yesterdayRows.map((r, i) => {
               const l = r.log;
-              const done = l?.status === "completed";
+              const done = !!l && isDoneLog(l);
               return (
                 <button key={r.athlete.id} type="button" onClick={() => open(`/coach/athletes/${r.athlete.id}/planning`)} style={{
                   display: "flex", gap: 10, padding: "10px 0", width: "100%", textAlign: "left",
@@ -282,31 +288,34 @@ export default function CoachPhoneHome() {
       </Section>
 
       <Section n={3} title="Aujourd’hui" right={<span style={KICKER}>Wellness</span>}>
-        {athletes.length > 0 && (
-          <Rows>
-            {todayRows.map(({ athlete, t }, i) => {
-              const s = t?.sessions[0] ?? null;
+        {todayGroups.map((g) => (
+          <div key={g.key} role="group" aria-label={TODAY_GROUP_LABEL[g.key]}>
+            <div style={{ ...KICKER, margin: "4px 0 6px" }}>{TODAY_GROUP_LABEL[g.key]} · {g.rows.length}</div>
+            <Rows>
+            {g.rows.map(({ athlete: t }, i) => {
+              const s = t.sessions[0] ?? null;
               return (
-                <button key={athlete.id} type="button" onClick={() => open(`/coach/athletes/${athlete.id}/planning`)} style={{
+                <button key={t.athleteId} type="button" onClick={() => open(`/coach/athletes/${t.athleteId}/planning`)} style={{
                   display: "flex", alignItems: "center", gap: 10, padding: "10px 0", width: "100%", textAlign: "left",
                   background: "none", border: "none", boxShadow: rowLine(i), color: C.tx, fontFamily: "inherit", cursor: "pointer",
                 }}>
-                  <Avatar name={athlete.full_name} size={32} />
+                  <Avatar name={t.athleteName} size={32} />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{athlete.full_name}</div>
+                    <div style={{ fontSize: 13.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.athleteName}</div>
                     <div style={{ fontSize: 12, color: C.tx2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                       {s ? s.sessionName ?? "Séance" : "Repos"}
                     </div>
                   </div>
-                  <span style={{ fontSize: 11, color: C.tx3, whiteSpace: "nowrap" }}>{s ? SESSION_STATUS_LABEL[sessionDisplayStatus({ status: s.status })] : isLoadingToday ? "" : "Repos"}</span>
-                  <span style={{ ...MONO, fontSize: 14, minWidth: 26, textAlign: "right", color: t?.wellnessScore != null ? t.wellnessColor : C.tx3 }}>
-                    {dash(t?.wellnessScore)}
+                  <span style={{ fontSize: 11, color: C.tx3, whiteSpace: "nowrap" }}>{s ? SESSION_STATUS_LABEL[s.state] : isLoadingToday ? "" : "Repos"}</span>
+                  <span style={{ ...MONO, fontSize: 14, minWidth: 26, textAlign: "right", color: t.wellnessScore != null ? t.wellnessColor : C.tx3 }}>
+                    {dash(t.wellnessScore)}
                   </span>
                 </button>
               );
             })}
-          </Rows>
-        )}
+            </Rows>
+          </div>
+        ))}
       </Section>
 
       {competitions.length > 0 && (

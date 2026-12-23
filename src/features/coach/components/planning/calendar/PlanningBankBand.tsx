@@ -2,6 +2,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { EnergySessionRow } from "@/types/energy";
 import { foldSearch, groupBankTests, type TestGroupKey } from "@/lib/testBankGroups";
+import type { VcPlanMode } from "@/lib/vcTestPlan";
 import { BIO_BANK_ID, BIO_TITLE, ENERGY_KIND_LABEL, BankTab, BANK_TABS } from "./calendarConstants";
 import { BANK_TAB_ON, TEST_CAT_TONE } from "./bankTone";
 import { DraggableSession } from "./DraggableSession";
@@ -22,6 +23,7 @@ export function PlanningBankBand({
   testDefinitions,
   activeDragId,
   embedded = false,
+  onPlanVcTests,
 }: {
   sessions: Array<{ id: string; name: string }>;
   energySessions: EnergySessionRow[];
@@ -29,6 +31,8 @@ export function PlanningBankBand({
   activeDragId: string | null;
   /** Dans le bloc « Programme de la semaine » : sans cadre ni couleur vive (chantier ergonomie 17/12). */
   embedded?: boolean;
+  /** Onglet Tests : ouvre « test VC » ou « semaine de tests endurance ». */
+  onPlanVcTests?: (mode: VcPlanMode) => void;
 }) {
   const [tab, setTab] = useState<BankTab>("workout");
   const [search, setSearch] = useState("");
@@ -74,6 +78,16 @@ export function PlanningBankBand({
 
   const testsBody = (
     <div className="px-3.5 pb-3 pt-2.5">
+      {onPlanVcTests && (
+        <div role="group" aria-label="Programmer plusieurs tests" className="mb-2.5 flex flex-wrap gap-1.5">
+          {([["vc", "Test VC : 3 à 6 efforts"], ["semaine", "Semaine de tests endurance"]] as const).map(([mode, label]) => (
+            <button key={mode} type="button" onClick={() => onPlanVcTests(mode)}
+              className="inline-flex h-[30px] cursor-pointer items-center rounded-[10px] border border-agon-type-test/60 bg-transparent px-3 text-[12.5px] font-medium text-agon-tx">
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {testGroups.length > 1 && (
         <div role="group" aria-label="Dominantes" className="mb-2.5 flex flex-wrap gap-1.5">
           <button type="button" aria-pressed={cat === "all"} onClick={() => setTestCat("all")} className={pill(cat === "all")}>

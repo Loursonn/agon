@@ -105,6 +105,7 @@ const PCT_METRICS: Record<string, { kind: "hr_pct" | "pace_test_pct" | "power_te
   fc: { kind: "hr_pct", metric: "FCmax" },
   vma: { kind: "pace_test_pct", metric: "VMA" },
   vc: { kind: "pace_test_pct", metric: "VC" },
+  vitessecritique: { kind: "pace_test_pct", metric: "VC" },
   allure10k: { kind: "pace_test_pct", metric: "Allure 10K" },
   "10k": { kind: "pace_test_pct", metric: "Allure 10K" },
   alluresemi: { kind: "pace_test_pct", metric: "Allure semi" },
@@ -586,7 +587,8 @@ export function parseTarget(raw: string, distanceM?: number | null): TargetParse
   if (quoted) return { kind: "ok", target: { kind: "text", value: quoted[1].trim() } };
 
   const n = norm(t);
-  const c = n.replace(/\s+/g, "");
+  // « à 95-98 % VC » : le « à » / « @ » d'introduction n'est pas la cible.
+  const c = n.replace(/^(?:a|@)\s+(?=\d)/, "").replace(/\s+/g, "");
 
   const zone = c.match(/^z(?:one)?([1-5])$/);
   if (zone) return { kind: "ok", target: { kind: "hr_zone", zone: Number(zone[1]) as 1 | 2 | 3 | 4 | 5 } };
@@ -616,7 +618,9 @@ export function parseTarget(raw: string, distanceM?: number | null): TargetParse
   const pct = c.match(/^([\d.,]+(?:-[\d.,]+)?)%(.*)$/);
   if (pct) {
     const r = parseNumRange(pct[1]);
-    const m = PCT_METRICS[pct[2]];
+    // « 90 % de VC », « 90 % de la VMA », « 95 % d'FCmax » : le « de » ne change rien.
+    const metricKey = pct[2].replace(/^(?:de(?:la|l)?|du|d)['’]?(?=vma|vc|vitessecritique|fc|pma|ftp|pc\d|allure|10k|semi|marathon)/, "");
+    const m = PCT_METRICS[metricKey];
     if (!r) return { kind: "error", message: `Pourcentage « ${t} » illisible` };
     if (!pct[2]) return { kind: "error", message: `« ${t} » : % de quoi ? Précise FCmax, VMA, VC, Allure 10K, PMA, FTP…` };
     if (!m) return { kind: "error", message: `« % ${pct[2].toUpperCase()} » inconnu. Valeurs : % FCmax, VMA, VC, Allure 10K, Allure semi, Allure marathon, PMA, FTP, PC30, PC5` };

@@ -7,6 +7,8 @@
  * l'écran la montre tout de suite (mise à jour optimiste de toutes les listes
  * de l'athlète) ; la file rafraîchit tout une fois envoyée.
  */
+import { setEnergyRpe } from "@/api/energy";
+import { announceRpeValidation } from "@/lib/rpeValidation";
 import { STALE_MS } from "@/lib/queryCache";
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -314,13 +316,17 @@ export function useUpsertEnergyRpe() {
     onMutate: async ({ id, athleteId, rpe_score }) => ({
       snapshot: await optimisticEntry(qc, athleteId, id, (a) => applyEnergyRpe(a, rpe_score)),
     }),
-    onSuccess: (res, { athleteId }) => {
+    onSuccess: (res, { id, athleteId }) => {
       if (res.status === "queued") {
         showQueued();
         return;
       }
       void invalidateEnergy(qc, athleteId);
-      toast.success("RPE enregistré");
+      const undo = async () => {
+        await setEnergyRpe(id, null);
+        await invalidateEnergy(qc, athleteId);
+      };
+      if (!announceRpeValidation(res.result, undo)) toast.success("RPE enregistré");
     },
     onError: (err, { athleteId }, ctx) => {
       console.error("[useUpsertEnergyRpe] error:", err);

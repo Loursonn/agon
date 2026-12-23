@@ -7,15 +7,17 @@
  *   coach peut créer d'autres durées dans sa banque ;
  * - entrent dans le calcul, sans que personne ne coche rien, le plus récent
  *   de chaque durée ; le coach coche ou décoche ensuite n'importe quel effort ;
- * - dès deux durées différentes, VC, D′, facteur d'endurance et vitesse au
+ * - un effort est au temps (3 min…) ou à la distance (1 000 m…), décision du
+ *   2026-12-22 : « le plus récent » se compte alors par test (`kind`) ;
+ * - dès deux durées assez différentes (la plus longue ≥ 1,3 × la plus courte), VC, D′, facteur d'endurance et vitesse au
  *   seuil 1 mettent à jour le profil seuls (références).
  *
  * Calculs : VC et D′ = `fitCriticalSpeed` (Rivet, distance sur durée) ;
  * facteur d'endurance E = exposant de Riegel (pente de ln v sur ln t, + 1) ;
  * seuil 1 = VC × 0,82 / 0,84 / 0,85 selon E (grille des tests HYROX).
  *
- * Le même calcul existe en SQL (`recompute_cs_profile`, migration
- * 20261214120000) : il écrit les références. Ce module sert à l'affichage et
+ * Le même calcul existe en SQL (`recompute_cs_profile`, migrations
+ * 20261214120000 et 20261222100000) : il écrit les références. Ce module sert à l'affichage et
  * aux tests ; garder les deux identiques.
  */
 
@@ -31,6 +33,9 @@ export function s1FactorForE(e: number): number {
   return e > hi ? S1_FACTOR_BY_E.above : e >= lo ? S1_FACTOR_BY_E.middle : S1_FACTOR_BY_E.below;
 }
 
+/** Écart minimal entre la plus longue et la plus courte durée : en dessous, la pente ne veut rien dire. */
+export const CS_MIN_DURATION_RATIO = 1.3;
+
 export interface CsEffort {
   resultId: string;
   /** Jour du test, « YYYY-MM-DD ». */
@@ -39,6 +44,8 @@ export interface CsEffort {
   createdAt?: string | null;
   durationS: number;
   distanceM: number;
+  /** Test sur distance fixe (m) : la durée est alors le résultat. Absent = test au temps. */
+  fixedDistanceM?: number | null;
   /** Choix du coach : `null` = règle par défaut (le plus récent de sa durée). */
   included: boolean | null;
 }
@@ -46,15 +53,18 @@ export interface CsEffort {
 const newer = (a: CsEffort, b: CsEffort) =>
   a.day !== b.day ? a.day > b.day : (a.createdAt ?? "") > (b.createdAt ?? "");
 
-/** Efforts pris dans le calcul : choix du coach, sinon le plus récent de chaque durée. */
+/** Même test = même distance fixe, sinon même durée. */
+const testKind = (e: CsEffort) => (e.fixedDistanceM ? -e.fixedDistanceM : e.durationS);
+
+/** Efforts pris dans le calcul : choix du coach, sinon le plus récent de chaque test. */
 export function includedEfforts(efforts: readonly CsEffort[]): CsEffort[] {
   const latest = new Map<number, CsEffort>();
   for (const e of efforts) {
     if (!(e.durationS > 0) || !(e.distanceM > 0)) continue;
-    const cur = latest.get(e.durationS);
-    if (!cur || newer(e, cur)) latest.set(e.durationS, e);
+    const cur = latest.get(testKind(e));
+    if (!cur || newer(e, cur)) latest.set(testKind(e), e);
   }
-  return efforts.filter((e) => e.durationS > 0 && e.distanceM > 0 && (e.included ?? latest.get(e.durationS) === e));
+  return efforts.filter((e) => e.durationS > 0 && e.distanceM > 0 && (e.included ?? latest.get(testKind(e)) === e));
 }
 
 export interface CsProfile {
@@ -64,6 +74,8 @@ export interface CsProfile {
   e: number;
   s1Factor: number;
   s1Kmh: number;
+  /** S de Riegel : v (km/h) = S × t^(E − 1), t en secondes. */
+  riegelS: number;
   r2: number;
   /** Efforts utilisés. */
   n: number;
@@ -71,10 +83,15 @@ export interface CsProfile {
   day: string;
 }
 
-/** Profil depuis les efforts retenus ; `null` sans deux durées différentes. */
+/** Les durées sont-elles assez écartées pour calculer une VC ? */
+export function durationsSpreadEnough(durations: readonly number[]): boolean {
+  return durations.length > 1 && Math.max(...durations) >= CS_MIN_DURATION_RATIO * Math.min(...durations);
+}
+
+/** Profil depuis les efforts retenus ; `null` sans deux durées assez différentes. */
 export function csProfile(efforts: readonly CsEffort[]): CsProfile | null {
   const used = includedEfforts(efforts);
-  if (new Set(used.map((e) => e.durationS)).size < 2) return null;
+  if (!durationsSpreadEnough(used.map((e) => e.durationS))) return null;
   const fit = fitCriticalSpeed(used.map((e) => ({ t: e.durationS, d: e.distanceM })));
   const rg = linreg(used.map((e) => [Math.log(e.durationS), Math.log((e.distanceM / e.durationS) * 3.6)] as const));
   if (!fit || !rg) return null;
@@ -86,6 +103,7 @@ export function csProfile(efforts: readonly CsEffort[]): CsProfile | null {
     e,
     s1Factor,
     s1Kmh: fit.csKmh * s1Factor,
+    riegelS: Math.exp(rg.a),
     r2: fit.r2,
     n: fit.n,
     day: used.reduce((d, x) => (x.day > d ? x.day : d), used[0].day),

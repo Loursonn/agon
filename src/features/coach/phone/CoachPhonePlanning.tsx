@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { eventStatusInput, isOutStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
+import { useAttendance } from "@/features/shared/hooks/useAttendance";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { coachSeancePath } from "@/lib/linkedActivity";
@@ -102,12 +103,12 @@ export default function CoachPhonePlanning() {
   // Séance liée à une activité de montre : le clic ouvre l'activité réalisée.
   const { data: watchWeek } = usePlannedVsDone(athleteId, monday, sunday);
   const watchCards = useMemo(() => (watchWeek ?? []).flatMap((d) => watchCardsOfDay(d, Date.now())), [watchWeek]);
-  // Statut commun (src/lib/sessionStatus.ts) : une séance rattachée à la montre est faite.
+  // Statut commun (src/lib/sessionStatus.ts) ; la montre seule donne « À confirmer » (endurance).
   const watchDoneIds = useMemo(() => new Set((watchWeek ?? []).flatMap((d) => d.planned.filter((p) => p.activity).map((p) => p.id))), [watchWeek]);
-  const statusOf = (e: UnifiedCalendarEvent) => sessionDisplayStatus({ status: e.status, date: e.date, partial: !!e.partial, watch_run: watchDoneIds.has(e.id) ? true : null }, today);
-  const weekSessions = events.filter((e) => (e.type === "workout" || e.type === "energy") && statusOf(e) !== "cancelled");
+  const statusOf = (e: UnifiedCalendarEvent) => sessionDisplayStatus({ ...eventStatusInput(e), watch_run: watchDoneIds.has(e.id) ? true : null }, today);
+  const { attendance } = useAttendance(athleteId, monday, sunday);
+  const weekSessions = events.filter((e) => (e.type === "workout" || e.type === "energy") && !isOutStatus(statusOf(e)));
   const nSessions = weekSessions.length;
-  const nDone = weekSessions.filter((e) => statusOf(e) === "done").length;
   const openLinked = useOpenLinkedActivity(athleteId, "Planning");
   const navigateTo = useNavigate();
   const loc = useLocation();
@@ -139,7 +140,7 @@ export default function CoachPhonePlanning() {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
-        <StatTile label="Séances" value={nSessions ? `${nDone}/${nSessions}` : "—"} sub={nPrev != null ? `${nSessions - nPrev >= 0 ? "+" : ""}${nSessions - nPrev} vs sem. préc.` : "—"} />
+        <StatTile label="Faites" value={attendance && attendance.due > 0 ? `${attendance.done}/${attendance.due}` : "—"} sub={`${nSessions} prévue${nSessions > 1 ? "s" : ""}${nPrev != null ? ` · ${nSessions - nPrev >= 0 ? "+" : ""}${nSessions - nPrev}` : ""}`} />
         <StatTile label="Course" value={cur ? fmtDec(cur.km.total, 0) : "—"} unit="km" sub={cur?.kmVariationPct != null ? `${cur.kmVariationPct >= 0 ? "+" : ""}${Math.round(cur.kmVariationPct)} % vs sem. préc.` : "—"} />
         <StatTile label="Ratio charge" value={cur?.ratio != null ? fmtDec(cur.ratio, 2) : "—"} sub={`zone ${fmtDec(lo, 1)}–${fmtDec(hi, 1)}`} color={zone === "in" ? C.g : zone ? C.o : C.tx} />
       </div>
@@ -318,7 +319,7 @@ function AddSessionSheet({ athleteId, coachId, date, onAdd, onAddTest, onClose, 
             ))}
           </div>
           {mode === "test" ? (
-            <PhoneTestPicker coachId={coachId} pending={pending} onPick={onAddTest} />
+            <PhoneTestPicker coachId={coachId} athleteId={athleteId} date={date} pending={pending} onPick={onAddTest} />
           ) : isLoading ? null : prog.length === 0 ? (
             <div style={{ fontSize: 13, color: C.tx2 }}>Aucune séance dans son programme.</div>
           ) : (

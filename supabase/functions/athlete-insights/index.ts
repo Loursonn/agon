@@ -4,7 +4,9 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
 import { hasConsent, requireUser } from "../_shared/auth.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sanitizeTrendStats } from "../_shared/aiGuard.ts";
+import { everHadWatch, trendStatsWithoutWatch } from "../_shared/watchOrigin.ts";
 import { AI_ASSISTANT_SINCE } from "../_shared/coachApiOps.ts";
 import {
   buildInsightsUserMessage,
@@ -58,7 +60,10 @@ serve(async (req) => {
       explicitement un champ à `SafeTrendStats` — l'occasion forcée de vérifier
       `aiEligibleSources` pour l'athlète concerné.
     */
-    const stats = sanitizeTrendStats(await req.json());
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // Le sommeil du wellness peut venir de la montre : il ne part alors pas.
+    // Lecture en échec : `everHadWatch` lève, rien n'est envoyé au modèle.
+    const stats = trendStatsWithoutWatch(sanitizeTrendStats(await req.json()), await everHadWatch(admin, user.id));
 
     const client = new Anthropic({ apiKey: ANTHROPIC_API_KEY, maxRetries: 2, timeout: 30_000 });
     let response;

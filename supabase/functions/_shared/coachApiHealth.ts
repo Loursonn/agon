@@ -11,10 +11,14 @@
  * déjà contrôlé par l'appelant.
  */
 import { check, type Db, type Row } from "./coachApiDb.ts";
+import { everHadWatch, withoutWatchSleep } from "./watchOrigin.ts";
 import { WELLNESS_ROW_COLUMNS, wellnessRowsToHistory, type WellnessHistory, type WellnessRow } from "./domain/wellness.ts";
 
 export interface SummaryHealth {
-  /** Saisies de la période, archivées comprises (comme `asp:wh` + `asp:blockHistory`). */
+  /**
+   * Saisies de la période, archivées comprises (comme `asp:wh` + `asp:blockHistory`),
+   * sans les nuits relevées par une montre (`withoutWatchSleep`).
+   */
   wellness: WellnessHistory;
   /** Pesées de la période, valeurs brutes (bornées par `buildSummary`). */
   weights: Array<{ day: string; kg: unknown }>;
@@ -26,7 +30,7 @@ export interface SummaryHealth {
 const LIMIT = 500;
 
 export async function readSummaryHealth(db: Db, athleteId: string, from: string, to: string): Promise<SummaryHealth> {
-  const [wellness, weights, goal] = await Promise.all([
+  const [wellness, weights, goal, hadWatch] = await Promise.all([
     db.from("wellness_entries").select(WELLNESS_ROW_COLUMNS)
       .eq("athlete_id", athleteId).gte("day", from).lte("day", to)
       .order("day").limit(LIMIT),
@@ -34,12 +38,13 @@ export async function readSummaryHealth(db: Db, athleteId: string, from: string,
       .eq("athlete_id", athleteId).gte("day", from).lte("day", to)
       .order("day").limit(LIMIT),
     db.from("body_weight_goals").select("target_kg").eq("athlete_id", athleteId).maybeSingle(),
+    everHadWatch(db, athleteId),
   ]);
   const wellnessRows = check<WellnessRow[] | null>(wellness, "wellness_entries") ?? [];
   const weightRows = check<Row[] | null>(weights, "body_weight_logs") ?? [];
   const goalRow = check<Row | null>(goal, "body_weight_goals");
   return {
-    wellness: wellnessRowsToHistory(wellnessRows),
+    wellness: withoutWatchSleep(wellnessRowsToHistory(wellnessRows), hadWatch),
     weights: weightRows.map((r) => ({ day: String(r.day).slice(0, 10), kg: r.kg })),
     targetKg: goalRow?.target_kg ?? null,
   };

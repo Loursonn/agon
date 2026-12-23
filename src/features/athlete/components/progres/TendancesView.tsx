@@ -53,7 +53,7 @@ export function TendancesView() {
 
   const weightToTarget = t.weight.value !== null && t.weightTarget ? Math.round((t.weightTarget - t.weight.value) * 10) / 10 : null;
   const weightGoodWhenUp = t.weightTarget && t.weight.prev !== null ? t.weightTarget > t.weight.prev : null;
-  const attendanceSub = `${t.attendance.done}/${t.attendance.planned} séances${streak > 1 ? ` · série de ${streak}` : ""}`;
+  const attendanceSub = `${t.attendance.planned > 0 ? `${t.attendance.done} sur ${t.attendance.planned} séances` : "—"}${streak > 1 ? ` · série de ${streak}` : ""}`;
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-x-8">

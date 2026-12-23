@@ -132,6 +132,17 @@ describe("cibles d'allure d'une séance", () => {
     ]);
   });
 
+  it("% VC sans VC : estimée depuis la VMA (VC ≈ 0,85 × VMA) et signalée ; sans VMA, rien", () => {
+    const vc = [{ type: "interval", role: "work", duration: { kind: "time", value: 60 }, target: { kind: "pace_test_pct", test_metric: "VC", min: 90, max: 90 } }];
+    // 18 × 0,85 × 0,9 = 13,77 km/h
+    expect(paceTargetsOf(vc, { VMA: 18 })).toEqual([
+      { cible: { kind: "pace_test_pct", test_metric: "VC", min: 90, max: 90 }, libelle: "90 % VC (VC estimée depuis la VMA)", allure_min_km: "4:21", vitesse_kmh: { min: 13.8, max: 13.8 }, estimee: true },
+    ]);
+    expect(paceTargetsOf(vc, { VMA: 18, VC: 15 })[0]).toMatchObject({ libelle: "90 % VC", allure_min_km: "4:27" });
+    expect(paceTargetsOf(vc, { VMA: 18, VC: 15 })[0]).not.toHaveProperty("estimee");
+    expect(paceTargetsOf(vc, {})[0]).toMatchObject({ allure_min_km: null, vitesse_kmh: null });
+  });
+
   it("sans références (séance de banque) : la cible seule", () => {
     expect(paceTargetsOf(steps, null).map((t) => [t.libelle, t.allure_min_km])).toEqual([
       ["Endurance fondamentale", null], ["SV2", null], ["90–95 % VMA", null],
@@ -149,6 +160,7 @@ describe("/summary — allures et cibles", () => {
     athlete: { id: "a1", first_name: "Léa", full_name: "Léa Démo" },
     from: "2026-12-01",
     to: "2026-12-14",
+    today: "2026-12-01",
     appData: {},
     health: { wellness: {}, weights: [], targetKg: null } as unknown as SummaryInput["health"],
     prog: [],

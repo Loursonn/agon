@@ -114,6 +114,8 @@ export const EXPORT_JOBS: readonly ExportJob[] = [
   job("performance_logs", "athlete_id"),
   job("performance_notifications", "athlete_id"),
   job("planning_blocks", "athlete_id"),
+  // Journal des séances déplacées, annulées, retirées (qui, quand, pourquoi).
+  job("session_events", "athlete_id"),
   // Montres connectées : état des connexions (aucun jeton : ils sont dans
   // `provider_tokens`, illisible côté client, et dans le Vault), activités et
   // données quotidiennes, avec la mention de provenance « Garmin [appareil] ».

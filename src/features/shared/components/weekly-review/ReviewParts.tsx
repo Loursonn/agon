@@ -83,6 +83,7 @@ export function ReviewSummaryCard({ summary, carriedView = "detail" }: { summary
         </div>
         <div className="text-right text-[13px] leading-snug text-agon-tx2">
           <div>{hasSessions ? `${summary.sessions.done} / ${summary.sessions.planned} séances` : "— séances"}</div>
+          {summary.events && summary.events.planned > 0 && <div>{`${summary.events.done} / ${summary.events.planned} test ou compétition`}</div>}
           <div>RPE moyen {formatNumber(summary.rpeAvg)}</div>
         </div>
       </div>

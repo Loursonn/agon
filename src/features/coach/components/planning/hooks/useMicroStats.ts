@@ -2,11 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { listWorkoutLogs } from "@/api/workouts";
 import { listEnergyAssignments } from "@/api/energy";
 import { getWellnessHistory } from "@/api/wellness";
+import { getAttendance } from "@/api/assiduity";
+import { localIsoDay } from "@shared/domain/dates";
 import { averageScore, wellnessEntries, wellnessScore } from "@shared/domain/wellness";
 
 export interface MicroStats {
+  /** Assiduité de la semaine (règle commune) : faites et dues. */
   completed: number;
-  planned:   number;
+  due:       number;
   avg_rpe:   number | null;
   /** Score wellness moyen /100 sur la semaine (domaine wellness) ; null sans saisie. */
   avg_wellness: number | null;
@@ -22,7 +25,7 @@ export function useMicroStats(
     enabled: !!athleteId && !!startDate,
     staleTime: 300_000,
     queryFn: async () => {
-      const [logs, wellnessRes, energy] = await Promise.all([
+      const [logs, wellnessRes, energy, attendance] = await Promise.all([
         listWorkoutLogs({ athleteIds: [athleteId], from: startDate, to: endDate, withMods: false }),
         // Wellness : `wellness_logs` n'existe pas (toujours « — ») ; lu par
         // src/api/wellness (asp:wh + archive), même score que partout ailleurs.
@@ -30,10 +33,8 @@ export function useMicroStats(
         listEnergyAssignments({
           athleteIds: [athleteId], from: startDate, to: endDate, statuses: ["completed"], join: "none",
         }),
+        getAttendance(athleteId, startDate, endDate, localIsoDay()),
       ]);
-
-      const completed = logs.filter((l) => l.status === "completed").length;
-      const planned   = logs.length;
 
       // RPE : seule source `workout_logs.rpe_score` (l'embed workout_rpe arrivait
       // en objet, jamais en tableau : la moyenne restait vide).
@@ -48,7 +49,7 @@ export function useMicroStats(
 
       const avg_wellness = averageScore(wellnessEntries(wellnessRes).map((e) => wellnessScore(e)));
 
-      return { completed, planned, avg_rpe, avg_wellness };
+      return { completed: attendance.done, due: attendance.due, avg_rpe, avg_wellness };
     },
   });
 }

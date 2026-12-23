@@ -23,7 +23,7 @@ import type { WellnessEntry } from "./domain/wellness.ts";
 // ── Lecture ───────────────────────────────────────────────────────────────────
 
 export interface HealthDetailsInput {
-  /** `weekly_reviews` envoyées : week_start, submitted_at, answers, light. */
+  /** `weekly_reviews` envoyées : week_start, submitted_at, answers. */
   reviews: Row[];
   /** `weekly_retours` : week_start, athlete_reaction (le commentaire ne sort pas). */
   retours: Row[];
@@ -39,7 +39,7 @@ export async function readHealthDetails(db: Db, athleteId: string, from: string,
   // Une semaine commencée jusqu'à 6 jours avant `from` touche encore la période.
   const weekFrom = addDays(from as IsoDay, -6);
   const [reviews, retours, followups] = await Promise.all([
-    db.from("weekly_reviews").select("week_start, submitted_at, answers, light")
+    db.from("weekly_reviews").select("week_start, submitted_at, answers")
       .eq("athlete_id", athleteId).eq("status", "submitted")
       .gte("week_start", weekFrom).lte("week_start", to)
       .order("week_start").limit(LIMIT),
@@ -102,7 +102,6 @@ function oneOf<T extends string>(v: unknown, map: Record<string, T>): T | null {
 const KEPT = { kept: "tenu", partly: "en_partie", missed: "pas_tenu" } as const;
 const STUCK = { moi: "moi", programme: "programme", vie: "vie" } as const;
 const PAIN_KIND = { douleur: "douleur", blessure: "blessure" } as const;
-const LIGHT = { green: "vert", orange: "orange", red: "rouge" } as const;
 const REACTION = { like: "like", strong: "bravo", fire: "feu", heart: "coeur" } as const;
 
 /** Notes du bilan : clé de `answers.feel` → nom transmis. */
@@ -137,8 +136,8 @@ function review(r: Row, reactions: Map<string, string | null>) {
   return {
     semaine_du: week,
     envoye_le: day(r.submitted_at),
-    feu: oneOf(r.light, LIGHT),
     notes,
+    // Pas `light` (le feu du jour) : calculé avec la VFC et la FC de repos de la montre.
     // Statut seul : le texte de l'engagement et son « pourquoi » restent chez l'athlète.
     engagements: (Array.isArray(a.kept) ? a.kept : []).slice(0, 10).map((k) => oneOf(obj(k).status, KEPT)),
     blocage: oneOf(a.stuckCause, STUCK),

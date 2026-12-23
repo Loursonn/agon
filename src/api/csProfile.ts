@@ -13,6 +13,8 @@ import { invalidateTests } from "./tests";
 
 export const csProfileKeys = {
   efforts: (athleteId: string) => ["csProfile", athleteId, "efforts"] as const,
+  hr: (athleteId: string) => ["csProfile", athleteId, "hr"] as const,
+  hrAvg: (athleteId: string) => ["csProfile", athleteId, "hrAvg"] as const,
 };
 
 export interface CsEffortRow extends CsEffort {
@@ -43,6 +45,31 @@ export async function setCsEffortIncluded(resultId: string, included: boolean | 
     await db().rpc("set_cs_effort_included", { p_result_id: resultId, p_included: included as boolean }),
     "choix de l'effort",
   );
+}
+
+/**
+ * FC max saisie sur chaque effort de VC (`cs_efforts_hr`, migration 20261221163000),
+ * par résultat. Un effort sans FC n'apparaît pas.
+ */
+export async function listCsEffortsHr(athleteId: string): Promise<Record<string, number>> {
+  const rows = unwrapRows(await db().rpc("cs_efforts_hr", { p_athlete: athleteId }), "FC des efforts de vitesse critique");
+  const out: Record<string, number> = {};
+  for (const r of rows) if (r.hr_max != null && r.hr_max > 0) out[r.result_id] = Number(r.hr_max);
+  return out;
+}
+
+/** FC moyenne saisie sur chaque effort de VC (`cs_efforts_hr_avg`, migration 20261222100000), par résultat. */
+export async function listCsEffortsHrAvg(athleteId: string): Promise<Record<string, number>> {
+  const rows = unwrapRows(await db().rpc("cs_efforts_hr_avg", { p_athlete: athleteId }), "FC moyenne des efforts de vitesse critique");
+  const out: Record<string, number> = {};
+  for (const r of rows) if (r.hr_avg != null && r.hr_avg > 0) out[r.result_id] = Number(r.hr_avg);
+  return out;
+}
+
+/** Le coach adopte la FC max des tests : nouvelle référence « FCmax » (source « Test VC »). */
+export async function applyCsHrMax(athleteId: string, bpm: number): Promise<void> {
+  if (!Number.isFinite(bpm) || bpm < 100 || bpm > 250) throw new Error("FC max invalide");
+  check(await db().rpc("apply_cs_hr_max", { p_athlete: athleteId, p_value: Math.round(bpm) }), "FC max des tests");
 }
 
 /** Après un choix : efforts, références, VC retenue, allures. */

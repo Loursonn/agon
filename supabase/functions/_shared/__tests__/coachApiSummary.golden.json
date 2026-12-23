@@ -78,12 +78,23 @@
       "retour": null
     }
   ],
+  "assiduite": {
+    "debut_du_coaching": null,
+    "faites": 1,
+    "dues": 1,
+    "pourcentage": 100,
+    "dont_faites_en_partie": 1,
+    "sans_reponse": 0,
+    "annulees": 0,
+    "en_plus": 0,
+    "repoussees_apres_la_periode": 0
+  },
   "seances": [
     {
       "date": "2026-10-02",
       "session_id": "s1",
       "nom": "A",
-      "statut": "completed",
+      "statut": "faite_en_partie",
       "rpe": 8,
       "duree_min": 60,
       "forme": 4,

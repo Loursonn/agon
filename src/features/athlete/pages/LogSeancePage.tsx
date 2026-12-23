@@ -1,3 +1,4 @@
+import { sessionDisplayStatus, type SessionStatusInput } from "@/lib/sessionStatus";
 import { useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { format } from "date-fns";
@@ -56,23 +57,25 @@ function fmtIntervalLabel(iv: EnergyInterval): string {
   return iv.notes || "Bloc effort";
 }
 
-function assignmentStatus(a: EnergySessionAssignmentRow, today: string): "completed" | "partial" | "missed" | "planned" {
-  if (a.status === "completed") return "completed";
-  const logs = (a.block_logs ?? {}) as Record<string, { done: boolean }>;
-  if (Object.values(logs).some(b => b.done)) return "partial";
-  if ((a.scheduled_date ?? "") < today) return "missed";
+/** Règle commune (src/lib/sessionStatus), rangée dans les styles de cette page. */
+function assignmentStatus(a: EnergySessionAssignmentRow, today: string): keyof typeof STATUS_LABEL {
+  const st = sessionDisplayStatus({ ...(a as unknown as SessionStatusInput), kind: "energy", date: a.scheduled_date }, today);
+  if (st === "done") return "completed";
+  if (st === "partial" || st === "to_confirm" || st === "missed") return st;
   return "planned";
 }
 
 const STATUS_PILL = {
   completed: "bg-agon-succes/[0.125] text-agon-succes",
   partial:   "bg-agon-info/[0.125] text-agon-info",
+  to_confirm: "bg-agon-erreur/[0.125] text-agon-erreur",
   missed:    "bg-agon-erreur/[0.125] text-agon-erreur",
   planned:   "bg-agon-tx3/[0.125] text-agon-tx3",
 };
 const STATUS_BORDER = {
   completed: "border-agon-succes/[0.25]",
   partial:   "border-agon-info/[0.25]",
+  to_confirm: "border-agon-erreur/[0.25]",
   missed:    "border-agon-erreur/[0.25]",
   planned:   "border-agon-brd-l",
 };
@@ -80,7 +83,8 @@ const INPUT = "box-border w-full rounded-[4px] border border-agon-brd-l bg-agon-
 const FIELD_LABEL = "text-[11px] font-semibold uppercase tracking-[0.4px] text-agon-tx3";
 const STATUS_LABEL = {
   completed: "Fait",
-  partial:   "En cours",
+  partial:   "Fait en partie",
+  to_confirm: "À confirmer",
   missed:    "Manqué",
   planned:   "Prévu",
 };
@@ -106,7 +110,8 @@ function EnergySessionCard({ a, athleteId, today, onRpeDone }: EnergySessionCard
   const workBlocks = getWorkIntervals(es?.intervals ?? []);
   const isComplex = workBlocks.length > 1;
   const status = assignmentStatus(a, today);
-  const isLogable = status !== "completed";
+  const validated = a.status === "completed";
+  const isLogable = !validated;
 
   const [open, setOpen] = useState(false);
   const [localBlocks, setLocalBlocks] = useState<BlockLogs>(() => {
@@ -203,7 +208,7 @@ function EnergySessionCard({ a, athleteId, today, onRpeDone }: EnergySessionCard
           <span className={cn("rounded-[6px] px-[7px] py-0.5 text-[9px] font-bold", STATUS_PILL[status])}>
             {STATUS_LABEL[status]}
           </span>
-          {status === "completed" && (
+          {validated && (
             <button
               onClick={e => { e.stopPropagation(); handleUnvalidate(); }}
               className="cursor-pointer rounded-[6px] border border-agon-erreur/[0.25] bg-transparent px-[7px] py-0.5 font-[inherit] text-[9px] font-semibold text-agon-erreur"

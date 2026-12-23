@@ -18,7 +18,8 @@ import {
 } from "date-fns";
 import { fr } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Heart, Dumbbell, FlaskConical, Footprints, Trophy, UtensilsCrossed } from "lucide-react";
-import { sessionCompletion } from "@/lib/retoursCompletion";
+import { useAttendance } from "@/features/shared/hooks/useAttendance";
+import { attendanceText } from "@shared/domain/sessionState";
 import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
 import { RunningVolumeCard } from "@/features/shared/components/RunningVolumeCard";
 import { runningWeeksRange } from "@/lib/runningVolume";
@@ -58,6 +59,8 @@ import { SeancePreviewProvider } from "../components/seance/SeancePreview";
 import { TestsDetailView } from "../components/retours/TestsDetailView";
 import { CompetitionsDetailView } from "../components/retours/CompetitionsDetailView";
 import { NutritionDetailView } from "../components/retours/NutritionDetailView";
+import { UnfinishedWeekBanner } from "@/features/coach/components/retours/UnfinishedWeekBanner";
+import { reviewedWeek } from "@/lib/weekValidation";
 import { WeekValidationCard } from "@/features/coach/components/retours/WeekValidationCard";
 import { useWeeklyCoachRetour, useUpsertWeeklyRetour, reactionEmoji } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { useAuth } from "@/hooks/useAuth";
@@ -104,8 +107,8 @@ export default function RetoursPage({ section = "retours" }: { section?: Retours
 }
 
 /** `?week=AAAA-MM-JJ` (lien depuis le Bilan de la semaine) : ouvre cette semaine-là. */
-function weekFromParam(raw: string | null): Date {
-  const d = raw && isIsoDay(raw) ? new Date(raw + "T12:00:00") : new Date();
+function weekFromParam(raw: string | null, defaultDay?: string): Date {
+  const d = raw && isIsoDay(raw) ? new Date(raw + "T12:00:00") : defaultDay ? new Date(defaultDay + "T12:00:00") : new Date();
   return startOfWeek(d, { weekStartsOn: 1 });
 }
 
@@ -120,6 +123,8 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   const viewMode: ViewMode = section === "retours"
     ? (urlMode === "month" || urlMode === "cycle" ? urlMode : "week")
     : localMode;
+  // Le Planning s'ouvre sur la semaine en cours (on y programme) ; le bloc bilan prévient si cette
+  // semaine n'est pas finie et propose d'aller à la semaine passée.
   const [selectedWeek, setSelectedWeek]   = useState(() => weekFromParam(searchParams.get("week")));
   const [selectedMonth, setSelectedMonth] = useState(() => startOfMonth(selectedWeek));
   const [detailView, setDetailView]       = useState<DetailView>(() => detailFromParam(searchParams.get("detail")));
@@ -170,8 +175,11 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
 
   const isLoading = viewMode === "month" ? monthLoading : weekLoading;
   // Km de course sur la période affichée (semaine ou mois) — hook avant tout return anticipé
+  const goToReviewedWeek = () => setSelectedWeek(weekFromParam(reviewedWeek()));
   const periodStart = format(viewMode === "month" ? selectedMonth : selectedWeek, "yyyy-MM-dd");
   const periodEnd   = format(viewMode === "month" ? endOfMonth(selectedMonth) : addDays(selectedWeek, 6), "yyyy-MM-dd");
+  // Assiduité : faites ÷ dues, la même règle que partout (sessionState).
+  const { attendance, judged } = useAttendance(athleteId, periodStart, periodEnd);
   // Même calcul que le volume du profil : saisie + montre, une sortie comptée une fois.
   // Historique chargé dès 4 semaines avant la période : la ligne « Course » du tableau des séries remonte jusque-là.
   const { runs, outings, others: watchOthers, summaryBetween, matchByPlanned, matchByActivity } = useRunningVolume(
@@ -252,16 +260,6 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   // ── KPI source ────────────────────────────────────────────────────────────
   const kpiData = viewMode === "month" ? monthData : null;
 
-  // Réalisées / prévues : même règle semaine et mois, séances faites à la montre comprises.
-  const completionSource = kpiData ?? weekCurrent ?? null;
-  const completion = completionSource
-    ? sessionCompletion(completionSource.workouts, completionSource.energy_sessions)
-    : null;
-
-  const completionRate = completion && completion.total > 0
-    ? Math.round((completion.done / completion.total) * 100)
-    : null;
-
   const avgWellness = kpiData?.avg_wellness ?? weekCurrent?.avg_wellness ?? null;
 
   function calcAvgRpe(workouts: { rpe_score: number | null }[], energySessions: { completed: boolean; rpe_score: number | null }[]): string | undefined {
@@ -279,7 +277,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
       ? calcAvgRpe(weekCurrent.workouts, weekCurrent.energy_sessions)
       : undefined;
 
-  const workoutsVal = completion ? `${completion.done}/${completion.total}` : null;
+  const workoutsVal = attendance && attendance.due > 0 ? attendanceText(attendance) : null;
 
   const testsVal = kpiData?.tests_completed
     ?? (weekCurrent ? weekCurrent.test_sessions.filter(t => t.completed).length : null);
@@ -446,7 +444,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
             light={<WellnessLightBadge result={light.data} loading={light.isLoading} plain />}
             items={[
               { label: "Wellness moyen", icon: <Heart size={16} />, tone: "text-agon-succes", value: avgWellness, unit: "/100", onClick: () => setDetailView("wellness") },
-              { label: "Séances", icon: <Dumbbell size={16} />, tone: "text-agon-accent", value: workoutsVal, sub: [completionRate != null ? `${completionRate} %` : null, avgRpeSubtitle].filter(Boolean).join(" · ") || undefined, onClick: () => setDetailView("workouts") },
+              { label: "Séances", icon: <Dumbbell size={16} />, tone: "text-agon-accent", value: workoutsVal, sub: [attendance?.pct != null ? `${attendance.pct} %` : null, avgRpeSubtitle].filter(Boolean).join(" · ") || undefined, onClick: () => setDetailView("workouts") },
               { label: "Tests", icon: <FlaskConical size={16} />, tone: "text-agon-amethyste", value: testsVal, onClick: () => setDetailView("tests") },
               {
                 label: "Course à pied",
@@ -502,6 +500,11 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
             nutritionLog={nutritionLog}
           />
         </SeancePreviewProvider>
+      )}
+
+      {/* Semaine pas finie : le bilan porte sur la semaine passée */}
+      {section === "retours" && viewMode === "week" && (
+        <UnfinishedWeekBanner weekStart={weekStartStr} onGoToPastWeek={goToReviewedWeek} />
       )}
 
       {/* Coach retour */}
@@ -576,6 +579,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
               draft={retourDraft}
               onRetourSaved={setRetourDraft}
               athleteFirstName={firstName}
+              onGoToPastWeek={goToReviewedWeek}
             />
           )}
         </PlanningBlock>
@@ -653,6 +657,9 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
               ? (monthData?.energy_sessions ?? [])
               : (weekCurrent?.energy_sessions ?? [])
           }
+          from={periodStart}
+          to={periodEnd}
+          judged={judged}
           onClose={closeDetail}
         />
       )}
@@ -745,7 +752,7 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
                           À vérifier
                         </span>
                       )}
-                      <SessionStatusBadge status={sessionDisplayStatus({ status: mod.status, date: mod.scheduledDate })} size="sm" />
+                      <SessionStatusBadge status={sessionDisplayStatus({ status: mod.status, date: mod.scheduledDate, cancel_kind: mod.cancelled ? "athlete" : undefined })} reason={mod.cancelReason} size="sm" />
                     </div>
                   </div>
                 </div>

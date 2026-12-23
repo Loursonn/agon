@@ -1,3 +1,4 @@
+import { isDoneStatus, sessionDisplayStatus, type SessionStatusInput } from "@/lib/sessionStatus";
 import type { BiometryLevel } from "@/features/shared/types/measurements";
 import { STALE_MS } from "@/lib/queryCache";
 import { useMemo } from "react";
@@ -42,7 +43,9 @@ export interface DayProgram {
   sessions: Array<{
     session: Session;
     exercises: Exercise[];
+    /** Faite (validée ou RPE noté), règle commune. */
     isCompleted: boolean;
+    statusInput: SessionStatusInput;
     workoutLogId?: string;
     /** Exercices de la ProgSession (vide si la séance n'y est pas) */
     items?: SessionPreviewItem[];
@@ -145,7 +148,8 @@ export function useWeekProgram(weekStart: string | null): DayProgram[] {
             return {
               session,
               exercises,
-              isCompleted: wl.status === "completed",
+              statusInput: { ...wl, kind: "workout" as const, date: wl.scheduled_date },
+              isCompleted: isDoneStatus(sessionDisplayStatus({ ...wl, kind: "workout", date: wl.scheduled_date })),
               workoutLogId: wl.id,
               items,
             };

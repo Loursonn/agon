@@ -171,6 +171,10 @@ function initialPainOn(existing) {
   return existing.pain > 0;
 }
 
+const sameTime = (a, b) => !!a && a.h === b.h && a.m === b.m;
+/** Mêmes heures que la saisie déjà enregistrée. */
+const sameNight = (existing, coucher, reveil) => sameTime(existing.coucher, coucher) && sameTime(existing.reveil, reveil);
+
 function WellnessFlow({ existing, onSave, sleepTarget, weightLog, onClose, wide = false }) {
   const tgt = sleepTarget || 8;
   // Brouillon local du formulaire en cours (par athlète + jour) : restauré à la
@@ -228,6 +232,8 @@ function WellnessFlow({ existing, onSave, sleepTarget, weightLog, onClose, wide 
   const allAnswered = answered === ROWS.length;
   const manualDur = (() => { const rM = reveil.h * 60 + reveil.m, cM = coucher.h * 60 + coucher.m; return Math.round(((rM <= cM ? rM + 1440 - cM : rM - cM) / 60) * 10) / 10; })();
   const sleepDur = fromWatch ? watchSleep.hours : manualDur;
+  // « Corriger » sans rien changer, ou nuit de montre déjà enregistrée : c'est toujours la mesure de la montre.
+  const sleepSource = fromWatch || (watchSleep && sleepDur === watchSleep.hours) || (existing?.sleepSource === "watch" && sameNight(existing, coucher, reveil)) ? "watch" : "manual";
   const diff = Math.round((sleepDur - tgt) * 10) / 10;
   const sleepC = Math.abs(diff) <= 0.5 ? C.g : Math.abs(diff) <= 1.5 ? C.o : C.r;
   const fmtT = (t) => `${String(t.h).padStart(2, "0")}:${String(t.m).padStart(2, "0")}`;
@@ -254,7 +260,7 @@ function WellnessFlow({ existing, onSave, sleepTarget, weightLog, onClose, wide 
             domsWorkout: yesterday && Object.keys(levels).length > 0 ? { id: yesterday.id, name: yesterday.name } : null,
             coucher: fromWatch && watchSleep.start ? watchSleep.start : coucher,
             reveil: fromWatch && watchSleep.end ? watchSleep.end : reveil,
-            sleepDur,
+            sleepDur, sleepSource,
             poids: poidsKg, score,
             injComment,
             ...(cycleOn === true && cycle !== null ? { cycle } : {}),

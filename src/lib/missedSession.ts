@@ -1,3 +1,5 @@
+import { setUnits } from "@shared/domain/sessionState";
+
 /**
  * Séance ratée : prévue, jamais commencée ni notée. Seule une séance de ce
  * genre peut être déplacée vers un autre jour sans risque de perdre une
@@ -11,6 +13,8 @@ export interface MovableSessionFields {
   completed_at?: string | null;
   rpe_score?: number | null;
   notes?: string | null;
+  athlete_modifications?: unknown;
+  has_entries?: boolean | null;
 }
 
 export function isUntouchedSession(s: MovableSessionFields): boolean {
@@ -18,6 +22,10 @@ export function isUntouchedSession(s: MovableSessionFields): boolean {
   if (s.started_at || s.completed_at) return false;
   if (s.rpe_score != null) return false;
   if (s.notes && s.notes.trim() !== "") return false;
+  // Une série saisie (charge, répétitions ou cochée) suffit : la séance est commencée.
+  if (s.has_entries) return false;
+  const sets = setUnits(s.athlete_modifications);
+  if (sets.started || sets.done > 0) return false;
   return true;
 }
 

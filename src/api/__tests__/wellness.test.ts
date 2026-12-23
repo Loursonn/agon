@@ -106,7 +106,7 @@ describe("lecture (table wellness_entries)", () => {
     expect(h["2026-11-07"]).toEqual({
       day: "2026-11-07",
       items: { fatigue: 5, sommeil: 4, stress: 4, energie: 4, doms: 4 },
-      sleep: { bedtime: { h: 23, m: 15 }, wake: { h: 7, m: 0 }, hours: 7.5, interrupted: false, interruptNote: null },
+      sleep: { bedtime: { h: 23, m: 15 }, wake: { h: 7, m: 0 }, hours: 7.5, interrupted: false, interruptNote: null, source: null },
       domsZones: ["quadri"],
       domsPoints: [{ id: "p1", x: 12.5, y: 40, side: "front", intensity: 2 }],
       domsLevels: {},

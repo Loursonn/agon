@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { SESSION_STATUS_LABEL, sessionDisplayStatus } from "@/lib/sessionStatus";
+import { SESSION_STATUS_LABEL } from "@/lib/sessionStatus";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { C, alpha } from "@/lib/theme";
@@ -161,7 +161,7 @@ export default function CoachPhoneAthletes() {
                     <Dot color={t?.wellnessScore != null ? t.wellnessColor : null} />
                     <span style={{ ...MONO, fontSize: 14, color: t?.wellnessScore != null ? C.tx : C.tx3 }}>{dash(t?.wellnessScore)}</span>
                   </span>
-                  <span style={{ fontSize: 11, color: C.tx3 }}>{s ? SESSION_STATUS_LABEL[sessionDisplayStatus({ status: s.status })] : ""}</span>
+                  <span style={{ fontSize: 11, color: C.tx3 }}>{s ? SESSION_STATUS_LABEL[s.state] : ""}</span>
                 </span>
                 <Chevron />
               </button>

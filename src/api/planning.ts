@@ -14,6 +14,8 @@ import {
 import { listSessionLogsBetween, listSessionOccurrenceLogs, listWorkoutLogs, planWorkoutsIfAbsent, type WorkoutLog } from "./workouts";
 import { rescheduleSessionDay } from "./program";
 import { planRecurringPlacement } from "@/lib/planningProjection";
+import { getAttendance } from "./assiduity";
+import type { SessionStatusInput } from "@/lib/sessionStatus";
 
 /**
  * Vues composées du planning : frise coach, plan actif et semaine de
@@ -81,7 +83,8 @@ export interface ActiveMesocycle {
   /** 0-100, avancement dans le temps */
   progressPct: number;
   /** 0-100, séances validées / séances non annulées */
-  completionPct: number;
+  /** `null` sans séance due : « — », jamais 0. */
+  completionPct: number | null;
   totalLogs: number;
   completedLogs: number;
   macroName: string;
@@ -106,6 +109,8 @@ export interface WeekSession {
   rescheduledByAthlete?: boolean;
   /** Le coach doit être alerté */
   coachAlert?: boolean;
+  /** Ce que lit `sessionDisplayStatus` (RPE, séries ou blocs faits, validation). */
+  state: SessionStatusInput;
 }
 
 export interface TestBrief {
@@ -165,7 +170,8 @@ export interface PastCycle {
   startDate: string;
   endDate: string;
   totalWeeks: number;
-  completionPct: number;
+  /** `null` sans séance due : « — », jamais 0. */
+  completionPct: number | null;
   completedLogs: number;
   totalLogs: number;
 }
@@ -218,16 +224,11 @@ export function timeProgressPct(startDate: string, endDate: string): number {
   return Math.min(100, Math.max(0, Math.round((elapsed / total) * 100)));
 }
 
+/** Assiduité d'un cycle : faites ÷ dues, la règle commune (`sessionState`). */
 async function periodStats(athleteId: string, start: string, end: string) {
-  const logs = await listWorkoutLogs({
-    athleteIds: [athleteId], from: start, to: end, excludeStatuses: ["skipped"], withMods: false,
-  });
-  const totalLogs = logs.length;
-  const completedLogs = logs.filter((l) => l.status === "completed").length;
-  return { totalLogs, completedLogs, totalWeeks: weeksBetween(start, end) };
+  const a = await getAttendance(athleteId, start, end);
+  return { totalLogs: a.due, completedLogs: a.done, completionPct: a.pct, totalWeeks: weeksBetween(start, end) };
 }
-
-const pct = (done: number, total: number) => (total > 0 ? Math.round((done / total) * 100) : 0);
 
 /**
  * Plan de l'athlète : mésocycle et cycle en cours (avec avancement), cycles
@@ -244,7 +245,7 @@ export async function getActivePlan(athleteId: string, weekOffset = 0): Promise<
   if (macro) {
     const meso = await getCurrentMesocycle(macro.id, today);
     if (meso) {
-      const { totalLogs, completedLogs, totalWeeks } = await periodStats(athleteId, meso.start_date, meso.end_date);
+      const { totalLogs, completedLogs, completionPct, totalWeeks } = await periodStats(athleteId, meso.start_date, meso.end_date);
       mesocycle = {
         id: meso.id,
         name: meso.name,
@@ -255,7 +256,7 @@ export async function getActivePlan(athleteId: string, weekOffset = 0): Promise<
         totalWeeks,
         currentWeek: currentWeekOf(meso.start_date, totalWeeks),
         progressPct: timeProgressPct(meso.start_date, meso.end_date),
-        completionPct: pct(completedLogs, totalLogs),
+        completionPct,
         totalLogs,
         completedLogs,
         macroName: macro.name,
@@ -269,7 +270,7 @@ export async function getActivePlan(athleteId: string, weekOffset = 0): Promise<
   const currentCycleRow = allCycles.find((c) => c.start_date <= today && today <= c.end_date) ?? null;
   let cycle: ActiveMesocycle | null = null;
   if (currentCycleRow) {
-    const { totalLogs, completedLogs, totalWeeks } = await periodStats(athleteId, currentCycleRow.start_date, currentCycleRow.end_date);
+    const { totalLogs, completedLogs, completionPct, totalWeeks } = await periodStats(athleteId, currentCycleRow.start_date, currentCycleRow.end_date);
     cycle = {
       id: currentCycleRow.id,
       name: currentCycleRow.name,
@@ -280,7 +281,7 @@ export async function getActivePlan(athleteId: string, weekOffset = 0): Promise<
       totalWeeks,
       currentWeek: currentWeekOf(currentCycleRow.start_date, totalWeeks),
       progressPct: timeProgressPct(currentCycleRow.start_date, currentCycleRow.end_date),
-      completionPct: pct(completedLogs, totalLogs),
+      completionPct,
       totalLogs,
       completedLogs,
       macroName: "",
@@ -292,10 +293,10 @@ export async function getActivePlan(athleteId: string, weekOffset = 0): Promise<
     allCycles
       .filter((c) => c.end_date < today)
       .map(async (c) => {
-        const { totalLogs, completedLogs, totalWeeks } = await periodStats(athleteId, c.start_date, c.end_date);
+        const { totalLogs, completedLogs, completionPct, totalWeeks } = await periodStats(athleteId, c.start_date, c.end_date);
         return {
           id: c.id, name: c.name, startDate: c.start_date, endDate: c.end_date,
-          totalWeeks, completionPct: pct(completedLogs, totalLogs), completedLogs, totalLogs,
+          totalWeeks, completionPct, completedLogs, totalLogs,
         };
       }),
   );
@@ -352,6 +353,7 @@ export async function getActivePlan(athleteId: string, weekOffset = 0): Promise<
       originalScheduledDate: wl.original_scheduled_date ?? undefined,
       rescheduledByAthlete: wl.rescheduled_by_athlete,
       coachAlert: wl.coach_alert,
+      state: { ...wl, kind: "workout", date: wl.scheduled_date },
     });
   }
   for (const ea of eAssigns) {
@@ -364,6 +366,7 @@ export async function getActivePlan(athleteId: string, weekOffset = 0): Promise<
       kind: "energy",
       sessionKind: es?.session_kind,
       energySessionId: ea.energy_session_id,
+      state: { ...(ea as unknown as SessionStatusInput), kind: "energy", date: ea.scheduled_date },
     });
   }
 

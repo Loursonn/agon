@@ -5,28 +5,34 @@ import { groupBankTests } from "@/lib/testBankGroups";
 import { isPickableTest } from "@/features/shared/types/tests";
 import { useTestDefinitions } from "@/features/shared/hooks/tests/useTestDefinitions";
 import { BIO_TITLE } from "@/features/coach/components/planning/calendar/calendarConstants";
+import { VcTestDrawer } from "@/features/coach/components/tests/VcTestDrawer";
+import type { VcPlanMode } from "@/lib/vcTestPlan";
 import { CARD, MONO, rowLine } from "./phoneUi";
 
 /**
  * Choix d'un test sur téléphone (feuille « Ajouter » du planning) : recherche
  * puis liste rangée par dominante, comme la banque de la vue Mois.
  */
-export function PhoneTestPicker({ coachId, pending, onPick }: {
+export function PhoneTestPicker({ coachId, athleteId, date, pending, onPick }: {
   coachId: string;
+  athleteId: string;
+  /** Jour choisi : premier jour proposé du test VC. */
+  date: string;
   pending: boolean;
   onPick: (t: { title: string; type: string }) => void;
 }) {
   const { data: defs = [], isLoading } = useTestDefinitions(coachId);
   const [search, setSearch] = useState("");
   const groups = useMemo(() => groupBankTests(defs.filter(isPickableTest), search), [defs, search]);
-  const row = (key: string, label: string, i: number, onClick: () => void) => (
+  const [vcMode, setVcMode] = useState<VcPlanMode | null>(null);
+  const row = (key: string, label: string, i: number, onClick: () => void, action = "Ajouter") => (
     <button key={key} type="button" disabled={pending} onClick={onClick} style={{
       display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 44, padding: "10px 0", background: "none", border: "none",
       boxShadow: rowLine(i), color: C.tx, fontFamily: "inherit", fontSize: 14, textAlign: "left", cursor: "pointer",
     }}>
       <span aria-hidden style={{ width: 7, height: 7, borderRadius: 2, background: TYPE_COLOR.test, flex: "none" }} />
       <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
-      <span style={{ fontSize: 12, color: C.ac }}>Ajouter</span>
+      <span style={{ fontSize: 12, color: C.ac }}>{action}</span>
     </button>
   );
   const title = (label: string, n: number) => (
@@ -46,8 +52,14 @@ export function PhoneTestPicker({ coachId, pending, onPick }: {
           fontSize: 16, fontFamily: "inherit", width: "100%", boxSizing: "border-box",
         }}
       />
+      <VcTestDrawer open={!!vcMode} mode={vcMode ?? "vc"} startDate={date} athleteId={athleteId} coachId={coachId} onClose={() => setVcMode(null)} />
       {!search.trim() && (
         <>
+          {title("Vitesse critique", 2)}
+          <div style={{ ...CARD, padding: "2px 14px", background: C.bg }}>
+            {row("vc", "Test VC : 3 à 6 efforts", 0, () => setVcMode("vc"), "Choisir")}
+            {row("vc-semaine", "Semaine de tests endurance", 1, () => setVcMode("semaine"), "Choisir")}
+          </div>
           {title("Biométrie", 1)}
           <div style={{ ...CARD, padding: "2px 14px", background: C.bg }}>
             {row("bio", BIO_TITLE, 0, () => onPick({ title: BIO_TITLE, type: "biometric" }))}

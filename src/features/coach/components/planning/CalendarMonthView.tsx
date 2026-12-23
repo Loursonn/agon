@@ -1,3 +1,4 @@
+import { eventStatusInput, isDoneStatus, isUnansweredStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { STALE_MS } from "@/lib/queryCache";
 import { chainMoveBlocker, moveErrorMessage } from "@/lib/moveErrorMessage";
 import { useState, useCallback, useMemo, useEffect } from "react";
@@ -41,6 +42,8 @@ import { DOW_LABELS, TEST_COLOR, BIO_COLOR, BIO_BANK_ID, BIO_TITLE, TYPE_COLOR, 
 import { findCurrentCycleId, dayCollisionDetection } from "./calendar/calendarUtils";
 import { DroppableDay } from "./calendar/DroppableDay";
 import { PlanningBank } from "./calendar/PlanningBank";
+import { VcTestDrawer } from "@/features/coach/components/tests/VcTestDrawer";
+import type { VcPlanMode } from "@/lib/vcTestPlan";
 import { PlanningBankBand } from "./calendar/PlanningBankBand";
 import { PlanningBlock } from "@/features/coach/components/retours/PlanningBlock";
 import { wellnessView } from "@/lib/wellness";
@@ -122,6 +125,7 @@ export function CalendarMonthView({
   const [drawerInitialEvent, setDrawerInitialEvent] = useState<CalEvent | null>(null);
   const [previewEvent, setPreviewEvent] = useState<CalEvent | null>(null);
   const [quickAddDay, setQuickAddDay]   = useState<Date | null>(null);
+  const [vcPlan, setVcPlan]             = useState<VcPlanMode | null>(null);
   const [pendingBioDate, setPendingBioDate] = useState<string | null>(null);
   const [activeDragId, setActiveDragId]     = useState<string | null>(null);
   const [activeDragEvent, setActiveDragEvent] = useState<CalEvent | null>(null);
@@ -581,6 +585,7 @@ export function CalendarMonthView({
           <WeekProgramBlock on={isWeek && !!retoursWeek}>
           {isWeek && (
             <PlanningBankBand
+              onPlanVcTests={setVcPlan}
               embedded={!!retoursWeek}
               sessions={pickableProg}
               energySessions={energySessions}
@@ -737,8 +742,8 @@ export function CalendarMonthView({
               {[
                 { label: "Séances",      count: events.filter((e) => e.type === "workout").length,     tone: "text-agon-accent"    },
                 { label: "Énergie",      count: events.filter((e) => e.type === "energy").length,      tone: "text-agon-info"      },
-                { label: "Complétées",   count: events.filter((e) => e.status === "completed").length, tone: "text-agon-succes"    },
-                { label: "Manquées",     count: events.filter((e) => e.status === "missed").length,    tone: "text-agon-erreur"    },
+                { label: "Complétées",   count: events.filter((e) => isDoneStatus(sessionDisplayStatus(eventStatusInput(e)))).length, tone: "text-agon-succes" },
+                { label: "Non faites",   count: events.filter((e) => (e.type === "workout" || e.type === "energy") && isUnansweredStatus(sessionDisplayStatus(eventStatusInput(e)))).length, tone: "text-agon-erreur" },
                 { label: "Tests",        count: events.filter((e) => e.type === "test").length,        tone: "text-agon-type-test" },
                 { label: "Compétitions", count: events.filter((e) => e.type === "competition" && e.status !== "cancelled").length, tone: "text-agon-erreur"    },
               ].map(({ label, count, tone }) => (
@@ -845,6 +850,7 @@ export function CalendarMonthView({
         />
       )}
 
+      <VcTestDrawer open={!!vcPlan} mode={vcPlan ?? "vc"} athleteId={athleteId} coachId={coachId} onClose={() => setVcPlan(null)} />
       <QuickAddDialog
         open={!!quickAddDay}
         onClose={() => setQuickAddDay(null)}

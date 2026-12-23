@@ -62,6 +62,16 @@ Les records (`records`) sont datés du jour de la séance où ils ont été batt
 même si l'athlète la valide le lendemain (avant le 10/12/2026, ils prenaient
 le jour de la validation).
 
+**Jamais de valeur issue d'une montre** (22/12/2026), même recopiée ailleurs :
+- `bien_etre[].sommeil_h` : heures déclarées par l'athlète seulement, sinon
+  `null`. Pour les saisies d'avant, dont l'origine n'était pas notée, `null`
+  dès que l'athlète a (ou a eu) une montre reliée. `sommeil` (note de 1 à 5)
+  reste une déclaration.
+- `allures` et `cibles_allure` : une VC calculée avec un effort relevé dans une
+  sortie n'est pas utilisée ; elle est estimée depuis la VMA (`estimee`), ou
+  absente.
+- Le feu du bilan hebdo (calculé avec la VFC et la FC de repos) ne sort plus.
+
 **Détails santé** (bloc `details_sante` de `/summary`) : seulement pour un
 athlète qui a accepté le texte IA du 15 novembre 2026. Sans cet accord, le bloc
 est absent et le reste du résumé est inchangé ; l'athlète peut le donner dans
@@ -71,7 +81,7 @@ son profil, section Confidentialité.
 |---|---|
 | `matin[]` | `date`, `envie` (1-5), `douleur` (0-10, la zone la plus forte), `douleur_zones` (zone → 1-10), `courbatures_zones` (zone → 1 légère, 2 marquée, 3 intense), `malade` (oui/non). Jours sans aucune de ces réponses omis. |
 | `suivi_blessures[]` | Douleur notée pour une blessure déclarée : `date`, `zone` de la blessure, `douleur` (0-10), `apres_seance` (notée en fin de séance). |
-| `bilans_hebdo[]` | Bilans envoyés dont la semaine touche la période : `semaine_du`, `envoye_le`, `feu` (vert/orange/rouge à l'envoi), `notes` (`semaine`, `energie`, `motivation`, `charge_de_vie` — 5 = légère —, `nutrition`, de 1 à 5), `engagements` (tenu / en_partie / pas_tenu, sans leur texte), `blocage` (moi / programme / vie), `douleur` (`zone`, `type`, `niveau`), `retour_coach` (tu as répondu), `reaction_au_retour`. |
+| `bilans_hebdo[]` | Bilans envoyés dont la semaine touche la période : `semaine_du`, `envoye_le`, `notes` (`semaine`, `energie`, `motivation`, `charge_de_vie` — 5 = légère —, `nutrition`, de 1 à 5), `engagements` (tenu / en_partie / pas_tenu, sans leur texte), `blocage` (moi / programme / vie), `douleur` (`zone`, `type`, `niveau`), `retour_coach` (tu as répondu), `reaction_au_retour`. |
 
 Zones de courbatures : `epaules`, `pectoraux`, `abdos`, `biceps`,
 `avant_bras`, `quadriceps`, `tibias`, `trapezes`, `epaules_arr`, `dorsaux`,
@@ -355,6 +365,39 @@ pour chaque séance énergétique qui en a, `cibles_allure` : `cible` (telle
 qu'enregistrée), `libelle` (« SV2 », « 90–95 % VMA »), `allure_min_km` et
 `vitesse_kmh` (`null` sans VMA ni VC). `GET /seances-energie` donne les mêmes
 `cibles_allure`, sans allure (séances de banque, sans athlète).
+
+**% VC.** `{ "kind": "pace_test_pct", "test_metric": "VC", "min": 90, "max": 95 }`
+programme « 90–95 % VC » (même forme que le % VMA ; `min` = `max` pour une
+valeur unique). Sans VC mais avec une VMA, l'allure est estimée (VC ≈ 0,85 ×
+VMA) : la cible de `cibles_allure` porte alors `estimee: true` et son
+`libelle` finit par « (VC estimée depuis la VMA) ». Sans VC ni VMA :
+`allure_min_km` et `vitesse_kmh` valent `null`. Le champ `estimee` est
+absent le reste du temps (ajout rétrocompatible).
+
+### Assiduité et état des séances (`/summary`)
+
+Même règle et mêmes nombres que dans l'application (depuis le 22/12/2026).
+`assiduite` porte sur la période, musculation et séances énergétiques :
+
+| Champ | Sens |
+|---|---|
+| `faites` / `dues` | l'assiduité : toujours les donner ensemble (« 18 sur 21 ») |
+| `pourcentage` | `null` si aucune séance n'est due : ne pas écrire 0 |
+| `dont_faites_en_partie` | moins de 80 % des séries ou blocs prévus, comptées faites |
+| `sans_reponse` | jour passé, sans validation |
+| `annulees` | annulées par l'athlète, dues |
+| `en_plus` | ajoutées par l'athlète, hors calcul |
+| `repoussees_apres_la_periode` | déplacées après la période, hors calcul |
+| `debut_du_coaching` | rien n'est compté avant ce jour |
+
+Une séance n'est due qu'une fois son jour passé (ou dès qu'elle est faite).
+Une séance retirée par le coach n'est pas due, ni une annulation couverte par
+une douleur, une maladie, une blessure ou une indisponibilité.
+
+`statut` de chaque séance : `a_faire`, `faite`, `faite_en_partie`,
+`sans_reponse`, `annulee`, `retiree` ; `deplacee_du` / `deplacee_au` quand la
+séance a changé de jour. La raison d'une annulation n'est pas transmise. Les
+tests et compétitions restent dans `evenements`.
 
 ### Séances énergétiques : sport et km prévus
 

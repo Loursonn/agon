@@ -7,12 +7,8 @@
  *
  * Pur, sans dépendance : front (`@shared/domain/workoutStats`) et Edge Functions.
  */
-import { addDays, type IsoDay } from "./dates.ts";
-
-export interface StatLog {
-  scheduled_date: string;
-  status: string;
-}
+import { addDays, isIsoDay, type IsoDay } from "./dates.ts";
+import { sessionVerdict, type SessionFacts, type StateContext } from "./sessionState.ts";
 
 /** Lundi (ISO) de la semaine d'un jour "YYYY-MM-DD". */
 export function mondayOf(day: IsoDay): IsoDay {
@@ -21,36 +17,33 @@ export function mondayOf(day: IsoDay): IsoDay {
   return addDays(day, -dow);
 }
 
-/** Séances qui « comptent » dans une semaine : tout sauf ce qui a été annulé. */
-const DUE = new Set(["planned", "in_progress", "completed", "missed"]);
-
 export interface WorkoutStats {
-  /** Séances validées, depuis toujours. */
+  /** Séances faites, depuis toujours. */
   totalDone: number;
   /**
-   * Semaines consécutives où tout ce qui était prévu (hors séances annulées)
-   * a été validé, au moins une séance validée.
+   * Semaines consécutives où toutes les séances dues ont été faites (règle de
+   * `sessionVerdict`), au moins une séance faite.
    * - On remonte depuis la semaine dernière ; une semaine sans aucune séance
    *   prévue (vacances, coupure) ne casse pas la série et ne la prolonge pas.
-   * - La semaine en cours s'ajoute si tout ce qui était prévu jusqu'à
-   *   aujourd'hui est validé ; sinon elle ne casse rien (elle n'est pas finie).
+   * - La semaine en cours s'ajoute si toutes les séances déjà dues sont
+   *   faites ; sinon elle ne casse rien (elle n'est pas finie).
    */
   streak: number;
 }
 
-export function workoutStats(logs: StatLog[], today: IsoDay): WorkoutStats {
+export function workoutStats(sessions: readonly SessionFacts[], today: IsoDay, ctx: Omit<StateContext, "today"> = {}): WorkoutStats {
   const weeks = new Map<IsoDay, { due: number; done: number }>();
   let totalDone = 0;
   let oldest: IsoDay | null = null;
-  for (const l of logs) {
-    const day = (l.scheduled_date ?? "").slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-    if (l.status === "completed") totalDone++;
-    if (!DUE.has(l.status) || day > today) continue;
-    const wk = mondayOf(day);
+  for (const f of sessions) {
+    if (!isIsoDay(f.date)) continue;
+    const v = sessionVerdict(f, { ...ctx, today });
+    if (v.done) totalDone++;
+    if (!v.counted || !v.due || f.date > today) continue;
+    const wk = mondayOf(f.date);
     const w = weeks.get(wk) ?? { due: 0, done: 0 };
     w.due++;
-    if (l.status === "completed") w.done++;
+    if (v.done) w.done++;
     weeks.set(wk, w);
     if (!oldest || wk < oldest) oldest = wk;
   }

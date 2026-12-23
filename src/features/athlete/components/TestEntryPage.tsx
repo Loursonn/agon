@@ -403,7 +403,7 @@ export function TestEntryPage({ testId, athleteId, coachName, onClose, resultPat
             <UserRound size={16} className="mt-px flex-none text-agon-tx3" strokeWidth={1.75} />
             <span>{coachName ? `${coachName} voit ton résultat.` : "Ton coach voit ton résultat."}</span>
           </div>
-          {effortS != null && distVar && (
+          {((effortS != null && distVar) || definition?.cs_distance_m) && (
             <div className="flex gap-2.5 text-[13px] leading-[1.45] text-agon-tx2">
               <Gauge size={16} className="mt-px flex-none text-agon-tx3" strokeWidth={1.75} />
               <span>Cet effort entre dans ton profil de vitesse critique : tes allures se recalculent toutes seules.</span>

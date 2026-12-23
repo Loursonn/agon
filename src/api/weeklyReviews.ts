@@ -1,8 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { addDays, type IsoDay } from "@shared/domain/dates";
+import { addDays, localIsoDay, type IsoDay } from "@shared/domain/dates";
 import type { Light } from "@shared/domain/wellnessLight";
 import { summarizeWeek, weekPainReports, type EnergyExtra, type PainReport, type ReviewAnswers, type SessionPainLike, type WeekSummary, type WorkoutExtra } from "@/lib/weekly-review";
 import type { Json } from "@/integrations/supabase/types";
+import { getJudgedSessions } from "./assiduity";
 import { db, unwrap, unwrapRows } from "./client";
 import { listEnergyAssignments } from "./energy";
 import { listEntries, listInjuryFollowups } from "./injuries";
@@ -135,17 +136,18 @@ export async function saveWeeklyReview(
 /** Bilan automatique (bloc 1), recalculé tant que la review n'est pas envoyée. */
 export async function getWeekSummary(athleteId: string, weekStart: IsoDay): Promise<WeekSummary> {
   const to = addDays(weekStart, 6);
-  const [days, workouts, energyRows, wellness] = await Promise.all([
+  const [days, workouts, energyRows, wellness, judged] = await Promise.all([
     getPlannedVsDone(athleteId, weekStart, to),
     listWorkoutLogs({ athleteIds: [athleteId], from: weekStart, to, withMods: false }),
     listEnergyAssignments({ athleteIds: [athleteId], from: weekStart, to, join: "summary" }),
     getWellnessHistory(athleteId, { from: weekStart, to, includeArchived: false }),
+    getJudgedSessions(athleteId, weekStart, to, localIsoDay()),
   ]);
   const extras: Record<string, WorkoutExtra> = {};
   for (const w of workouts) extras[w.id] = { durationS: w.duration_s, notes: w.notes, runKm: w.run_distance_km };
   const energy: Record<string, EnergyExtra> = {};
   for (const e of energyRows) energy[e.id] = energyExtra(e);
-  return summarizeWeek({ weekStart, days, workouts: extras, energy, wellness: Object.values(wellness) });
+  return summarizeWeek({ weekStart, days, workouts: extras, energy, wellness: Object.values(wellness), judged });
 }
 
 /** Ce que l'athlète a saisi en validant une séance énergie sans montre (jamais le prévu). */

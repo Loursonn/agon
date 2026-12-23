@@ -16,6 +16,7 @@ import { PaceEquivalents } from "@/features/shared/components/PaceEquivalents";
 import { paceFromTimeOverDistance, timeForDistance, LAP_M } from "@/lib/energy/paceEquivalents";
 import { orderedRange, parseClock, parsePace, parseSpeedKmh, parseWhole } from "@/lib/energy/blockCards";
 import { CommitInput } from "./CommitInput";
+import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
 import { NAMED_PACES, type NamedPaceKey } from "@shared/domain/namedPaces";
 
 /** Unités de saisie d'une allure dans l'éditeur. Toutes stockées en s/km. */
@@ -167,7 +168,9 @@ interface Props {
   title?: string;
 }
 
-export default function IntervalEditor({ open, onOpenChange, interval, onSave, title }: Props) {
+export default function IntervalEditor({ open, onOpenChange, interval, onSave, athleteId, title }: Props) {
+  // Séance d'un athlète : son allure s'affiche sous une cible en % VMA ou % VC.
+  const { data: refs } = useAthletePaceRefs(athleteId);
   const [role, setRole] = useState<IntervalRole>("work");
   const [durKind, setDurKind] = useState<EnergyDuration["kind"]>("time");
   const [durValue, setDurValue] = useState<string>("1:00");
@@ -429,6 +432,16 @@ export default function IntervalEditor({ open, onOpenChange, interval, onSave, t
               <div className="mt-1.5">
                 <RangeInputs min={rangeMin} max={rangeMax} unit="%" onMin={setRangeMin} onMax={setRangeMax} />
               </div>
+              {targetKind === "pace_test_pct" && (
+                <div className="mt-1.5">
+                  <PaceEquivalents
+                    target={{ kind: "pace_test_pct", test_metric: testMetric, min: Math.min(rangeMin, rangeMax), max: Math.max(rangeMin, rangeMax) }}
+                    repDistanceM={repDistanceM}
+                    refs={refs}
+                    fontSize={10}
+                  />
+                </div>
+              )}
             </>
           )}
           {targetKind === "pace_zone" && (

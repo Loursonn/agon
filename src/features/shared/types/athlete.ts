@@ -78,6 +78,8 @@ export interface WellnessData {
   doms?: number;
   poids?: number;
   sleepDur?: number;
+  /** Nuit relevée par la montre ou déclarée ; absent sur les anciennes saisies. */
+  sleepSource?: "watch" | "manual";
   coucher?: { h: number; m: number };
   reveil?: { h: number; m: number };
   sleepInterrupt?: boolean;

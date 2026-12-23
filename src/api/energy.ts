@@ -2,6 +2,7 @@ import type { QueryClient, Query } from "@tanstack/react-query";
 import type { IsoDay } from "@shared/domain/dates";
 import type { PlannedRunInput } from "@shared/domain/plannedRunKm";
 import type { PlanStepForLoad } from "@shared/domain/trainingLoad";
+import type { CancelReason } from "@shared/domain/sessionState";
 import { expandIntervals, computeTotals } from "@/lib/energy";
 import { withEnergyComment } from "@/lib/energy/energyComment";
 import type {
@@ -198,7 +199,8 @@ export async function assignEnergySession(input: CreateAssignmentInput): Promise
 /** Champs de planification modifiables directement (pas la saisie de l'athlète). */
 export type EnergyAssignmentPatch = Partial<
   Pick<EnergySessionAssignmentRow, "scheduled_date" | "status" | "notes" | "microcycle_id" | "coach_id" | "energy_session_id">
-> & Partial<Pick<EnergySessionAssignmentRow, "block_logs" | "rpe_score">>;
+> & Partial<Pick<EnergySessionAssignmentRow, "block_logs" | "rpe_score">>
+  & { cancel_kind?: "athlete" | "coach"; cancel_reason?: CancelReason };
 
 /** Lève si la séance n'existe plus (ou n'est plus visible) : jamais de faux succès. */
 export async function updateEnergyAssignment(id: string, patch: EnergyAssignmentPatch): Promise<EnergyAssignment> {
@@ -230,13 +232,19 @@ export async function listSessionAssignments(sessionId: string): Promise<EnergyA
   return rows.map(toEnergyAssignment);
 }
 
-/** L'athlète passe une séance énergie en repos (`skipped`). Refusé si elle a une saisie. */
-export async function restEnergyAssignment(id: string): Promise<EnergyAssignment> {
+/**
+ * Passe une séance énergie en repos (`skipped`). Refusé si elle a une saisie.
+ * Avec une raison : c'est l'athlète qui annule ; sans : le coach la retire.
+ */
+export async function restEnergyAssignment(id: string, reason?: CancelReason): Promise<EnergyAssignment> {
   const cur = await getEnergyAssignment(id);
   if (cur && energyTouched(cur)) {
     throw new ApiError("Repos refusé", { message: "séance réalisée, commencée ou notée", code: "42501" });
   }
-  return updateEnergyAssignment(id, { status: "skipped" });
+  return updateEnergyAssignment(id, {
+    status: "skipped",
+    ...(reason ? { cancel_kind: "athlete", cancel_reason: reason } : {}),
+  });
 }
 
 /**
@@ -475,7 +483,7 @@ const ATHLETE_SCOPED = new Set<string>([
   "weeklyRetours", "monthlyRetours",
   "micro-stats",              // RPE moyen du microcycle (planning)
   "runningVolume",            // volume de course (distance des séances énergie)
-  "athlete-trend-sessions",   // tendances athlète
+  "assiduity",                // état des séances et assiduité, tendances athlète
   "coach-api-draft-target",   // propositions de l'assistant (état courant)
   "load",                     // charge YOXX (src/api/load.ts)
   "wellnessLight",            // feu du matin (src/api/wellnessLight.ts)

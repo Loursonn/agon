@@ -14,6 +14,7 @@ import { invalidateEnergy, setEnergyComment, setEnergyRpe } from "@/api/energy";
 import { invalidateWorkouts, setWorkoutNote, setWorkoutRpe } from "@/api/workouts";
 import { invalidateZoneModels } from "@/api/zoneModels";
 import { toast } from "sonner";
+import { announceRpeValidation } from "@/lib/rpeValidation";
 
 /**
  * Détail d'une séance de montre (onglet « Séance »). Même hook pour l'athlète
@@ -60,19 +61,30 @@ export function useSaveSeanceFeedback(athleteId: string) {
     mutationFn: async (p: { kind: "energy" | "workout"; plannedId: string; rpe: number | null; comment: string | null }) => {
       const note = p.comment?.trim() ? p.comment.trim() : null;
       if (p.kind === "energy") {
-        await setEnergyRpe(p.plannedId, p.rpe);
+        const row = await setEnergyRpe(p.plannedId, p.rpe);
         await setEnergyComment(p.plannedId, note);
-      } else {
-        await setWorkoutRpe(p.plannedId, p.rpe);
-        await setWorkoutNote(p.plannedId, note);
+        return row as unknown;
       }
+      const row = await setWorkoutRpe(p.plannedId, p.rpe);
+      await setWorkoutNote(p.plannedId, note);
+      return row as unknown;
     },
-    onSuccess: (_d, p) => {
+    onSuccess: (row, p) => {
       void invalidateActivityDetail(qc, athleteId);
       void invalidatePlanLinks(qc, athleteId);
       if (p.kind === "energy") void invalidateEnergy(qc, athleteId);
       else void invalidateWorkouts(qc, { athleteId, logId: p.plannedId });
-      toast.success("Retour enregistré");
+      const undo = async () => {
+        if (p.kind === "energy") {
+          await setEnergyRpe(p.plannedId, null);
+          await invalidateEnergy(qc, athleteId);
+        } else {
+          await setWorkoutRpe(p.plannedId, null);
+          await invalidateWorkouts(qc, { athleteId, logId: p.plannedId });
+        }
+        await invalidateActivityDetail(qc, athleteId);
+      };
+      if (!announceRpeValidation(row, undo)) toast.success("Retour enregistré");
     },
     onError: () => toast.error("Retour non enregistré"),
   });

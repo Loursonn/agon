@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { isDoneStatus, isOutStatus, isUnansweredStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { format, parseISO, eachDayOfInterval } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -9,7 +9,9 @@ import { invalidateCycles, updatePeriod } from "@/api/cycles";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { Microcycle } from "../hooks/useTimelineData";
-import { useMicrocycleDays } from "../hooks/useTimelineData";
+import { useMicrocycleDays, type WorkoutDayData } from "../hooks/useTimelineData";
+import { useAttendance } from "@/features/shared/hooks/useAttendance";
+import { attendanceOf } from "@shared/domain/sessionState";
 
 // ── Day card ──────────────────────────────────────────────────────────────────
 
@@ -18,14 +20,12 @@ function DayCard({
   workouts,
 }: {
   day: Date;
-  workouts: Array<{ id: string; session_name: string; status: string; rpe: number | null }>;
+  workouts: WorkoutDayData[];
 }) {
   const today   = format(new Date(), "yyyy-MM-dd") === format(day, "yyyy-MM-dd");
-  const iso     = format(day, "yyyy-MM-dd");
-  const st      = (w: { status: string }) => sessionDisplayStatus({ status: w.status, date: iso });
-  const done    = workouts.filter((w) => st(w) === "done");
-  const missed  = workouts.filter((w) => st(w) === "missed");
-  const planned = workouts.filter((w) => st(w) === "todo");
+  const done    = workouts.filter((w) => isDoneStatus(w.state));
+  const missed  = workouts.filter((w) => isUnansweredStatus(w.state));
+  const planned = workouts.filter((w) => w.state === "todo");
   const avgRpe  = done.filter((w) => w.rpe != null).reduce((s, w, _, a) => s + w.rpe! / a.length, 0) || null;
 
   return (
@@ -74,7 +74,7 @@ function DayCard({
           </div>
         )}
         {missed.length > 0 && (
-          <SessionStatusBadge status="missed" size="sm" style={{ fontSize: 8, padding: "0 5px" }} />
+          <SessionStatusBadge status={missed[0].state} size="sm" style={{ fontSize: 8, padding: "0 5px" }} />
         )}
         {workouts.length === 0 && (
           <Minus size={9} color={C.tx3} style={{ opacity: 0.4 }} />
@@ -103,11 +103,10 @@ function WeekGrid({
   const days = eachDayOfInterval({ start: parseISO(startDate), end: parseISO(endDate) });
 
   const allWorkouts = Object.values(byDate).flat();
-  const statusOf    = (w: { status: string; date?: string | null }, d: string) => sessionDisplayStatus({ status: w.status, date: d });
-  const byDay       = Object.entries(byDate).flatMap(([d, ws]) => ws.map((w) => statusOf(w, d)));
-  const completed   = byDay.filter((x) => x === "done").length;
-  const missed      = byDay.filter((x) => x === "missed").length;
-  const total       = allWorkouts.length;
+  // Mêmes nombres que les Retours : faites ÷ dues.
+  const { judged }  = useAttendance(athleteId, startDate, endDate);
+  const att         = attendanceOf(judged.filter((j) => j.facts.kind === "workout"), startDate, endDate);
+  const total       = allWorkouts.filter((w) => !isOutStatus(w.state)).length;
   const rpes        = allWorkouts.filter((w) => w.rpe != null).map((w) => w.rpe!);
   const avgRpe      = rpes.length > 0 ? rpes.reduce((s, v) => s + v, 0) / rpes.length : null;
 
@@ -119,8 +118,9 @@ function WeekGrid({
         </div>
         {total > 0 && (
           <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
-            <span style={{ fontSize: 9, color: C.g, fontWeight: 600 }}>{completed}/{total} ✓</span>
-            {missed > 0 && <span style={{ fontSize: 9, color: C.o, fontWeight: 600 }}>{missed} manquée{missed > 1 ? "s" : ""}</span>}
+            <span style={{ fontSize: 9, color: C.g, fontWeight: 600 }}>{att.due > 0 ? `${att.done}/${att.due} ✓` : `${total} à venir`}</span>
+            {att.missed > 0 && <span style={{ fontSize: 9, color: C.o, fontWeight: 600 }}>{att.missed} manquée{att.missed > 1 ? "s" : ""}</span>}
+            {att.toConfirm > 0 && <span style={{ fontSize: 9, color: C.o, fontWeight: 600 }}>{att.toConfirm} à confirmer</span>}
             {avgRpe != null && (
               <span style={{ fontSize: 9, background: C.acS, color: C.ac, borderRadius: 4, padding: "0 5px", fontWeight: 700 }}>
                 RPE ~{avgRpe.toFixed(1)}

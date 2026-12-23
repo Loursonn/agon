@@ -22,6 +22,7 @@ function input(over: Partial<SummaryInput> = {}): SummaryInput {
     athlete: { id: "a1", first_name: "Léa", full_name: "Léa Martin" },
     from: "2026-10-01",
     to: "2026-10-28",
+    today: "2026-10-28",
     appData: {
       "asp:goals": { sessionsPerWeek: 4, sleepTarget: 8, sleepBedtime: { h: 22, m: 30 } },
     },
@@ -142,6 +143,38 @@ describe("buildSummary", () => {
   });
 });
 
+describe("buildSummary : assiduité (règle commune)", () => {
+  const log = (over: Record<string, unknown>) => ({
+    scheduled_date: "2026-10-05", session_id: "s1", session_name: "A", status: "planned",
+    rpe_score: null, duration_s: null, athlete_modifications: null, ...over,
+  });
+
+  it("compte faites ÷ dues, confond manquée et à confirmer, tait la raison d'une annulation", () => {
+    const s = buildSummary(input({
+      injuries: [], // la blessure du jeu d'essai excuserait l'annulation
+      workoutLogs: [
+        log({ status: "completed", rpe_score: 7 }),
+        log({ scheduled_date: "2026-10-06" }),                                                   // manquée
+        log({ scheduled_date: "2026-10-07", sets_total: 4, sets_done: 1, has_entries: true }),   // à confirmer
+        log({ scheduled_date: "2026-10-08", status: "skipped", cancel_kind: "athlete", cancel_reason: "imprevu" }),
+        log({ scheduled_date: "2026-10-09", status: "skipped", cancel_kind: "coach" }),          // retirée : pas due
+        log({ scheduled_date: "2026-10-28" }),                                                   // aujourd'hui : pas due
+      ],
+    }));
+    expect(s.assiduite).toMatchObject({ faites: 1, dues: 4, pourcentage: 25, sans_reponse: 2, annulees: 1 });
+    expect(s.seances.map((x) => x.statut)).toEqual(["faite", "sans_reponse", "sans_reponse", "annulee", "retiree", "a_faire"]);
+    expect(JSON.stringify(s)).not.toContain("imprevu");
+  });
+
+  it("ne compte rien avant le début du coaching", () => {
+    const s = buildSummary(input({
+      coachingStart: "2026-10-06",
+      workoutLogs: [log({}), log({ scheduled_date: "2026-10-06", status: "completed", rpe_score: 6 })],
+    }));
+    expect(s.assiduite).toMatchObject({ debut_du_coaching: "2026-10-06", faites: 1, dues: 1 });
+  });
+});
+
 describe("parsePeriod", () => {
   it("prend les 28 derniers jours par défaut", () => {
     expect(parsePeriod(null, null, "2026-10-28")).toEqual({ ok: true, from: "2026-10-01", to: "2026-10-28" });
@@ -182,7 +215,7 @@ describe("buildSummary — semaine prévue et réalisée", () => {
     }));
     expect(s.themes_du_jour).toEqual([{ date: "2026-10-05", label: "Jambes lourdes", intensite: "hard", dominante: "force" }]);
     expect(s.seances_energie).toEqual([{
-      date: "2026-10-06", energy_session_id: "es1", nom: "VMA 6 × 400", type: "vo2", modality: "course", statut: "completed",
+      date: "2026-10-06", energy_session_id: "es1", nom: "VMA 6 × 400", type: "vo2", modality: "course", statut: "faite",
       duree_prevue_min: 45, distance_prevue_km: 5.4, rpe: 7, duree_min: 48, distance_km: 9.2,
     }]);
   });
@@ -224,7 +257,7 @@ describe("buildSummary — semaine prévue et réalisée", () => {
     const s = buildSummary(input({
       energyLogs: [{ scheduled_date: "2026-10-06", status: "planned", rpe_score: null, actual_duration_min: null, distance_km: null, energy_sessions: null }],
     }));
-    expect(s.seances_energie[0]).toMatchObject({ nom: null, statut: "planned", duree_prevue_min: null });
+    expect(s.seances_energie[0]).toMatchObject({ nom: null, statut: "sans_reponse", duree_prevue_min: null });
   });
 });
 

@@ -5,6 +5,7 @@ import { BLANK_SET, allSetsToMods, blocRestSeconds, buildExSets, countSets, form
 import { BadgeTag } from "@/features/athlete/components/workout-detail/BadgeTag";
 import { C, H } from "@/lib/theme";
 import { ExerciceCard } from "@/features/athlete/components/workout-detail/ExerciceCard";
+import { ExerciseVideoModal } from "@/features/athlete/components/workout-detail/ExerciseVideoModal";
 import { FicheLinks } from "@/features/shared/components/fiches/FicheLinks";
 import { FinishWorkoutSheet } from "@/features/athlete/components/workout/FinishWorkoutSheet";
 import { CancelSessionConfirm } from "@/features/athlete/components/session/CancelSessionConfirm";
@@ -1793,49 +1794,7 @@ export default function WorkoutDetailPage() {
 
       {/* ── Video modal ── */}
       {videoModal && (
-        <div
-          onClick={() => setVideoModal(null)}
-          style={{
-            position: "fixed", inset: 0, zIndex: 400,
-            background: "rgba(0,0,0,0.88)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            padding: 16,
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: "100%", maxWidth: 460,
-              background: C.s1, borderRadius: 6, border: `1px solid ${C.brd}`,
-              overflow: "hidden",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 14px" }}>
-              <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: C.tx, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {videoModal.name}
-              </div>
-              <button
-                onClick={() => setVideoModal(null)}
-                style={{
-                  width: 28, height: 28, borderRadius: 7, border: `1px solid ${C.brdL}`,
-                  background: "transparent", color: C.tx3, fontSize: 16,
-                  cursor: "pointer", fontFamily: "inherit",
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  padding: 0, flexShrink: 0,
-                }}
-              >×</button>
-            </div>
-            <div style={{ width: "100%", aspectRatio: "16/9", background: H.noir }}>
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${videoModal.ytId}?rel=0`}
-                style={{ width: "100%", height: "100%", border: "none" }}
-                allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture"
-                allowFullScreen
-                title={videoModal.name}
-              />
-            </div>
-          </div>
-        </div>
+        <ExerciseVideoModal name={videoModal.name} youtubeId={videoModal.ytId} onClose={() => setVideoModal(null)} />
       )}
 
       {/* ── RPE sheet ── */}

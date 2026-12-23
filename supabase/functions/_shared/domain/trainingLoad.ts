@@ -23,6 +23,7 @@
 import type { IsoDay } from "./dates.ts";
 import { addDays } from "./dates.ts";
 import { timeInZones } from "./hrZones.ts";
+import { estimateVcFromVma } from "./vcEstimate.ts";
 import { isNamedPaceKey, namedPaceInputsFromRefs, namedPaces, type NamedPaceKey } from "./namedPaces.ts";
 
 // ── Réglages (versionnés, à recalibrer après 3 à 6 mois) ─────────────────────
@@ -352,7 +353,8 @@ export function targetSpeedKmh(t: NonNullable<PlanStepForLoad["target"]>, ctx: P
     return Number.isFinite(sPerKm) && sPerKm > 0 ? 3600 / sPerKm : null;
   }
   if (t.kind === "pace_test_pct") {
-    const ref = ctx.speedRefs[String(t.test_metric)] ?? (t.test_metric === "VC" ? ctx.csKmh : null);
+    // % VC sans VC : estimée depuis la VMA (même repli que l'affichage, `vcEstimate.ts`).
+    const ref = ctx.speedRefs[String(t.test_metric)] ?? (t.test_metric === "VC" ? (ctx.csKmh ?? estimateVcFromVma(ctx.speedRefs.VMA)) : null);
     const pct = midOfPositive(t.min, t.max);
     return ref && Number.isFinite(pct) ? (ref * pct) / 100 : null;
   }

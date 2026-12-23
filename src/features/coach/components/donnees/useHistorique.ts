@@ -1,7 +1,7 @@
 import { STALE_MS } from "@/lib/queryCache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { invalidateWorkouts, listWorkoutLogs, removeWorkout } from "@/api/workouts";
+import { invalidateWorkouts, listWorkoutLogs, removeWorkout, type WorkoutLog } from "@/api/workouts";
 import { cycleKeys, getCycleTree } from "@/api/cycles";
 import { getProgram } from "@/api/program";
 import { readAppData, writeAppData } from "@/api/appData";
@@ -11,13 +11,12 @@ import { stripForeignPersonalFiches } from "@/features/shared/hooks/fiches/syncD
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export interface HistoLog {
-  id: string;
-  session_id: string;
-  session_name: string;
-  scheduled_date: string; // yyyy-MM-dd
-  status: string;         // planned | completed | missed | skipped
-}
+/** `status` et les champs d'état lus par `sessionDisplayStatus`. */
+export type HistoLog = Pick<
+  WorkoutLog,
+  | "id" | "session_id" | "session_name" | "scheduled_date" | "status" | "rpe_score" | "validation_source"
+  | "cancel_kind" | "cancel_reason" | "moved_to" | "sets_done" | "sets_total" | "has_entries"
+>;
 
 export interface HistoriqueData {
   macros: Macrocycle[];
@@ -46,7 +45,9 @@ export function useHistorique(athleteId: string) {
         macros, mesos, cycles,
         logs: logs.map((l) => ({
           id: l.id, session_id: l.session_id, session_name: l.session_name,
-          scheduled_date: l.scheduled_date, status: l.status,
+          scheduled_date: l.scheduled_date, status: l.status, rpe_score: l.rpe_score,
+          validation_source: l.validation_source, cancel_kind: l.cancel_kind, cancel_reason: l.cancel_reason,
+          moved_to: l.moved_to, sets_done: l.sets_done, sets_total: l.sets_total, has_entries: l.has_entries,
         })),
       };
     },

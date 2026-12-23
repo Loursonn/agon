@@ -5,6 +5,7 @@ import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { fmtDay as fmtDayFr } from "@shared/domain/dates";
+import { CANCEL_REASON_LABEL, CANCEL_REASONS, type CancelReason } from "@shared/domain/sessionState";
 const DOW_LETTER = ["L", "M", "M", "J", "V", "S", "D"];
 
 const TX2 = C.tx2;
@@ -15,8 +16,8 @@ const fmtDay = (iso: string) => fmtDayFr(iso, { weekday: true });
 
 /**
  * Options d'une séance (planche « Programme — déplacer une séance ») :
- * déplacer à un jour de la semaine (jours passés grisés), passer en repos,
- * voir le détail. La semaine suivante s'ajoute quand il reste moins de
+ * déplacer à un jour de la semaine (jours passés grisés), passer en repos
+ * (avec la raison, en un tap), voir le détail. La semaine suivante s'ajoute quand il reste moins de
  * 3 jours dans la semaine en cours.
  */
 export function RescheduleSheet({
@@ -32,12 +33,13 @@ export function RescheduleSheet({
   /** Séance manquée : « Manquée » au lieu de « Prévue ». */
   missed?: boolean;
   onConfirm: (newDate: string) => void;
-  onRest?: () => void;
+  onRest?: (reason: CancelReason) => void;
   onDetail?: () => void;
   isPending?: boolean;
   onClose: () => void;
 }) {
   const [selected, setSelected] = useState("");
+  const [resting, setResting] = useState(false);
   // Ordinateur (planche AthOrdiAProgramme) : popover ancré sur le bouton qui l'a ouvert.
   const isDesktop = useIsDesktop();
   const [anchor] = useState(() => {
@@ -148,7 +150,25 @@ export function RescheduleSheet({
             <div className="flex flex-col border-t border-agon-sable/[0.12] pt-1">
               {onRest && row(
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={TX2} strokeWidth="1.6" strokeLinecap="square" aria-hidden><path d="M20 14.5A8 8 0 1 1 9.5 4A6.5 6.5 0 0 0 20 14.5Z" /></svg>,
-                "Passer en repos", "La séance est retirée de ta journée", onRest,
+                "Passer en repos", "La séance est retirée de ta journée", () => setResting((v) => !v),
+              )}
+              {onRest && resting && (
+                <div role="group" aria-label="Pourquoi ?" className="flex flex-col gap-2 pb-2.5 pl-12">
+                  <span className="text-[12px] text-agon-tx3">Pourquoi ? Ton coach le verra.</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CANCEL_REASONS.map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => onRest(r)}
+                        className="min-h-11 cursor-pointer rounded-full border border-agon-brd-l bg-transparent px-3.5 font-[inherit] text-[13px] text-agon-tx"
+                      >
+                        {CANCEL_REASON_LABEL[r]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
               {onRest && onDetail && <div className="ml-12 h-px bg-agon-sable/[0.08]" />}
               {onDetail && row(

@@ -1,7 +1,7 @@
 import { START_NOW } from "@/lib/workoutStart";
 import { chainMoveBlocker, moveErrorMessage } from "@/lib/moveErrorMessage";
 import { ActivePlanCard } from "@/features/athlete/components/program/ActivePlanCard";
-import { sessionDisplayStatus } from "@/lib/sessionStatus";
+import { isDoneStatus, isOutStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { C } from "@/lib/theme";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { CompetitionFormModal } from "@/features/coach/components/planning/CompetitionFormModal";
@@ -42,6 +42,7 @@ const weekSessionKey = (s: WeekSession): string | null =>
   s.kind === "workout" ? (s.sessionId ? workoutKey(s.sessionId) : null) : energyKey(s.id);
 import { invalidateSessionStatus } from "@/features/shared/hooks/invalidateSessionStatus";
 import { invalidateWorkouts, restWorkoutByAthlete } from "@/api/workouts";
+import type { CancelReason } from "@shared/domain/sessionState";
 import { toast } from "sonner";
 import { useAthleteCoaches } from "@/features/shared/hooks/useCoCoach";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
@@ -100,8 +101,8 @@ export function ProgramSessionsView() {
     weekBounds ? athleteId : null, weekBounds ?? { start: "", end: "" },
   );
   const fichesByDate = useMemo(() => groupScheduleByDate(scheduledDocs), [scheduledDocs]);
-  // Compteur commun (src/lib/sessionStatus.ts) : une séance rattachée à la montre est faite,
-  // une séance annulée ne compte pas — même chiffre que Retours et Planning côté coach.
+  // Avancement de la semaine : faites (règle de src/lib/sessionStatus.ts) sur prévues ;
+  // une séance annulée ne compte pas, la montre ne change rien.
   // Séances enchaînées par le coach : ordre du jour, étiquette, comptées pour une séance.
   const { data: chainRows } = useSessionChainsRange(athleteId ?? undefined, weekBounds?.start, weekBounds?.end);
   const chainsByDay = useMemo(() => {
@@ -114,19 +115,18 @@ export function ProgramSessionsView() {
     return m;
   }, [data?.weekDays, chainRows]);
   const weekDone = useMemo(() => {
-    const linked = new Set((watchWeek ?? []).flatMap((d) => d.planned.filter((p) => p.activity).map((p) => `${p.kind}:${p.id}`)));
     let planned = 0, done = 0;
     for (const d of data?.weekDays ?? []) {
       const live = d.sessions.flatMap((x) => {
-        const v = sessionDisplayStatus({ status: x.status, date: x.scheduledDate, watch_run: linked.has(`${x.kind}:${x.id}`) ? true : null }, today);
-        return v === "cancelled" ? [] : [{ key: weekSessionKey(x) ?? `x:${x.id}`, done: v === "done" }];
+        const v = sessionDisplayStatus(x.state, today);
+        return isOutStatus(v) ? [] : [{ key: weekSessionKey(x) ?? `x:${x.id}`, done: isDoneStatus(v) }];
       });
       const chains = chainsByDay.get(d.date) ?? [];
       planned += countWithChains(live.map((x) => x.key), chains);
       done += countDoneWithChains(live.filter((x) => x.done).map((x) => x.key), chains);
     }
     return { planned, done };
-  }, [data?.weekDays, watchWeek, today, chainsByDay]);
+  }, [data?.weekDays, today, chainsByDay]);
   const chainView = useMemo(() => {
     const m = new Map<string, { sessions: WeekSession[]; tags: Map<string, string> }>();
     for (const d of data?.weekDays ?? []) {
@@ -200,9 +200,9 @@ export function ProgramSessionsView() {
   }
 
   const restSession = useMutation({
-    mutationFn: async (t: WeekSession) => {
-      if (t.kind === "workout") await restWorkoutByAthlete(t.id);
-      else await restEnergyAssignment(t.id);
+    mutationFn: async ({ t, reason }: { t: WeekSession; reason: CancelReason }) => {
+      if (t.kind === "workout") await restWorkoutByAthlete(t.id, reason);
+      else await restEnergyAssignment(t.id, reason);
     },
     onSuccess: () => {
       setRescheduleTarget(null);
@@ -397,7 +397,7 @@ export function ProgramSessionsView() {
           today={today}
           onStart={viewOnly ? undefined : (() => {
             setWorkoutPreview(null);
-            navigate("/athlete/program/workout/" + workoutPreview.id, { state: START_NOW });
+            navigate("/athlete/program/workout/" + workoutPreview.id, { state: START_NOW, replace: true });
           })}
           onReschedule={() => { setRescheduleTarget(workoutPreview); setWorkoutPreview(null); }}
           onShare={() => { setShareTarget({ kind: "workout", id: workoutPreview.id }); setWorkoutPreview(null); }}
@@ -475,7 +475,7 @@ export function ProgramSessionsView() {
           typeLabel={rescheduleTarget.kind === "workout" ? TYPE_LABEL.muscu : rescheduleTarget.sessionKind === "specifique" ? TYPE_LABEL.hyrox : TYPE_LABEL.energie}
           missed={isMissedWeekSession(rescheduleTarget, today)}
           onDetail={() => { const t = rescheduleTarget; setRescheduleTarget(null); handleSessionPress(t); }}
-          onRest={() => restSession.mutate(rescheduleTarget)}
+          onRest={(reason) => restSession.mutate({ t: rescheduleTarget, reason })}
           onConfirm={(d) => handleRescheduleConfirm(d)}
           isPending={reschedulePending || restSession.isPending}
           onClose={() => setRescheduleTarget(null)}

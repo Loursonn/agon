@@ -61,11 +61,13 @@ interface TestForm {
   protocol: string;
   /** Effort de vitesse critique : durée en minutes ('' = non). */
   cs_minutes: string;
+  /** Effort à distance fixe (m) ; '' = effort au temps ou pas d'effort de VC. */
+  cs_meters: string;
   variables: CreateVariableInput[];
 }
 
 const EMPTY_FORM: TestForm = {
-  name: '', category: null, articulation: '', media_url: '', fill_mode: 'self', description: '', protocol: '', cs_minutes: '', variables: [{ ...EMPTY_VAR }],
+  name: '', category: null, articulation: '', media_url: '', fill_mode: 'self', description: '', protocol: '', cs_minutes: '', cs_meters: '', variables: [{ ...EMPTY_VAR }],
 };
 
 /** Variable lue par le profil de vitesse critique (clé distance_m ou distance, en mètres). */
@@ -75,6 +77,14 @@ const isCsDistance = (v: CreateVariableInput) => v.unit.trim() === 'm' && (v.key
 function csEffortSeconds(minutes: string): number | null {
   const n = Number(minutes.replace(',', '.'));
   return minutes.trim() && Number.isFinite(n) && n >= 1 && n <= 60 ? Math.round(n * 60) : null;
+}
+
+const isCsTime = (v: CreateVariableInput) => v.unit.trim() === 's' && (v.key === 'time_s' || v.key === 'time');
+
+/** Distance de l'effort en mètres (400 à 10 000), null si vide ou invalide. */
+function csEffortMeters(meters: string): number | null {
+  const n = Number(meters);
+  return meters.trim() && Number.isInteger(n) && n >= 400 && n <= 10000 ? n : null;
 }
 
 function VariableRow({
@@ -355,21 +365,36 @@ function TestFormPanel({
   const removeVar = (i: number) =>
     setForm(f => ({ ...f, variables: f.variables.filter((_, j) => j !== i) }));
 
-  const csOn = form.cs_minutes !== '';
-  const csValid = !csOn || (csEffortSeconds(form.cs_minutes) != null && form.variables.some(isCsDistance));
+  // Le champ vidé pendant la frappe ne doit pas décocher la case : la sorte d'effort se garde à part.
+  const [csKind, setCsKind] = useState<'temps' | 'distance' | null>(initial.cs_meters ? 'distance' : initial.cs_minutes ? 'temps' : null);
+  const csOn = csKind != null;
+  const isCsResult = csKind === 'distance' ? isCsTime : isCsDistance;
+  const csValid = !csOn || (
+    (csKind === 'distance' ? csEffortMeters(form.cs_meters) : csEffortSeconds(form.cs_minutes)) != null
+    && form.variables.some(isCsResult)
+  );
   const isValid = form.name.trim() && form.variables.every(v => v.label.trim() && v.unit.trim()) && csValid;
 
-  /** Cocher : durée 6 min par défaut, catégorie endurance, variable Distance (m) ajoutée si absente. */
-  const toggleCs = (on: boolean) => setForm(f => {
-    if (!on) return { ...f, cs_minutes: '' };
+  /**
+   * Effort au temps (6 min par défaut, résultat = distance) ou à la distance
+   * (1 000 m, résultat = temps) : catégorie endurance et variable résultat ajoutée si absente.
+   */
+  const chooseCs = (kind: 'temps' | 'distance' | null) => { setCsKind(kind); setForm(f => {
+    if (!kind) return { ...f, cs_minutes: '', cs_meters: '' };
+    const dist = kind === 'distance';
     const blank = f.variables.filter(v => v.label.trim() || v.unit.trim());
-    const variables = blank.some(isCsDistance) ? blank : [
-      { ...EMPTY_VAR, key: 'distance_m', label: 'Distance', unit: 'm' },
+    const variables = blank.some(dist ? isCsTime : isCsDistance) ? blank : [
+      dist
+        ? { ...EMPTY_VAR, key: 'time_s', label: 'Temps', unit: 's', value_type: 'duration' as const, better_when: 'lower' as const }
+        : { ...EMPTY_VAR, key: 'distance_m', label: 'Distance', unit: 'm' },
       ...blank,
       ...(blank.some(v => v.key === 'hr_avg') ? [] : [{ ...EMPTY_VAR, key: 'hr_avg', label: 'FC moyenne', unit: 'bpm' }]),
     ];
-    return { ...f, cs_minutes: f.cs_minutes || '6', category: f.category ?? 'endurance', variables };
-  });
+    return {
+      ...f, cs_minutes: dist ? '' : f.cs_minutes || '6', cs_meters: dist ? f.cs_meters || '1000' : '',
+      category: f.category ?? 'endurance', variables,
+    };
+  }); };
 
   return (
     <div style={{
@@ -423,23 +448,41 @@ function TestFormPanel({
       {/* Effort de vitesse critique */}
       <div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: C.tx, cursor: 'pointer' }}>
-          <input type="checkbox" checked={csOn} onChange={e => toggleCs(e.target.checked)} />
+          <input type="checkbox" checked={csOn} onChange={e => chooseCs(e.target.checked ? 'temps' : null)} />
           Effort de vitesse critique (course)
         </label>
         {csOn && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <label style={{ ...labelStyle, marginBottom: 0 }}>Durée (min)</label>
-            <input
-              aria-label="Durée de l'effort en minutes"
-              inputMode="decimal"
-              value={form.cs_minutes}
-              onChange={e => setForm(f => ({ ...f, cs_minutes: e.target.value.replace(/[^\d.,]/g, '') }))}
-              style={{ ...inputStyle, width: 70 }}
-            />
+            <select
+              aria-label="Effort au temps ou à la distance"
+              value={csKind ?? 'temps'}
+              onChange={e => chooseCs(e.target.value as 'temps' | 'distance')}
+              style={{ ...selectStyle, width: 'auto' }}
+            >
+              <option value="temps">Durée (min)</option>
+              <option value="distance">Distance (m)</option>
+            </select>
+            {csKind === 'distance' ? (
+              <input
+                aria-label="Distance de l'effort en mètres"
+                inputMode="numeric"
+                value={form.cs_meters}
+                onChange={e => setForm(f => ({ ...f, cs_meters: e.target.value.replace(/\D/g, '') }))}
+                style={{ ...inputStyle, width: 80 }}
+              />
+            ) : (
+              <input
+                aria-label="Durée de l'effort en minutes"
+                inputMode="decimal"
+                value={form.cs_minutes}
+                onChange={e => setForm(f => ({ ...f, cs_minutes: e.target.value.replace(/[^\d.,]/g, '') }))}
+                style={{ ...inputStyle, width: 70 }}
+              />
+            )}
             <span style={{ fontSize: 12, color: C.tx2, flex: '1 1 260px' }}>
-              {form.variables.some(isCsDistance)
-                ? 'La distance saisie par l’athlète entre dans son profil de vitesse critique (VC, facteur d’endurance, allures).'
-                : 'Ajoute une variable « Distance » en m.'}
+              {form.variables.some(isCsResult)
+                ? `${csKind === 'distance' ? 'Le temps saisi' : 'La distance saisie'} par l’athlète entre dans son profil de vitesse critique (VC, facteur d’endurance, allures).`
+                : csKind === 'distance' ? 'Ajoute une variable « Temps » en s.' : 'Ajoute une variable « Distance » en m.'}
             </span>
           </div>
         )}
@@ -586,6 +629,7 @@ export default function CoachTestsBankPage({ embedded = false }: { embedded?: bo
         media_url: form.media_url || null, fill_mode: form.fill_mode,
         description: form.description, protocol: form.protocol, variables: form.variables,
         cs_effort_s: csEffortSeconds(form.cs_minutes),
+        cs_distance_m: csEffortMeters(form.cs_meters),
       },
       { onSuccess: () => setMode('idle') },
     );
@@ -599,6 +643,7 @@ export default function CoachTestsBankPage({ embedded = false }: { embedded?: bo
         media_url: form.media_url || null, fill_mode: form.fill_mode,
         description: form.description, protocol: form.protocol, variables: form.variables,
         cs_effort_s: csEffortSeconds(form.cs_minutes),
+        cs_distance_m: csEffortMeters(form.cs_meters),
       },
       { onSuccess: () => { setMode('idle'); setEditTarget(null); } },
     );
@@ -614,6 +659,7 @@ export default function CoachTestsBankPage({ embedded = false }: { embedded?: bo
       description: t.description ?? '',
       protocol:    t.protocol?.text ?? '',
       cs_minutes:  t.cs_effort_s ? String(Math.round((t.cs_effort_s / 60) * 100) / 100).replace('.', ',') : '',
+      cs_meters:   t.cs_distance_m ? String(t.cs_distance_m) : '',
       variables:   t.test_variables.map(v => ({
         key: v.key, label: v.label, unit: v.unit,
         value_type: v.value_type, better_when: v.better_when,

@@ -4,13 +4,14 @@ import { useNavigate } from "react-router-dom";
 import { WatchRunTag } from "@/features/shared/components/WatchRunTag";
 import { isToday, format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
-import { sessionDisplayStatus, SESSION_STATUS_LABEL, type SessionDisplayStatus } from "@/lib/sessionStatus";
+import { sessionDisplayStatus, SESSION_STATUS_LABEL, type SessionDisplayStatus, isDoneStatus, isOutStatus, isUnansweredStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
-import { Check, X, ChevronDown, ChevronUp, Hourglass } from "lucide-react";
+import { Check, X, ChevronDown, ChevronUp, Heart, Hourglass } from "lucide-react";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { localISO } from "@/lib/date";
 import { wellnessView } from "@/lib/wellness";
-import { WELLNESS_ITEMS, WELLNESS_ITEM_LABEL, WELLNESS_ITEM_SHORT } from "@shared/domain/wellness";
+import { WELLNESS_ITEMS, WELLNESS_ITEM_LABEL } from "@shared/domain/wellness";
 import { DayDetailPanel } from "./DayDetailPanel";
 import { LinkActivityButton } from "./LinkActivityDialog";
 import { SessionEvolutionDrawer } from "./SessionEvolutionDrawer";
@@ -96,14 +97,15 @@ export interface DayColumnProps {
 type StatusTone = { card: string; pill: string; label: string; filled: boolean };
 
 function statusColors(st: SessionDisplayStatus, rescheduled = false): StatusTone {
-  // Charte statuts (src/lib/sessionStatus.ts) : pleine verte « Faite »,
-  // pleine rouge « Manquée », contour discret « À faire » / « Annulée ».
+  // Charte statuts (src/lib/sessionStatus.ts) : pleine verte « Faite » (ou en partie),
+  // pleine rouge « Manquée », contour discret « À faire » / « À confirmer » / « Annulée ».
   const label = SESSION_STATUS_LABEL[st];
   // Fond léger : vert si faite, rouge si le jour est passé sans la faire ; « À faire » reste neutre (chantier ergonomie 17/12).
-  if (st === "done")         return { card: "border-agon-succes/[0.25] bg-agon-succes/[0.07]", pill: "bg-agon-succes", label, filled: true };
+  if (isDoneStatus(st))      return { card: "border-agon-succes/[0.25] bg-agon-succes/[0.07]", pill: "bg-agon-succes", label, filled: true };
   if (st === "missed")       return { card: "border-agon-erreur/[0.25] bg-agon-erreur/[0.07]", pill: "bg-agon-erreur", label, filled: true };
+  if (st === "to_confirm")   return { card: "border-agon-erreur/[0.25] bg-agon-erreur/[0.04]", pill: "", label, filled: false };
   if (rescheduled)           return { card: "border-agon-brd-l bg-agon-s2", pill: "", label: "Déplacée", filled: false };
-  if (st === "cancelled")    return { card: "border-agon-brd bg-agon-s2",   pill: "", label, filled: false };
+  if (isOutStatus(st))       return { card: "border-agon-brd bg-agon-s2",   pill: "", label, filled: false };
   return                            { card: "border-agon-brd-l bg-agon-s2", pill: "", label, filled: false };
 }
 
@@ -148,19 +150,42 @@ function StatusIcon({ status }: { status: string }) {
 function WellnessBlock({ wellness, onClick }: { wellness: WellnessDay; onClick: () => void }) {
   // Score recalculé par le domaine (le `score` reçu n'est pas lu : il valait 0
   // quand il manquait). Le feu du matin est le seul verdict coloré (29/11) : la note /100 reste neutre.
-  // Les 5 réponses passent au survol, le détail au clic (chantier ergonomie 17/12).
+  // Note et 5 réponses toujours visibles, sur leur propre ligne : dans l'en-tête, la pastille
+  // de thème poussait la note hors du cadre (retour d'Hugo du 22/12).
   const { items, score } = wellnessView(wellness);
   const answers = WELLNESS_ITEMS.map((k) => `${WELLNESS_ITEM_LABEL[k]} ${items[k] ?? "—"}`).join(" · ");
   return (
     <button
       type="button"
-      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      onClick={onClick}
+      aria-label={`Wellness du jour : ${score ?? "—"} sur 100. Voir le détail`}
       title={`Wellness du jour — ${answers}`}
-      className="ml-auto flex cursor-pointer items-baseline gap-0.5 rounded-[6px] border-none bg-transparent px-1.5 py-0.5 hover:bg-agon-s2"
+      className="flex w-full cursor-pointer flex-col gap-1.5 rounded-[9px] border border-agon-brd-l bg-agon-s1 px-1.5 py-1.5 text-left hover:bg-agon-s2"
     >
-      <span className="tabular-nums text-[13px] leading-none text-agon-tx">{score ?? "—"}</span>
-      <span className="tabular-nums text-[9.5px] text-agon-tx3">/100</span>
+      <span className="flex w-full items-center gap-1 whitespace-nowrap">
+        <span className="text-[10px] tracking-tight text-agon-tx2">Wellness</span>
+        <span className="ml-auto flex flex-none items-baseline gap-0.5">
+          <span className="tabular-nums text-[15px] font-semibold leading-none text-agon-tx">{score ?? "—"}</span>
+          <span className="tabular-nums text-[9.5px] text-agon-tx3">/100</span>
+        </span>
+      </span>
+      <span className="grid w-full grid-cols-5 gap-0.5 border-t border-agon-brd pt-1 text-center tabular-nums text-[11px] text-agon-tx">
+        {WELLNESS_ITEMS.map((k) => (
+          <span key={k} title={`${WELLNESS_ITEM_LABEL[k]} : ${items[k] ?? "—"} / 5`}>{items[k] ?? "—"}</span>
+        ))}
+      </span>
     </button>
+  );
+}
+
+/** Jour passé ou en cours sans wellness : on le dit, au lieu de laisser un vide. */
+function WellnessMissing() {
+  return (
+    <div title="Wellness non rempli" className="flex items-center gap-1 rounded-[9px] border border-dashed border-agon-brd px-2 py-1.5 text-[11px] text-agon-tx3">
+      <Heart size={11} aria-hidden className="flex-none" />
+      <span className="min-w-0 truncate">Wellness</span>
+      <span className="ml-auto">—</span>
+    </div>
   );
 }
 
@@ -169,7 +194,7 @@ function WellnessBlock({ wellness, onClick }: { wellness: WellnessDay; onClick: 
 function WorkoutRow({ workout, day, prevWorkout, isRescheduled, onShowDetail, onOpenEvolution, athleteId }: { workout: DayWorkout; day: string; prevWorkout?: DayWorkout | null; isRescheduled?: boolean; onShowDetail: () => void; onOpenEvolution?: () => void; athleteId?: string }) {
   const [open, setOpen] = useState(false);
   const done = workout.status === "completed";
-  const shown = sessionDisplayStatus({ status: workout.status, date: day, watch_run: workout.watch_run });
+  const shown = sessionDisplayStatus({ ...workout, kind: "workout", date: day });
   const cols = statusColors(shown, isRescheduled);
   const perfCount = workout.performed_exercises.length;
   // Séries prévues non faites (seulement si l'athlète a saisi sa séance)
@@ -189,8 +214,8 @@ function WorkoutRow({ workout, day, prevWorkout, isRescheduled, onShowDetail, on
         <CardTitle dot="bg-agon-accent" done={done}>{workout.session_name}</CardTitle>
         <div className="flex w-full min-w-0 flex-wrap items-center gap-[5px]">
         <StatusPill cols={cols} />
-        {(shown === "missed" || workout.plan_linked) && (
-          <span className={shown === "missed" ? "flex" : HOVER_ONLY}>
+        {(isUnansweredStatus(shown) || workout.plan_linked) && (
+          <span className={isUnansweredStatus(shown) ? "flex" : HOVER_ONLY}>
           <LinkActivityButton
             athleteId={athleteId}
             planned={{ kind: "workout", id: workout.id, date: day, label: workout.session_name }}
@@ -341,7 +366,7 @@ function EnergyRow({ session, day, isRescheduled, athleteId }: { session: DayEne
   const openLinked = useOpenLinkedActivity(athleteId, "Retours");
   const toActivity = () => openLinked({ type: "energy", id: session.id }, { watchRun: session.watch_run });
   const done     = session.status === "completed";
-  const shown    = sessionDisplayStatus({ ...session, date: day });
+  const shown    = sessionDisplayStatus({ ...session, kind: "energy", date: day, energy_sessions: { intervals: session.intervals } });
   const cols     = statusColors(shown, isRescheduled);
   const hasSteps = (session as { intervals?: unknown[] }).intervals?.length ?? 0 > 0;
   const hasDetail = done || session.note || session.duration_min != null;
@@ -357,8 +382,8 @@ function EnergyRow({ session, day, isRescheduled, athleteId }: { session: DayEne
         <CardTitle dot="bg-agon-info" done={done}>{session.session_label}</CardTitle>
         <div className="flex w-full min-w-0 flex-wrap items-center gap-[5px]">
         {session.watch_run ? <WatchRunTag match={session.watch_run} size={8} /> : <StatusPill cols={cols} />}
-        {(shown === "missed" || session.plan_linked) && (
-          <span className={shown === "missed" ? "flex" : HOVER_ONLY}>
+        {((isUnansweredStatus(shown) && !session.watch_run) || session.plan_linked) && (
+          <span className={isUnansweredStatus(shown) ? "flex" : HOVER_ONLY}>
           <LinkActivityButton
             athleteId={athleteId}
             planned={{ kind: "energy", id: session.id, date: day, label: session.session_label }}
@@ -566,7 +591,7 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
           <div className="flex-1">
             <div className="text-[15px] font-extrabold text-agon-tx">{workout.session_name}</div>
             <div className="mt-[3px] flex gap-2 text-[10px] text-agon-tx3">
-              <SessionStatusBadge status={sessionDisplayStatus({ status: workout.status, date: workout.scheduled_date })} size="sm" />
+              <SessionStatusBadge status={sessionDisplayStatus({ ...workout, kind: "workout", date: workout.scheduled_date })} size="sm" />
               {workout.duration_s != null && <span>{Math.round(workout.duration_s / 60)} min</span>}
               {workout.rpe_score != null && <span>RPE {workout.rpe_score}</span>}
             </div>
@@ -771,11 +796,15 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
               {dayThemeChipLabel(dayTheme)}
             </span>
           )}
-          {wellness && <WellnessBlock wellness={wellness} onClick={() => setShowWellness(true)} />}
         </div>
 
         {/* Body */}
         <div className="flex flex-1 flex-col gap-1.5 p-2">
+
+          {/* Wellness : premier de la colonne, aligné d'un jour à l'autre */}
+          {wellness
+            ? <WellnessBlock wellness={wellness} onClick={() => setShowWellness(true)} />
+            : date <= localISO(new Date()) && <WellnessMissing />}
 
           {topSlot}
 

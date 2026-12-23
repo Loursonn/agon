@@ -14,6 +14,7 @@
 import type { EnergyGroup, EnergyInterval, EnergyStep, EnergyTarget, ExerciseInterval } from "@/types/energy";
 import { estimateIntervalDuration, targetToIntensityPct } from "@/lib/energy";
 import { concreteTarget, paceBounds, paceZoneAsPace } from "./paceCompat";
+import { usesEstimatedVc, VC_ESTIMATED_LABEL } from "@shared/domain/vcEstimate";
 import { namedPaceDef, namedPaceInputsFromRefs, namedPaceOfSpeed, namedPaces, NAMED_PACE_VMA_PCT } from "@shared/domain/namedPaces";
 
 export const DASH = "—";
@@ -166,10 +167,14 @@ export function mainTarget(step: Leaf, refs?: Refs): MainTarget | null {
       if (!pct) return null;
       const label = `${pct} % ${t.test_metric ?? ""}`.trim();
       const ref = refOf(refs, t.test_metric);
-      if (!ref) return { value: pct, unit: ` % ${t.test_metric ?? ""}`.trimEnd(), secondary: null };
+      if (!ref) return { value: pct, unit: ` % ${t.test_metric ?? ""}`.trimEnd(), secondary: t.test_metric === "VC" && !refOf(refs, "VMA") ? "Ni VC ni VMA renseignée : allure non calculable" : null };
       // allure (s/km) = 3600 / (vitesse de référence × %)
       const pace = (p: number) => 3600 / ((ref * p) / 100);
       const hint = namedPaceHint((ref * mid(pMin, pMax)) / 100, refs);
+      // VC déduite de la VMA : allure précédée de « ≈ » et libellé qui le dit.
+      if (usesEstimatedVc(t.test_metric, refs)) {
+        return { value: `≈ ${range(pace(pMax), pace(pMin), fmtPace)}`, unit: "/km", secondary: joinHints(hint, `${label} · ${VC_ESTIMATED_LABEL}`) };
+      }
       return { value: range(pace(pMax), pace(pMin), fmtPace), unit: "/km", secondary: joinHints(hint, label) };
     }
     case "power": {

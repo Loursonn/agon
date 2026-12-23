@@ -400,8 +400,8 @@ function AthletePace({ target, refs }: { target: EnergyTarget; refs: CardRefs })
   }
   const t = mainTarget({ type: "interval", id: "", role: "work", duration: { kind: "time", value: 60 }, target }, refs ?? undefined);
   if (!t || t.unit !== "/km") {
-    const what = target.kind === "pace_zone" ? "VMA ou VC" : target.test_metric;
-    return <span className="text-[12px] text-agon-tx3">{what} de l’athlète non renseignée : l’allure s’affichera dès qu’elle le sera.</span>;
+    const what = target.kind === "pace_zone" || target.test_metric === "VC" ? "VMA ou VC" : target.test_metric;
+    return <span className="text-[12px] text-agon-tx3">{what} de l’athlète non renseignée : l’allure s’affichera dès qu’elle le sera (« — » en attendant).</span>;
   }
   return (
     <span className="text-[12px] text-agon-tx2">

@@ -2927,3 +2927,51 @@ Décisions d'Hugo (questions du 21/12), migration `20261221100000_athlete_notifi
 - **Vue coach** : cloche barrée dans la liste des athlètes + ligne sur la fiche (nombre d'appareils, rien d'autre).
 - **Confidentialité** : messages sans donnée de santé, chiffrés de bout en bout jusqu'au service de push du navigateur (Apple, Google, Mozilla) ; politique mise à jour (`LEGAL_VERSION` 2026-12-21) sans re-solliciter l'accord socle ; export RGPD sans adresse d'envoi ni clés.
 - Non fait : notifications natives (APNs / FCM) pour l'app Capacitor de 2027.
+
+## 2026-12-21 — % VC sans vitesse critique : estimée depuis la VMA
+- **Règle** : VC ≈ 0,85 × VMA (littérature : 80–90 %), constante `VC_FROM_VMA_FACTOR` (`_shared/domain/vcEstimate.ts`), déjà celle du km prévisionnel par défaut.
+- **Marquage** : l'estimation est toujours signalée (« ≈ », « VC estimée depuis la VMA ») dans l'éditeur, l'aperçu, la séance de l'athlète, la montre Garmin et l'API coach (`estimee: true`). Sans VC ni VMA : « — ».
+- **Isolée des allures nommées** : une VC estimée n'ancre pas SV1/SV2 (elles gardent leur repli en % VMA).
+
+## 2026-12-22 — Test VC : temps ou distance, semaine endurance, profil locomoteur
+
+- **Programmer un test VC** : trois efforts et trois dates proposés (mardi, jeudi, samedi de la semaine qui vient, ou à partir du jour cliqué dans le Planning), tout se change avant de valider. Au temps (3 / 6 / 12 min) ou à la distance (1 000 / 2 000 / 3 000 m). « Semaine de tests endurance » = sprint 100 m + les trois efforts, et tout test d'endurance de la banque peut s'ajouter. Logique : `src/lib/vcTestPlan.ts`.
+- **Effort à distance fixe** : `test_definitions.cs_distance_m` (exclusif de `cs_effort_s`), résultat = temps (`time_s`). « Le plus récent » se compte par test, pas par durée. « Course 1200 m » (HYROX) n'est pas marquée : cela changerait la VC d'athlètes déjà testés.
+- **Durées trop proches** : pas de VC si la plus longue fait moins de 1,3 fois la plus courte (SQL et TypeScript).
+- **Profil locomoteur** (`_shared/domain/csLocomotor.ts`) : seuils et orientations relevés dans le calculateur de Rémi Rivet (E 0,85 ; Vmax 27 km/h, 28 en sport intermittent). La Vmax depuis un 100 m est une droite calée sur deux points de ce calculateur (12 s et 15 s) : une estimation, que le coach valide.
+- **FC** : les zones restent en % de la FC max. La FC moyenne des efforts donne seulement un repère de FC au seuil. Aucune étude trouvée ne compare directement FC moyenne et FC max sur des efforts de 3, 6 et 12 min.
+- **Limite connue** : la case « sport intermittent » est gardée dans le navigateur du coach, pas en base.
+
+## 2026-12-22 — Montre et IA : les valeurs recopiées ne sortent plus
+
+Les vues `ai_provider_*` protégeaient les données brutes, pas leurs copies. Règle d'Hugo : les données Garmin et COROS ne partent jamais vers l'IA, même déduites. Code : `_shared/watchOrigin.ts`, migration `20261222180000_wellness_sleep_source.sql`.
+- **Feu du bilan hebdo** : retiré de l'API coach (calculé avec la VFC et la FC de repos). Il reste visible dans Agon.
+- **Sommeil du wellness** : l'origine est enregistrée (`sleep_source` : `watch`, `manual`, vide = inconnue). L'API n'envoie que les nuits déclarées. Origine inconnue : envoyée seulement si l'athlète n'a jamais relié de montre (accord de synchro ou connexion). « Corriger » sans changer les heures reste une nuit de montre.
+- **Synthèse IA de l'athlète** (`athlete-insights`) : le téléphone n'envoie que des moyennes, impossibles à trier. Avec une montre, aucun chiffre de sommeil ne part, même déclaré.
+- **Vitesse critique** : si elle s'appuie sur un effort détecté dans une sortie, l'API ne la lit pas et l'estime depuis la VMA. Un fichier importé à la main est traité comme une montre.
+- **Textes** : politique de confidentialité et accord IA alignés. On envoie moins : `LEGAL_VERSION` inchangée, personne n'est re-sollicité.
+
+## 2026-12-22 — Un seul état par séance, une seule règle d'assiduité (P45, étape 1)
+
+Règles d'Hugo, appliquées par `_shared/domain/sessionState.ts` (seul endroit), lues dans le front par `src/api/assiduity.ts`. Migration `20261222220000_assiduite_etat_unique.sql`, tests `supabase/tests/session_state.sql`.
+
+- **Assiduité = faites ÷ dues**, muscu + endurance. « — » si rien n'est dû. Une séance du jour devient due le lendemain, ou dès qu'elle est faite.
+- **États** : à faire, faite (validée ou RPE), faite en partie (< 80 %, comptée faite), à confirmer (due, non faite), manquée, annulée par l'athlète, retirée par le coach (non due), déplacée (étiquette, comptée une fois). Ajoutée par l'athlète : « en plus ». Avant le « Début du coaching » : rien.
+- **Excuses d'une annulation** : douleur dès **4/10** (choix d'Hugo), maladie, blessure, événement « indisponible ». L'athlète donne la raison en un tap (Maladie, Douleur, Blessure, Imprévu, Autre ; pas de texte libre).
+- **Montre** : elle ne change jamais un compte. Elle ne fait que passer une endurance « manquée » en « à confirmer ». L'API et l'IA n'en lisent rien, et disent « sans réponse » pour les deux états.
+- **Muscu non validée** : ≥ 80 % des séries cochées = faite ; une saisie = à confirmer ; rien = manquée. Une ancienne clôture de nuit sous 80 % n'est pas une validation : à confirmer.
+- **Passé** : un passage en repos ancien, sans auteur connu, compte comme retiré ; avec une jumelle à 6 jours ou moins, comme déplacé.
+- **RPE** sur une séance passée non validée : la base la valide (`validation_source = 'rpe'`) ; retirer le RPE l'annule.
+- **Journal** `session_events` (qui, quand, pourquoi), écrit par des déclencheurs ; lu par l'athlète, ses coachs et le staff autorisé ; dans l'export RGPD ; effacé avec le compte.
+- **Compteurs de la semaine sur l'accueil et le Programme de l'athlète** : ils restent « faites sur prévues » (avancement), pas une assiduité.
+
+- **Copie de sécurité** (`session_status_backup`, migration `20261222230000`, demandée par Hugo) : statut, date de fin, ancienne date et heure de mise à jour de chaque séance, rien d'autre. Aucun accès depuis l'app, effacée avec le compte, pas dans l'export (ces valeurs y sont déjà). Retour arrière écrit dans la migration. Créée après la reprise du passé : les valeurs réécrites par elle (séances validées par leur RPE, anciennes dates des jumelles) y sont vides. **À supprimer plus tard, avec l'accord d'Hugo.**
+- **Limite des anciens repos** : avant ce jour, rien ne disait qui avait passé une séance en repos. Ils comptent comme retirés par le coach, donc non dus, même si c'était l'athlète.
+
+## 2026-12-22 — Test VC : efforts libres et écran allégé (P47)
+
+Appel Hugo + Titouan du 22/12, sans migration :
+- **Efforts libres** : 3 à 6 efforts, en minutes (1 à 60) ou en mètres (400 à 10 000), mélangés si besoin. Saisie et règles : `src/lib/vcTestPlan.ts`.
+- **Test créé au passage** (`ensureCsTest`, `src/api/tests.ts`) : un effort présent dans la banque commune ou celle du coach est repris, sinon un test du coach est créé (« Course 1 200 m », « Course 7 min 30 »). Le résultat retrouve son test par le nom, tous coachs confondus : si le nom est déjà pris par un test qui n'est pas ce même effort, on ajoute « (VC) ». « Course 1200 m » (HYROX) n'est toujours pas un effort de VC.
+- **Efforts trop proches** : la règle des 1,3 ne change pas. L'écran prévient dès la programmation, sauf si temps et distances sont mélangés (la durée d'une distance n'est connue qu'après le test).
+- **Écran** : la courbe vitesse / durée, la table des % de VC, la barre du profil locomoteur et les domaines d'intensité (question du 22/12) ne s'affichent plus. `csCurve`, `csPctTable` et `csDomains` restent dans `_shared/domain`. Les zones de vitesse et de FC partiront avec P46.

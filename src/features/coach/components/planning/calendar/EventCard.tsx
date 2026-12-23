@@ -1,5 +1,5 @@
 import { Watch } from "lucide-react";
-import { isWatchLinkedState, sessionDisplayStatus } from "@/lib/sessionStatus";
+import { eventStatusInput, isUnansweredStatus, isWatchLinkedState, sessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
 import { cn } from "@/lib/utils";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
@@ -25,9 +25,9 @@ export function EventCard({ event, watch }: { event: CalEvent; watch?: PlanningC
     : null;
   const bl = blockLogs ? Object.values(blockLogs) : [];
   const status = bl.length && st !== "completed" ? { t: `${bl.filter((b) => b.done).length}/${bl.length} blocs`, c: "text-agon-info" } : null;
-  // Statut commun (src/lib/sessionStatus.ts) ; une séance rattachée à la montre est faite.
+  // Statut commun (src/lib/sessionStatus.ts) ; la montre seule donne « À confirmer » (endurance).
   const shown = event.type === "workout" || event.type === "energy"
-    ? sessionDisplayStatus({ status: st, date: event.date, partial: !!event.partial, watch_run: isWatchLinkedState(watch) ? true : null })
+    ? sessionDisplayStatus({ ...eventStatusInput(event), watch_run: isWatchLinkedState(watch) ? true : null })
     : null;
   const dashed = isProjected && st !== "completed";
   return (
@@ -35,7 +35,7 @@ export function EventCard({ event, watch }: { event: CalEvent; watch?: PlanningC
       className={cn(
         "relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-[12px] border py-3 pl-4 pr-3",
         tone.tint,
-        st === "missed" ? cn(tone.edgeMissed, "opacity-70") : tone.edge,
+        shown && isUnansweredStatus(shown) ? cn(tone.edgeMissed, "opacity-70") : tone.edge,
         dashed && "border-dashed",
       )}
     >
@@ -57,7 +57,7 @@ export function EventCard({ event, watch }: { event: CalEvent; watch?: PlanningC
       </div>
       {(shown || status || event.rpe != null) && (
         <div className="agon-mono flex items-center gap-1.5 text-[11px] text-agon-tx2">
-          {shown && <SessionStatusBadge status={shown} size="sm" />}
+          {shown && <SessionStatusBadge status={shown} reason={event.raw?.cancel_reason as string | null | undefined} size="sm" />}
           {status && <span className={status.c}>{status.t}</span>}
           {event.rpe != null && <span>RPE {event.rpe}</span>}
         </div>

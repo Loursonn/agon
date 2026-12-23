@@ -1,3 +1,5 @@
+import { announceRpeValidation } from "@/lib/rpeValidation";
+import { setWorkoutRpe } from "@/api/workouts";
 import { RpePicker } from "@/features/athlete/components/session/RpePicker";
 import { rpeColor } from "@/lib/rpeScale";
 import { ACCENT } from "@/features/athlete/components/workout-detail/workoutDetailConstants";
@@ -39,14 +41,18 @@ export function RpeSheetForLog({
     // Hors ligne : gardé en file (`workout.rpe`), affiché tout de suite.
     mutationFn: async (rpeScore: number) => {
       const res = await submitWrite("workout.rpe", { athleteId, logId: workoutLogId, rpe: rpeScore });
-      return { rpeScore, queued: res.status === "queued" };
+      return { rpeScore, queued: res.status === "queued", row: res.status === "sent" ? res.result : null };
     },
-    onSuccess: ({ rpeScore, queued }) => {
+    onSuccess: ({ rpeScore, queued, row }) => {
       if (queued) {
         applyOptimisticWorkout(qc, { athleteId, logId: workoutLogId }, { rpe: rpeScore });
         notifyQueued();
       } else {
         void invalidateWorkouts(qc, { athleteId, logId: workoutLogId });
+        announceRpeValidation(row, async () => {
+          await setWorkoutRpe(workoutLogId, null);
+          await invalidateWorkouts(qc, { athleteId, logId: workoutLogId });
+        });
       }
       onClose();
     },

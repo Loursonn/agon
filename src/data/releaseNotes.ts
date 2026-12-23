@@ -38,6 +38,274 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-23-sept-allures-telephone",
+    date: "2026-12-23",
+    kind: "fix",
+    title: "Les 7 allures se lisent sur téléphone",
+    summary: "Dans le profil sportif, la carte « Les 7 allures » était écrasée sur un écran de téléphone.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Sur téléphone, le nom de l'allure et sa règle sont en haut, l'allure et les km/h juste en dessous.",
+          "Le crayon pour fixer une allure à la main fonctionne aussi sur petit écran.",
+          "Sur ordinateur, rien ne change.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-22-test-vc-efforts-libres",
+    date: "2026-12-22",
+    kind: "feature",
+    title: "Test de vitesse critique : tes propres efforts, et un écran plus simple",
+    summary: "Tu choisis librement 3 à 6 efforts, en minutes ou en mètres, mélangés si tu veux : par exemple 1 200 m, 6 min et 12 min. Les résultats vont à l'essentiel.",
+    sections: [
+      {
+        title: "Programmer le test",
+        points: [
+          "« Programmer un test VC » : écris la valeur de chaque effort et choisis minutes ou mètres. « 7:30 » marche aussi.",
+          "Plus besoin de créer le test dans ta banque avant : une valeur nouvelle y est ajoutée toute seule, prête à resservir.",
+          "Agon te prévient si tes efforts sont trop proches : le plus long doit durer au moins 30 % de plus que le plus court.",
+        ],
+      },
+      {
+        title: "Lire les résultats",
+        points: [
+          "Le profil sportif garde la VC, D′, le facteur d'endurance, le seuil 1, la lecture et le conseil, le type de coureur et la Vmax estimée.",
+          "La courbe, le tableau des allures par % de VC, les domaines d'intensité et la barre aérobie / anaérobie ne s'affichent plus. Les allures restent dans les séances.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-22-assiduite-unique",
+    date: "2026-12-22",
+    kind: "feature",
+    title: "Assiduité : les mêmes chiffres partout",
+    summary: "Chaque séance a maintenant un seul état, compté de la même façon dans l'app de l'athlète, la tienne, le bilan de la semaine et ton assistant.",
+    sections: [
+      {
+        title: "Comment c'est compté",
+        points: [
+          "Toujours « faites sur dues », par exemple 18 sur 21. Une séance du jour n'est due que le lendemain, ou dès qu'elle est faite.",
+          "Sous 80 % des séries prévues : « Faite en partie ». Commencée mais jamais validée : « À confirmer ».",
+          "Une séance que tu retires n'est pas due. Une séance déplacée compte une seule fois, à sa nouvelle date.",
+          "Une séance annulée par l'athlète reste due, sauf douleur, maladie, blessure ou indisponibilité ce jour-là.",
+          "Les anciennes séances sont reclassées avec la même règle : ton pourcentage peut bouger.",
+        ],
+      },
+      {
+        title: "Nouveau",
+        points: [
+          "Dans le profil de l'athlète, « Début du coaching » : rien n'est compté avant cette date. Tu peux la changer.",
+          "Quand l'athlète passe une séance en repos, il dit pourquoi en un tap, et tu le vois.",
+          "Une note d'effort (RPE) sur une séance passée la valide, avec « Annuler » juste après.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-22-assiduite-corrections",
+    date: "2026-12-22",
+    kind: "fix",
+    title: "Bien-être sur 100 et séances commencées protégées",
+    summary: "Deux corrections repérées en route.",
+    sections: [
+      {
+        title: "Corrigé",
+        points: [
+          "Retours par cycle : le bien-être moyen s'affichait « sur 5 » alors qu'il est sur 100.",
+          "Une séance dont l'athlète avait déjà saisi des séries pouvait encore être déplacée. Elle ne peut plus.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-22-apercu-exercice-athlete",
+    date: "2026-12-22",
+    kind: "feature",
+    title: "Tes athlètes découvrent chaque exercice avant de démarrer",
+    summary: "Dans l'aperçu d'une séance de muscu, un appui sur un exercice ouvre sa vidéo, sa prescription et ton commentaire. Plus besoin de lancer la séance pour les voir.",
+    sections: [
+      {
+        title: "Ce que voit l'athlète",
+        points: [
+          "Un ▶ signale les exercices qui ont une vidéo. Si tu as mis une vidéo propre à la séance, c'est elle qui s'affiche.",
+          "La fiche montre les séries, la charge, le RIR, le tempo et ton commentaire en entier. « Précédent » et « Suivant » font défiler toute la séance.",
+          "La consigne de chaque bloc s'affiche maintenant sous son titre, dès l'aperçu.",
+          "Regarder un exercice ne démarre pas la séance et ne lance pas le chrono.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-22-assistant-sans-montre",
+    date: "2026-12-22",
+    kind: "fix",
+    title: "Assistant IA : plus aucune valeur venue d'une montre",
+    summary: "Trois valeurs calculées ou recopiées depuis la montre pouvaient encore arriver à ton assistant. C'est corrigé. Rien ne change dans tes écrans.",
+    sections: [
+      {
+        title: "Ce que ton assistant ne reçoit plus",
+        points: [
+          "Le feu (vert, orange, rouge) du bilan hebdo de l'athlète. Tu le vois toujours dans Agon.",
+          "Les heures de sommeil relevées par la montre. Celles que l'athlète saisit lui-même arrivent toujours, comme sa note de sommeil de 1 à 5.",
+          "Une vitesse critique calculée avec un effort trouvé dans une sortie. Ton assistant part alors de la VMA.",
+        ],
+      },
+      {
+        title: "À savoir",
+        points: [
+          "Pour les nuits déjà enregistrées, Agon ne sait pas si elles viennent de la montre. Si l'athlète a une montre reliée, ton assistant ne les voit pas.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-22-programmer-test-vc",
+    date: "2026-12-22",
+    kind: "feature",
+    title: "Programmer un test de vitesse critique, et un profil plus complet",
+    summary: "Trois efforts et trois dates proposés en un clic, au temps ou à la distance. Le profil montre en plus la courbe de l'athlète, son type de coureur et le travail à privilégier.",
+    sections: [
+      {
+        title: "Programmer les tests",
+        points: [
+          "Dans le profil sportif de l'athlète, « Programmer un test VC » propose trois efforts et trois dates avec un jour de repos entre chaque. Tu changes ce que tu veux avant de valider.",
+          "Au choix : au temps (3, 6 et 12 min) ou à la distance (1 000, 2 000 et 3 000 m).",
+          "« Semaine de tests endurance » fait la même chose avec un sprint 100 m en plus, et tu peux y ajouter les autres tests d'endurance de ta banque.",
+          "Les deux boutons sont aussi dans le planning, quand vous ajoutez un test, sur ordinateur et sur téléphone.",
+          "Dans ta banque, un test de vitesse critique peut maintenant se faire sur une distance fixe : l'athlète note son temps.",
+        ],
+      },
+      {
+        title: "Lire le profil",
+        points: [
+          "Une courbe montre la vitesse que l'athlète peut tenir selon la durée, avec ses efforts mesurés.",
+          "Le profil locomoteur compare vitesse critique et vitesse maximale, donne le type de coureur et le travail à privilégier. Une case adapte la lecture aux sports intermittents.",
+          "Un temps sur 100 m suffit pour estimer la vitesse maximale.",
+          "La fréquence cardiaque moyenne des efforts donne un repère de fréquence au seuil. Les zones restent calculées sur la fréquence maximale.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-22-accueil-tous-athletes",
+    date: "2026-12-22",
+    kind: "feature",
+    title: "Accueil : tous tes athlètes dans « Aujourd'hui », rangés par urgence",
+    summary: "« Aujourd'hui » montre maintenant tous les athlètes que tu suis, même au repos ou sans wellness, avec les plus urgents en premier.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "Cinq groupes, dans l'ordre : Blessé / malade, Alerte wellness, À traiter (séance manquée hier ou jamais clôturée), Wellness non rempli, Rien à signaler.",
+          "Chaque athlète apparaît une seule fois, avec sa séance du jour et son wellness. S'il a plusieurs signaux, ils sont tous affichés sous son nom sur ordinateur : un clic ouvre la bonne page.",
+          "Dans « Wellness non rempli », « Envoyer une notif » relance l'athlète directement depuis l'accueil sur ordinateur.",
+          "Sur téléphone, la liste « Aujourd'hui » suit les mêmes groupes.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-22-wellness-planning-semaine",
+    date: "2026-12-22",
+    kind: "fix",
+    title: "Le wellness est de retour dans le Planning semaine",
+    summary: "La note de wellness n'était plus visible sur les jours de la semaine. Elle a retrouvé sa place en haut de chaque jour.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "Planning › Semaine : chaque jour affiche la note sur 100 et les 5 réponses (récupération, sommeil, sérénité, énergie, fraîcheur).",
+          "Un clic sur le wellness ouvre le détail du jour.",
+          "Un jour passé sans réponse affiche « — », pour voir tout de suite ce qui manque.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-efforts-detectes-vc",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Efforts de 3, 6 et 12 min repérés dans les séances de course",
+    summary: "Agon cherche dans les séances de course de l'athlète (montre ou fichier importé) ses meilleurs 3, 6 et 12 min et te propose de les compter comme tests de vitesse critique.",
+    sections: [
+      {
+        title: "Comment ça marche",
+        points: [
+          "Dans le Profil sportif, sous la carte Profil VC, la liste « Efforts détectés » montre date, séance, distance et allure des efforts qui ressemblent à un effort maximal sur les 60 derniers jours (pas les footings).",
+          "« Compter comme test » crée le résultat « Course 3 min », « 6 min » ou « 12 min » : la VC se met à jour. « Ignorer » ne le proposera plus. Rien n'est créé sans ton clic.",
+          "Quand la montre n'enregistre que les tours, seuls les tours de durée proche de 3, 6 ou 12 min sont repérés.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-resultats-test-vc",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "Résultats du test de vitesse critique plus détaillés, et zones FC plus claires",
+    summary: "Après un test VC, le profil sportif donne les zones de vitesse, les zones de FC et un conseil d'entraînement. Le panneau des zones FC peut reprendre la FC max des tests.",
+    sections: [
+      {
+        title: "Résultats du test VC",
+        points: [
+          "Profil sportif › Cardio : une carte « Résultats du test VC » montre la VC et son allure, la réserve D′, le facteur d'endurance et le seuil 1.",
+          "Selon le facteur d'endurance, un conseil de séances types (intervalles longs sous la VC, ou courts au-dessus) avec les allures à viser.",
+          "Six zones de vitesse en % de la VC (km/h et allure), trois domaines d'intensité et une table « % de VC → allure » de 80 à 110 %.",
+          "Zones de FC en % de la FC max, calculées avec la FC max la plus haute entre tests et profil (l'écran dit laquelle).",
+          "Si le profil a une vitesse max (sprint), la vitesse de réserve (Vmax − VC) s'affiche.",
+        ],
+      },
+      {
+        title: "Zones de fréquence cardiaque",
+        points: [
+          "Nouveau bouton « Calculer depuis les tests VC » : propose la FC max atteinte aux tests et recalcule les zones ; rien n'est modifié tant que tu n'as pas validé.",
+          "SV1 et SV2 ne se déduisent pas d'un test de VC : ils restent à saisir ou à prendre d'un test de seuil.",
+          "Nouveau bloc « Source des valeurs » : pour FC max, FC repos, SV1 et SV2, la valeur utilisée, d'où elle vient (test VC, montre, saisie) et la règle de priorité.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-pct-vc-estimee",
+    date: "2026-12-21",
+    kind: "feature",
+    title: "« 90 % VC » marche aussi pour un athlète sans vitesse critique",
+    summary: "Si l'athlète n'a pas de VC mais une VMA, Agon estime sa VC (environ 85 % de la VMA) et affiche l'allure avec « ≈ » et « VC estimée depuis la VMA ».",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "L'allure d'une cible en % VC s'affiche dans l'éditeur, l'aperçu, la séance de l'athlète, le km prévu et la séance envoyée sur la montre, avec la mention de l'estimation.",
+          "Sans VC ni VMA, la cible reste en pourcentage et l'allure s'affiche « — » : rien n'est inventé.",
+          "Import texte : « 90 % de VC », « 90%VC », « à 95-98 % VC » et « 90 % de la VMA » sont reconnus.",
+          "Les cibles s'écrivent plus proprement : « 90 % VC » (au lieu de « 90–90%VC »), « 95–100 % VMA ».",
+          "Assistant IA : la cible en % VC est acceptée à la création et à la modification de séance, avec l'allure estimée quand la VC manque.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-21-bilan-semaine-passee",
+    date: "2026-12-21",
+    kind: "fix",
+    title: "Le bilan hebdo ne part plus sur la mauvaise semaine",
+    summary: "Le lundi, on écrivait parfois le bilan sur la semaine qui commence au lieu de celle qui vient de finir. Agon prévient maintenant quand la semaine n'est pas finie et t'emmène sur la bonne.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Sur téléphone, Retours s'ouvre sur la semaine passée du lundi au samedi (dès le dimanche, sur la semaine qui se termine). Sur ordinateur, le Planning reste sur la semaine en cours pour programmer.",
+          "Sur une semaine pas finie, un bandeau « Bilan : semaine pas finie » au-dessus du bilan te propose d'aller à la semaine passée.",
+          "Valider le bilan d'une semaine pas finie demande confirmation : tu peux « Enregistrer quand même » ou aller à la semaine passée.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-21-relance-wellness-notif",
     date: "2026-12-21",
     kind: "feature",

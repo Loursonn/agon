@@ -5,6 +5,7 @@ import {
   plannedVsDoneRows, profileBars, readBlocks, repLabel, roundRemaining, runNext, runPause, runResume, runStart, runTick, sessionElapsed,
   sessionLine, sessionRemaining, stepPhrase, stepRemaining, stepTint, zoneScale, hrZoneCount,
 } from "../energyRun";
+import { withEstimatedVc } from "@shared/domain/vcEstimate";
 
 const iv = (
   id: string, role: EnergyInterval["role"], duration: EnergyInterval["duration"],
@@ -53,6 +54,16 @@ describe("cible principale", () => {
     const t = w({ kind: "pace_test_pct", test_metric: "VMA", min: 95, max: 95 });
     expect(mainTarget(t, VMA)).toEqual({ value: "3:42", unit: "/km", secondary: "≈ allure VO2max · 95 % VMA" });
     expect(mainTarget(t, null)).toEqual({ value: "95", unit: " % VMA", secondary: null });
+  });
+  it("% VC : allure de la VC ; sans VC, estimée depuis la VMA et signalée ; sans rien, le pourcentage", () => {
+    const t = w({ kind: "pace_test_pct", test_metric: "VC", min: 90, max: 90 });
+    // VC 15 km/h × 90 % = 13,5 km/h = 4:27/km
+    expect(mainTarget(t, { VMA: 17, VC: 15 })).toMatchObject({ value: "4:27", unit: "/km" });
+    const est = mainTarget(t, withEstimatedVc({ VMA: 17 }));
+    // VC estimée 14,45 × 90 % = 13,005 km/h = 4:37/km
+    expect(est?.value).toBe("≈ 4:37");
+    expect(est?.secondary).toContain("VC estimée depuis la VMA");
+    expect(mainTarget(t, {})).toEqual({ value: "90", unit: " % VC", secondary: "Ni VC ni VMA renseignée : allure non calculable" });
   });
   it("allure : repère de l'allure nommée de l'athlète", () => {
     const t = w({ kind: "pace", min_s_per_unit: 240, max_s_per_unit: 240, unit: "min_per_km" });

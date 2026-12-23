@@ -1,3 +1,4 @@
+import { attendanceOf, type Judged } from "@shared/domain/sessionState";
 import { addDays, type IsoDay } from "@shared/domain/dates";
 import { WELLNESS_ITEMS, type WellnessEntry, type WellnessItem } from "@shared/domain/wellness";
 import type { DoneActivity, PlannedVsDoneDay } from "@/lib/plannedVsDone";
@@ -160,6 +161,8 @@ export interface WeekSummary {
   weekStart: IsoDay;
   /** Séances réalisées / prévues ; une séance annulée (`skipped`) ne compte pas. */
   sessions: { done: number; planned: number };
+  /** Tests et compétitions, sur leur propre ligne : hors du compte des séances. */
+  events?: { done: number; planned: number };
   /** Minutes (séances faites + activités libres), `null` si aucune durée connue. */
   durationMin: number | null;
   /** Kilomètres tous sports confondus, `null` si aucune distance connue. */
@@ -201,7 +204,9 @@ const SAME_START_MS = 2 * 60_000;
 
 /**
  * Bilan de la semaine : uniquement le RÉALISÉ.
- * - une séance annulée (`skipped`) n'est ni prévue ni faite ; une activité de
+ * - séances faites / dues : la règle commune (`judged`), la même que partout ;
+ *   tests et compétitions à part (`events`) ;
+ * - une séance annulée (`skipped`) n'apporte pas de volume ; une activité de
  *   montre qui y serait rattachée compte comme activité libre ;
  * - une séance faite apporte la durée / distance de sa sortie de montre, sinon
  *   ce que l'athlète a saisi (durée de la muscu, durée / distance / sport d'une
@@ -215,6 +220,8 @@ export function summarizeWeek(input: {
   workouts?: Readonly<Record<string, WorkoutExtra>>;
   energy?: Readonly<Record<string, EnergyExtra>>;
   wellness: readonly WellnessEntry[];
+  /** Séances muscu et énergie de la semaine, jugées par la règle commune (`sessionState`). */
+  judged: readonly Judged[];
 }): WeekSummary {
   const end = addDays(input.weekStart, 6);
   const inWeek = (d: string) => d >= input.weekStart && d <= end;
@@ -222,7 +229,9 @@ export function summarizeWeek(input: {
   const workouts = input.workouts ?? {};
   const energy = input.energy ?? {};
 
-  let planned = 0, done = 0, seconds = 0, hasDuration = false, meters = 0, hasDistance = false;
+  const attendance = attendanceOf(input.judged, input.weekStart, end);
+  const events = { done: 0, planned: 0 };
+  let seconds = 0, hasDuration = false, meters = 0, hasDistance = false;
   let runM = 0, hasRun = false, bikeM = 0, hasBike = false;
   const volumes: { family: WeekSport; seconds: number | null; meters: number | null }[] = [];
   const add = (sport: WeekSport, durS: number | null | undefined, m: number | null | undefined) => {
@@ -245,9 +254,11 @@ export function summarizeWeek(input: {
         if (p.activity) free.push(p.activity);
         continue;
       }
-      planned += 1;
+      if (p.kind === "test" || p.kind === "competition") {
+        events.planned += 1;
+        if (p.done) events.done += 1;
+      }
       if (!p.done) continue;
-      done += 1;
       const w = p.kind === "workout" ? workouts[p.id] : undefined;
       const e = p.kind === "energy" ? energy[p.id] : undefined;
       if (p.activity) {
@@ -295,7 +306,8 @@ export function summarizeWeek(input: {
 
   return {
     weekStart: input.weekStart,
-    sessions: { done, planned },
+    sessions: { done: attendance.done, planned: attendance.due },
+    events,
     durationMin: hasDuration ? Math.round(seconds / 60) : null,
     distanceKm: hasDistance ? round1(meters / 1000) : null,
     runKm: hasRun ? round1(runM / 1000) : null,

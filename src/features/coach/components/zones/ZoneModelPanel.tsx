@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { C } from "@/lib/theme";
-import { MONO } from "@/features/shared/components/seance/seanceUi";
+import { MONO, KICK, ORDI_CARD } from "@/features/shared/components/ordi/OrdiUi";
+import type { ActiveReferences } from "@/api/references";
+import { HrSourcesBlock } from "./HrSourcesBlock";
+import { VcHrProposal } from "./VcHrProposal";
+import { useVcHrMax } from "@/features/shared/hooks/useCsProfile";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { zoneColor } from "@/lib/seance";
@@ -33,9 +37,13 @@ const inputStyle = {
  * Le 5 zones garde l'éditeur des références `FCzone_*` (`fiveEditor`).
  */
 export function ZoneModelPanel({
-  athleteId, fcmax, fcrep, fiveEditor, fiveBounds,
+  athleteId, fcmax, fcrep, fiveEditor, fiveBounds, refs, restingWatch,
 }: {
   athleteId: string;
+  /** Références actives (origine des valeurs). */
+  refs: ActiveReferences;
+  /** FC repos de la montre (moyenne 7 nuits), prioritaire sur la saisie. */
+  restingWatch: number | null;
   fcmax: number | null;
   fcrep: number | null;
   /** Éditeur historique des 5 zones (références FCzone_*). */
@@ -55,6 +63,8 @@ export function ZoneModelPanel({
   const [choice, setChoice] = useState<Choice>(currentN);
   useEffect(() => setChoice(currentN), [currentN]);
 
+  const testHrMax = useVcHrMax(athleteId);
+  const three = current?.kind === "three" ? current : null;
   const proposals = rows.filter((r) => r.status === "proposed");
 
   // Champs 3 zones (SV1 / SV2) et 7 zones (6 bornes)
@@ -111,9 +121,9 @@ export function ZoneModelPanel({
   );
 
   return (
-    <div style={{ background: C.s1, border: "1px solid " + C.brd, borderRadius: 12, padding: 14, display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ ...ORDI_CARD, padding: "14px 18px", display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: C.tx }}>Zones de fréquence cardiaque</div>
+        <span style={KICK}>Modèle de zones</span>
         <div style={{ ...MONO, fontSize: 11, color: C.tx3 }}>
           {current ? `${modelLabel(current)} · depuis le ${fmtDay(current.validFrom === "2000-01-01" ? current.createdAt.slice(0, 10) : current.validFrom)}` : "5 zones (par défaut)"}
         </div>
@@ -185,6 +195,14 @@ export function ZoneModelPanel({
 
       {draft && <ZoneBoundsBar bounds={draft} />}
 
+      <VcHrProposal
+        athleteId={athleteId}
+        refs={refs}
+        choice={choice}
+        fcrep={fcrep}
+        onSevenBounds={(b) => setSeven(b.map(String))}
+      />
+
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {(choice !== 5 || current?.kind !== "five") && (choice !== 5 || current) && (
           <Button onClick={saveModel} disabled={save.isPending || unchanged || !draft}>
@@ -196,6 +214,10 @@ export function ZoneModelPanel({
             Appliquer aussi aux séances passées
           </Button>
         )}
+      </div>
+
+      <div style={{ borderTop: `1px solid ${C.brd}`, paddingTop: 12 }}>
+        <HrSourcesBlock athleteId={athleteId} refs={refs} restingWatch={restingWatch} three={three} testHrMax={testHrMax} />
       </div>
 
       {rows.length > 0 && (

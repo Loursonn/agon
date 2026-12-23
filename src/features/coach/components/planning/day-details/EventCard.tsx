@@ -90,7 +90,7 @@ export function EventCard({
             <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.4px", textTransform: "uppercase", color }}>
               {typeLabel}
             </span>
-            {shown && <SessionStatusBadge status={shown} size="sm" />}
+            {shown && <SessionStatusBadge status={shown} reason={event.raw?.cancel_reason as string | null | undefined} size="sm" />}
             {event.partial && isEnergy && totalCount > 0 && (
               <span style={{ fontSize: 10, color: C.tx3 }}>{doneCount}/{totalCount} blocs</span>
             )}

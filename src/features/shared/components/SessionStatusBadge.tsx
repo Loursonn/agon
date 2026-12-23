@@ -1,22 +1,29 @@
 import type { CSSProperties } from "react";
 import { C } from "@/lib/theme";
-import { SESSION_STATUS_LABEL, type SessionDisplayStatus } from "@/lib/sessionStatus";
+import { sessionStatusText, type SessionDisplayStatus } from "@/lib/sessionStatus";
 
 /**
  * Pastille de statut de séance, identique sur tous les écrans (charte) :
- * pleine verte « Faite », pleine orange « Manquée », contour discret
- * « À faire », contour barré « Annulée ». Toujours avec le mot.
+ * pleine verte « Faite », contour vert « Faite en partie », pleine orange
+ * « Manquée », contour orange « À confirmer », contour discret « À faire »,
+ * contour barré « Annulée » / « Retirée ». Toujours avec le mot.
  */
 const TONE: Record<SessionDisplayStatus, CSSProperties> = {
-  done:      { background: C.g, color: C.ink, border: `1px solid ${C.g}` },
-  missed:    { background: C.o, color: C.ink, border: `1px solid ${C.o}` },
-  todo:      { background: "transparent", color: C.tx2, border: `1px solid ${C.brdL}` },
-  cancelled: { background: "transparent", color: C.tx3, border: `1px solid ${C.brd}`, textDecoration: "line-through" },
-  unknown:   { background: "transparent", color: C.tx3, border: `1px solid ${C.brd}` },
+  done:       { background: C.g, color: C.ink, border: `1px solid ${C.g}` },
+  partial:    { background: "transparent", color: C.g, border: `1px solid ${C.g}` },
+  missed:     { background: C.o, color: C.ink, border: `1px solid ${C.o}` },
+  to_confirm: { background: "transparent", color: C.o, border: `1px solid ${C.o}` },
+  todo:       { background: "transparent", color: C.tx2, border: `1px solid ${C.brdL}` },
+  cancelled:  { background: "transparent", color: C.tx3, border: `1px solid ${C.brd}`, textDecoration: "line-through" },
+  removed:    { background: "transparent", color: C.tx3, border: `1px solid ${C.brd}`, textDecoration: "line-through" },
+  moved:      { background: "transparent", color: C.tx3, border: `1px dashed ${C.brd}` },
+  unknown:    { background: "transparent", color: C.tx3, border: `1px solid ${C.brd}` },
 };
 
-export function SessionStatusBadge({ status, size = "md", style }: {
+export function SessionStatusBadge({ status, reason, size = "md", style }: {
   status: SessionDisplayStatus;
+  /** Raison donnée par l'athlète à l'annulation. */
+  reason?: string | null;
   size?: "sm" | "md";
   style?: CSSProperties;
 }) {
@@ -30,6 +37,6 @@ export function SessionStatusBadge({ status, size = "md", style }: {
         padding: size === "sm" ? "1px 7px" : "2px 9px",
         ...TONE[status], ...style,
       }}
-    >{SESSION_STATUS_LABEL[status]}</span>
+    >{sessionStatusText(status, reason)}</span>
   );
 }

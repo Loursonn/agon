@@ -8,6 +8,7 @@ import {
   type AthleteMods,
 } from "@shared/domain/athleteMods";
 import { workoutStats, type WorkoutStats } from "@shared/domain/workoutStats";
+import { workoutFacts, type CancelReason } from "@shared/domain/sessionState";
 import { ApiError, check, db, unwrap, unwrapRows } from "./client";
 import { isUntouchedSession } from "@/lib/missedSession";
 import { athleteChanges } from "@/lib/athleteChanges";
@@ -50,10 +51,22 @@ export interface WorkoutLog {
   coach_alert: boolean;
   week_number: number | null;
   run_distance_km: number | null;
+  /** Validée sans clic de l'athlète : RPE noté ou clôture de nuit. */
+  validation_source: "rpe" | "auto" | null;
+  cancel_kind: "athlete" | "coach" | null;
+  cancel_reason: CancelReason | null;
+  /** Ancienne place d'une séance déplacée (ligne `skipped`). */
+  moved_to: IsoDay | null;
+  /** Ajoutée par l'athlète, hors programme. */
+  added_by_athlete: boolean;
+  /** Séries prévues et faites, saisie présente (colonnes calculées en base). */
+  sets_total: number | null;
+  sets_done: number | null;
+  has_entries: boolean | null;
 }
 
 const BASE_COLS =
-  "id, athlete_id, coach_id, session_id, session_name, scheduled_date, status, started_at, completed_at, duration_s, notes, microcycle_id, rpe_score, original_scheduled_date, rescheduled_by_athlete, coach_alert, week_number, run_distance_km";
+  "id, athlete_id, coach_id, session_id, session_name, scheduled_date, status, started_at, completed_at, duration_s, notes, microcycle_id, rpe_score, original_scheduled_date, rescheduled_by_athlete, coach_alert, week_number, run_distance_km, validation_source, cancel_kind, cancel_reason, moved_to, added_by_athlete, sets_total, sets_done, has_entries";
 const FULL_COLS = `${BASE_COLS}, athlete_modifications`;
 
 type RawRow = Record<string, unknown>;
@@ -86,6 +99,14 @@ export function toWorkoutLog(r: RawRow): WorkoutLog {
     coach_alert: r.coach_alert === true,
     week_number: toNum(r.week_number),
     run_distance_km: toNum(r.run_distance_km),
+    validation_source: (r.validation_source as WorkoutLog["validation_source"]) ?? null,
+    cancel_kind: (r.cancel_kind as WorkoutLog["cancel_kind"]) ?? null,
+    cancel_reason: (r.cancel_reason as CancelReason | null) ?? null,
+    moved_to: r.moved_to ? String(r.moved_to).slice(0, 10) : null,
+    added_by_athlete: r.added_by_athlete === true,
+    sets_total: toNum(r.sets_total),
+    sets_done: toNum(r.sets_done),
+    has_entries: r.has_entries == null ? null : r.has_entries === true,
   };
 }
 
@@ -220,12 +241,15 @@ export interface AthleteChoiceLog {
   coachAlert: boolean;
   athleteModifications: AthleteMods | null;
   status: WorkoutStatus;
+  /** Passée en repos par l'athlète, et pourquoi. */
+  cancelled: boolean;
+  cancelReason: CancelReason | null;
   /** Dernière écriture sur la séance. */
   updatedAt: string | null;
 }
 
 const CHOICE_COLS =
-  "id, session_name, scheduled_date, original_scheduled_date, rescheduled_by_athlete, coach_alert, athlete_modifications, status, updated_at";
+  "id, session_name, scheduled_date, original_scheduled_date, rescheduled_by_athlete, coach_alert, athlete_modifications, status, updated_at, cancel_kind, cancel_reason, moved_to";
 
 /**
  * Séances que l'athlète a modifiées (règle : `toAthleteChange`, src/lib/athleteChanges) :
@@ -236,20 +260,25 @@ const CHOICE_COLS =
  * tests les comprend).
  */
 export async function listAthleteChoices(athleteId: string, limit = 50): Promise<AthleteChoiceLog[]> {
-  const [moved, withMods] = await Promise.all([
+  const [moved, withMods, rested] = await Promise.all([
     db().from("workout_logs").select(CHOICE_COLS)
       .eq("athlete_id", athleteId).eq("rescheduled_by_athlete", true)
       .order("scheduled_date", { ascending: false }).limit(limit),
     db().from("workout_logs").select(CHOICE_COLS)
       .eq("athlete_id", athleteId).eq("rescheduled_by_athlete", false).not("athlete_modifications", "is", null)
       .order("scheduled_date", { ascending: false }).limit(limit),
+    db().from("workout_logs").select(CHOICE_COLS)
+      .eq("athlete_id", athleteId).eq("status", "skipped").eq("cancel_kind", "athlete")
+      .order("scheduled_date", { ascending: false }).limit(limit),
   ]);
   const raw = [
     ...unwrapRows<RawRow>(moved as never, "Lecture des choix de l'athlète impossible"),
     ...unwrapRows<RawRow>(withMods as never, "Lecture des choix de l'athlète impossible"),
+    ...unwrapRows<RawRow>(rested as never, "Lecture des choix de l'athlète impossible"),
   ];
   const updatedAt = new Map(raw.map((r) => [String(r.id), (r.updated_at as string | null) ?? null]));
-  const logs: AthleteChoiceLog[] = raw.map(toWorkoutLog).map((w) => ({
+  // Une séance peut sortir de deux requêtes (déplacée puis passée en repos).
+  const logs: AthleteChoiceLog[] = [...new Map(raw.map((r) => [String(r.id), r])).values()].map(toWorkoutLog).map((w) => ({
     id: w.id,
     sessionName: w.session_name,
     scheduledDate: w.scheduled_date,
@@ -260,6 +289,8 @@ export async function listAthleteChoices(athleteId: string, limit = 50): Promise
     coachAlert: w.coach_alert,
     athleteModifications: w.athlete_modifications,
     status: w.status,
+    cancelled: w.status === "skipped" && w.cancel_kind === "athlete" && !w.moved_to,
+    cancelReason: w.cancel_reason,
     updatedAt: updatedAt.get(w.id) ?? null,
   }));
   const keep = new Set(athleteChanges(logs).map((c) => c.id));
@@ -269,13 +300,17 @@ export async function listAthleteChoices(athleteId: string, limit = 50): Promise
     .slice(0, limit);
 }
 
+/** Colonnes lues par la règle d'état (`@shared/domain/sessionState`). */
+export const STATE_COLS =
+  "scheduled_date, status, rpe_score, validation_source, cancel_kind, cancel_reason, moved_to, original_scheduled_date, added_by_athlete, sets_total, sets_done, has_entries";
+
 /** Série et total de séances validées, depuis `workout_logs`. */
 export async function getWorkoutStats(athleteId: string, today: IsoDay = localIsoDay()): Promise<WorkoutStats> {
   const rows = unwrapRows<RawRow>(
-    (await db().from("workout_logs").select("scheduled_date, status").eq("athlete_id", athleteId)) as never,
+    (await db().from("workout_logs").select(STATE_COLS).eq("athlete_id", athleteId)) as never,
     "Lecture des séances impossible",
   );
-  return workoutStats(rows.map((r) => ({ scheduled_date: String(r.scheduled_date), status: String(r.status) })), today);
+  return workoutStats(rows.map((r) => workoutFacts(r as never)), today);
 }
 
 // ── Écritures atomiques (RPC) ─────────────────────────────────────────────────
@@ -453,9 +488,18 @@ export async function removeWorkout(id: string, opts: { allowCompleted?: boolean
  * du bloc ne réapparaisse pas). Refusé pour une séance validée : on ne perd
  * pas une séance réalisée en la déplaçant.
  */
-export async function skipWorkout(id: string): Promise<void> {
+export async function skipWorkout(
+  id: string,
+  why: { movedTo?: IsoDay; cancelKind?: "athlete" | "coach"; reason?: CancelReason | null } = {},
+): Promise<void> {
+  const patch = {
+    status: "skipped" as const,
+    ...(why.movedTo ? { moved_to: why.movedTo } : {}),
+    ...(why.cancelKind ? { cancel_kind: why.cancelKind } : {}),
+    ...(why.reason ? { cancel_reason: why.reason } : {}),
+  };
   const res = unwrapRows<RawRow>(
-    (await db().from("workout_logs").update({ status: "skipped" }).eq("id", id).neq("status", "completed").select("id")) as never,
+    (await db().from("workout_logs").update(patch).eq("id", id).neq("status", "completed").select("id")) as never,
     "Annulation de la séance impossible",
   );
   if (res.length > 0) return;
@@ -601,13 +645,13 @@ export async function moveWorkoutByCoach(p: {
     if (cur && !isUntouchedSession(cur)) {
       throw new ApiError("Déplacement refusé", { message: "séance réalisée, commencée ou notée", code: "42501" });
     }
-    await skipWorkout(p.logId);
+    await skipWorkout(p.logId, { movedTo: p.toDate });
   }
   else {
     check(
       await db().from("workout_logs").insert({
         athlete_id: p.athleteId, coach_id: p.coachId, session_id: p.sessionId,
-        session_name: p.sessionName, scheduled_date: p.fromDate, status: "skipped",
+        session_name: p.sessionName, scheduled_date: p.fromDate, status: "skipped", moved_to: p.toDate,
       }),
       "Déplacement de la séance impossible",
     );
@@ -616,6 +660,7 @@ export async function moveWorkoutByCoach(p: {
     await db().from("workout_logs").upsert({
       athlete_id: p.athleteId, coach_id: p.coachId, session_id: p.sessionId,
       session_name: p.sessionName, scheduled_date: p.toDate, status: "planned",
+      original_scheduled_date: p.fromDate,
     }, { onConflict: "athlete_id,session_id,scheduled_date" }),
     "Déplacement de la séance impossible",
   );
@@ -662,7 +707,7 @@ export async function rescheduleWorkoutByAthlete(p: {
       }).eq("id", other.id).select(BASE_COLS).single()) as never,
       "Déplacement de la séance impossible",
     );
-    await skipWorkout(p.logId);
+    await skipWorkout(p.logId, { movedTo: p.newDate });
     return toWorkoutLog(revived!);
   }
   const row = unwrap<RawRow>(
@@ -681,15 +726,15 @@ export async function rescheduleWorkoutByAthlete(p: {
 
 /**
  * L'athlète passe une séance en repos (planche « déplacer ») : elle est
- * retirée de sa journée (`skipped`). Refusé si elle a une saisie.
+ * retirée de sa journée (`skipped`), avec sa raison. Refusé si elle a une saisie.
  */
-export async function restWorkoutByAthlete(logId: string): Promise<void> {
+export async function restWorkoutByAthlete(logId: string, reason: CancelReason): Promise<void> {
   const cur = await getWorkoutLog(logId);
   if (!cur) throw new ApiError("Repos impossible", { message: "séance introuvable", code: WORKOUT_NOT_FOUND });
   if (!isUntouchedSession(cur)) {
     throw new ApiError("Repos refusé", { message: "séance réalisée, commencée ou notée", code: "42501" });
   }
-  await skipWorkout(logId);
+  await skipWorkout(logId, { cancelKind: "athlete", reason });
 }
 
 /** Séances d'une séance-type sur une semaine (démarrage hors programme). */
@@ -726,7 +771,7 @@ const ATHLETE_SCOPED = new Set<string>([
   "historique",               // onglet Données > Historique
   "session-week-logs",        // tiroir de la programmation
   "micro-stats", "meso-load", "timeline-data", "micro-days", "cycle-sessions", // planning (RPE, statuts)
-  "athlete-trend-sessions", "athlete-insights", // tendances athlète
+  "athlete-insights",           // synthèse des tendances
   "runningVolume",            // volume de course (distance des séances)
   "session-occurrence",       // rang d'occurrence d'une séance
   "muscleVolumeLogs",         // volume musculaire
@@ -734,6 +779,7 @@ const ATHLETE_SCOPED = new Set<string>([
   "unfinished-workouts",      // ancienne clé du rappel
   "staff",                    // vues staff (logs, planning, retours, occurrences)
   "load",                     // charge YOXX (src/api/load.ts)
+  "assiduity",                // état des séances et assiduité (src/api/assiduity.ts)
   "wellnessLight",            // feu du matin (src/api/wellnessLight.ts)
 ]);
 /** Requêtes sans id d'athlète dans la clé : toujours invalidées. */

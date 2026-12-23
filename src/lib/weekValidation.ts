@@ -11,6 +11,20 @@ export function reviewedWeek(today: IsoDay = localIsoDay()): IsoDay {
   return today === addDays(monday, 6) ? monday : addDays(monday, -7);
 }
 
+/**
+ * Le bilan d'une semaine se fait dès le dimanche (voir `reviewedWeek`) : avant,
+ * la semaine n'est pas finie (en cours du lundi au samedi, ou à venir).
+ */
+export function isWeekReviewable(week: IsoDay, today: IsoDay = localIsoDay()): boolean {
+  return today >= addDays(mondayOf(week), 6);
+}
+
+/** Écart en semaines entre `week` et la semaine de `today` (négatif = passé). */
+export function weekOffsetFromToday(week: IsoDay, today: IsoDay = localIsoDay()): number {
+  const ms = new Date(mondayOf(week) + "T12:00:00").getTime() - new Date(mondayOf(today) + "T12:00:00").getTime();
+  return Math.round(ms / (7 * 86400000));
+}
+
 /** Semaine la plus récente qu'on peut choisir : la semaine en cours. */
 export function latestReviewableWeek(today: IsoDay = localIsoDay()): IsoDay {
   return mondayOf(today);
