@@ -6,7 +6,8 @@
  */
 import type { Bloc, ProgSession } from "@/features/coach/components/programmation/types";
 import { localIsoDay, type IsoDay } from "@shared/domain/dates";
-import { readsFrozen, sameContent, workoutCriterion, type PrescribedWorkout } from "@shared/domain/sessionEntry";
+import { sameContent, type PrescribedWorkout } from "@shared/domain/sessionEntry";
+import { workoutPlanOf } from "@shared/domain/workoutPlan";
 import { resolveExerciceParams } from "./sessionOccurrence";
 
 export interface PlanSource {
@@ -57,25 +58,15 @@ export function workoutPlanSource(
   occurrence: number,
   today: IsoDay = localIsoDay(),
 ): PlanSource {
-  const day = (log.athlete_modifications as { coachOverride?: { blocs?: unknown[]; success_criterion?: string | null } } | null | undefined)?.coachOverride;
-  const override = day?.blocs;
-  const field = (override?.length ? day?.success_criterion : null) ?? session?.success_criterion;
-  // L'adaptation du jour est enregistrée « à plat » : occurrence 1.
-  const live: { blocs: Bloc[]; occurrence: number } = override?.length
-    ? { blocs: override as Bloc[], occurrence: 1 }
-    : { blocs: session?.blocs ?? [], occurrence };
-  const liveCriterion = workoutCriterion({ success_criterion: field, blocs: live.blocs }, occurrence);
-  const p = log.prescribed;
-  if (!p?.blocs || !readsFrozen(log.status, log.scheduled_date, today)) {
-    return { ...live, frozen: false, changed: false, criterion: liveCriterion };
-  }
-  const blocs = p.blocs as Bloc[];
-  const occ = p.occurrence ?? occurrence;
+  // Quelle version lire : règle commune à l'app, au bilan et à l'API.
+  const { live, ...plan } = workoutPlanOf(log, session, occurrence, today);
+  const blocs = plan.blocs as Bloc[];
   return {
     blocs,
-    occurrence: occ,
-    frozen: true,
-    changed: live.blocs.length > 0 && !sameContent(seen(live.blocs, live.occurrence), seen(blocs, occ)),
-    criterion: workoutCriterion({ success_criterion: p.success_criterion, blocs }, p.rank ?? occ),
+    occurrence: plan.occurrence,
+    frozen: plan.frozen,
+    changed: plan.frozen && live.blocs.length > 0
+      && !sameContent(seen(live.blocs as Bloc[], live.occurrence), seen(blocs, plan.occurrence)),
+    criterion: plan.criterion,
   };
 }

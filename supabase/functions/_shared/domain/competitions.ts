@@ -39,6 +39,20 @@ export function cancelledByLabel(
   return "par un autre coach";
 }
 
+/** Types de compétition qui se remplissent comme une séance (pas stage, off, autre). */
+export const COMPETITION_SESSION_TYPES: ReadonlySet<string> = new Set(["competition", "match"]);
+
+/** Quelque chose a été saisi par l'athlète (bilan, résultat ou RPE). La montre ne compte pas. */
+export function competitionSessionFilled(c: {
+  type?: string;
+  athlete_comment?: string | null;
+  result_text?: string | null;
+  result_url?: string | null;
+  rpe_score?: number | null;
+}): boolean {
+  return !!(c.athlete_comment?.trim() || c.result_text?.trim() || c.result_url?.trim() || c.rpe_score);
+}
+
 /** Ce qui est rattaché à une compétition, à annoncer avant de la supprimer. */
 export interface CompetitionLinks {
   /** Résultats HYROX saisis pour cette course. */

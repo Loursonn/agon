@@ -13,10 +13,10 @@
  *
  * Pur et testé. Même règle qu'en base (`planned_sessions_of_day`).
  */
+import { COMPETITION_SESSION_TYPES, competitionSessionFilled } from "@shared/domain/competitions";
 import { pickRaceActivity } from "@/lib/hyrox/raceWatch";
 
-/** Types de compétition qui se remplissent comme une séance (pas stage, off, autre). */
-export const COMPETITION_SESSION_TYPES: ReadonlySet<string> = new Set(["competition", "match"]);
+export { COMPETITION_SESSION_TYPES, competitionSessionFilled };
 
 export const RESULT_TEXT_MAX = 200;
 export const RESULT_URL_MAX = 500;
@@ -35,11 +35,6 @@ export interface CompetitionSessionLike {
 /** Compétition ou match maintenu : une séance à remplir dès le jour J. */
 export function isCompetitionSession(c: CompetitionSessionLike): boolean {
   return COMPETITION_SESSION_TYPES.has(c.type) && !c.cancelled_at && !c.cancelled;
-}
-
-/** Quelque chose a été saisi (bilan, résultat ou RPE). */
-export function competitionSessionFilled(c: CompetitionSessionLike): boolean {
-  return !!(c.athlete_comment?.trim() || c.result_text?.trim() || c.result_url?.trim() || c.rpe_score);
 }
 
 /** Jour J passé, séance vide : reste « à remplir ». */

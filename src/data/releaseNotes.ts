@@ -38,6 +38,43 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-23-api-bilan-4-semaines",
+    date: "2026-12-23",
+    kind: "feature",
+    title: "Ton assistant Claude prépare le bilan des 4 semaines",
+    summary: "Avant ton appel de la 4e semaine, demande-lui le bilan : séances faites, prévu et réalisé, bien-être et progrès, semaine par semaine.",
+    sections: [
+      {
+        title: "Ce qu'il peut te dire",
+        points: [
+          "Séances faites sur séances dues, au total, par type et de la semaine 1 à la semaine 4 depuis le début du coaching.",
+          "Durée, kilomètres, séries, charges et RIR prévus, en face de ce que l'athlète a vraiment fait.",
+          "Records, tests, bien-être, et une proposition de points forts et de leviers à travailler.",
+          "Ce qui manque pour conclure, par exemple une durée jamais confirmée.",
+        ],
+      },
+      {
+        title: "Ce qu'il ne voit pas",
+        points: [
+          "Les données de montre, la raison des séances annulées et la nutrition restent dans Agon.",
+          "Une séance vue seulement par la montre lui apparaît « sans réponse ».",
+        ],
+      },
+      {
+        title: "Pour l'utiliser",
+        points: ["Redonne-lui le mode d'emploi ci-dessous, puis dis-lui : « prépare le bilan des 4 semaines de » suivi du prénom."],
+      },
+    ],
+    resources: [
+      {
+        label: "Mode d'emploi pour Claude",
+        description: "À donner à Claude Code sur ton ordinateur, avec ta clé (Paramètres → Assistant IA).",
+        text: COACH_API_PROMPT,
+        filename: COACH_API_PROMPT_FILENAME,
+      },
+    ],
+  },
+  {
     id: "2026-12-23-series-par-muscle-faites",
     date: "2026-12-23",
     kind: "fix",

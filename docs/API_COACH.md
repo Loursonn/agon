@@ -105,6 +105,7 @@ Chaque lecture est journalisée.
 |---|---|---|
 | GET | `/athletes` | Athlètes visibles (id, prénom) |
 | GET | `/athletes/:id/summary?from=AAAA-MM-JJ&to=AAAA-MM-JJ` | Données d'une période (28 jours par défaut, 90 max) |
+| GET | `/athletes/:id/bilan?from=AAAA-MM-JJ&to=AAAA-MM-JJ` | Bilan chiffré d'une période (par défaut les 4 semaines qui suivent le « Début du coaching », 90 jours max) |
 | GET | `/athletes/:id/program` | Programme en cours, avec les ids à citer dans les propositions, et les séances énergétiques des 4 prochaines semaines (`seances_energie`) |
 | GET | `/athletes/:id/periodisation` | Macrocycles, mésocycles, cycles et semaines, compétitions et tests, avec leurs ids |
 | GET | `/athletes/:id/fiches` | Fiches de ta banque et fiches perso de l'athlète, celles qu'il a déjà (et vues ou non), celles rattachées à ses séances |
@@ -131,6 +132,7 @@ KEY=agon_xxxxxxxx
 
 curl -s -H "Authorization: Bearer $KEY" $BASE/athletes
 curl -s -H "Authorization: Bearer $KEY" "$BASE/athletes/<id>/summary?from=2026-10-01&to=2026-10-28"
+curl -s -H "Authorization: Bearer $KEY" $BASE/athletes/<id>/bilan
 curl -s -H "Authorization: Bearer $KEY" $BASE/athletes/<id>/program
 ```
 
@@ -398,6 +400,66 @@ une douleur, une maladie, une blessure ou une indisponibilité.
 `sans_reponse`, `annulee`, `retiree` ; `deplacee_du` / `deplacee_au` quand la
 séance a changé de jour. La raison d'une annulation n'est pas transmise. Les
 tests et compétitions restent dans `evenements`.
+
+### Prescrit en face du fait (`/summary`, 23/12/2026)
+
+Pour une séance passée ou faite (pas pour une séance à venir ou retirée) :
+
+| Champ | Contenu |
+|---|---|
+| `seances[].prescrit[]` | Ce que tu avais prévu, série par série : `exercice_id` (le même que dans `exercices[]`), `exercice`, `unite_charge` (`kg`, `%RM`, `PDC`), `series[]` (`reps`, `reps_max?`, `charge`, `rir`), `reps_en_secondes?` |
+| `seances[].critere`, `seances_energie[].critere` | « Séance validée si… » : `texte` (écrit par toi) et `atteint` (oui, non, ou `null` : pas de réponse). Absent sans critère |
+| `seances_energie[].blocs` | Blocs d'effort `coches` sur `prevus` |
+| `donnees_manquantes[]` | Ce qui manque dans la période : `donnee`, `nombre`, `sur`, `explication` |
+
+Le prescrit est celui **du jour de la séance**, même si tu as modifié le
+programme depuis. Les séances d'avant le 23/12/2026 n'ont pas de prescrit gardé :
+elles se lisent avec le programme actuel (`donnees_manquantes`, `prevu`).
+`km_course_prevus` reste le total de la carte « Course à pied » du Planning.
+
+### Bilan d'une période (`/bilan`, 23/12/2026)
+
+Pour préparer l'appel de la 4e semaine. **Mêmes nombres et même calcul que dans
+Agon** : reprends-les, ne les recalcule pas. Sans dates : 28 jours à partir du
+« Début du coaching ». S1 à S4 sont des semaines de 7 jours comptées depuis le
+premier jour, pas des semaines du lundi au dimanche.
+
+| Bloc | Contenu |
+|---|---|
+| `periode` | `du`, `au`, `terminee` (non : le bilan est provisoire), `calcule_le`, `debut_du_coaching` |
+| `seances` | `faites` sur `dues`, `pourcentage`, `dont_faites_en_partie`, `sans_reponse`, `annulees`, `en_plus`, `repoussees_apres`, `deplacees`, `criteres` (`atteints` sur `reponses`), `tests`, `competitions` |
+| `prevu_realise` | Durée d'endurance et de musculation, km de course, séries, charge, tonnage, RIR, RPE, charge interne (voir plus bas) |
+| `par_type[]` | Les mêmes chiffres par type : `muscu`, `course`, `velo`, `natation`, `rameur`, `specifique`, `autre` |
+| `par_semaine[]` | Les mêmes chiffres de S1 à S4, avec le bien-être. `complete: false` : semaine coupée par la fin de la période |
+| `bien_etre` | `jours_remplis` sur `jours_attendus`, `moyennes`, `evolution` (première et dernière semaine), `sommeil_cible_h` |
+| `sante` | Envie, douleur, jours malade, weekly reviews (envoyées, attendues, tes retours, engagements). Seulement avec l'accord santé du 15/11/2026, comme `details_sante` |
+| `habitudes` | Jours cochés sur jours attendus ; `null` si le suivi n'est pas activé |
+| `progres` | Records battus, 1RM estimé par semaine, tests comparés au précédent, km de course par semaine |
+| `a_retenir` | Jusqu'à 3 `points_forts` et 2 `leviers`, écrits par des règles fixes. Une proposition : c'est toi qui choisis |
+| `donnees_manquantes` | Ce qui manque, avec son compte |
+
+Lire `prevu_realise` :
+- `prevu` porte sur les séances dues, `reel` sur les séances faites. Pour juger
+  un écart, utilise `comparaison` : seulement les séances qui ont les deux.
+- `prevu_non_confirme` : valeurs reprises du prévu, jamais confirmées par
+  l'athlète. Elles ne sont pas dans `reel`.
+- `dont_origine_inconnue` : séances d'avant le 23/12/2026, dont la valeur est
+  peut-être reprise du prévu.
+- `charge` : kg visés et réels, en moyenne par série, sur les séries qui ont les
+  deux. Une charge en % est convertie avec le 1RM connu avant la séance ; sans
+  1RM, elle est comptée dans `series_sans_charge_visee`.
+- `rpe.comparaison` : seulement si tu as écrit un RPE pour toute la séance (dans
+  la consigne, ou dans son seul bloc d'effort).
+- `engagements.tenus` compte « Tenu » et « En partie » (`dont_en_partie`).
+
+`null` veut dire « pas de donnée », jamais zéro. Il n'y a pas de note globale.
+
+**Ce que ce bilan ne dit pas à l'assistant**, et que tu vois dans Agon :
+- rien de la montre : ni durée, ni km, ni nuit, ni test relevé dans une sortie.
+  Les km réels peuvent donc être plus bas que dans Agon. Une séance vue par la
+  montre seule est `sans_reponse`, comme une séance manquée ;
+- la raison des annulations, et la nutrition : l'accord IA de l'athlète ne les
+  cite pas.
 
 ### Séances énergétiques : sport et km prévus
 

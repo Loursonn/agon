@@ -100,6 +100,7 @@
       "forme": 4,
       "exercices": [
         {
+          "exercice_id": "e1",
           "exercice": "Squat",
           "series": [
             {
@@ -113,6 +114,30 @@
               "reps": null,
               "rir": null,
               "faite": false
+            }
+          ]
+        }
+      ],
+      "prescrit": [
+        {
+          "exercice_id": "e1",
+          "exercice": "Squat",
+          "unite_charge": "kg",
+          "series": [
+            {
+              "reps": null,
+              "charge": null,
+              "rir": null
+            },
+            {
+              "reps": null,
+              "charge": null,
+              "rir": null
+            },
+            {
+              "reps": null,
+              "charge": null,
+              "rir": null
             }
           ]
         }
@@ -178,5 +203,25 @@
   "montre": {
     "activites": [],
     "journees": []
-  }
+  },
+  "donnees_manquantes": [
+    {
+      "donnee": "prevu",
+      "nombre": 1,
+      "sur": 1,
+      "explication": "séances de musculation faites sans prévu gardé : comparées au programme actuel"
+    },
+    {
+      "donnee": "wellness",
+      "nombre": 24,
+      "sur": 27,
+      "explication": "jours sans wellness"
+    },
+    {
+      "donnee": "sommeil",
+      "nombre": 2,
+      "sur": 3,
+      "explication": "jours remplis sans heures de sommeil déclarées par l'athlète"
+    }
+  ]
 }

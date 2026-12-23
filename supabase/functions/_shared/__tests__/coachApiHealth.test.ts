@@ -8,7 +8,8 @@
  * `coachApiSummary.golden.json` a été produit AVANT la migration, par l'ancien
  * `buildSummary` alimenté avec les clés `app_data` ; ce test rejoue les mêmes
  * données sous forme de lignes de tables et exige la même sortie (depuis le
- * 22/12/2026 : bloc `assiduite` et `statut` de la règle commune en plus).
+ * 22/12/2026 : bloc `assiduite` et `statut` de la règle commune en plus ; depuis
+ * le 23/12/2026 : `exercice_id`, `prescrit` et `donnees_manquantes` en plus).
  */
 import { describe, expect, it } from "vitest";
 import golden from "./coachApiSummary.golden.json";

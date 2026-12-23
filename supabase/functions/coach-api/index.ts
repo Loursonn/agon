@@ -21,9 +21,12 @@ import {
 import { ApplyConflict, applyDraft, parseUndo, UndoConflict, undoSteps } from "../_shared/coachApiApply.ts";
 import { readSummaryHealth } from "../_shared/coachApiHealth.ts";
 import { readHealthDetails } from "../_shared/coachApiHealthDetails.ts";
-import { analysesWithoutWatch, readWatchEfforts, refsWithoutWatch } from "../_shared/watchOrigin.ts";
+import { analysesWithoutWatch, everHadWatch, readWatchEfforts, refsWithoutWatch } from "../_shared/watchOrigin.ts";
 import { type PaceAnalysisRow, type PaceRefRow, paceRefsFrom, paceTargetsOf } from "../_shared/coachApiPaces.ts";
-import { buildFiches, buildHabits, buildPeriodisation, buildSummary, energyModality, energyPlannedKm, energySessionsOut, firstName, parsePeriod, readProgram, type SummaryInput } from "../_shared/coachApiRead.ts";
+import { apiRunContext, buildFiches, buildHabits, buildPeriodisation, buildSummary, energyModality, energyPlannedKm, energySessionsOut, firstName, parsePeriod, readProgram, type SummaryInput } from "../_shared/coachApiRead.ts";
+import { readBilanInput, readCoachingStart, readOccurrenceLogs } from "../_shared/bilanRead.ts";
+import { buildBilanOut, withoutWatch } from "../_shared/coachApiBilan.ts";
+import { bilanPeriod, computeBilan, energySessionOf } from "../_shared/domain/bilan.ts";
 import { runPlanNeeds } from "../_shared/domain/plannedRunKm.ts";
 import { addDays } from "../_shared/domain/dates.ts";
 import type { CareState } from "../_shared/coachApiCare.ts";
@@ -488,7 +491,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     // Douleur, maladie, bilan hebdo : seulement sous le texte IA qui les nomme.
     athlete.health_details ? readHealthDetails(admin, athlete.id, from, to) : Promise.resolve(null),
     admin.from("workout_logs")
-      .select("scheduled_date, session_id, session_name, status, rpe_score, duration_s, athlete_modifications, validation_source, cancel_kind, cancel_reason, moved_to, original_scheduled_date, added_by_athlete, sets_total, sets_done, has_entries")
+      .select("id, criterion_met, prescribed, scheduled_date, session_id, session_name, status, rpe_score, duration_s, athlete_modifications, validation_source, cancel_kind, cancel_reason, moved_to, original_scheduled_date, added_by_athlete, sets_total, sets_done, has_entries")
       .eq("athlete_id", athlete.id).gte("scheduled_date", from).lte("scheduled_date", until)
       .order("scheduled_date").limit(500),
     admin.from("exercise_pr_logs")
@@ -511,7 +514,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
       .eq("athlete_id", athlete.id).gte("date", from).lte("date", to)
       .order("date").limit(500),
     admin.from("energy_session_assignments")
-      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, planned_fields, block_logs, validation_source, cancel_kind, cancel_reason, moved_to, original_scheduled_date, energy_sessions(name, session_kind, modality, total_duration_s, total_distance_m, intervals)")
+      .select("id, criterion_met, prescribed, energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, planned_fields, block_logs, validation_source, cancel_kind, cancel_reason, moved_to, original_scheduled_date, energy_sessions(name, session_kind, modality, total_duration_s, total_distance_m, intervals, notes, classique_structure, success_criterion)")
       .eq("athlete_id", athlete.id).gte("scheduled_date", from).lte("scheduled_date", until)
       .order("scheduled_date").limit(500),
     // Pas `athlete_comment` ni `notes` : texte libre. Annulées exclues.
@@ -549,6 +552,8 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
   const zoneBounds = runPlanNeeds(energyPlannedKm(energyLogs, paceRefs).rows).bounds
     ? await readZoneBounds(admin, athlete.id, todayParis())
     : null;
+  // Séances d'avant le prévu figé : leur rang, pour lire la bonne occurrence du programme.
+  const occurrenceLogs = await readOccurrenceLogs(admin, athlete.id, (logs.data ?? []).filter((l) => l.scheduled_date <= to), to);
 
   return json(buildSummary({
     athlete,
@@ -561,6 +566,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     healthDetails: details,
     prog: values["asp:prog"],
     workoutLogs: logs.data ?? [],
+    occurrenceLogs,
     prs: prs.data ?? [],
     activities: acts.data ?? [],
     dailies: days.data ?? [],
@@ -574,6 +580,37 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     injuries: injuries.data ?? [],
     paceRefs,
   }));
+}
+
+/**
+ * Bilan d'une période : les 4 semaines qui suivent le « Début du coaching », ou
+ * `from` / `to`. Même lecture et même calcul que l'app (`src/api/bilan.ts`),
+ * moins ce qui vient d'une montre et ce que l'accord IA ne couvre pas.
+ */
+async function getBilan(admin: SupabaseClient, caller: Caller, athlete: AllowedAthlete, url: URL) {
+  const from = url.searchParams.get("from"), to = url.searchParams.get("to");
+  // Dates mal écrites : refusées avant toute lecture.
+  if (from || to) {
+    const dates = bilanPeriod(from, to, null);
+    if (!dates.ok) return fail(400, "periode_invalide", dates.error);
+  }
+  await logAccess(admin, caller, "GET /athletes/:id/bilan", athlete.id);
+  const today = todayParis();
+  const coachingStart = await readCoachingStart(admin, athlete.id);
+  const p = bilanPeriod(from, to, coachingStart);
+  if (!p.ok) return fail(400, "periode_invalide", p.error);
+
+  const [raw, paceRefs, hadWatch, efforts] = await Promise.all([
+    readBilanInput(admin, athlete.id, { period: p.period, today, coachingStart, runContext: apiRunContext(null) }),
+    readPaceRefs(admin, athlete.id),
+    everHadWatch(admin, athlete.id),
+    readWatchEfforts(admin, athlete.id),
+  ]);
+  const input = withoutWatch(raw, { hadWatch, efforts });
+  const logs = input.energy.map((l) => ({ ...l, energy_sessions: energySessionOf(l, today) })) as unknown as NonNullable<SummaryInput["energyLogs"]>;
+  const bounds = runPlanNeeds(energyPlannedKm(logs, paceRefs).rows).bounds ? await readZoneBounds(admin, athlete.id, today) : null;
+  const bilan = computeBilan({ ...input, runContext: apiRunContext(paceRefs, bounds) });
+  return json(buildBilanOut(bilan, { id: athlete.id, prenom: firstName(athlete) }, { health: athlete.health_details }));
 }
 
 /** Bornes FC des zones valides au jour (`hr_zone_bounds_at`) ; aucune : null. */
@@ -1205,6 +1242,7 @@ serve(async (req) => {
       if (!athlete) return fail(404, "athlete_introuvable", "Athlète inconnu ou non disponible.");
 
       if (route === "GET /athletes/:id/summary") return await getSummary(admin, caller, athlete, url);
+      if (route === "GET /athletes/:id/bilan") return await getBilan(admin, caller, athlete, url);
       if (route === "GET /athletes/:id/program") return await getProgram(admin, caller, athleteId);
       if (route === "GET /athletes/:id/periodisation") return await getPeriodisation(admin, caller, athleteId);
       if (route === "GET /athletes/:id/fiches") return await getFiches(admin, caller, athleteId);
@@ -1212,7 +1250,7 @@ serve(async (req) => {
       if (route === "POST /athletes/:id/drafts") return await postDraft(admin, caller, athleteId, req);
     }
 
-    return fail(404, "route_inconnue", "Routes : GET /athletes, GET /athletes/:id/summary, GET /athletes/:id/program, GET /athletes/:id/periodisation, GET /athletes/:id/fiches, GET /athletes/:id/habitudes, POST /athletes/:id/drafts, POST /fiches, DELETE /fiches/:id, GET /drafts, GET /drafts/:id, POST /drafts/:id/appliquer, POST /drafts/:id/annuler, GET /exercices?q=, GET /seances-energie?q=, GET /tests?q=");
+    return fail(404, "route_inconnue", "Routes : GET /athletes, GET /athletes/:id/summary, GET /athletes/:id/bilan, GET /athletes/:id/program, GET /athletes/:id/periodisation, GET /athletes/:id/fiches, GET /athletes/:id/habitudes, POST /athletes/:id/drafts, POST /fiches, DELETE /fiches/:id, GET /drafts, GET /drafts/:id, POST /drafts/:id/appliquer, POST /drafts/:id/annuler, GET /exercices?q=, GET /seances-energie?q=, GET /tests?q=");
   } catch (e) {
     console.error("coach-api:", e instanceof Error ? e.message : e);
     return fail(500, "erreur_serveur", "Erreur interne. Réessaie plus tard.");
