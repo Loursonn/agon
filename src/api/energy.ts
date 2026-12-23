@@ -1,8 +1,12 @@
 import type { QueryClient, Query } from "@tanstack/react-query";
-import type { IsoDay } from "@shared/domain/dates";
+import { localIsoDay, type IsoDay } from "@shared/domain/dates";
 import type { PlannedRunInput } from "@shared/domain/plannedRunKm";
 import type { PlanStepForLoad } from "@shared/domain/trainingLoad";
 import type { CancelReason } from "@shared/domain/sessionState";
+import {
+  ENERGY_FROZEN_KEYS, parsePlannedFields, parsePrescribedEnergy, readsFrozen, sameContent,
+  type PlannedField, type PrescribedEnergy,
+} from "@shared/domain/sessionEntry";
 import { expandIntervals, computeTotals } from "@/lib/energy";
 import { withEnergyComment } from "@/lib/energy/energyComment";
 import type {
@@ -46,7 +50,8 @@ export type EnergyAssignment = EnergySessionAssignmentRow & {
  */
 export type EnergySessionJoin = "full" | "summary" | "none";
 
-const SESSION_SUMMARY_COLS = "id, name, session_kind, modality, total_duration_s, total_distance_m, intervals";
+const SESSION_SUMMARY_COLS =
+  "id, name, session_kind, modality, total_duration_s, total_distance_m, intervals, notes, classique_structure, success_criterion";
 const assignmentSelect = (join: EnergySessionJoin) =>
   join === "none" ? "*" : join === "summary" ? `*, energy_sessions(${SESSION_SUMMARY_COLS})` : "*, energy_sessions(*)";
 
@@ -59,7 +64,22 @@ const toNum = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-export function toEnergyAssignment(r: RawRow): EnergyAssignment {
+/**
+ * Séance faite ou passée : on relit ce qui était prévu ce jour-là, pas la
+ * séance de la bibliothèque telle qu'elle est aujourd'hui. L'objet garde l'id
+ * de la bibliothèque : l'éditeur, lui, relit toujours `getEnergySession(id)`.
+ */
+function withFrozenPlan(out: RawRow, prescribed: PrescribedEnergy | null, today: IsoDay): void {
+  const live = out.energy_sessions as RawRow | null | undefined;
+  if (!live || !prescribed || !readsFrozen(out.status as string, out.scheduled_date as string, today)) return;
+  const keys = ENERGY_FROZEN_KEYS.filter((k) => k in live && k in prescribed.session);
+  const frozen = Object.fromEntries(keys.map((k) => [k, prescribed.session[k]]));
+  out.plan_changed = keys.some((k) => !sameContent(live[k], frozen[k]));
+  out.energy_sessions = { ...live, ...frozen };
+}
+
+export function toEnergyAssignment(r: RawRow, today: IsoDay = localIsoDay()): EnergyAssignment {
+  const prescribed = parsePrescribedEnergy(r.prescribed);
   const out: RawRow = {
     ...r,
     scheduled_date: String(r.scheduled_date ?? "").slice(0, 10),
@@ -70,7 +90,11 @@ export function toEnergyAssignment(r: RawRow): EnergyAssignment {
     block_logs: (r.block_logs && typeof r.block_logs === "object" && !Array.isArray(r.block_logs)
       ? r.block_logs
       : {}) as BlockLogs,
+    criterion_met: typeof r.criterion_met === "boolean" ? r.criterion_met : null,
+    planned_fields: parsePlannedFields(r.planned_fields),
+    prescribed,
   };
+  withFrozenPlan(out, prescribed, today);
   if (out.energy_sessions == null) delete out.energy_sessions;
   return out as unknown as EnergyAssignment;
 }
@@ -143,7 +167,7 @@ export async function listEnergyAssignments(p: EnergyAssignmentListParams): Prom
     (await q.order("scheduled_date", { ascending: p.ascending !== false })) as never,
     "Lecture des séances énergie impossible",
   );
-  return rows.map(toEnergyAssignment);
+  return rows.map((r) => toEnergyAssignment(r));
 }
 
 /**
@@ -229,7 +253,7 @@ export async function listSessionAssignments(sessionId: string): Promise<EnergyA
       .eq("energy_session_id", sessionId)) as never,
     "Lecture des séances programmées impossible",
   );
-  return rows.map(toEnergyAssignment);
+  return rows.map((r) => toEnergyAssignment(r));
 }
 
 /**
@@ -288,6 +312,17 @@ export interface CompleteEnergyInput {
   activity_type?: EnergyActivityType | null;
   distance_km?: number | null;
   rpe_score?: number | null;
+  /** Champs laissés au prévu ; [] = tout est confirmé ; absent = pas demandé. */
+  planned_fields?: PlannedField[] | null;
+  criterion_met?: boolean | null;
+  /** Prévu affiché à l'écran (utile si la séance a été faite sans réseau). */
+  prescribed?: PrescribedEnergy | null;
+}
+
+/** Le prévu à garder avec la séance, d'après la séance affichée. */
+export function prescribedFromSession(s: EnergySessionRow): PrescribedEnergy {
+  const src = s as unknown as RawRow;
+  return { v: 1, session: Object.fromEntries(ENERGY_FROZEN_KEYS.map((k) => [k, src[k] ?? null])) };
 }
 
 /**
@@ -307,6 +342,9 @@ export function completeEnergyAssignment(id: string, input: CompleteEnergyInput 
     p_activity_type: input.activity_type ?? null,
     p_distance_km: input.distance_km ?? null,
     p_rpe: input.rpe_score ?? null,
+    p_planned_fields: input.planned_fields ?? null,
+    p_criterion_met: input.criterion_met ?? null,
+    p_prescribed: (input.prescribed ?? null) as never,
   }), "Validation de la séance impossible");
 }
 

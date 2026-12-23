@@ -3,9 +3,9 @@ import { toast } from "sonner";
 import { cancelWorkoutEntries, invalidateWorkouts, isWorkoutAlreadyDone } from "@/api/workouts";
 import { clearDraft, workoutDraftKey } from "@/lib/localDraft";
 import { hasPendingWrite } from "@/lib/offline/writes";
+import { ACTIVE_WORKOUT_KEY } from "@/lib/workoutDuration";
 
-/** Clé localStorage de la séance muscu en cours (minuteur, « Revenir à la séance »). */
-export const ACTIVE_WORKOUT_KEY = "activeWorkoutSession";
+export { ACTIVE_WORKOUT_KEY };
 
 export const CANCEL_PENDING_MESSAGE = "Saisie pas encore envoyée : attends le retour du réseau pour annuler la séance.";
 

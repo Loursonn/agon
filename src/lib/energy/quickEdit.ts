@@ -26,6 +26,7 @@ export function payloadFromSession(
     custom_kind: s.custom_kind ?? null,
     modality: s.modality ?? null,
     notes: s.notes ?? null,
+    success_criterion: s.success_criterion ?? null,
     structure_type: s.structure_type,
     intervals: patch.intervals ?? s.intervals ?? [],
     schema: s.schema ?? null,

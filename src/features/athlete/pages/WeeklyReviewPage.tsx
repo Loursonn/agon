@@ -17,6 +17,8 @@ import {
 } from "@/features/shared/hooks/useWeeklyReview";
 import { ReviewAnswersView, ReviewSection, ReviewSummaryCard } from "@/features/shared/components/weekly-review/ReviewParts";
 import { useCarriedView } from "@/features/athlete/hooks/useCarriedView";
+import { WeekSessions } from "@/features/athlete/components/weekly-review/WeekSessions";
+import { useWeekSessions } from "@/features/athlete/hooks/useWeekSessions";
 import { ShareWeekSheet } from "@/features/athlete/components/weekly-review/ShareWeekSheet";
 import {
   FEEL_HINT,
@@ -31,6 +33,7 @@ import {
   missingFields,
   openReviewWeek,
   painRequired,
+  unansweredLabel,
   type KeptStatus,
   type PainReport,
   type ReviewAnswers,
@@ -152,6 +155,9 @@ function WeeklyReviewForm() {
   const { data: retour } = useWeeklyCoachRetour(athleteId ?? undefined, submitted ? week ?? undefined : undefined);
   const save = useSaveWeeklyReview(athleteId, week);
   const [carriedView] = useCarriedView();
+  // Séances passées restées sans réponse : un geste chacune, jamais bloquant.
+  const weekSessions = useWeekSessions(athleteId, week, open && !submitted);
+  const sessionsRef = useRef<HTMLDivElement | null>(null);
 
   const light = submitted ? review?.light ?? null : lightRes?.light ?? null;
   // Questions douleur : seulement si une douleur a été saisie dans la semaine (Hugo, 15/11), quel que soit le feu.
@@ -267,6 +273,9 @@ function WeeklyReviewForm() {
   return wrap(
     <>
       <ReviewSection n="01" title="Ta semaine">
+        <div ref={sessionsRef} className="scroll-mt-20">
+          <WeekSessions week={week} today={today} {...weekSessions} />
+        </div>
         <ReviewSummaryCard summary={summary} carriedView={carriedView} />
         <ShareWeekButton summary={summary} />
       </ReviewSection>
@@ -363,6 +372,18 @@ function WeeklyReviewForm() {
       {showMissing && missing.length > 0 && (
         <div role="alert" className="text-[13px] text-agon-erreur">
           Il manque : {missing.map((m) => m.label).join(", ")}.
+        </div>
+      )}
+      {weekSessions.unanswered > 0 && (
+        <div className="flex items-center gap-3 rounded-xl border border-agon-alerte/40 bg-agon-alerte-doux px-3.5 py-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-[14px] font-semibold text-agon-tx">{unansweredLabel(weekSessions.unanswered)}</div>
+            <div className="text-[13px] text-agon-tx2">Tu peux envoyer quand même.</div>
+          </div>
+          <button type="button" onClick={() => sessionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="h-11 flex-none cursor-pointer rounded-xl border border-agon-brd-l bg-transparent px-3.5 text-[14px] text-agon-tx">
+            Répondre
+          </button>
         </div>
       )}
       <div className="flex gap-2">

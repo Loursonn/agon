@@ -4,6 +4,7 @@
  * et `set_energy_rpe` (supabase/migrations/20261109130000_energy_rpcs.sql),
  * pour que l'écran montre ce que la base contiendra après l'envoi.
  */
+import type { PlannedField } from "@shared/domain/sessionEntry";
 import type { BlockLogs } from "@/types/energy";
 
 /** Champs d'une séance programmée touchés par la saisie de l'athlète. */
@@ -16,6 +17,8 @@ export interface EnergyEntryFields {
   activity_type?: string | null;
   distance_km?: number | null;
   rpe_score?: number | null;
+  planned_fields?: PlannedField[] | null;
+  criterion_met?: boolean | null;
 }
 
 export type EnergyCompletionInput = Omit<EnergyEntryFields, "status">;
@@ -41,6 +44,8 @@ export function applyEnergyCompletion<T extends EnergyEntryFields>(row: T, input
     activity_type: activity ?? row.activity_type ?? null,
     distance_km: activity != null ? input.distance_km ?? null : input.distance_km ?? row.distance_km ?? null,
     rpe_score: input.rpe_score ?? row.rpe_score ?? null,
+    planned_fields: input.planned_fields ?? row.planned_fields ?? null,
+    criterion_met: input.criterion_met ?? row.criterion_met ?? null,
   };
 }
 

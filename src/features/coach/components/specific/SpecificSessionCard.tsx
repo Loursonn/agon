@@ -101,6 +101,7 @@ export default function SpecificSessionCard({ session, sport, quality, canEdit, 
       intervals: session.intervals,
       schema: session.schema ?? null,
       notes: session.notes,
+      success_criterion: session.success_criterion ?? null,
       created_by: profile?.id ?? null,
     } as Parameters<typeof createMutation.mutateAsync>[0]);
   }

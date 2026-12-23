@@ -24,8 +24,11 @@ import ExecutionCard from "@/features/athlete/components/specific/ExecutionCard"
 import SessionEndForm, { type SessionEndData } from "@/features/athlete/components/specific/SessionEndForm";
 import { useSaveSessionPain } from "@/features/shared/hooks/useSessionPain";
 import { sessionPainPayload } from "@/lib/sessionPain";
-import { RunDistanceInput } from "@/features/shared/components/RunDistanceInput";
-import { initialRunDistance, runDistancePayload, type RunDistanceValue } from "@/features/shared/components/runDistance";
+import { CriterionCard } from "@/features/athlete/components/session/CriterionCard";
+import { DeclaredValuesFields } from "@/features/athlete/components/session/DeclaredValuesFields";
+import { declaredMinutes, declaredPayload, plannedValues, withDuration, type DeclaredValues } from "@/lib/energy/declaredValues";
+import { energyCriterion } from "@shared/domain/sessionEntry";
+import { prescribedFromSession } from "@/api/energy";
 import type { EnergySessionAssignmentRow, EnergyStep, BlockLogs } from "@/types/energy";
 import type { SessionBlock, ClassiqueBlock, WodBlock } from "@/types/specific";
 import { isWodBlock } from "@/types/specific";
@@ -57,8 +60,9 @@ export default function SpecificExecutionPage() {
 
   const completeMutation = useCompleteEnergyAssignment();
   const savePain = useSaveSessionPain();
-  // Km courus pendant la séance (runs HYROX…) → volume de course
-  const [runDist, setRunDist] = useState<RunDistanceValue>(initialRunDistance());
+  // Durée, km courus (runs HYROX…) et sport ; la durée du minuteur est mesurée.
+  const [values, setValues] = useState<DeclaredValues>(() => plannedValues({}));
+  const [criterionMet, setCriterionMet] = useState<boolean | null>(null);
 
   // ── Format detection ────────────────────────────────────────────────────
   const isClassique = session?.format === "classique";
@@ -154,6 +158,16 @@ export default function SpecificExecutionPage() {
     ? Math.floor((Date.now() - classiqueStartTime) / 1000)
     : exec.elapsedTotal;
 
+  // Fin de séance : durée du minuteur (mesurée, donc confirmée) dès une minute ;
+  // en dessous, le prévu est proposé, marqué « non confirmé ».
+  useEffect(() => {
+    if (effectivePhase !== "completed" || !session) return;
+    const planned = plannedValues(session);
+    const min = Math.round(elapsedTotal / 60);
+    setValues(min >= 1 ? withDuration(planned, String(Math.min(600, min))) : planned);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- une fois, à la fin
+  }, [effectivePhase, session?.id]);
+
   // Wake lock
   useEffect(() => {
     if (effectivePhase !== "executing") return;
@@ -189,7 +203,7 @@ export default function SpecificExecutionPage() {
   // ── End submit ──────────────────────────────────────────────────────────
   async function handleEndSubmit(data: SessionEndData) {
     if (!assignment || !user) return;
-    const dur = elapsedTotal > 0 ? Math.round(elapsedTotal / 60) : undefined;
+    const dur = declaredMinutes(values);
     const notes = [
       data.respected === true ? "Séance respectée" : data.respected === false ? "Séance adaptée" : null,
       data.comment,
@@ -215,8 +229,9 @@ export default function SpecificExecutionPage() {
         athleteId: user.id,
         block_logs: blockLogsOut,
         notes,
-        actual_duration_min: dur ?? null,
-        ...runDistancePayload(runDist),
+        ...declaredPayload(values),
+        criterion_met: criterionMet,
+        ...(session ? { prescribed: prescribedFromSession(session) } : {}),
         // RPE dans la même écriture : une seule saisie à garder hors ligne.
         // Pas de note choisie : on n'écrit rien (jamais de 5 par défaut).
         ...(data.rpe != null ? { rpe_score: data.rpe } : {}),
@@ -231,7 +246,7 @@ export default function SpecificExecutionPage() {
         done: {
           rpe: data.rpe ?? null,
           durationMin: dur ?? null,
-          distanceKm: runDist.activity === "course" ? parseKm(runDist.km) : null,
+          distanceKm: values.runDist.activity === "course" ? parseKm(values.runDist.km) : null,
           blockLogs: isClassique ? blockLogsOut : null,
           comment: data.comment?.trim() || null,
         },
@@ -382,8 +397,13 @@ export default function SpecificExecutionPage() {
         {effectivePhase === "completed" && (
           <div className="mt-agon-md lg:mx-auto lg:max-w-md">
             <h2 className="mb-agon-md text-agon-base uppercase tracking-wide text-agon-tx2">Fin de séance — retour athlète</h2>
-            <div className="mb-agon-md">
-              <RunDistanceInput value={runDist} onChange={setRunDist} />
+            <div className="mb-agon-lg flex flex-col gap-agon-lg">
+              <CriterionCard text={energyCriterion(session)} value={criterionMet} onChange={setCriterionMet} />
+              <DeclaredValuesFields
+                values={values} onChange={setValues} idPrefix="specific"
+                plannedMin={session.total_duration_s ? Math.round(session.total_duration_s / 60) : 0}
+                durationHint={elapsedTotal >= 60 ? "Mesurée par le minuteur" : undefined}
+              />
             </div>
             <SessionEndForm onSubmit={handleEndSubmit} isPending={completeMutation.isPending} />
           </div>

@@ -9,6 +9,7 @@ import {
 } from "@shared/domain/athleteMods";
 import { workoutStats, type WorkoutStats } from "@shared/domain/workoutStats";
 import { workoutFacts, type CancelReason } from "@shared/domain/sessionState";
+import { parsePrescribedWorkout, type PrescribedWorkout } from "@shared/domain/sessionEntry";
 import { ApiError, check, db, unwrap, unwrapRows } from "./client";
 import { isUntouchedSession } from "@/lib/missedSession";
 import { athleteChanges } from "@/lib/athleteChanges";
@@ -51,8 +52,8 @@ export interface WorkoutLog {
   coach_alert: boolean;
   week_number: number | null;
   run_distance_km: number | null;
-  /** Validée sans clic de l'athlète : RPE noté ou clôture de nuit. */
-  validation_source: "rpe" | "auto" | null;
+  /** RPE noté, clôture de nuit, ou « Faite » répondu dans le bilan (`review`). */
+  validation_source: "rpe" | "auto" | "review" | null;
   cancel_kind: "athlete" | "coach" | null;
   cancel_reason: CancelReason | null;
   /** Ancienne place d'une séance déplacée (ligne `skipped`). */
@@ -63,11 +64,15 @@ export interface WorkoutLog {
   sets_total: number | null;
   sets_done: number | null;
   has_entries: boolean | null;
+  /** « Séance validée si… » : réponse de l'athlète, `null` = pas de réponse. */
+  criterion_met: boolean | null;
+  /** Prévu figé au moment de la séance ; `null` si absent ou lu sans la saisie. */
+  prescribed: PrescribedWorkout | null;
 }
 
 const BASE_COLS =
-  "id, athlete_id, coach_id, session_id, session_name, scheduled_date, status, started_at, completed_at, duration_s, notes, microcycle_id, rpe_score, original_scheduled_date, rescheduled_by_athlete, coach_alert, week_number, run_distance_km, validation_source, cancel_kind, cancel_reason, moved_to, added_by_athlete, sets_total, sets_done, has_entries";
-const FULL_COLS = `${BASE_COLS}, athlete_modifications`;
+  "id, athlete_id, coach_id, session_id, session_name, scheduled_date, status, started_at, completed_at, duration_s, notes, microcycle_id, rpe_score, original_scheduled_date, rescheduled_by_athlete, coach_alert, week_number, run_distance_km, validation_source, cancel_kind, cancel_reason, moved_to, added_by_athlete, sets_total, sets_done, has_entries, criterion_met";
+const FULL_COLS = `${BASE_COLS}, athlete_modifications, prescribed`;
 
 type RawRow = Record<string, unknown>;
 
@@ -107,6 +112,8 @@ export function toWorkoutLog(r: RawRow): WorkoutLog {
     sets_total: toNum(r.sets_total),
     sets_done: toNum(r.sets_done),
     has_entries: r.has_entries == null ? null : r.has_entries === true,
+    criterion_met: typeof r.criterion_met === "boolean" ? r.criterion_met : null,
+    prescribed: parsePrescribedWorkout(r.prescribed),
   };
 }
 
@@ -344,16 +351,24 @@ export function completeWorkout(p: {
   mods?: object | null;
   runKm?: number | null;
   rpe?: number | null;
+  /** Durée confirmée par l'athlète ; `null` = pas renseignée. */
+  durationS?: number | null;
+  criterionMet?: boolean | null;
+  /** Prévu affiché à l'écran (utile si la séance a été faite sans réseau). */
+  prescribed?: PrescribedWorkout | null;
 }): Promise<WorkoutLog> {
   return rpcRow("complete_workout", {
     p_log: p.logId,
     p_mods: entriesPayload(p.mods),
     p_run_km: p.runKm ?? null,
     p_rpe: p.rpe ?? null,
+    p_duration_s: p.durationS ?? null,
+    p_criterion_met: p.criterionMet ?? null,
+    p_prescribed: p.prescribed ?? null,
   }, "Validation de la séance impossible");
 }
 
-/** Annule la validation (statut prévu, RPE effacé ; saisie gardée). */
+/** Annule la validation (statut prévu, RPE, durée et critère effacés ; saisie gardée). */
 export function reopenWorkout(logId: string): Promise<WorkoutLog> {
   return rpcRow("reopen_workout", { p_log: logId }, "Réouverture de la séance impossible");
 }

@@ -19,6 +19,8 @@ import { SemaineNav } from "./SemaineNav"
 import { useBlocBank } from "./hooks/useBlocBank"
 import { ficheWeeksFor, prepareBloc } from "./bankUtils"
 import { FicheAttachmentsEditor } from "@/features/shared/components/fiches/FicheAttachmentsEditor"
+import { CriterionInput } from "./CriterionInput"
+import { criterionField, withCriterionField } from "@shared/domain/sessionEntry"
 import { SaveToBankDialog, type SaveToBankTarget } from "./SaveToBankDialog"
 import { maxDefinedWeek, resolveExerciceParams } from "@/lib/sessionOccurrence"
 
@@ -173,6 +175,15 @@ export function SessionBlocEditor({ session, cycleId, athleteId, onChange, initi
           />
         </div>
       )}
+
+      <CriterionInput
+        className="mb-3"
+        value={criterionField(session.success_criterion, activeWeek) ?? ""}
+        onCommit={v => onChange({
+          ...session,
+          success_criterion: withCriterionField(session.success_criterion, session.multi_semaine ? activeWeek : null, v),
+        })}
+      />
 
       {/* Fiches rattachées à la séance */}
       {sessionFiches && (

@@ -2,7 +2,10 @@ import { RpePicker } from "@/features/athlete/components/session/RpePicker";
 import type { BlockLogs } from "@/types/energy";
 import { C } from "@/lib/theme";
 import { type EnergyDraft, getWorkIntervals } from "@/features/athlete/components/today/todayEnergyUtils";
-import { type RunDistanceValue, initialRunDistance, runDistancePayload } from "@/features/shared/components/runDistance";
+import {
+  blocksToSend, declaredMinutes, declaredPayload, plannedValues, withDuration, type DeclaredValues,
+} from "@/lib/energy/declaredValues";
+import { prescribedFromSession } from "@/api/energy";
 import { SessionPreviewModal } from "@/features/coach/components/energy/SessionPreviewModal";
 import type { UnifiedCalendarEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import { clearDraft, energyDraftKey, loadDraft, saveDraft } from "@/lib/localDraft";
@@ -54,19 +57,19 @@ export function EnergyPreviewOverlay({
   const [showDetail, setShowDetail]     = useState(false);
   const [localBlocks, setLocalBlocks]   = useState<BlockLogs>({});
   const [globalNote, setGlobalNote]     = useState("");
-  const [actualDuration, setActualDuration] = useState<string>("");
-  const [runDist, setRunDist]           = useState<RunDistanceValue>(initialRunDistance());
+  const [values, setValues]             = useState<DeclaredValues>(() => plannedValues({}));
+  const [criterionMet, setCriterionMet] = useState<boolean | null>(null);
   const [rpeSelected, setRpeSelected]   = useState<number | null>(null);
   // Question douleur de fin de séance (15/11) : Non par défaut, jamais bloquante.
   const [pain, setPain]                 = useState<SessionPainAnswer>(EMPTY_SESSION_PAIN);
   const savePain                        = useSaveSessionPain();
-  // Minutes mesurées par le minuteur (null : durée préremplie avec le prévu).
+  // Minutes mesurées par le minuteur (null : durée proposée = le prévu).
   const [timerMin, setTimerMin]         = useState<number | null>(null);
   // Partage en story : « celebrate » = juste après le RPE de fin de séance.
   const [share, setShare]               = useState<null | "plain" | "celebrate">(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
 
-  const { data: session, isLoading, isError } = useEnergySession(sessionId);
+  const { data: librarySession, isLoading, isError } = useEnergySession(sessionId);
   const { data: refs } = useAthletePaceRefs(athleteId);
   const navigate = useNavigate();
   // Séance faite avec une montre : activité rattachée à cette séance prévue.
@@ -81,6 +84,8 @@ export function EnergyPreviewOverlay({
   const upsertRpe       = useUpsertEnergyRpe();
   // Retour déjà donné (RPE + commentaire), relu après « Modifier mon retour ».
   const { data: fresh } = useEnergyAssignment(athleteId, assignmentId);
+  // Séance faite : ce qui était prévu ce jour-là, pas la séance modifiée depuis.
+  const session = isCompleted && fresh?.energy_sessions ? fresh.energy_sessions : librarySession;
   const saveFeedback    = useSaveSeanceFeedback(athleteId);
 
   const workBlocks = getWorkIntervals(session?.intervals ?? []);
@@ -93,13 +98,11 @@ export function EnergyPreviewOverlay({
     if (workBlocks.length > 0) {
       const existing = (event.raw?.block_logs ?? {}) as BlockLogs;
       const init: BlockLogs = {};
-      // Faits d'office : l'athlète décoche ce qu'il n'a pas fait.
-      for (const b of workBlocks) init[b.id] = existing[b.id] ?? { done: true, note: "" };
+      // Jamais cochés d'office : l'athlète coche, ou « Tout fait » d'un geste.
+      for (const b of workBlocks) init[b.id] = existing[b.id] ?? { done: false, note: "" };
       setLocalBlocks(init);
     }
-    if (session.total_duration_s != null)
-      setActualDuration(String(Math.round(session.total_duration_s / 60)));
-    setRunDist(initialRunDistance(session.total_distance_m));
+    setValues(plannedValues(session));
     // Saisie en cours retrouvée (app fermée/tuée avant « Valider ») : on la
     // restaure par-dessus les valeurs par défaut.
     const draft = !isCompleted && athleteId
@@ -109,8 +112,8 @@ export function EnergyPreviewOverlay({
       const d = draft.value;
       if (d.localBlocks) setLocalBlocks((prev) => ({ ...prev, ...d.localBlocks }));
       if (d.globalNote != null) setGlobalNote(d.globalNote);
-      if (d.actualDuration != null) setActualDuration(d.actualDuration);
-      if (d.runDist) setRunDist(d.runDist);
+      if (d.values) setValues(d.values);
+      if (d.criterionMet != null) setCriterionMet(d.criterionMet);
       if (d.phase === "log") setPhase("log");
     }
     draftReadyRef.current = true;
@@ -119,7 +122,7 @@ export function EnergyPreviewOverlay({
 
   // Brouillon local de la saisie en cours (par athlète + séance du jour), écrit
   // à chaque modification pendant la saisie, purgé une fois la validation confirmée.
-  const energyDraft: EnergyDraft = { phase: phase === "run" ? "preview" : phase, localBlocks, globalNote, actualDuration, runDist };
+  const energyDraft: EnergyDraft = { phase: phase === "run" ? "preview" : phase, localBlocks, globalNote, values, criterionMet };
   const energyDraftJson = JSON.stringify(energyDraft);
   useEffect(() => {
     if (!draftReadyRef.current || isCompleted || !athleteId || phase !== "log" || complete.isSuccess) return;
@@ -133,14 +136,13 @@ export function EnergyPreviewOverlay({
   }, [complete.isSuccess, complete.data, athleteId, assignmentId]);
 
   function handleValidate() {
-    const logs: BlockLogs = isComplex ? localBlocks : {};
-    const durationMin = actualDuration !== "" ? parseInt(actualDuration, 10) : undefined;
     complete.mutate({
       id: assignmentId, athleteId,
-      block_logs: logs,
+      block_logs: isComplex ? blocksToSend(localBlocks) : {},
       notes: globalNote || undefined,
-      actual_duration_min: durationMin && !isNaN(durationMin) ? durationMin : undefined,
-      ...runDistancePayload(runDist),
+      ...declaredPayload(values),
+      criterion_met: criterionMet,
+      ...(session ? { prescribed: prescribedFromSession(session) } : {}),
     });
   }
 
@@ -203,12 +205,12 @@ export function EnergyPreviewOverlay({
     const raw = (event.raw ?? {}) as Record<string, unknown>;
     const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
     const justDone = share === "celebrate";
-    const durationMin = justDone ? parseInt(actualDuration, 10) : numOrNull(raw.actual_duration_min);
+    const durationMin = justDone ? declaredMinutes(values) ?? null : numOrNull(raw.actual_duration_min);
     const done: EnergyShareDone | null = justDone || isCompleted ? {
       rpe: justDone ? rpeSelected : numOrNull(raw.rpe_score),
       durationMin: durationMin != null && Number.isFinite(durationMin) ? durationMin : null,
-      distanceKm: justDone ? (runDist.activity === "course" ? parseKm(runDist.km) : null) : numOrNull(raw.distance_km),
-      blockLogs: justDone ? (isComplex ? localBlocks : null) : ((raw.block_logs ?? null) as BlockLogs | null),
+      distanceKm: justDone ? (values.runDist.activity === "course" ? parseKm(values.runDist.km) : null) : numOrNull(raw.distance_km),
+      blockLogs: justDone ? (isComplex ? blocksToSend(localBlocks) : null) : ((raw.block_logs ?? null) as BlockLogs | null),
       comment: justDone ? globalNote || null : energyComment(typeof raw.notes === "string" ? raw.notes : null),
     } : null;
     return (
@@ -284,11 +286,11 @@ export function EnergyPreviewOverlay({
         refs={refs}
         blocks={localBlocks}
         onBlocks={setLocalBlocks}
-        duration={actualDuration}
-        onDuration={setActualDuration}
+        values={values}
+        onValues={setValues}
         durationHint={timerMin != null ? `Mesurée par le minuteur${plannedMin ? ` · prévu ${plannedMin} min` : ""}` : plannedMin ? `Prévu ${plannedMin} min` : "Durée en minutes"}
-        runDist={runDist}
-        onRunDist={setRunDist}
+        criterionMet={criterionMet}
+        onCriterionMet={setCriterionMet}
         note={globalNote}
         onNote={setGlobalNote}
         pending={complete.isPending}
@@ -318,7 +320,8 @@ export function EnergyPreviewOverlay({
         title={session.name}
         onExit={(elapsedS, finished) => {
           if (elapsedS >= 60) {
-            setActualDuration(String(Math.round(elapsedS / 60)));
+            // Durée mesurée : confirmée, ce n'est plus le prévu.
+            setValues((v) => withDuration(v, String(Math.round(elapsedS / 60))));
             setTimerMin(Math.round(elapsedS / 60));
           }
           // Séance allée au bout : tous les blocs d'effort sont cochés d'office.

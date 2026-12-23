@@ -2,6 +2,8 @@
 // Types stricts pour le module énergie — structure JSONB intervals
 // ─────────────────────────────────────────────────────────────────────────────
 
+import type { PlannedField, PrescribedEnergy } from '@shared/domain/sessionEntry';
+
 // ── Durée ────────────────────────────────────────────────────────────────────
 
 export type DurationKind = 'time' | 'distance' | 'calories' | 'lap_button';
@@ -187,6 +189,8 @@ export interface EnergySessionRow {
   total_duration_s?: number | null;
   total_distance_m?: number | null;
   notes?: string | null;
+  /** « Séance validée si… », rempli par le coach. */
+  success_criterion?: string | null;
   schema?: FieldSchema | null;
   images?: SessionImage[] | null;
   /** Fiches rattachées (module Fiches) */
@@ -222,10 +226,17 @@ export interface EnergySessionAssignmentRow {
   block_logs?: BlockLogs | null;
   actual_duration_min?: number | null;
   activity_url?: string | null;
+  /** Réponse au critère « Séance validée si… » ; null = pas de réponse. */
+  criterion_met?: boolean | null;
+  /** Champs restés au prévu, jamais confirmés ; null = séance d'avant la règle. */
+  planned_fields?: PlannedField[] | null;
+  prescribed?: PrescribedEnergy | null;
   created_at: string;
   updated_at: string;
-  // Jointure optionnelle
+  // Jointure optionnelle. Séance faite ou passée : le prévu figé (lecture seule).
   energy_sessions?: EnergySessionRow;
+  /** La séance de la bibliothèque a changé depuis (posé à la lecture). */
+  plan_changed?: boolean;
 }
 
 // ── Inputs pour création ──────────────────────────────────────────────────────
@@ -237,5 +248,5 @@ export type CreateEnergySessionInput = Omit<
 
 export type CreateAssignmentInput = Omit<
   EnergySessionAssignmentRow,
-  'id' | 'created_at' | 'updated_at' | 'energy_sessions'
+  'id' | 'created_at' | 'updated_at' | 'energy_sessions' | 'plan_changed'
 >;

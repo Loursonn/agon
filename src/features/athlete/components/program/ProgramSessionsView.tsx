@@ -10,7 +10,6 @@ import { DISPLAY, MONO } from "@/features/shared/components/seance/seanceUi";
 import { DayRow } from "@/features/athlete/components/program/DayRow";
 import { EmptyState } from "@/features/shared/components/EmptyState";
 import { EnergyPreviewOverlay } from "@/features/athlete/components/program/EnergyPreviewOverlay";
-import { SessionPainSheet } from "@/features/athlete/components/session/SessionPainSheet";
 import { FreeActivityModal } from "@/features/athlete/components/FreeActivityModal";
 import type { FreeSession } from "@/features/shared/types/athlete";
 import { PastCycleCard } from "@/features/athlete/components/program/PastCycleCard";
@@ -46,7 +45,6 @@ import type { CancelReason } from "@shared/domain/sessionState";
 import { toast } from "sonner";
 import { useAthleteCoaches } from "@/features/shared/hooks/useCoCoach";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
-import { useCompleteEnergyAssignment } from "@/features/shared/hooks/useEnergyAssignments";
 import { useDayThemesRange } from "@/features/shared/hooks/useDayThemes";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { useMemo, useState } from "react";
@@ -170,10 +168,6 @@ export function ProgramSessionsView() {
     },
     onError: () => toast.error("Erreur lors du déplacement"),
   });
-
-  // Validation : gardée sur le téléphone sans réseau (file hors ligne).
-  const completeEnergy = useCompleteEnergyAssignment();
-  const [painFor, setPainFor] = useState<string | null>(null);
 
   const cancelEnergy = useMutation({
     mutationFn: async (assignmentId: string) => {
@@ -431,36 +425,8 @@ export function ProgramSessionsView() {
           athleteId={athleteId ?? ""}
           onClose={() => setEnergyPreview(null)}
           onRescheduleToToday={() => rescheduleEnergyToToday.mutate(energyPreview.assignmentId)}
-          onComplete={(log) => {
-            // Build step log JSON — stored in notes field
-            const stepLogNotes: string | null = log.size > 0
-              ? JSON.stringify({
-                  __type: "step_log_v1",
-                  steps: Object.fromEntries(
-                    Array.from(log.entries()).map(([k, v]) => [k, { status: v.status, comment: v.comment }])
-                  ),
-                  session_comment: null,
-                })
-              : null;
-            if (!athleteId) return;
-            // Toasts (validée / gardée hors ligne / séance retirée) : dans le hook.
-            completeEnergy.mutate(
-              { id: energyPreview.assignmentId, athleteId, ...(stepLogNotes ? { notes: stepLogNotes } : {}) },
-              {
-                onSuccess: () => {
-                  // Pas d'écran RPE sur ce parcours : question douleur juste après.
-                  setPainFor(energyPreview.assignmentId);
-                  setEnergyPreview(null);
-                },
-              },
-            );
-          }}
           onCancel={() => cancelEnergy.mutate(energyPreview.assignmentId)}
         />
-      )}
-
-      {painFor && athleteId && (
-        <SessionPainSheet target={{ kind: "energy", id: painFor }} athleteId={athleteId} onClose={() => setPainFor(null)} />
       )}
 
       {/* Reschedule drawer (workout + energy) */}

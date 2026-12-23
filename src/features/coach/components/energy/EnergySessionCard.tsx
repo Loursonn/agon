@@ -159,6 +159,7 @@ export default function EnergySessionCard({ session, canEdit, canVerify, canDele
       structure_type: session.structure_type,
       intervals: session.intervals,
       notes: session.notes,
+      success_criterion: session.success_criterion ?? null,
     });
   }
 

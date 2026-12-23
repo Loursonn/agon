@@ -27,6 +27,9 @@ import { RpeSheetForLog } from "@/features/athlete/components/workout-detail/Rpe
 import { SupersetCard } from "@/features/athlete/components/workout-detail/SupersetCard";
 import { VideoRequestBanner, VideoRequestRow } from "@/features/athlete/components/VideoRequest";
 import { WatchPushButton } from "@/features/athlete/components/today/WatchPushButton";
+import {
+  durationHint, durationSeconds, proposeDuration, readActiveWorkout, touchActive, writeActiveWorkout,
+} from "@/lib/workoutDuration";
 import { WORKOUT_GONE_MESSAGE } from "@/features/shared/hooks/useUpsertWorkoutRpe";
 import { type WorkoutExerciceData, useWorkoutSession } from "@/features/shared/hooks/useWorkoutSession";
 import { applyOptimisticWorkout, draftAlreadyOnServer } from "@/lib/optimisticWorkout";
@@ -329,19 +332,15 @@ export default function WorkoutDetailPage() {
       return;
     }
     if (!started) return;
-    const stored = localStorage.getItem("activeWorkoutSession");
-    let startedAt = Date.now();
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        if (parsed.id === id && parsed.startedAt) startedAt = parsed.startedAt;
-      } catch { /* ignore */ }
-    }
-    localStorage.setItem("activeWorkoutSession", JSON.stringify({
-      id,
-      name: workout.sessionName,
-      startedAt,
-    }));
+    const known = readActiveWorkout(id);
+    // Séries déjà saisies (autre appareil, « Terminer » oublié) : l'heure de
+    // départ n'est pas celle-ci, la durée sera demandée à la fin.
+    const already = finishRequested || workout.status === "in_progress"
+      || Object.values(workout.athleteModifications?.sessionSets ?? {}).some((rows) => rows?.some((r) => r?.done || r?.skipped));
+    writeActiveWorkout(known
+      ? { ...known, name: workout.sessionName }
+      : { id, name: workout.sessionName, startedAt: Date.now(), ...(already ? { unsureStart: true } : {}) });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- la saisie ne compte qu'au démarrage
   }, [id, workout.isLoading, workout.status, workout.sessionName, started]);
 
   // ── Flush save on unmount + visibility change ──────────────────────────
@@ -380,7 +379,12 @@ export default function WorkoutDetailPage() {
   const [showInactiveReminder, setShowInactiveReminder] = useState(false);
 
   // Reset activity timestamp on any set change
-  useEffect(() => { lastActivityRef.current = Date.now(); setShowInactiveReminder(false); }, [sets]);
+  useEffect(() => {
+    lastActivityRef.current = Date.now();
+    setShowInactiveReminder(false);
+    const active = readActiveWorkout(id);
+    if (active) writeActiveWorkout(touchActive(active, Date.now()));
+  }, [sets, id]);
 
   useEffect(() => {
     if (workout.status === "completed" || !started) return;
@@ -765,6 +769,17 @@ export default function WorkoutDetailPage() {
 
   // ── Complete workout ─────────────────────────────────────────────────────
   const [runKm, setRunKm] = useState("");
+  const [criterionMet, setCriterionMet] = useState<boolean | null>(null);
+  // Durée : proposée à l'ouverture de la fin de séance, tant que l'athlète n'y touche pas.
+  const [duration, setDuration] = useState("");
+  const [durationHintText, setDurationHintText] = useState("");
+  const durationEdited = useRef(false);
+  useEffect(() => {
+    if (!showFinish) return;
+    const p = proposeDuration(readActiveWorkout(id), Date.now());
+    setDurationHintText(durationHint(p));
+    if (!durationEdited.current) setDuration(p.minutes != null ? String(p.minutes) : "");
+  }, [showFinish, id]);
   const { mutate: completeWorkout, isPending: completing } = useMutation({
     mutationFn: async () => {
       if (!id) return null;
@@ -774,12 +789,14 @@ export default function WorkoutDetailPage() {
       // COMPLÈTE de la séance, envoyée au retour du réseau.
       const mods = allSetsToMods(sets, localMods);
       const km = parseKm(runKm);
+      const durationS = durationSeconds(duration);
       const recordSets = collectRecordSets(mods.sessionSets ?? {}, recordRefByEx);
       const recordDay = recordDayFor(workout.scheduledDate);
       const res = await submitWrite("workout.complete", {
         athleteId: athleteId ?? "", logId: id, mods, runKm: km, recordSets, recordDay,
+        durationS, criterionMet, prescribed: workout.prescribed,
       });
-      return { queued: res.status === "queued", mods, km, recordSets, recordDay };
+      return { queued: res.status === "queued", mods, km, durationS, recordSets, recordDay };
     },
     onSuccess: (r) => {
       if (!r || !id) return;
@@ -802,6 +819,8 @@ export default function WorkoutDetailPage() {
           status: "completed",
           completedAt: new Date().toISOString(),
           runKm: r.km,
+          durationS: r.durationS,
+          criterionMet,
           mods: r.mods,
         });
         notifyQueued();
@@ -1769,6 +1788,12 @@ export default function WorkoutDetailPage() {
         <FinishWorkoutSheet
           title={workout.sessionName}
           {...countSets(blocs, sets)}
+          criterion={workout.criterion}
+          criterionMet={criterionMet}
+          onCriterionMet={setCriterionMet}
+          duration={duration}
+          onDurationChange={(v) => { durationEdited.current = true; setDuration(v); }}
+          durationHint={durationHintText}
           comment={localMods.sessionComment ?? ""}
           forme={localMods.sessionForme}
           onCommentChange={updateSessionComment}

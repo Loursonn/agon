@@ -70,6 +70,7 @@ export function BankPickerDialog({ coachId, athleteId, onClose }: Props) {
         structure_type: s.structure_type,
         intervals: s.intervals,
         notes: s.notes ?? null,
+        success_criterion: s.success_criterion ?? null,
         created_by: coachId,
         athlete_id: athleteId,
         parent_session_id: getRootParentId(s),

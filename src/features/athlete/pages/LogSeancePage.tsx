@@ -21,8 +21,12 @@ import { EMPTY_SESSION_PAIN, sessionPainPayload, type SessionPainAnswer } from "
 import type { EnergySessionAssignmentRow, EnergyStep, EnergyInterval, BlockLogs } from "@/types/energy";
 import { localISO } from "@/lib/date";
 import type { ExosMap } from "@/features/shared/types/athlete";
-import { RunDistanceInput } from "@/features/shared/components/RunDistanceInput";
-import { initialRunDistance, runDistancePayload, type RunDistanceValue } from "@/features/shared/components/runDistance";
+import type { RunDistanceValue } from "@/features/shared/components/runDistance";
+import { blocksToSend, declaredPayload, plannedValues, type DeclaredValues } from "@/lib/energy/declaredValues";
+import { energyCriterion, type PlannedField } from "@shared/domain/sessionEntry";
+import { prescribedFromSession } from "@/api/energy";
+import { CriterionCard } from "@/features/athlete/components/session/CriterionCard";
+import { DeclaredValuesFields } from "@/features/athlete/components/session/DeclaredValuesFields";
 
 const KIND_COLOR: Record<string, string> = {
   vo2: C.ac, tempo: C.b, seuil: C.o,
@@ -97,9 +101,7 @@ interface EnergySessionCardProps {
 }
 
 function EnergySessionCard({ a, athleteId, today, onRpeDone }: EnergySessionCardProps) {
-  const es = (a as unknown as Record<string, unknown>).energy_sessions as {
-    name: string; session_kind: string; total_duration_s?: number | null; total_distance_m?: number | null; intervals?: EnergyStep[];
-  } | null;
+  const es = a.energy_sessions ?? null;
 
   const kind = es?.session_kind ?? "";
   const kindColor = KIND_COLOR[kind] ?? C.tx3;
@@ -123,20 +125,19 @@ function EnergySessionCard({ a, athleteId, today, onRpeDone }: EnergySessionCard
   });
   const [globalNote, setGlobalNote] = useState((a.notes ?? "") as string);
   const [activityUrl, setActivityUrl] = useState(() => ((a as unknown as Record<string, unknown>).activity_url as string) ?? "");
-  const [actualDuration, setActualDuration] = useState<string>(() => {
-    if ((a as unknown as Record<string, unknown>).actual_duration_min != null)
-      return String((a as unknown as Record<string, unknown>).actual_duration_min);
-    if (es?.total_duration_s != null) return String(Math.round(es.total_duration_s / 60));
-    return "";
-  });
-
-  const [runDist, setRunDist] = useState<RunDistanceValue>(() => {
-    const ar = a as unknown as Record<string, unknown>;
+  const [values, setValues] = useState<DeclaredValues>(() => {
+    const planned = plannedValues(es ?? {});
+    // Valeurs déjà déclarées par l'athlète : gardées, donc confirmées.
+    const ar = a as { activity_type?: string | null; distance_km?: number | null };
+    const own: PlannedField[] = [];
+    if (a.actual_duration_min != null) { planned.duration = String(a.actual_duration_min); own.push("duree"); }
     if (ar.activity_type) {
-      return { activity: ar.activity_type as RunDistanceValue["activity"], km: ar.distance_km != null ? String(ar.distance_km) : "" };
+      planned.runDist = { activity: ar.activity_type as RunDistanceValue["activity"], km: ar.distance_km != null ? String(ar.distance_km) : "" };
+      own.push("distance", "sport");
     }
-    return initialRunDistance(es?.total_distance_m);
+    return { ...planned, unconfirmed: planned.unconfirmed.filter((f) => !own.includes(f)) };
   });
+  const [criterionMet, setCriterionMet] = useState<boolean | null>(a.criterion_met ?? null);
 
   const complete = useCompleteEnergyAssignment();
   const updateAssignment = useUpdateEnergyAssignment();
@@ -146,17 +147,16 @@ function EnergySessionCard({ a, athleteId, today, onRpeDone }: EnergySessionCard
   }
 
   function handleValidate() {
-    const logs: BlockLogs = isComplex ? localBlocks : {};
-    const durationMin = actualDuration !== "" ? parseInt(actualDuration, 10) : undefined;
     complete.mutate(
       {
         id: a.id,
         athleteId,
-        block_logs: logs,
+        block_logs: isComplex ? blocksToSend(localBlocks) : {},
         notes: globalNote || undefined,
-        actual_duration_min: durationMin && !isNaN(durationMin) ? durationMin : undefined,
         activity_url: activityUrl.trim() || undefined,
-        ...runDistancePayload(runDist),
+        ...declaredPayload(values),
+        criterion_met: criterionMet,
+        ...(es ? { prescribed: prescribedFromSession(es) } : {}),
       },
       { onSuccess: () => onRpeDone(a.id) },
     );
@@ -262,19 +262,12 @@ function EnergySessionCard({ a, athleteId, today, onRpeDone }: EnergySessionCard
             </div>
           )}
 
-          {/* Duration input */}
-          <div className="mt-3">
-            <div className={cn(FIELD_LABEL, "mb-1.5")}>
-              Durée réelle (min)
-            </div>
-            <input
-              type="number"
-              min={1}
-              max={300}
-              value={actualDuration}
-              onChange={e => setActualDuration(e.target.value)}
-              placeholder="Durée en minutes"
-              className={cn(INPUT, "py-2 text-[13px]")}
+          {/* Critère du coach, puis durée, distance, sport (prévu tant que non confirmé) */}
+          <div className="mt-3 flex flex-col gap-4">
+            <CriterionCard text={energyCriterion(es)} value={criterionMet} onChange={setCriterionMet} />
+            <DeclaredValuesFields
+              values={values} onChange={setValues} idPrefix={`log-${a.id}`}
+              plannedMin={es?.total_duration_s ? Math.round(es.total_duration_s / 60) : 0}
             />
           </div>
 
@@ -286,11 +279,6 @@ function EnergySessionCard({ a, athleteId, today, onRpeDone }: EnergySessionCard
             rows={2}
             className={cn(INPUT, "mt-3 resize-none py-2 text-[12px]")}
           />
-
-          {/* Activité + km (volume de course) */}
-          <div className="mt-3">
-            <RunDistanceInput value={runDist} onChange={setRunDist} />
-          </div>
 
           {/* Lien Strava / Garmin */}
           <input

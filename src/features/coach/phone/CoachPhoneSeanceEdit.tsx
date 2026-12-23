@@ -10,6 +10,8 @@ import { ExerciceSearch } from "@/features/coach/components/programmation/Exerci
 import {
   defaultExerciceParams, type Bloc, type Exercice, type ExerciceParams, type ParamValue, type ProgSession,
 } from "@/features/coach/components/programmation/types";
+import { CRITERION_HELP } from "@/features/coach/components/programmation/CriterionInput";
+import { criterionField, withCriterionField } from "@shared/domain/sessionEntry";
 import { useCoachSessionOverride } from "@/features/shared/hooks/useCoachSessionOverride";
 import type { SessionSetLog } from "@/features/shared/types/athlete";
 import { formatExercice } from "@/features/staff/lib/formatPrescription";
@@ -76,6 +78,7 @@ export default function CoachPhoneSeanceEdit({ sessionId, date }: { sessionId: s
   const [mode, setMode] = useState<Mode>("this");
   const [draft, setDraft] = useState<Bloc[] | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [criterion, setCriterion] = useState("");
   const [focus, setFocus] = useState<Focus>({ bi: 0, ei: 0 });
   const [search, setSearch] = useState<null | { kind: "replace" } | { kind: "add"; bi: number }>(null);
   const [newBlocs, setNewBlocs] = useState<Set<string>>(new Set());
@@ -86,7 +89,7 @@ export default function CoachPhoneSeanceEdit({ sessionId, date }: { sessionId: s
   // réinitialise le brouillon que si leur contenu change (sinon boucle).
   const ready = !!session && !occ.isLoading;
   const initKey = ready
-    ? [mode, log?.id ?? "", occurrence, JSON.stringify(override?.blocs ?? null), JSON.stringify(session!.blocs)].join("|")
+    ? [mode, log?.id ?? "", occurrence, JSON.stringify(override?.blocs ?? null), JSON.stringify(session!.blocs), JSON.stringify([override?.success_criterion ?? null, session!.success_criterion ?? null])].join("|")
     : null;
   const lastInit = useRef<string | null>(null);
   useEffect(() => {
@@ -95,6 +98,7 @@ export default function CoachPhoneSeanceEdit({ sessionId, date }: { sessionId: s
     const m: Mode = log ? mode : "next";
     if (m !== mode) setMode(m);
     setDraft(m === "this" && override ? structuredClone(override.blocs as Bloc[]) : flattenBlocs(session!.blocs, occurrence));
+    setCriterion((m === "this" ? override?.success_criterion : null) ?? criterionField(session!.success_criterion, occurrence) ?? "");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- initKey résume log, override, session, occurrence et mode
   }, [initKey, dirty]);
 
@@ -223,11 +227,14 @@ export default function CoachPhoneSeanceEdit({ sessionId, date }: { sessionId: s
     if (mode === "this" && log) {
       saveOverride.mutate({
         workoutLogId: log.id, athleteId,
-        override: { blocs, ...(override?.note ? { note: override.note } : {}), ...(override?.fiches?.length ? { fiches: override.fiches } : {}) },
+        override: { blocs, ...(criterion.trim() ? { success_criterion: criterion.trim() } : {}), ...(override?.note ? { note: override.note } : {}), ...(override?.fiches?.length ? { fiches: override.fiches } : {}) },
       }, { onSuccess: done });
       return;
     }
-    const next = applyFromOccurrence(session, blocs, occurrence);
+    const base = applyFromOccurrence(session, blocs, occurrence);
+    const next = criterion.trim() === (criterionField(session.success_criterion, occurrence) ?? "")
+      ? base
+      : { ...base, success_criterion: withCriterionField(session.success_criterion, occurrence, criterion) };
     saveProg.mutate({ base: prog, next: prog.map((s) => (s.id === session.id ? next : s)) }, { onSuccess: done });
   }
 
@@ -367,6 +374,16 @@ export default function CoachPhoneSeanceEdit({ sessionId, date }: { sessionId: s
           </div>
         </div>
       )}
+
+      <label style={{ ...CARD, padding: 14, borderRadius: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+        <span style={{ fontSize: 13.5, fontWeight: 600 }}>Séance validée si…</span>
+        <input
+          value={criterion} maxLength={200} placeholder="ex. 4 × 5 à 100 kg, barres propres"
+          onChange={(e) => { setCriterion(e.target.value); setDirty(true); }}
+          style={{ height: 44, padding: "0 12px", borderRadius: 12, border: `1px solid ${C.brdL}`, background: C.s2, color: C.tx, fontSize: 16, fontFamily: "inherit", outline: "none", minWidth: 0 }}
+        />
+        <span style={{ fontSize: 11.5, lineHeight: 1.45, color: C.tx3 }}>{CRITERION_HELP}</span>
+      </label>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <PhoneButton onClick={() => setSearch({ kind: "add", bi: draft?.length ? Math.min(focus.bi, draft.length - 1) : 0 })} disabled={!draft?.length}>+ Exercice</PhoneButton>

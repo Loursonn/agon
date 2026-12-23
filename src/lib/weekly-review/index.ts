@@ -85,6 +85,9 @@ export function mondayOfDay(day: IsoDay): IsoDay {
   return addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
 }
 
+/** « 2 séances sans réponse ». */
+export const unansweredLabel = (n: number): string => (n > 1 ? `${n} séances sans réponse` : "1 séance sans réponse");
+
 /** Même règle que `weekly_review_open` : du dimanche (lundi + 6) au lundi suivant (lundi + 7). */
 export function isReviewOpen(weekStart: IsoDay, today: IsoDay): boolean {
   return mondayOfDay(weekStart) === weekStart && today >= addDays(weekStart, 6) && today <= addDays(weekStart, 7);

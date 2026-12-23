@@ -25,6 +25,8 @@ export interface OptimisticWorkoutPatch {
   rpe?: number | null;
   /** `null` / `undefined` = ne pas toucher (COALESCE). */
   runKm?: number | null;
+  durationS?: number | null;
+  criterionMet?: boolean | null;
   /** Saisie complète de la séance, fusionnée comme le fait le serveur. */
   mods?: object | null;
 }
@@ -42,6 +44,8 @@ function applyPatch(o: Obj, p: OptimisticWorkoutPatch, createMods: boolean): Obj
     if ("rpe" in o) next.rpe = p.rpe;
   }
   if (p.runKm != null && "run_distance_km" in o) next.run_distance_km = p.runKm;
+  if (p.durationS != null && "duration_s" in o) next.duration_s = p.durationS;
+  if (p.criterionMet != null && "criterion_met" in o) next.criterion_met = p.criterionMet;
   if (p.mods && "athlete_modifications" in o) {
     const cur = o.athlete_modifications;
     // Liste lue sans la saisie (`null`) : on la laisse sans saisie, sauf pour
@@ -280,6 +284,8 @@ export function seedPlannedWorkout(
     coach_alert: false,
     week_number: null,
     run_distance_km: null,
+    criterion_met: null,
+    prescribed: null,
   });
   const occKey = ["session-occurrence", log.athlete_id, log.session_id, log.scheduled_date];
   if (qc.getQueryData(occKey) === undefined) {

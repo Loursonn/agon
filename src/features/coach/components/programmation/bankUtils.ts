@@ -1,3 +1,4 @@
+import { criterionField } from "@shared/domain/sessionEntry"
 import type { Bloc, Exercice, ExerciceParams, ProgSession } from "./types"
 import { flattenFichesToWeek } from "@/features/shared/types/fiches"
 
@@ -102,6 +103,7 @@ export function prepareSession(input: ProgSession, mode: BankWeekMode = 'all'): 
     return {
       ...session, id: crypto.randomUUID(), blocs, multi_semaine: false, nb_semaines: undefined,
       ...(session.fiches ? { fiches: flattenFichesToWeek(session.fiches, mode) } : {}),
+      ...(session.success_criterion ? { success_criterion: criterionField(session.success_criterion, mode) ?? undefined } : {}),
     }
   }
   const weeks = maxWeek(blocs)

@@ -1,5 +1,5 @@
 import type { BlockLogs, EnergyInterval, EnergyStep } from "@/types/energy";
-import type { RunDistanceValue } from "@/features/shared/components/runDistance";
+import type { DeclaredValues } from "@/lib/energy/declaredValues";
 
 // ── Energy preview overlay ────────────────────────────────────────────────────
 
@@ -30,6 +30,7 @@ export interface EnergyDraft {
   phase: "preview" | "log" | "rpe";
   localBlocks: BlockLogs;
   globalNote: string;
-  actualDuration: string;
-  runDist: RunDistanceValue;
+  /** Durée, distance, sport et ce qui n'est pas encore confirmé. */
+  values?: DeclaredValues;
+  criterionMet?: boolean | null;
 }

@@ -1,3 +1,4 @@
+import { isUnconfirmed, UNCONFIRMED_LABEL } from "@shared/domain/sessionEntry";
 import { sessionPainText } from "@/lib/sessionPain";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -136,6 +137,16 @@ const cardShell = (cols: StatusTone, bar: string) => cn("group relative overflow
 const HOVER_ONLY = "flex opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100";
 
 /** RPE : rouge à partir de 8, orange à partir de 6. */
+/** « Séance validée si… » : la réponse de l'athlète, en une ligne. */
+function CriterionLine({ text, met }: { text?: string | null; met?: boolean | null }) {
+  if (!text) return null;
+  return (
+    <div className="text-[9px] text-agon-tx3 [overflow-wrap:anywhere]">
+      Critère : <span className={cn("font-semibold", met == null ? "text-agon-tx3" : met ? "text-agon-succes" : "text-agon-alerte")}>{met == null ? "pas de réponse" : met ? "oui" : "non"}</span> · {text}
+    </div>
+  );
+}
+
 const rpeText = (rpe: number) => (rpe >= 8 ? "text-agon-rouge" : rpe >= 6 ? "text-agon-alerte" : "text-agon-tx3");
 
 function StatusIcon({ status }: { status: string }) {
@@ -251,6 +262,7 @@ function WorkoutRow({ workout, day, prevWorkout, isRescheduled, onShowDetail, on
             {workout.duration_s != null && (
               <div className="text-[9px] text-agon-tx3">{Math.round(workout.duration_s / 60)} min</div>
             )}
+            <CriterionLine text={workout.criterion} met={workout.criterion_met} />
             {workout.notes && (
               <div className="text-[9px] italic text-agon-tx3">« {workout.notes} »</div>
             )}
@@ -414,14 +426,20 @@ function EnergyRow({ session, day, isRescheduled, athleteId }: { session: DayEne
           {(session.actual_duration_min != null || session.duration_min != null) && (
             <div className="mb-0.5 text-[9px] text-agon-tx3">
               {session.actual_duration_min != null
-                ? <>{session.actual_duration_min} min réalisées{session.duration_min != null && session.actual_duration_min !== session.duration_min && <span className="text-agon-tx3"> / {session.duration_min} min prévues</span>}</>
+                ? <>{session.actual_duration_min} min réalisées{session.duration_min != null && session.actual_duration_min !== session.duration_min && <span className="text-agon-tx3"> / {session.duration_min} min prévues</span>}{isUnconfirmed(session.planned_fields, "duree") && <span className="text-agon-alerte"> · {UNCONFIRMED_LABEL}</span>}</>
                 : <>{session.duration_min} min prévues</>
               }
             </div>
           )}
-          {session.distance_m != null && session.distance_m > 0 && (
-            <div className="mb-0.5 text-[9px] text-agon-tx3">{(session.distance_m / 1000).toFixed(1)} km</div>
+          {session.actual_distance_km != null ? (
+            <div className="mb-0.5 text-[9px] text-agon-tx3">
+              {session.actual_distance_km} km réalisés
+              {isUnconfirmed(session.planned_fields, "distance") && <span className="text-agon-alerte"> · {UNCONFIRMED_LABEL}</span>}
+            </div>
+          ) : session.distance_m != null && session.distance_m > 0 && (
+            <div className="mb-0.5 text-[9px] text-agon-tx3">{(session.distance_m / 1000).toFixed(1)} km prévus</div>
           )}
+          {done && <CriterionLine text={session.criterion} met={session.criterion_met} />}
           {session.note && (
             <div className="mb-0.5 text-[9px] italic text-agon-tx3">« {session.note} »</div>
           )}

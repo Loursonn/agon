@@ -146,6 +146,7 @@ describe("séances programmées : saisie de l'athlète (RPC)", () => {
     expect(calls).toEqual([{
       fn: "complete", p_assignment: "e1", p_block_logs: { b2: { done: true } }, p_notes: null,
       p_duration_min: 42, p_activity_url: null, p_activity_type: "course", p_distance_km: 8.5, p_rpe: 7,
+      p_planned_fields: null, p_criterion_met: null, p_prescribed: null,
     }]);
     expect(r.status).toBe("completed");
     expect(r.block_logs).toEqual({ b1: { done: true }, b2: { done: true } });

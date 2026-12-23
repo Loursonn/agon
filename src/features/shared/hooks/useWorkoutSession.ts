@@ -22,6 +22,8 @@ import type { Bloc, ExerciceParams, VideoRequest } from "@/features/coach/compon
 import type { AthleteModifications, Exercise, WeekConfig } from "../types/athlete";
 import type { FicheAttachment } from "../types/fiches";
 import { resolveExerciceParams, resolveVideoRequest } from "@/lib/sessionOccurrence";
+import { workoutPlanSource } from "@/lib/prescribed";
+import type { PrescribedWorkout } from "@shared/domain/sessionEntry";
 import { fetchSessionOccurrence } from "./useSessionOccurrence";
 
 export interface WorkoutExerciceData {
@@ -87,6 +89,14 @@ export interface WorkoutSessionResult {
   athleteModifications: AthleteModifications | null;
   rescheduledByAthlete: boolean;
   originalScheduledDate: string | null;
+  /** « Séance validée si… » et la réponse de l'athlète (null = pas de réponse). */
+  criterion: string | null;
+  criterionMet: boolean | null;
+  /** `blocs` = le prévu figé du jour de la séance ; programme modifié depuis. */
+  planFrozen: boolean;
+  planChanged: boolean;
+  /** Le prévu affiché, envoyé à la validation pour être gardé avec la séance. */
+  prescribed: PrescribedWorkout | null;
 }
 
 // ── Legacy format helpers ─────────────────────────────────────────────────────
@@ -309,42 +319,24 @@ export function useWorkoutSession(workoutLogId: string | undefined): WorkoutSess
       athleteModifications: null,
       rescheduledByAthlete: false,
       originalScheduledDate: null,
+      criterion: null,
+      criterionMet: null,
+      planFrozen: false,
+      planChanged: false,
+      prescribed: null,
     };
 
     if (!wlog) return empty;
 
-    // ── Coach per-day override — self-contained, wins over template ──────────
-    const earlyMods = (wlog.athlete_modifications as AthleteModifications | null) ?? null;
-    if (earlyMods?.coachOverride?.blocs?.length) {
-      const overrideBlocs = buildProgBlocs(
-        earlyMods.coachOverride.blocs as Bloc[],
-        1,      // override is stored flattened to a single week
-      );
-      const progSess = progSessions.find((s) => s.id === wlog.session_id);
-      return {
-        isLoading: false,
-        logStatus,
-        refetchLog,
-        workoutLogId: wlog.id,
-        sessionId: wlog.session_id,
-        sessionName: progSess?.name ?? wlog.session_name,
-        sessionShort: (progSess?.short ?? wlog.session_name).slice(0, 3).toUpperCase(),
-        blocs: overrideBlocs,
-        status: wlog.status,
-        rpeScore: wlog.rpe_score ?? null,
-        durationSec: workoutDurationSec(wlog),
-        scheduledDate: wlog.scheduled_date,
-        weekNumber,
-        sessionFiches: earlyMods.coachOverride.fiches ?? [],
-        athleteModifications: earlyMods,
-        rescheduledByAthlete: wlog.rescheduled_by_athlete ?? false,
-        originalScheduledDate: wlog.original_scheduled_date ?? null,
-      };
-    }
-
+    const mods = (wlog.athlete_modifications as AthleteModifications | null) ?? null;
     const progSession = progSessions.find((s) => s.id === wlog.session_id);
+    // Séance faite : prévu figé. Sinon ce que le coach a prévu aujourd'hui
+    // (adaptation du jour, à défaut le programme) : c'est ce que l'athlète fait.
+    const plan = workoutPlanSource(
+      wlog.status === "completed" ? wlog : { ...wlog, prescribed: null }, progSession, weekNumber,
+    );
 
-    if (!progSession) {
+    if (plan.blocs.length === 0 && !progSession) {
       // Still loading legacy data
       if (needsLegacy && loadingLegacy) {
         return { ...empty, isLoading: true };
@@ -371,13 +363,16 @@ export function useWorkoutSession(workoutLogId: string | undefined): WorkoutSess
         athleteModifications: (wlog.athlete_modifications as AthleteModifications | null) ?? null,
         rescheduledByAthlete: wlog.rescheduled_by_athlete ?? false,
         originalScheduledDate: wlog.original_scheduled_date ?? null,
+        criterion: null,
+        criterionMet: wlog.criterion_met ?? null,
+        planFrozen: false,
+        planChanged: false,
+        prescribed: null,
       };
     }
 
-    const mods =
-      (wlog.athlete_modifications as AthleteModifications | null) ?? null;
-
-    const blocs = buildProgBlocs(progSession.blocs, weekNumber);
+    const override = mods?.coachOverride?.blocs?.length ? mods.coachOverride : null;
+    const name = (plan.frozen ? wlog.prescribed?.name : null) ?? progSession?.name ?? wlog.session_name;
 
     return {
       isLoading: false,
@@ -385,18 +380,28 @@ export function useWorkoutSession(workoutLogId: string | undefined): WorkoutSess
       refetchLog,
       workoutLogId: wlog.id,
       sessionId: wlog.session_id,
-      sessionName: progSession.name,
-      sessionShort: progSession.short,
-      blocs,
+      sessionName: name,
+      sessionShort: override || !progSession
+        ? (progSession?.short ?? wlog.session_name).slice(0, 3).toUpperCase()
+        : progSession.short,
+      blocs: buildProgBlocs(plan.blocs, plan.occurrence),
       status: wlog.status,
       rpeScore: wlog.rpe_score ?? null,
       durationSec: workoutDurationSec(wlog),
       scheduledDate: wlog.scheduled_date,
       weekNumber,
-      sessionFiches: progSession.fiches ?? [],
+      sessionFiches: override ? override.fiches ?? [] : progSession?.fiches ?? [],
       athleteModifications: mods,
       rescheduledByAthlete: wlog.rescheduled_by_athlete ?? false,
       originalScheduledDate: wlog.original_scheduled_date ?? null,
+      criterion: plan.criterion,
+      criterionMet: wlog.criterion_met ?? null,
+      planFrozen: plan.frozen,
+      planChanged: plan.changed,
+      prescribed: plan.blocs.length === 0 ? null : {
+        v: 1, name, occurrence: plan.occurrence, rank: weekNumber, blocs: plan.blocs,
+        success_criterion: override?.success_criterion ?? progSession?.success_criterion ?? null,
+      },
     };
   }, [wlog, progSessions, microcycle, loadingLog, loadingSessions, needsLegacy, loadingLegacy, legacyExosRows, sessionRank, loadingRank, logStatus, refetchLog]);
 }

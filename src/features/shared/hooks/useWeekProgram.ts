@@ -4,11 +4,12 @@ import { STALE_MS } from "@/lib/queryCache";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
-import type { Session, Exercise, AthleteModifications } from "../types/athlete";
+import type { Session, Exercise } from "../types/athlete";
 import { localISO } from "@/lib/date";
 import { useProgrammation } from "@/features/coach/components/programmation/hooks/useProgrammation";
-import type { Bloc, ExerciceParams } from "@/features/coach/components/programmation/types";
+import type { ExerciceParams } from "@/features/coach/components/programmation/types";
 import { resolveExerciceParams } from "@/lib/sessionOccurrence";
+import { workoutPlanSource } from "@/lib/prescribed";
 import { getWeekWorkouts, planningKeys } from "@/api/planning";
 
 /** Exercice prévu, lu dans la ProgSession (asp:prog) à l'occurrence du jour. */
@@ -133,15 +134,14 @@ export function useWeekProgram(weekStart: string | null): DayProgram[] {
               short: wl.session_name.slice(0, 3).toUpperCase(),
               day_of_week: dow,
             };
-            // Exercices : ProgSession (ou adaptation du coach pour ce jour)
+            // Exercices : prévu figé (séance faite ou passée), adaptation du coach, sinon ProgSession
             const prog = progSessions.find((p) => p.id === wl.session_id);
-            const ovr = (wl.athlete_modifications as AthleteModifications | null)?.coachOverride?.blocs as Bloc[] | undefined;
-            const blocs: Bloc[] = ovr?.length ? ovr : prog?.blocs ?? [];
+            const { blocs, occurrence } = workoutPlanSource(wl, prog, wl.occurrence);
             const items: SessionPreviewItem[] = blocs.flatMap((b, bi) => b.exercices.map((ex) => ({
               id: ex.id,
               name: ex.exercise_name,
               mode: ex.mode,
-              params: ex.mode === "libre" ? null : resolveExerciceParams(ex.params, wl.occurrence),
+              params: ex.mode === "libre" ? null : resolveExerciceParams(ex.params, occurrence),
               blocIndex: bi,
               blocColor: b.color ?? null,
             })));

@@ -20,6 +20,7 @@
  */
 import { attendanceOf, energyFacts, excuseFinder, judge, PUBLIC_STATE, workoutFacts, type ExcuseSources, type Judged } from "./domain/sessionState.ts";
 import { addedExerciseNames } from "./domain/athleteMods.ts";
+import { isUnconfirmed, parsePlannedFields } from "./domain/sessionEntry.ts";
 import { exportableInjuries } from "./domain/injuries.ts";
 import { wellnessEntries, wellnessScore } from "./domain/wellness.ts";
 import type { SummaryHealth } from "./coachApiHealth.ts";
@@ -247,6 +248,8 @@ export interface SummaryInput {
     rpe_score: number | null;
     actual_duration_min: number | null;
     distance_km: number | null;
+    /** Valeurs restées au prévu, jamais confirmées par l'athlète. */
+    planned_fields?: unknown;
     energy_sessions: {
       name: string | null;
       session_kind: string | null;
@@ -304,6 +307,15 @@ export function energyPlannedKm(logs: readonly EnergyLog[], paceRefs: Record<str
   return { rows, runs, byIndex: new Map(runs.map((r) => [Number(r.id), r])) };
 }
 
+/** `duree_min` / `distance_km` renvoyées telles que prévues, sans confirmation de l'athlète. */
+function unconfirmedOut(l: EnergyLog): string[] {
+  const f = parsePlannedFields(l.planned_fields);
+  return [
+    ...(isUnconfirmed(f, "duree") && l.actual_duration_min != null ? ["duree_min"] : []),
+    ...(isUnconfirmed(f, "distance") && l.distance_km != null ? ["distance_km"] : []),
+  ];
+}
+
 /**
  * Séances énergie, prévues et réalisées : km de course du Planning
  * (`energyPlannedKm`), modalité, cibles d'allure. Ni les notes de l'athlète ni
@@ -338,6 +350,8 @@ export function energySessionsOut(
       rpe: num(l.rpe_score, 1, 10),
       duree_min: num(l.actual_duration_min, 0, 2000),
       distance_km: num(l.distance_km, 0, 1000),
+      // Prévu repris tel quel, jamais confirmé : à ne pas lire comme un réalisé mesuré.
+      ...withList("non_confirme", unconfirmedOut(l)),
       // Cibles « zone d'allure » (SV2…) et « % VMA / VC », avec l'allure de l'athlète.
       ...withList("cibles_allure", paceTargetsOf(l.energy_sessions?.intervals, paceRefs ?? null)),
     };

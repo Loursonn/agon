@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { C, H, alpha } from "@/lib/theme";
 import { formeColor } from "@/lib/rpeScale";
+import { CriterionCard } from "@/features/athlete/components/session/CriterionCard";
+import { StepperField } from "@/features/athlete/components/session/StepperField";
+import { stepDuration } from "@/lib/workoutDuration";
 import { DISPLAY, MONO } from "@/features/shared/components/seance/seanceUi";
 
 /** Forme 1 → 5 de la maquette « Séance · fin » : rouge → vert. */
@@ -29,16 +32,22 @@ function Counter({ value, label, color }: { value: ReactNode; label: string; col
 
 /**
  * Fin de séance, copiée de la maquette « Séance · fin » : anneau dégradé du
- * % de séries faites, nom de la séance, compteurs teintés, forme 1-5,
- * commentaire, km courus, « Terminer ».
+ * % de séries faites, nom de la séance, compteurs teintés, critère du coach,
+ * forme 1-5, durée (proposée ou demandée), commentaire, km courus, « Terminer ».
  */
 export function FinishWorkoutSheet({
   title,
   doneSets,
   skippedSets,
   totalSets,
+  criterion,
+  criterionMet,
+  onCriterionMet,
   forme,
   onFormeChange,
+  duration,
+  onDurationChange,
+  durationHint,
   comment,
   onCommentChange,
   runKm,
@@ -52,8 +61,17 @@ export function FinishWorkoutSheet({
   doneSets: number;
   skippedSets: number;
   totalSets: number;
+  /** « Séance validée si… » ; absent = la question n'est pas posée. */
+  criterion?: string | null;
+  criterionMet: boolean | null;
+  onCriterionMet: (v: boolean | null) => void;
   forme: number | undefined;
   onFormeChange: (f: number) => void;
+  /** Minutes (saisie brute) ; vide = pas renseignée, jamais bloquant. */
+  duration: string;
+  onDurationChange: (v: string) => void;
+  /** D'où vient la durée, ou pourquoi elle est demandée. */
+  durationHint: string;
   comment: string;
   onCommentChange: (c: string) => void;
   runKm: string;
@@ -120,6 +138,8 @@ export function FinishWorkoutSheet({
             <Counter value={totalSets} label="Total" color={C.tx} />
           </div>
 
+          <CriterionCard text={criterion} value={criterionMet} onChange={onCriterionMet} />
+
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <SectionHead n="01" title="Forme" />
             <div role="radiogroup" aria-label="Forme pendant la séance" style={{ display: "flex", gap: 8 }}>
@@ -151,7 +171,18 @@ export function FinishWorkoutSheet({
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <SectionHead n="02" title="Commentaire" />
+            <SectionHead n="02" title="Durée" />
+            <StepperField
+              id="finish-duration" label="Durée de la séance en minutes" value={duration} unit="min"
+              onChange={onDurationChange}
+              onStep={(d) => onDurationChange(stepDuration(duration, 5 * d))}
+              minusLabel="Retirer 5 minutes" plusLabel="Ajouter 5 minutes"
+            />
+            <span style={{ fontSize: 13, lineHeight: 1.45, color: C.tx2 }}>{durationHint}</span>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <SectionHead n="03" title="Commentaire" />
             <textarea
               value={comment}
               onChange={(e) => onCommentChange(e.target.value)}
