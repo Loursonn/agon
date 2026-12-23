@@ -7,7 +7,10 @@ import { C } from "@/lib/theme";
 import type { CalEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 import type { AthleteModifications } from "@/features/shared/types/athlete";
 import { useProgrammation } from "@/features/coach/components/programmation/hooks/useProgrammation";
-import type { ProgSession, Bloc } from "@/features/coach/components/programmation/types";
+import type { ProgSession } from "@/features/coach/components/programmation/types";
+import { workoutPlanSource } from "@/lib/prescribed";
+import type { PrescribedWorkout } from "@shared/domain/sessionEntry";
+import { SessionEntryFacts } from "@/features/coach/components/retours/SessionEntryFacts";
 import { useSessionOccurrence } from "@/features/shared/hooks/useSessionOccurrence";
 import { AthleteChoicesPanel, AthleteMoveBadge } from "../AthleteChoicesPanel";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
@@ -50,10 +53,15 @@ export function WorkoutRecapModal({ event, athleteId, onClose, onEdit, onChain, 
 
   const { data: progSessions = [], isLoading } = useProgrammation(athleteId);
   const progSession = progSessions.find((s: ProgSession) => s.id === sessionId);
-  // Modif ponctuelle du coach : c'est la version que l'athlète a eue
-  const ovrBlocs = mods?.coachOverride?.blocs as Bloc[] | undefined;
-  const sourceSession = progSession && ovrBlocs?.length ? { ...progSession, blocs: ovrBlocs } : progSession;
-  const exoRows = buildExoRows(sourceSession, sessionSets, weekNumber, addedExercisesOf(mods));
+  // Prévu de ce jour-là : figé si la séance est faite ou passée, sinon la modif
+  // ponctuelle du coach ou le programme.
+  const plan = workoutPlanSource({
+    status: event.status ?? null, scheduled_date: event.date, athlete_modifications: mods,
+    prescribed: event.raw?.prescribed as PrescribedWorkout | null | undefined,
+  }, progSession, weekNumber ?? 1);
+  const sourceSession = plan.blocs.length ? { ...(progSession ?? { id: sessionId ?? "", name: event.title, short: "", recurrence: "once" as const, multi_semaine: false }), blocs: plan.blocs } : progSession;
+  const exoRows = buildExoRows(sourceSession, sessionSets, plan.blocs.length ? plan.occurrence : weekNumber, addedExercisesOf(mods));
+  const durationS = event.raw?.duration_s as number | null | undefined;
 
   // Stats summary
   const totalPlanned = exoRows.filter(e => e.planned).length;
@@ -120,6 +128,15 @@ export function WorkoutRecapModal({ event, athleteId, onClose, onEdit, onChain, 
             <X size={16} />
           </button>
         </div>
+
+        {isCompleted && !isProjected && (
+          <div style={{ padding: "8px 20px 0" }}>
+            <SessionEntryFacts facts={{
+              durationMin: durationS != null ? Math.round(durationS / 60) : null,
+              criterion: plan.criterion, criterionMet: event.raw?.criterion_met as boolean | null | undefined, planChanged: plan.changed,
+            }} />
+          </div>
+        )}
 
         {watch && (
           <div style={{ padding: "12px 20px 0" }}>

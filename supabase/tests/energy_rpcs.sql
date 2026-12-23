@@ -37,11 +37,11 @@ DO $$ DECLARE ids record; BEGIN
   INSERT INTO t_res VALUES ('prépa: athlète, coach, autre coach trouvés',
     ids.athlete IS NOT NULL AND ids.coach IS NOT NULL AND ids.other_coach IS NOT NULL, '');
   INSERT INTO t_res VALUES ('droits: anon sans EXECUTE',
-    NOT has_function_privilege('anon', 'public.complete_energy_assignment(uuid,jsonb,text,integer,text,text,numeric,smallint)', 'EXECUTE')
+    NOT has_function_privilege('anon', 'public.complete_energy_assignment(uuid,jsonb,text,integer,text,text,numeric,smallint,text[],boolean,jsonb)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.reopen_energy_assignment(uuid)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.set_energy_rpe(uuid,smallint)', 'EXECUTE'), '');
   INSERT INTO t_res VALUES ('droits: authenticated a EXECUTE',
-    has_function_privilege('authenticated', 'public.complete_energy_assignment(uuid,jsonb,text,integer,text,text,numeric,smallint)', 'EXECUTE')
+    has_function_privilege('authenticated', 'public.complete_energy_assignment(uuid,jsonb,text,integer,text,text,numeric,smallint,text[],boolean,jsonb)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.reopen_energy_assignment(uuid)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.set_energy_rpe(uuid,smallint)', 'EXECUTE'), '');
   INSERT INTO t_res VALUES ('droits: helper interne fermé à authenticated',

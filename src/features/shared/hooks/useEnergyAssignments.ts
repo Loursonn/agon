@@ -27,6 +27,7 @@ import {
   type EnergyAssignmentPatch,
 } from "@/api/energy";
 import { planningKeys, type ActivePlanResult, type UnifiedCalendarEvent } from "@/api/planning";
+import type { PlannedField, PrescribedEnergy } from "@shared/domain/sessionEntry";
 import { applyEnergyCompletion, applyEnergyRpe, isPartialBlockLogs } from "@/lib/energy/completion";
 import {
   assertNoPendingValidation, isPendingWriteError, notifyQueued, PENDING_VALIDATION_MESSAGE, submitWrite,
@@ -250,6 +251,12 @@ export interface CompleteEnergyVars {
   distance_km?: number | null;
   /** RPE donné dans le même appel que la validation (une seule écriture). */
   rpe_score?: number | null;
+  /** Durée, distance, sport restés au prévu (« non confirmé ») ; [] = tout confirmé. */
+  planned_fields?: PlannedField[];
+  /** Réponse à « Séance validée si… ». */
+  criterion_met?: boolean | null;
+  /** Prévu affiché, gardé avec la séance. */
+  prescribed?: PrescribedEnergy;
 }
 
 /**

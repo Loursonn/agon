@@ -1,22 +1,26 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronLeft, Minus, Plus } from "lucide-react";
-import { C, alpha } from "@/lib/theme";
+import { Check, ChevronLeft } from "lucide-react";
+import { C } from "@/lib/theme";
 import { TYPE_COLOR } from "@/lib/peps";
 import { DISPLAY, KICKER, LABEL, MONO } from "@/features/shared/components/seance/seanceUi";
 import { fmtDist, fmtDur, type Refs } from "@/lib/energy/energyRun";
-import { logBlocks, stepMinutes } from "@/lib/energy/energyLog";
-import { ACTIVITY_LABEL, type ActivityType, type RunDistanceValue } from "@/features/shared/components/runDistance";
+import { logBlocks } from "@/lib/energy/energyLog";
+import type { DeclaredValues } from "@/lib/energy/declaredValues";
+import { energyCriterion } from "@shared/domain/sessionEntry";
+import { CriterionCard } from "@/features/athlete/components/session/CriterionCard";
+import { DeclaredValuesFields } from "@/features/athlete/components/session/DeclaredValuesFields";
 import type { BlockLogs, EnergySessionRow } from "@/types/energy";
 import { tintColor } from "./energyTint";
 
 /**
  * « Noter ma séance » d'énergie (planche EnergieTel) : feuille du bas plein
  * largeur sur téléphone. Les blocs d'effort sont nommés par leur contenu et
- * comptés faits d'office : on décoche ce qui n'a pas été fait. Valider n'attend
- * jamais de case cochée.
+ * cochés par l'athlète (« Tout fait » d'un geste), jamais d'office. Durée,
+ * distance et sport proposent le prévu, marqué « non confirmé ». Valider
+ * n'attend ni case cochée ni confirmation.
  */
 export function EnergyLogView({
-  session, refs, blocks, onBlocks, duration, onDuration, durationHint, runDist, onRunDist, note, onNote,
+  session, refs, blocks, onBlocks, values, onValues, durationHint, criterionMet, onCriterionMet, note, onNote,
   pending, onBack, onClose, onValidate, onCancelSession,
 }: {
   session: EnergySessionRow;
@@ -24,13 +28,14 @@ export function EnergyLogView({
   /** Saisie par bloc (clés de `block_logs`). */
   blocks: BlockLogs;
   onBlocks: (next: BlockLogs) => void;
-  /** Durée réelle en minutes (saisie brute). */
-  duration: string;
-  onDuration: (v: string) => void;
+  /** Durée, distance, sport déclarés. */
+  values: DeclaredValues;
+  onValues: (v: DeclaredValues) => void;
   /** « Prévu 60 min » ou « Mesurée par le minuteur ». */
   durationHint: string;
-  runDist: RunDistanceValue;
-  onRunDist: (v: RunDistanceValue) => void;
+  /** Réponse à « Séance validée si… ». */
+  criterionMet: boolean | null;
+  onCriterionMet: (v: boolean | null) => void;
   note: string;
   onNote: (v: string) => void;
   pending: boolean;
@@ -46,21 +51,26 @@ export function EnergyLogView({
   const plannedMin = session.total_duration_s ? Math.round(session.total_duration_s / 60) : 0;
   const planned = ["Prévu", session.total_duration_s ? fmtDur(session.total_duration_s) : null, session.total_distance_m ? fmtDist(session.total_distance_m) : null]
     .filter(Boolean).join(" · ");
-  const undone = list.filter((b) => blocks[b.id]?.done === false).length;
+  const doneCount = list.filter((b) => blocks[b.id]?.done).length;
   const [openNotes, setOpenNotes] = useState<Set<string>>(
     () => new Set(list.filter((b) => blocks[b.id]?.note?.trim()).map((b) => b.id)),
   );
 
   const setBlock = (id: string, patch: Partial<{ done: boolean; note: string }>) => {
-    const cur = blocks[id] ?? { done: true, note: "" };
+    const cur = blocks[id] ?? { done: false, note: "" };
     onBlocks({ ...blocks, [id]: { ...cur, ...patch } });
   };
+
+  const tickAll = () => onBlocks({
+    ...blocks,
+    ...Object.fromEntries(list.map((b) => [b.id, { ...(blocks[b.id] ?? { note: "" }), done: true }])),
+  });
 
   return (
     <>
       <div onClick={onClose} aria-hidden style={{ position: "fixed", inset: 0, zIndex: 145, background: "rgba(0,0,0,0.65)" }} />
       <div role="dialog" aria-label={`Noter ma séance : ${session.name}`} style={{
-        // Au-dessus des bandeaux de l'app (« Séance non terminée », z 140-141), sous les notifications (z 150).
+        // Au-dessus des bandeaux de l'app (« Séance non terminée », z 40), sous les notifications (z 150).
         position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 146, margin: "0 auto", maxWidth: 520, maxHeight: "94dvh",
         background: C.bg, color: C.tx, borderRadius: "20px 20px 0 0", borderTop: `1px solid ${C.brdL}`,
         display: "flex", flexDirection: "column", boxShadow: "0 -12px 40px rgba(0,0,0,0.45)",
@@ -84,16 +94,23 @@ export function EnergyLogView({
             <div style={{ ...MONO, fontSize: 14, color: C.tx2 }}>{planned}</div>
           </div>
 
+          <CriterionCard text={energyCriterion(session)} value={criterionMet} onChange={onCriterionMet} />
+
           {checkable && (
             <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-                <span style={LABEL}>Ce que tu as fait</span>
-                <span style={{ ...MONO, fontSize: 12, color: undone ? C.o : C.tx3 }}>{list.length - undone} / {list.length}</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 40 }}>
+                <span style={{ ...LABEL, flex: 1 }}>Ce que tu as fait</span>
+                <span style={{ ...MONO, fontSize: 12, color: C.tx3 }}>{doneCount} / {list.length}</span>
+                {doneCount < list.length && (
+                  <button type="button" onClick={tickAll} style={{
+                    height: 40, padding: "0 14px", borderRadius: 12, border: `1px solid ${C.brdL}`, background: "transparent",
+                    color: C.tx, fontSize: 13.5, fontWeight: 500, cursor: "pointer", fontFamily: "inherit",
+                  }}>Tout fait</button>
+                )}
               </div>
-              <div style={{ fontSize: 12.5, color: C.tx3 }}>Tout est compté fait. Touche un bloc que tu n'as pas fait.</div>
               {list.map((b) => {
                 const log = blocks[b.id];
-                const done = log?.done !== false;
+                const done = !!log?.done;
                 const color = tintColor(b.tint);
                 const noteOpen = openNotes.has(b.id);
                 return (
@@ -104,14 +121,12 @@ export function EnergyLogView({
                       width: "100%", display: "flex", alignItems: "stretch", gap: 12, padding: "12px 14px", background: "transparent", border: 0,
                       color: C.tx, cursor: "pointer", fontFamily: "inherit", textAlign: "left",
                     }}>
-                      <span aria-hidden style={{ width: 4, borderRadius: 2, background: color, flex: "none", opacity: done ? 1 : 0.35 }} />
+                      <span aria-hidden style={{ width: 4, borderRadius: 2, background: color, flex: "none" }} />
                       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
                         {b.rep && <span style={{ ...LABEL, fontSize: 10.5 }}>Effort {b.rep}</span>}
                         <span style={{
                           fontSize: 15, fontWeight: 600, lineHeight: 1.3, overflowWrap: "anywhere",
-                          color: done ? C.tx : C.tx3, textDecoration: done ? "none" : "line-through",
                         }}>{b.phrase}</span>
-                        {!done && <span style={{ fontSize: 12, color: C.o }}>Pas fait</span>}
                       </span>
                       <span aria-hidden style={{
                         width: 28, height: 28, borderRadius: 999, flex: "none", alignSelf: "center",
@@ -145,65 +160,7 @@ export function EnergyLogView({
             </section>
           )}
 
-          <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <label htmlFor="energy-log-duration" style={LABEL}>Durée réelle</label>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <StepButton label="Retirer 5 minutes" onClick={() => onDuration(stepMinutes(duration, -5, plannedMin))}><Minus size={18} /></StepButton>
-              <div style={{
-                flex: 1, minWidth: 0, height: 56, display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                background: C.s1, border: `1px solid ${C.brd}`, borderRadius: 14, padding: "0 12px",
-              }}>
-                <input
-                  id="energy-log-duration"
-                  type="text" inputMode="numeric" pattern="[0-9]*"
-                  value={duration}
-                  onChange={(e) => onDuration(e.target.value.replace(/\D/g, "").slice(0, 3))}
-                  placeholder={plannedMin ? String(plannedMin) : "—"}
-                  style={{
-                    ...MONO, width: "3.2ch", minWidth: 0, flex: "0 1 auto", textAlign: "right", fontSize: 30, lineHeight: 1,
-                    background: "transparent", border: 0, color: C.tx, outline: "none", padding: 0,
-                  }}
-                />
-                <span style={{ ...MONO, fontSize: 14, color: C.tx2 }}>min</span>
-              </div>
-              <StepButton label="Ajouter 5 minutes" onClick={() => onDuration(stepMinutes(duration, 5, plannedMin))}><Plus size={18} /></StepButton>
-            </div>
-            <span style={{ fontSize: 12, color: C.tx3 }}>{durationHint}</span>
-          </section>
-
-          <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span style={LABEL}>Activité</span>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {(Object.keys(ACTIVITY_LABEL) as ActivityType[]).map((a) => {
-                const on = runDist.activity === a;
-                return (
-                  <button key={a} type="button" aria-pressed={on} onClick={() => onRunDist({ ...runDist, activity: a })} style={{
-                    height: 36, padding: "0 14px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", fontSize: 13.5,
-                    border: `1px solid ${on ? C.ac : C.brdL}`, background: on ? alpha(C.ac, 0.14) : "transparent", color: on ? C.ac : C.tx2,
-                    fontWeight: on ? 600 : 400,
-                  }}>{ACTIVITY_LABEL[a]}</button>
-                );
-              })}
-            </div>
-            {runDist.activity === "course" && (
-              <label style={{
-                display: "flex", alignItems: "center", gap: 10, background: C.s1, border: `1px solid ${C.brd}`, borderRadius: 14, padding: "8px 14px",
-              }}>
-                <span style={{ flex: 1, fontSize: 14, color: C.tx2 }}>Distance courue</span>
-                <input
-                  type="text" inputMode="decimal"
-                  value={runDist.km}
-                  onChange={(e) => onRunDist({ ...runDist, km: e.target.value })}
-                  placeholder="0"
-                  style={{
-                    ...MONO, width: 72, textAlign: "right", fontSize: 18, background: C.s2, border: `1px solid ${C.brdL}`,
-                    borderRadius: 10, padding: "7px 10px", color: C.tx, outline: "none",
-                  }}
-                />
-                <span style={{ ...MONO, fontSize: 13, color: C.tx3 }}>km</span>
-              </label>
-            )}
-          </section>
+          <DeclaredValuesFields values={values} onChange={onValues} plannedMin={plannedMin} durationHint={durationHint} />
 
           <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <label htmlFor="energy-log-note" style={LABEL}>Note pour ton coach</label>
@@ -235,14 +192,5 @@ export function EnergyLogView({
         </div>
       </div>
     </>
-  );
-}
-
-function StepButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-label={label} onClick={onClick} style={{
-      width: 48, height: 48, borderRadius: 999, flex: "none", border: `1px solid ${C.brdL}`, background: "transparent", color: C.tx,
-      display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
-    }}>{children}</button>
   );
 }

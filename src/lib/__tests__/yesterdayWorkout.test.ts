@@ -8,7 +8,7 @@ const log = (p: Partial<WorkoutLog>): WorkoutLog => ({
   notes: null, microcycle_id: null, rpe_score: null, athlete_modifications: null, original_scheduled_date: null,
   rescheduled_by_athlete: false, coach_alert: false, week_number: null, run_distance_km: null,
   validation_source: null, cancel_kind: null, cancel_reason: null, moved_to: null, added_by_athlete: false,
-  sets_total: null, sets_done: null, has_entries: null, ...p,
+  sets_total: null, sets_done: null, has_entries: null, criterion_met: null, prescribed: null, ...p,
 });
 
 describe("yesterdayWorkoutOf", () => {

@@ -7,6 +7,7 @@ import { useParams } from "react-router-dom";
 import { ChevronDown, ChevronUp, MessageSquare, Heart, Check, Minus, X as XIcon, BarChart2 } from "lucide-react";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { SessionEntryFacts } from "./SessionEntryFacts";
 import { SessionEvolutionDrawer } from "./SessionEvolutionDrawer";
 import { VideoRequestsList, VideoRequestsPill } from "./VideoRequestsList";
 import { StatusPill } from "@/features/shared/components/StatusPill";
@@ -52,6 +53,9 @@ interface WorkoutType {
   video_requests?: VideoRequestStatus[];
   pain_levels?: Record<string, number>;
   pain_note?: string | null;
+  criterion?: string | null;
+  criterion_met?: boolean | null;
+  plan_changed?: boolean;
 }
 
 interface WorkoutRetourCardProps {
@@ -467,13 +471,17 @@ export function WorkoutRetourCard({ workout, previousWeekWorkout }: WorkoutRetou
           <SessionPainDetail levels={workout.pain_levels} note={workout.pain_note} />
           {/* Meta + stats */}
           <div className="flex flex-wrap gap-2">
-            {workout.duration_s != null && (
-              <div className="text-[11px] text-agon-tx2">Durée : <span className="font-semibold text-agon-tx">{Math.round(workout.duration_s / 60)} min</span></div>
-            )}
             {workout.rpe_score != null && (
               <div className="text-[11px] text-agon-tx2">RPE : <span className="font-semibold text-agon-tx">{workout.rpe_score}/10</span></div>
             )}
           </div>
+
+          {isCompleted && (
+            <SessionEntryFacts facts={{
+              durationMin: workout.duration_s != null ? Math.round(workout.duration_s / 60) : null,
+              criterion: workout.criterion, criterionMet: workout.criterion_met, planChanged: workout.plan_changed,
+            }} />
+          )}
 
           {/* Quick stats bar (same style as programmation) */}
           {isCompleted && allExerciseIds.length > 0 && (

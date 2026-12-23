@@ -23,11 +23,11 @@ export function RpeSheet({ sessionId, scheduledDate, onClose }: RpeSheetProps) {
   return (
     <>
       {/* Backdrop */}
-      <div onClick={onClose} className="fixed inset-0 z-[100] bg-black/60" />
+      <div onClick={onClose} className="fixed inset-0 z-[145] bg-black/60" />
 
       {/* Sheet */}
       <div
-        className="fixed inset-x-0 bottom-0 z-[101] rounded-t-[6px] border-t border-agon-brd bg-agon-s1 px-5 pb-10 pt-6"
+        className="fixed inset-x-0 bottom-0 z-[146] rounded-t-[6px] border-t border-agon-brd bg-agon-s1 px-5 pb-10 pt-6"
         style={{ animation: "rpeSlideUp 220ms ease-out" }}
       >
         <style>{`

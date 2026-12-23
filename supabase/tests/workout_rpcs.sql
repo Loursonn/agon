@@ -37,13 +37,13 @@ DO $$ DECLARE ids record; BEGIN
   INSERT INTO t_res VALUES ('prépa: athlète, coach, autre coach trouvés',
     ids.athlete IS NOT NULL AND ids.coach IS NOT NULL AND ids.other_coach IS NOT NULL, '');
   INSERT INTO t_res VALUES ('droits: anon sans EXECUTE',
-    NOT has_function_privilege('anon', 'public.complete_workout(uuid,jsonb,numeric,smallint)', 'EXECUTE')
+    NOT has_function_privilege('anon', 'public.complete_workout(uuid,jsonb,numeric,smallint,integer,boolean,jsonb)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.patch_workout_entries(uuid,jsonb)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.set_coach_override(uuid,jsonb)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.reopen_workout(uuid)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.set_workout_rpe(uuid,smallint)', 'EXECUTE'), '');
   INSERT INTO t_res VALUES ('droits: authenticated a EXECUTE',
-    has_function_privilege('authenticated', 'public.complete_workout(uuid,jsonb,numeric,smallint)', 'EXECUTE')
+    has_function_privilege('authenticated', 'public.complete_workout(uuid,jsonb,numeric,smallint,integer,boolean,jsonb)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.set_coach_override(uuid,jsonb)', 'EXECUTE'), '');
   INSERT INTO t_res VALUES ('droits: helper interne fermé à authenticated',
     NOT has_function_privilege('authenticated', 'public._workout_log_for_write(uuid,boolean)', 'EXECUTE'), '');

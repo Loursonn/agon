@@ -14,7 +14,7 @@ export interface AssociableSession {
 
 interface Props {
   card: PlanningCardModel;
-  /** Colonne étroite (semaine de 7 jours à l'ordinateur) : boutons empilés, source réduite à la marque. */
+  /** Colonne étroite (semaine de 7 jours à l'ordinateur) : marges réduites, textes sur plusieurs lignes. */
   narrow?: boolean;
   /** Ouvre l'onglet Séance de l'activité. */
   onOpen?: (activityId: string) => void;
@@ -25,6 +25,9 @@ interface Props {
   onAssociate?: (activityId: string, s: AssociableSession) => void;
   busy?: boolean;
 }
+
+/** Colonne étroite : le bouton grandit avec son texte au lieu de le laisser déborder. */
+const NARROW_BUTTON: CSSProperties = { height: "auto", minHeight: 36, padding: "7px 8px", whiteSpace: "normal", lineHeight: 1.25 };
 
 /** Couleur de la pastille de sport (mêmes repères que l'en-tête de l'onglet Séance). */
 const sportColor = (badge: string) => (badge === "HYROX" ? C.o : badge === "Course" || badge === "Marche" || badge === "Randonnée" ? C.b : C.pat);
@@ -90,15 +93,15 @@ export function PlanningSessionCard({ card, narrow = false, onOpen, onConfirm, o
               <button
                 type="button"
                 disabled={busy}
-                style={{ ...buttonStyle("primary", busy), width: "100%", height: 36, fontSize: 12.5 }}
+                style={{ ...buttonStyle("primary", busy), width: "100%", fontSize: 12.5, ...(narrow ? NARROW_BUTTON : { height: 36 }) }}
                 onClick={(e) => { e.stopPropagation(); onConfirm?.(card.linkId!); }}
               >
-                <Check size={14} />C’est bien cette séance
+                <Check size={14} style={{ flex: "none" }} />C’est bien cette séance
               </button>
               <button
                 type="button"
                 disabled={busy}
-                style={{ ...buttonStyle("ghost", busy), width: "100%", height: 34, fontSize: 12, whiteSpace: "normal" }}
+                style={{ ...buttonStyle("ghost", busy), width: "100%", fontSize: 12, whiteSpace: "normal", ...(narrow ? NARROW_BUTTON : { height: 34 }) }}
                 onClick={(e) => { e.stopPropagation(); onReject?.(card.linkId!); }}
               >
                 Ce n’est pas cette séance
@@ -176,13 +179,13 @@ function ZoneBar({ shares }: { shares: number[] | null }) {
   );
 }
 
-/** Source de l'activité : « Garmin Forerunner 265 » (règle Garmin), « Garmin » seul en colonne étroite. */
+/** Source de l'activité : « Garmin Forerunner 265 » en entier (règle Garmin), sur deux lignes en colonne étroite. */
 function Source({ card, narrow }: { card: PlanningCardModel; narrow: boolean }) {
   if (!card.attribution) return null;
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 5, ...MONO, fontSize: 11, color: C.tx2, minWidth: 0 }} title={card.attribution}>
       <Watch size={12} strokeWidth={1.5} aria-hidden style={{ flexShrink: 0 }} />
-      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{narrow ? card.brand : card.attribution}</span>
+      <span style={narrow ? { minWidth: 0, overflowWrap: "anywhere" } : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{card.attribution}</span>
     </span>
   );
 }

@@ -98,6 +98,11 @@ export interface ProgSession {
   nb_semaines?: number
   /** Fiches rattachées à la séance (variante possible par semaine) */
   fiches?: FicheAttachment[]
+  /**
+   * « Séance validée si… » : par occurrence, vaut jusqu'à la suivante
+   * (`criterionField`, @shared/domain/sessionEntry). Une phrase seule = toutes.
+   */
+  success_criterion?: string | Record<string, string> | null
   blocs: Bloc[]
   /** Banque seulement : masquée par le coach (hors listes, visible via « Masquées ») */
   hidden_at?: string

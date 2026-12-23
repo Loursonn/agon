@@ -1,7 +1,8 @@
 /**
  * TodayWorkoutFiches — chips compactes des fiches de la séance du jour
  * (séance + blocs, variante de la semaine) et pastille si une fiche n'a
- * jamais été ouverte. À placer dans une carte en position relative.
+ * jamais été ouverte. La pastille est sur la ligne des fiches : posée dans le coin
+ * de la carte, elle cachait « 5 exercices ».
  */
 import { C } from "@/lib/theme";
 import { useWorkoutSession } from "@/features/shared/hooks/useWorkoutSession";
@@ -14,17 +15,17 @@ export function TodayWorkoutFiches({ workoutLogId, athleteId }: { workoutLogId: 
   const unseen = useHasUnseenFiche(all, workout.weekNumber, athleteId);
   if (all.length === 0) return null;
   return (
-    <>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <FicheLinks compact attachments={all} week={workout.weekNumber} athleteId={athleteId} />
+      </div>
       {unseen && (
         <span
           title="Nouvelle fiche"
           aria-label="Nouvelle fiche"
-          style={{ position: "absolute", top: 10, right: 10, zIndex: 2, width: 10, height: 10, borderRadius: "50%", background: C.ac, boxShadow: "0 0 0 3px " + C.s1 }}
+          style={{ flex: "none", width: 10, height: 10, borderRadius: "50%", background: C.ac }}
         />
       )}
-      <div style={{ position: "relative", zIndex: 1, marginBottom: 12 }}>
-        <FicheLinks compact attachments={all} week={workout.weekNumber} athleteId={athleteId} />
-      </div>
-    </>
+    </div>
   );
 }

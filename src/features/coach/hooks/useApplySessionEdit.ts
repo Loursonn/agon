@@ -53,8 +53,8 @@ export function useApplyWorkoutEdit(athleteId: string) {
     mutationFn: async (p: WorkoutEditInput) => {
       const name = p.draft.name.trim() || p.dayName;
       const contentChanged = !same(
-        { blocs: p.draft.blocs, fiches: p.draft.fiches ?? null },
-        { blocs: p.original.blocs, fiches: p.original.fiches ?? null },
+        { blocs: p.draft.blocs, fiches: p.draft.fiches ?? null, criterion: p.draft.success_criterion ?? null },
+        { blocs: p.original.blocs, fiches: p.original.fiches ?? null, criterion: p.original.success_criterion ?? null },
       );
 
       if (p.scope === "one") {

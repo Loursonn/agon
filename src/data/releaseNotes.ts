@@ -38,6 +38,111 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-23-programme-lisible-ordinateur",
+    date: "2026-12-23",
+    kind: "fix",
+    title: "Programme de l'athlète : les séances sont de nouveau lisibles",
+    summary: "Sur ordinateur, dans « Vue athlète » comme chez l'athlète, les noms des séances étaient coupés (« H… ») et les boutons se chevauchaient.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Le nom de chaque séance s'affiche en entier, avec ses boutons en dessous.",
+          "Sur un petit écran d'ordinateur, la semaine passe en liste, comme sur téléphone.",
+          "Si les séances n'arrivent pas (réseau, serveur), l'athlète voit un message et un bouton « Réessayer ». Avant, l'app affichait « Repos » ou « Aucune séance ».",
+          "Le rappel « Séance non terminée » prend moins de place sur téléphone et ne cache plus le bas de la page.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-23-series-par-muscle-faites",
+    date: "2026-12-23",
+    kind: "fix",
+    title: "Séries par muscle : seules les séries cochées comptent",
+    summary: "Dans Suivi, onglet Performance, une séance terminée comptait toutes ses séries comme faites, même si l'athlète n'en avait fait qu'une.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "« Fait » compte maintenant les séries que l'athlète a cochées, pas celles que tu avais prévues.",
+          "Une séance terminée sans aucune série cochée compte 0 série faite.",
+          "Les exercices de la banque ajoutés par l'athlète comptent aussi : « fait » peut donc dépasser « prévu ».",
+          "Les semaines passées sont recalculées : certains chiffres vont baisser.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-23-saisies-completes",
+    date: "2026-12-23",
+    kind: "feature",
+    title: "Des retours de séance plus complets",
+    summary: "Tu écris ce qui valide la séance, l'athlète répond oui ou non. Et tu sais si une durée ou une distance est vraiment la sienne.",
+    sections: [
+      {
+        title: "« Séance validée si… »",
+        points: [
+          "Nouveau champ dans l'éditeur de séance (muscu, énergie, spécifique), sur ordinateur et sur téléphone.",
+          "L'athlète voit ta phrase à la fin et répond oui ou non. Tu lis sa réponse dans les Retours.",
+          "Tu l'écrivais déjà dans la consigne (« Séance validée si : ») ? Agon la reprend, rien à refaire.",
+        ],
+      },
+      {
+        title: "Durée et distance",
+        points: [
+          "Muscu : la durée de la séance est proposée à la fin, l'athlète la corrige si besoin.",
+          "Endurance : la durée, la distance et le sport prévus sont proposés. Tant que l'athlète n'y touche pas, tu vois « prévu, non confirmé ».",
+          "Les blocs ne sont plus cochés d'avance : une coche veut dire que l'athlète l'a fait.",
+        ],
+      },
+      {
+        title: "Séances sans réponse",
+        points: [
+          "Dans son bilan de la semaine, l'athlète répond pour chaque séance oubliée : faite, pas faite (avec la raison) ou déplacée.",
+        ],
+      },
+      {
+        title: "Le prévu du jour est gardé",
+        points: [
+          "Tu modifies le programme après une séance ? Le retour montre toujours ce qui était prévu ce jour-là, avec la mention « programme modifié depuis ».",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-23-specifique-depuis-programme",
+    date: "2026-12-23",
+    kind: "fix",
+    title: "Séance spécifique ouverte depuis le Programme",
+    summary: "Ouverte depuis l'onglet Programme, une séance spécifique n'enregistrait presque rien.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "L'athlète a maintenant le même écran que depuis l'accueil : ses blocs, la durée, la distance, le RPE et son commentaire.",
+          "Avant, les blocs pouvaient ne pas s'afficher et ces informations n'arrivaient pas jusqu'à toi.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-23-vmax-basse-date-reference",
+    date: "2026-12-23",
+    kind: "fix",
+    title: "Profil sportif : Vmax trop basse et date des références",
+    summary: "Deux petites corrections dans le profil sportif de tes athlètes.",
+    sections: [
+      {
+        title: "Ce qui change",
+        points: [
+          "Si la Vmax enregistrée est plus basse que la vitesse critique, Agon le dit clairement et t'explique comment la corriger. Avant, il écrivait qu'elle manquait.",
+          "Une référence ou une allure fixée juste après minuit porte la bonne date, et plus celle de la veille.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-23-sept-allures-telephone",
     date: "2026-12-23",
     kind: "fix",

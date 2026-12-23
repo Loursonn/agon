@@ -4,6 +4,7 @@
  * dans une fenêtre centrée ; la portée se choisit en enregistrant :
  * « cette séance uniquement » ou « cette séance et les suivantes ».
  */
+import { criterionField } from "@shared/domain/sessionEntry";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { C } from "@/lib/theme";
@@ -47,10 +48,10 @@ export function WorkoutEditModal({ event, athleteId, coachId, onClose, onSaved }
       ...original,
       name: event.title || original.name,
       ...(override?.blocs?.length
-        ? { blocs: override.blocs as Bloc[], fiches: override.fiches, multi_semaine: false }
+        ? { blocs: override.blocs as Bloc[], fiches: override.fiches, multi_semaine: false, success_criterion: override.success_criterion ?? criterionField(original.success_criterion, week) }
         : {}),
     }));
-  }, [draft, original, isProjected, loadingOcc, override, event.title]);
+  }, [draft, original, isProjected, loadingOcc, override, event.title, week]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !apply.isPending) onClose(); };

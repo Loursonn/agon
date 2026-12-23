@@ -31,6 +31,7 @@ import { toast } from "sonner";
 import type { IsoDay } from "@shared/domain/dates";
 import type { NutritionDailyLog } from "@shared/domain/nutrition";
 import type { RecordSet } from "@shared/domain/performance";
+import type { PrescribedWorkout } from "@shared/domain/sessionEntry";
 import { writeAppData } from "@/api/appData";
 import { db } from "@/api/client";
 import { completeEnergyAssignment, setEnergyRpe, type CompleteEnergyInput } from "@/api/energy";
@@ -38,6 +39,7 @@ import { reportSessionPain, type SessionPainSource } from "@/api/injuries";
 import { saveDay } from "@/api/nutrition";
 import { computeRecordsFromSession, invalidateRecords } from "@/api/records";
 import { saveWeight } from "@/api/profile";
+import { answerSession, type SessionAnswerInput } from "@/api/sessionAnswers";
 import { saveWellnessForm } from "@/api/wellness";
 import { saveCycleDay, type CycleAnswer } from "@/api/femaleHealth";
 import {
@@ -68,6 +70,12 @@ export interface WriteArgs {
   "workout.complete": {
     athleteId: string; logId: string; mods?: object | null; runKm?: number | null; rpe?: number | null;
     draftLogId?: string;
+    /** Durée donnée par l'athlète (s) ; absente = pas renseignée. */
+    durationS?: number | null;
+    /** Réponse à « Séance validée si… ». */
+    criterionMet?: boolean | null;
+    /** Prévu affiché pendant la séance, gardé avec elle. */
+    prescribed?: PrescribedWorkout | null;
     /** Séries faites rattachées à un record, préparées à la validation (records calculés à l'envoi). */
     recordSets?: RecordSet[];
     /** Jour des records : celui de la séance (`recordDayFor`), pas celui de l'envoi. */
@@ -76,6 +84,8 @@ export interface WriteArgs {
   "workout.rpe": { athleteId: string; logId: string; rpe: number | null };
   "energy.complete": { athleteId: string; id: string; input: CompleteEnergyInput };
   "energy.rpe": { athleteId: string; id: string; rpe: number | null };
+  /** « Ta semaine » : faite, pas faite, déplacée. La dernière réponse remplace. */
+  "session.answer": SessionAnswerInput & { athleteId: string };
   /** « Oui, douleur » en fin de séance → blessure déclarée ou suivi (libellé de zone → note 1-10). */
   "session.pain": { athleteId: string; source: SessionPainSource; levels: Record<string, number>; note: string | null };
   "wellness.day": { athleteId: string; day: IsoDay; form: unknown };
@@ -99,10 +109,14 @@ export const EXECUTORS: { [K in WriteKind]: (a: WriteArgs[K]) => Promise<unknown
     sessionName: a.sessionName, date: a.date, byAthlete: true,
   }),
   "workout.entries": (a) => patchWorkoutEntries(a.logId, a.patch),
-  "workout.complete": (a) => completeWorkout({ logId: a.logId, mods: a.mods, runKm: a.runKm, rpe: a.rpe }),
+  "workout.complete": (a) => completeWorkout({
+    logId: a.logId, mods: a.mods, runKm: a.runKm, rpe: a.rpe,
+    durationS: a.durationS, criterionMet: a.criterionMet, prescribed: a.prescribed,
+  }),
   "workout.rpe": (a) => setWorkoutRpe(a.logId, a.rpe),
   "energy.complete": (a) => completeEnergyAssignment(a.id, a.input),
   "energy.rpe": (a) => setEnergyRpe(a.id, a.rpe),
+  "session.answer": (a) => answerSession(a),
   "session.pain": (a) => reportSessionPain(a.source, a.levels, a.note),
   "wellness.day": (a) => saveWellnessForm(a.athleteId, a.form, a.day),
   "cycle.day": (a) => saveCycleDay(a.athleteId, a.day, a.answer),
@@ -146,6 +160,7 @@ const LABELS: Record<WriteKind, [string, boolean]> = {
   "workout.rpe": ["RPE de séance", false],
   "energy.complete": ["Séance énergie", true],
   "energy.rpe": ["RPE de séance énergie", false],
+  "session.answer": ["Réponse sur une séance", true],
   "session.pain": ["Douleur de séance", true],
   "wellness.day": ["Wellness", false],
   "cycle.day": ["Saisie du cycle", true],
@@ -167,6 +182,8 @@ export function droppedMessage(kind: string, error: unknown): string {
   const [label, fem] = LABELS[kind as WriteKind] ?? ["Une saisie", true];
   const saved = fem ? "non enregistrée" : "non enregistré";
   const code = (error as { code?: string } | null)?.code;
+  if (kind === "session.answer" && code === "23505") return "Séance non déplacée : la même séance est déjà prévue ce jour-là.";
+  if (kind === "session.answer" && code === "55000") return "Réponse non enregistrée : la séance est déjà validée.";
   if (code === "P0002" && (kind.startsWith("workout.") || kind.startsWith("energy."))) {
     return `${label} ${saved} : la séance n'existe plus (ton coach l'a retirée).`;
   }
@@ -442,7 +459,7 @@ export const PENDING_WRITE_CODE = "PENDING_WRITE";
  * revaliderait la séance juste après). Lève une erreur `PENDING_WRITE`.
  */
 export function assertNoPendingValidation(target: string): void {
-  if (hasPendingWrite(target, ["workout.complete", "workout.rpe", "energy.complete", "energy.rpe"])) {
+  if (hasPendingWrite(target, ["workout.complete", "workout.rpe", "energy.complete", "energy.rpe", "session.answer"])) {
     throw Object.assign(new Error(PENDING_VALIDATION_MESSAGE), { code: PENDING_WRITE_CODE });
   }
 }

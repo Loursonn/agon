@@ -17,6 +17,7 @@ import { defaultExerciceParams } from "@/features/coach/components/programmation
 import { flattenFichesToWeek } from "@/features/shared/types/fiches";
 import type { FicheAttachment } from "@/features/shared/types/fiches";
 import { resolveExerciceParams, resolveVideoRequest } from "@/lib/sessionOccurrence";
+import { criterionField, type CriterionField } from "@shared/domain/sessionEntry";
 
 export type EditScope = "one" | "following";
 
@@ -40,11 +41,16 @@ export function flattenBlocsToWeek(blocs: Bloc[], week: number): Bloc[] {
 
 /** Version d'un jour : blocs et fiches de la séance pour la semaine `week`. */
 export function dayVersion(
-  session: { blocs: Bloc[]; fiches?: FicheAttachment[] },
+  session: { blocs: Bloc[]; fiches?: FicheAttachment[]; success_criterion?: CriterionField },
   week: number,
-): { blocs: Bloc[]; fiches?: FicheAttachment[] } {
+): { blocs: Bloc[]; fiches?: FicheAttachment[]; success_criterion?: string } {
   const fiches = flattenFichesToWeek(session.fiches, week);
-  return { blocs: flattenBlocsToWeek(session.blocs, week), ...(fiches?.length ? { fiches } : {}) };
+  const criterion = criterionField(session.success_criterion, week);
+  return {
+    blocs: flattenBlocsToWeek(session.blocs, week),
+    ...(fiches?.length ? { fiches } : {}),
+    ...(criterion ? { success_criterion: criterion } : {}),
+  };
 }
 
 export interface SessionLogLite {

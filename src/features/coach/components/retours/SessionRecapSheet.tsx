@@ -19,6 +19,8 @@ import { ExerciceParamsPanel } from "@/features/coach/components/programmation/E
 import { resolveExerciceParams, toMultiWeekSession } from "@/lib/sessionOccurrence"
 import { formatSetsReps } from "@/lib/formatSetsReps"
 import { compareDone } from "@/lib/compareDone"
+import { weekLogPlan } from "@/lib/prescribed"
+import { PlanChangedTag } from "./SessionEntryFacts"
 import { sessionPainText } from "@/lib/sessionPain"
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone"
 import type { IsoDay } from "@shared/domain/dates"
@@ -76,14 +78,15 @@ export function SessionRecapSheet({ session, athleteId, occurrence, onChange, on
   const nextLog = getLogForWeek(nextWeek)
   const mods = log?.athleteModifications ?? null
   const sets = mods?.sessionSets
-  const override = mods?.coachOverride?.blocs?.length ? (mods.coachOverride.blocs as Bloc[]) : null
-  const prevuBlocs = override ?? session.blocs
+  // Prévu de ce jour-là (figé à la séance), sinon l'adaptation du jour ou le modèle.
+  const plan = useMemo(() => weekLogPlan(log, session, occurrence), [log, session, occurrence])
+  const prevuBlocs = plan.blocs
   const editable = useMemo(() => toMultiWeekSession(session), [session])
 
-  const stats = useMemo(() => recapStats(prevuBlocs, sets, occurrence), [prevuBlocs, sets, occurrence])
+  const stats = useMemo(() => recapStats(prevuBlocs, sets, plan.occurrence), [prevuBlocs, sets, plan.occurrence])
   const prevStats = useMemo(
-    () => (prevLog ? recapStats(prevuBlocs, prevLog.athleteModifications?.sessionSets, occurrence - 1) : null),
-    [prevLog, prevuBlocs, occurrence],
+    () => (prevLog ? recapStats(prevuBlocs, prevLog.athleteModifications?.sessionSets, plan.occurrence) : null),
+    [prevLog, prevuBlocs, plan.occurrence],
   )
   const progress = useMemo(
     () => progressVsPrevious(prevuBlocs, sets, prevLog?.athleteModifications?.sessionSets),
@@ -112,7 +115,7 @@ export function SessionRecapSheet({ session, athleteId, occurrence, onChange, on
   /** Source du « réalisé » : ce que l'athlète avait (modif ponctuelle éventuelle), sinon le modèle. */
   function plannedFor(ex: Exercice): ExerciceParams | null {
     const src = prevuBlocs.flatMap(b => b.exercices).find(x => x.id === ex.id) ?? ex
-    return resolveExerciceParams(src.params, occurrence) ?? resolveExerciceParams(ex.params, occurrence)
+    return resolveExerciceParams(src.params, plan.occurrence) ?? resolveExerciceParams(ex.params, occurrence)
   }
 
   function copyOne(ex: Exercice): boolean {
@@ -153,7 +156,9 @@ export function SessionRecapSheet({ session, athleteId, occurrence, onChange, on
       label: "Tonnage", value: stats.tonnage ? `${stats.tonnage.toLocaleString("fr-FR")} kg` : "—",
       sub: prevStats?.tonnage && stats.tonnage ? `${stats.tonnage >= prevStats.tonnage ? "+" : ""}${Math.round(((stats.tonnage - prevStats.tonnage) / prevStats.tonnage) * 100)} % vs séance ${occurrence - 1}` : undefined,
     },
-    { label: "Durée", value: activity?.durationS ? `${Math.round(activity.durationS / 60)} min` : "—", sub: activity ? "montre" : "pas de montre liée" },
+    activity?.durationS
+      ? { label: "Durée", value: `${Math.round(activity.durationS / 60)} min`, sub: log?.durationS != null ? `montre · ${Math.round(log.durationS / 60)} min saisies` : "montre" }
+      : { label: "Durée", value: log?.durationS != null ? `${Math.round(log.durationS / 60)} min` : "—", sub: log?.durationS != null ? "saisie par l'athlète" : "pas renseignée" },
   ]
 
   return (
@@ -203,6 +208,22 @@ export function SessionRecapSheet({ session, athleteId, occurrence, onChange, on
                   </div>
                 ))}
               </div>
+
+              {/* Critère du coach et réponse, prévu du jour */}
+              {log?.status === "completed" && (plan.criterion || plan.changed) && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-agon-brd bg-agon-s1 px-3 py-2.5 text-[13px]">
+                  {plan.criterion && (
+                    <>
+                      <span className={LAB}>Séance validée si</span>
+                      <span className={cn("font-data font-semibold", log.criterionMet == null ? "text-agon-tx3" : log.criterionMet ? "text-agon-succes" : "text-agon-alerte")}>
+                        {log.criterionMet == null ? "— pas de réponse" : log.criterionMet ? "Oui" : "Non"}
+                      </span>
+                      <span className="min-w-0 text-agon-tx2 [overflow-wrap:anywhere]">{plan.criterion}</span>
+                    </>
+                  )}
+                  {plan.changed && <span className="flex items-center gap-2 text-[12px] text-agon-tx3">Prévu ce jour-là <PlanChangedTag /></span>}
+                </div>
+              )}
 
               {/* À regarder + Progrès */}
               {(toWatch || progress.length > 0) && (

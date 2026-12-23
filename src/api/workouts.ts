@@ -1,6 +1,7 @@
 import type { QueryClient, Query } from "@tanstack/react-query";
 import { type IsoDay, localIsoDay } from "@shared/domain/dates";
 import {
+  addedExercisesOf,
   countLoggedSets,
   hasLoggedEntries,
   parseAthleteMods,
@@ -8,7 +9,8 @@ import {
   type AthleteMods,
 } from "@shared/domain/athleteMods";
 import { workoutStats, type WorkoutStats } from "@shared/domain/workoutStats";
-import { workoutFacts, type CancelReason } from "@shared/domain/sessionState";
+import { doneSetsByExercise, workoutFacts, type CancelReason } from "@shared/domain/sessionState";
+import { parsePrescribedWorkout, type PrescribedWorkout } from "@shared/domain/sessionEntry";
 import { ApiError, check, db, unwrap, unwrapRows } from "./client";
 import { isUntouchedSession } from "@/lib/missedSession";
 import { athleteChanges } from "@/lib/athleteChanges";
@@ -51,8 +53,8 @@ export interface WorkoutLog {
   coach_alert: boolean;
   week_number: number | null;
   run_distance_km: number | null;
-  /** Validée sans clic de l'athlète : RPE noté ou clôture de nuit. */
-  validation_source: "rpe" | "auto" | null;
+  /** RPE noté, clôture de nuit, ou « Faite » répondu dans le bilan (`review`). */
+  validation_source: "rpe" | "auto" | "review" | null;
   cancel_kind: "athlete" | "coach" | null;
   cancel_reason: CancelReason | null;
   /** Ancienne place d'une séance déplacée (ligne `skipped`). */
@@ -63,11 +65,15 @@ export interface WorkoutLog {
   sets_total: number | null;
   sets_done: number | null;
   has_entries: boolean | null;
+  /** « Séance validée si… » : réponse de l'athlète, `null` = pas de réponse. */
+  criterion_met: boolean | null;
+  /** Prévu figé au moment de la séance ; `null` si absent ou lu sans la saisie. */
+  prescribed: PrescribedWorkout | null;
 }
 
 const BASE_COLS =
-  "id, athlete_id, coach_id, session_id, session_name, scheduled_date, status, started_at, completed_at, duration_s, notes, microcycle_id, rpe_score, original_scheduled_date, rescheduled_by_athlete, coach_alert, week_number, run_distance_km, validation_source, cancel_kind, cancel_reason, moved_to, added_by_athlete, sets_total, sets_done, has_entries";
-const FULL_COLS = `${BASE_COLS}, athlete_modifications`;
+  "id, athlete_id, coach_id, session_id, session_name, scheduled_date, status, started_at, completed_at, duration_s, notes, microcycle_id, rpe_score, original_scheduled_date, rescheduled_by_athlete, coach_alert, week_number, run_distance_km, validation_source, cancel_kind, cancel_reason, moved_to, added_by_athlete, sets_total, sets_done, has_entries, criterion_met";
+const FULL_COLS = `${BASE_COLS}, athlete_modifications, prescribed`;
 
 type RawRow = Record<string, unknown>;
 
@@ -107,6 +113,8 @@ export function toWorkoutLog(r: RawRow): WorkoutLog {
     sets_total: toNum(r.sets_total),
     sets_done: toNum(r.sets_done),
     has_entries: r.has_entries == null ? null : r.has_entries === true,
+    criterion_met: typeof r.criterion_met === "boolean" ? r.criterion_met : null,
+    prescribed: parsePrescribedWorkout(r.prescribed),
   };
 }
 
@@ -139,6 +147,7 @@ export const workoutKeys = {
     ["workouts", aid, "previous", sessionId, excludeId, onOrBefore] as const,
   unfinished: (aids: readonly string[]) => ["workouts", "_many", sorted(aids), "unfinished"] as const,
   choices: (aid: string) => ["workouts", aid, "choices"] as const,
+  doneSets: (aid: string, from: IsoDay, to: IsoDay) => ["workouts", aid, "done-sets", from, to] as const,
   stats: (aid: string) => ["workouts", aid, "stats"] as const,
 };
 
@@ -165,6 +174,55 @@ export async function listWorkoutLogs(p: WorkoutListParams): Promise<WorkoutLog[
   if (p.limit) ordered = ordered.limit(p.limit);
   const rows = unwrapRows<RawRow>((await ordered) as never, "Lecture des séances impossible");
   return rows.map(toWorkoutLog);
+}
+
+/** Exercice d'une séance réalisée, réduit à ce qu'il faut pour trouver ses muscles. */
+export interface DoneExercise {
+  id: string;
+  exercise_id: string;
+  mode?: string;
+  muscles?: { primary: string[]; secondary: string[] };
+}
+
+export interface WorkoutDoneSets {
+  id: string;
+  /** Séries faites par exercice (`doneSetsByExercise`). */
+  sets: Record<string, number>;
+  /**
+   * Exercices faits propres à cette séance : version du jour du coach et ajouts
+   * de l'athlète pris dans la banque. Les autres sont dans le programme.
+   */
+  exercises: DoneExercise[];
+}
+
+/**
+ * Séries faites des séances terminées de la période. Lecture légère : seules
+ * les clés JSON utiles sont demandées, et seulement entre `from` et `to`.
+ */
+export async function listDoneSets(athleteId: string, from: IsoDay, to: IsoDay): Promise<WorkoutDoneSets[]> {
+  // Chaîne non littérale : le typage de supabase-js ne sait pas analyser `->` (TS2589).
+  const cols: string =
+    "id, sets:athlete_modifications->sessionSets, added:athlete_modifications->addedExercises, blocs:athlete_modifications->coachOverride->blocs";
+  const rows = unwrapRows<RawRow>(
+    (await db().from("workout_logs")
+      .select(cols)
+      .eq("athlete_id", athleteId)
+      .eq("status", "completed")
+      .gte("scheduled_date", from)
+      .lte("scheduled_date", to)) as never,
+    "Lecture des séries faites impossible",
+  );
+  return rows.map((r) => {
+    const sets = doneSetsByExercise(r.sets);
+    const blocs = Array.isArray(r.blocs) ? (r.blocs as { exercices?: DoneExercise[] }[]) : [];
+    const exercises: DoneExercise[] = [
+      ...blocs.flatMap((b) => b?.exercices ?? []),
+      ...addedExercisesOf({ addedExercises: r.added }).flatMap((a): DoneExercise[] => (a.exercise_id ? [{ id: a.id, exercise_id: a.exercise_id }] : [])),
+    ]
+      .filter((e) => sets[e.id])
+      .map(({ id, exercise_id, mode, muscles }) => ({ id, exercise_id, mode, muscles }));
+    return { id: String(r.id), sets, exercises };
+  });
 }
 
 export interface UnfinishedWorkout {
@@ -344,16 +402,24 @@ export function completeWorkout(p: {
   mods?: object | null;
   runKm?: number | null;
   rpe?: number | null;
+  /** Durée confirmée par l'athlète ; `null` = pas renseignée. */
+  durationS?: number | null;
+  criterionMet?: boolean | null;
+  /** Prévu affiché à l'écran (utile si la séance a été faite sans réseau). */
+  prescribed?: PrescribedWorkout | null;
 }): Promise<WorkoutLog> {
   return rpcRow("complete_workout", {
     p_log: p.logId,
     p_mods: entriesPayload(p.mods),
     p_run_km: p.runKm ?? null,
     p_rpe: p.rpe ?? null,
+    p_duration_s: p.durationS ?? null,
+    p_criterion_met: p.criterionMet ?? null,
+    p_prescribed: p.prescribed ?? null,
   }, "Validation de la séance impossible");
 }
 
-/** Annule la validation (statut prévu, RPE effacé ; saisie gardée). */
+/** Annule la validation (statut prévu, RPE, durée et critère effacés ; saisie gardée). */
 export function reopenWorkout(logId: string): Promise<WorkoutLog> {
   return rpcRow("reopen_workout", { p_log: logId }, "Réouverture de la séance impossible");
 }

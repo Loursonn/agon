@@ -421,6 +421,10 @@ même calcul :
 - une séance d'un autre sport n'a pas de km de course : `distance_prevue_km`
   est la distance saisie de la séance, ou `null`.
 
+`non_confirme` liste, parmi `duree_min` et `distance_km`, les valeurs que
+l'athlète a laissées au prévu sans les confirmer. Elles comptent dans les
+totaux, mais ce ne sont pas des mesures. Champ absent : rien à signaler.
+
 `/summary` donne aussi le total de la période : `km_course_prevus`
 (`km`, `dont_estimes_km`, `seances`, `seances_sans_allure`).
 

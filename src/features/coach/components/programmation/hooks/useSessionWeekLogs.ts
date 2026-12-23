@@ -6,6 +6,7 @@ import { sessionPainBySession, sessionPainKey } from "@/lib/sessionPain"
 import type { AthleteModifications } from "@/features/shared/types/athlete"
 import { computeOccurrences } from "@/lib/sessionOccurrence"
 import { localISO } from "@/lib/date"
+import type { PrescribedWorkout } from "@shared/domain/sessionEntry"
 
 export interface SessionWeekLog {
   id: string
@@ -19,6 +20,11 @@ export interface SessionWeekLog {
   /** Douleur déclarée en fin de séance (blessure / suivi) : zone → note 1-10. */
   painLevels: Record<string, number>
   painNote: string | null
+  /** Durée saisie en fin de séance (s) ; null = pas renseignée. */
+  durationS: number | null
+  criterionMet: boolean | null
+  /** Prévu figé à la séance (`workoutPlanSource`). */
+  prescribed: PrescribedWorkout | null
 }
 
 export function useSessionWeekLogs(
@@ -58,6 +64,9 @@ export function useSessionWeekLogs(
     notes:                log.notes,
     painLevels:           painBySession.get(sessionPainKey.workout(log.id))?.levels ?? {},
     painNote:             painBySession.get(sessionPainKey.workout(log.id))?.note ?? null,
+    durationS:            log.duration_s ?? null,
+    criterionMet:         log.criterion_met ?? null,
+    prescribed:           log.prescribed ?? null,
   }))
 
   const logs: SessionWeekLog[] = logsWithWeek

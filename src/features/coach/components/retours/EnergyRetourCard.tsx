@@ -1,3 +1,4 @@
+import { SessionEntryFacts } from "./SessionEntryFacts";
 import { useState } from "react";
 import { sessionDisplayStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
@@ -216,15 +217,24 @@ export function EnergyRetourCard({ session }: EnergyRetourCardProps) {
           <div className="flex flex-wrap gap-3">
             {session.duration_min != null && (
               <div className="text-[11px] text-agon-tx2">
-                Durée : <span className="font-semibold text-agon-tx">{session.duration_min} min</span>
+                Durée prévue : <span className="font-semibold text-agon-tx">{session.duration_min} min</span>
               </div>
             )}
             {session.distance_m != null && (
               <div className="text-[11px] text-agon-tx2">
-                Distance : <span className="font-semibold text-agon-tx">{(session.distance_m / 1000).toFixed(2)} km</span>
+                Distance prévue : <span className="font-semibold text-agon-tx">{(session.distance_m / 1000).toFixed(2)} km</span>
               </div>
             )}
           </div>
+
+          {session.status === "completed" && (
+            <SessionEntryFacts facts={{
+              durationMin: session.actual_duration_min,
+              distanceKm: session.activity_type === "course" || session.actual_distance_km != null ? session.actual_distance_km ?? null : undefined,
+              plannedFields: session.planned_fields, criterion: session.criterion, criterionMet: session.criterion_met,
+              planChanged: session.plan_changed,
+            }} />
+          )}
 
           {/* Block completion summary (new system) */}
           {hasBlockLogs && (

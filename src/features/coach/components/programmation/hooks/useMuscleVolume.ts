@@ -1,8 +1,9 @@
 import { STALE_MS } from "@/lib/queryCache";
 import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { listWorkoutLogs, workoutKeys, type WorkoutListParams } from "@/api/workouts"
+import { listDoneSets, listWorkoutLogs, workoutKeys, type WorkoutListParams } from "@/api/workouts"
 import { computeWeeklyMuscleVolume, weekStartsBetween, type PlannedLog, type WeekVolume } from "@/lib/muscleVolume"
+import { addDaysIso } from "@/lib/retoursPeriod"
 import { useProgrammation } from "./useProgrammation"
 import { useExerciseBankMuscles } from "./useExerciseBankMuscles"
 
@@ -11,14 +12,18 @@ export interface MuscleVolumeData {
   weeks: string[]
   byWeek: Record<string, WeekVolume>
   isLoading: boolean
+  /** Les séries faites n'ont pas pu être lues : ne pas afficher 0. */
+  isError: boolean
 }
 
 /**
  * Séries par muscle et par semaine d'un athlète sur [startISO, endISO] :
  * séances planifiées (workout_logs) × exercices de son programme × muscles
  * de la banque (ou surcharge du programme).
+ *
+ * `withDone: false` : prévu seul, la saisie des athlètes n'est pas lue.
  */
-export function useMuscleVolume(athleteId: string | undefined, startISO: string | undefined, endISO: string | undefined): MuscleVolumeData {
+export function useMuscleVolume(athleteId: string | undefined, startISO: string | undefined, endISO: string | undefined, { withDone = true }: { withDone?: boolean } = {}): MuscleVolumeData {
   const { data: sessions = [], isLoading: l1 } = useProgrammation(athleteId)
   const { data: bank, isLoading: l2 } = useExerciseBankMuscles()
 
@@ -37,10 +42,20 @@ export function useMuscleVolume(athleteId: string | undefined, startISO: string 
     [startISO, endISO],
   )
 
+  // Séries faites : seulement les semaines affichées (la saisie est lourde).
+  const from = weeks[0] ?? ""
+  const to = weeks.length ? addDaysIso(weeks[weeks.length - 1], 6) : ""
+  const { data: doneSets, isLoading: l4, isError } = useQuery({
+    queryKey: workoutKeys.doneSets(athleteId ?? "", from, to),
+    enabled: withDone && !!athleteId && !!from,
+    staleTime: STALE_MS,
+    queryFn: () => listDoneSets(athleteId!, from, to),
+  })
+
   const byWeek = useMemo(
-    () => computeWeeklyMuscleVolume({ sessions, logs, bank: bank ?? new Map(), weekStarts: weeks }),
-    [sessions, logs, bank, weeks],
+    () => computeWeeklyMuscleVolume({ sessions, logs, bank: bank ?? new Map(), weekStarts: weeks, doneSets }),
+    [sessions, logs, bank, weeks, doneSets],
   )
 
-  return { weeks, byWeek, isLoading: l1 || l2 || l3 }
+  return { weeks, byWeek, isLoading: l1 || l2 || l3 || l4, isError: isError && !doneSets }
 }

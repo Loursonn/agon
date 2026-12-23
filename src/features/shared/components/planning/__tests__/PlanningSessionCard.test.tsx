@@ -46,11 +46,10 @@ describe("PlanningSessionCard", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("colonne étroite : la source se réduit à la marque", () => {
+  it("colonne étroite : le modèle de montre reste affiché en entier (règle Garmin)", () => {
     const card = plannedCard(planned({ activity: act(), linkId: "l1", linkStatus: "confirmed" }), NOW);
     render(<PlanningSessionCard card={card} narrow />);
-    expect(screen.getByText("Garmin")).toBeTruthy();
-    expect(screen.queryByText("Garmin Forerunner 265")).toBeNull();
+    expect(screen.getByText("Garmin Forerunner 265").style.whiteSpace).not.toBe("nowrap");
   });
 
   it("séance libre : associer à une séance prévue du jour", () => {

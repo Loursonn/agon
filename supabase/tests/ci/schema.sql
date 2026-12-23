@@ -161,11 +161,15 @@ CREATE TABLE IF NOT EXISTS "public"."energy_session_assignments" (
     "cancel_reason" "text",
     "moved_to" "date",
     "original_scheduled_date" "date",
+    "criterion_met" boolean,
+    "prescribed" "jsonb",
+    "planned_fields" "text"[],
     CONSTRAINT "energy_session_assignments_activity_type_check" CHECK (("activity_type" = ANY (ARRAY['course'::"text", 'velo'::"text", 'rameur'::"text", 'natation'::"text", 'autre'::"text"]))),
     CONSTRAINT "energy_session_assignments_cancel_kind_check" CHECK (("cancel_kind" = ANY (ARRAY['athlete'::"text", 'coach'::"text"]))),
-    CONSTRAINT "energy_session_assignments_cancel_reason_check" CHECK (("cancel_reason" = ANY (ARRAY['maladie'::"text", 'douleur'::"text", 'blessure'::"text", 'imprevu'::"text", 'autre'::"text"]))),
+    CONSTRAINT "energy_session_assignments_cancel_reason_check" CHECK (("cancel_reason" = ANY (ARRAY['maladie'::"text", 'douleur'::"text", 'blessure'::"text", 'imprevu'::"text", 'autre'::"text", 'temps'::"text", 'fatigue'::"text", 'materiel'::"text", 'motivation'::"text"]))),
     CONSTRAINT "energy_session_assignments_distance_km_check" CHECK ((("distance_km" IS NULL) OR ("distance_km" >= (0)::numeric))),
-    CONSTRAINT "energy_session_assignments_validation_source_check" CHECK (("validation_source" = ANY (ARRAY['rpe'::"text", 'auto'::"text"]))),
+    CONSTRAINT "energy_session_assignments_planned_fields_check" CHECK (("planned_fields" <@ ARRAY['duree'::"text", 'distance'::"text", 'sport'::"text"])),
+    CONSTRAINT "energy_session_assignments_validation_source_check" CHECK (("validation_source" = ANY (ARRAY['rpe'::"text", 'auto'::"text", 'review'::"text"]))),
     CONSTRAINT "esa_status_check" CHECK (("status" = ANY (ARRAY['planned'::"text", 'in_progress'::"text", 'completed'::"text", 'missed'::"text", 'skipped'::"text"])))
 );
 
@@ -186,6 +190,18 @@ COMMENT ON COLUMN "public"."energy_session_assignments"."activity_type" IS 'Acti
 
 
 COMMENT ON COLUMN "public"."energy_session_assignments"."distance_km" IS 'Distance réalisée (km) — compte dans le volume de course si activity_type = course';
+
+
+
+COMMENT ON COLUMN "public"."energy_session_assignments"."criterion_met" IS 'Réponse de l''athlète au critère « Séance validée si… » ; NULL = pas de réponse';
+
+
+
+COMMENT ON COLUMN "public"."energy_session_assignments"."prescribed" IS 'Prévu figé : { v, at, session } où session reprend les champs d''energy_sessions au moment de la séance';
+
+
+
+COMMENT ON COLUMN "public"."energy_session_assignments"."planned_fields" IS 'Valeurs reprises du prévu et non confirmées par l''athlète (duree, distance, sport) ; vide = tout confirmé ; NULL = inconnu (avant le 23/12/2026)';
 
 
 
@@ -216,6 +232,23 @@ $$;
 
 
 ALTER FUNCTION "public"."_energy_assignment_for_write"("p_assignment" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."_energy_prescribed"("p_session" "uuid") RETURNS "jsonb"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT jsonb_build_object('v', 1, 'at', now(), 'session', jsonb_build_object(
+           'name', s.name, 'session_kind', s.session_kind, 'custom_kind', s.custom_kind,
+           'structure_type', s.structure_type, 'modality', s.modality, 'format', s.format,
+           'intervals', s.intervals, 'classique_structure', s.classique_structure,
+           'total_duration_s', s.total_duration_s, 'total_distance_m', s.total_distance_m,
+           'notes', s.notes, 'success_criterion', s.success_criterion))
+    FROM public.energy_sessions s WHERE s.id = p_session;
+$$;
+
+
+ALTER FUNCTION "public"."_energy_prescribed"("p_session" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."_new_coach_code"() RETURNS "text"
@@ -278,6 +311,20 @@ CREATE OR REPLACE FUNCTION "public"."_paris_today"() RETURNS "date"
 
 
 ALTER FUNCTION "public"."_paris_today"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."_prescribed_clean"("p" "jsonb", "p_list" "text") RETURNS "jsonb"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT CASE
+    WHEN jsonb_typeof(p) = 'object' AND p ->> 'v' = '1' AND octet_length(p::text) < 400000
+         AND jsonb_typeof(CASE p_list WHEN 'blocs' THEN p -> 'blocs' ELSE p -> 'session' -> 'intervals' END) = 'array'
+    THEN p || jsonb_build_object('at', now()) END;
+$$;
+
+
+ALTER FUNCTION "public"."_prescribed_clean"("p" "jsonb", "p_list" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."_session_pain_clean"("p_levels" "jsonb", "p_note" "text", OUT "levels" "jsonb", OUT "note" "text") RETURNS "record"
@@ -507,12 +554,14 @@ CREATE TABLE IF NOT EXISTS "public"."workout_logs" (
     "sets_total" integer GENERATED ALWAYS AS ("public"."workout_sets_total"("athlete_modifications")) STORED,
     "sets_done" integer GENERATED ALWAYS AS ("public"."workout_sets_done"("athlete_modifications")) STORED,
     "has_entries" boolean GENERATED ALWAYS AS ("public"."workout_log_has_entries"("athlete_modifications")) STORED,
+    "criterion_met" boolean,
+    "prescribed" "jsonb",
     CONSTRAINT "workout_logs_cancel_kind_check" CHECK (("cancel_kind" = ANY (ARRAY['athlete'::"text", 'coach'::"text"]))),
-    CONSTRAINT "workout_logs_cancel_reason_check" CHECK (("cancel_reason" = ANY (ARRAY['maladie'::"text", 'douleur'::"text", 'blessure'::"text", 'imprevu'::"text", 'autre'::"text"]))),
+    CONSTRAINT "workout_logs_cancel_reason_check" CHECK (("cancel_reason" = ANY (ARRAY['maladie'::"text", 'douleur'::"text", 'blessure'::"text", 'imprevu'::"text", 'autre'::"text", 'temps'::"text", 'fatigue'::"text", 'materiel'::"text", 'motivation'::"text"]))),
     CONSTRAINT "workout_logs_rpe_score_check" CHECK ((("rpe_score" >= 1) AND ("rpe_score" <= 10))),
     CONSTRAINT "workout_logs_run_distance_km_check" CHECK ((("run_distance_km" IS NULL) OR ("run_distance_km" >= (0)::numeric))),
     CONSTRAINT "workout_logs_status_check" CHECK (("status" = ANY (ARRAY['planned'::"text", 'in_progress'::"text", 'completed'::"text", 'missed'::"text", 'skipped'::"text"]))),
-    CONSTRAINT "workout_logs_validation_source_check" CHECK (("validation_source" = ANY (ARRAY['rpe'::"text", 'auto'::"text"])))
+    CONSTRAINT "workout_logs_validation_source_check" CHECK (("validation_source" = ANY (ARRAY['rpe'::"text", 'auto'::"text", 'review'::"text"])))
 );
 
 
@@ -520,6 +569,14 @@ ALTER TABLE "public"."workout_logs" OWNER TO "postgres";
 
 
 COMMENT ON COLUMN "public"."workout_logs"."run_distance_km" IS 'Km courus pendant une séance de muscu (échauffement, finisher…)';
+
+
+
+COMMENT ON COLUMN "public"."workout_logs"."criterion_met" IS 'Réponse de l''athlète au critère « Séance validée si… » ; NULL = pas de réponse';
+
+
+
+COMMENT ON COLUMN "public"."workout_logs"."prescribed" IS 'Prévu figé : { v, at, name, occurrence, rank, blocs, success_criterion }. NULL : séance d''avant le 23/12/2026 ou pas encore faite ; blocs NULL : séance absente du programme';
 
 
 
@@ -554,6 +611,44 @@ $$;
 
 
 ALTER FUNCTION "public"."_workout_log_for_write"("p_log" "uuid", "p_coach_only" boolean) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."_workout_prescribed"("p_row" "public"."workout_logs") RETURNS "jsonb"
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_prog  jsonb;
+  v_over  jsonb := p_row.athlete_modifications -> 'coachOverride' -> 'blocs';
+  v_rank  integer;
+BEGIN
+  SELECT s.item INTO v_prog
+    FROM public.app_data d
+    CROSS JOIN LATERAL jsonb_array_elements(
+      CASE WHEN jsonb_typeof(d.value) = 'array' THEN d.value ELSE '[]'::jsonb END
+    ) AS s(item)
+   WHERE d.athlete_id = p_row.athlete_id AND d.key = 'asp:prog' AND s.item ->> 'id' = p_row.session_id
+   LIMIT 1;
+
+  SELECT count(*)::int + 1 INTO v_rank
+    FROM public.workout_logs w
+   WHERE w.athlete_id = p_row.athlete_id AND w.session_id = p_row.session_id
+     AND w.id <> p_row.id AND w.status <> 'skipped' AND w.scheduled_date <= p_row.scheduled_date;
+
+  IF jsonb_typeof(v_over) = 'array' AND jsonb_array_length(v_over) > 0 THEN
+    -- Adaptation du jour : enregistrée à plat, une seule occurrence.
+    RETURN jsonb_build_object('v', 1, 'at', now(), 'name', p_row.session_name, 'occurrence', 1, 'rank', v_rank,
+                              'blocs', v_over, 'success_criterion',
+                              COALESCE(p_row.athlete_modifications -> 'coachOverride' -> 'success_criterion', v_prog -> 'success_criterion'));
+  END IF;
+  RETURN jsonb_build_object('v', 1, 'at', now(), 'name', COALESCE(v_prog ->> 'name', p_row.session_name),
+                            'occurrence', v_rank, 'rank', v_rank,
+                            'blocs', v_prog -> 'blocs', 'success_criterion', v_prog -> 'success_criterion');
+END;
+$$;
+
+
+ALTER FUNCTION "public"."_workout_prescribed"("p_row" "public"."workout_logs") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."accept_staff_invitation"("p_token" "text") RETURNS "uuid"
@@ -1047,6 +1142,126 @@ ALTER FUNCTION "public"."ai_eligible_sources"("p_athlete" "uuid") OWNER TO "post
 
 COMMENT ON FUNCTION "public"."ai_eligible_sources"("p_athlete" "uuid") IS 'Sources de données transmissibles à un service d''IA pour cet athlète : conditions du fournisseur ET consentement ai_programming. Tableau vide si l''athlète a refusé l''IA.';
 
+
+
+CREATE OR REPLACE FUNCTION "public"."answer_session"("p_kind" "text", "p_id" "uuid", "p_answer" "text", "p_from" "date", "p_reason" "text" DEFAULT NULL::"text", "p_date" "date" DEFAULT NULL::"date") RETURNS "jsonb"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_today  date := (now() AT TIME ZONE 'Europe/Paris')::date;
+  v_w      public.workout_logs;
+  v_e      public.energy_session_assignments;
+  v_other  public.workout_logs;
+  v_owner  uuid;
+  v_cur    date;
+  v_orig   date;
+  v_state  text;
+  v_source text;
+  v_rpe    smallint;
+  v_day    date;
+  v_status text;
+BEGIN
+  IF p_kind = 'workout' THEN
+    v_w := public._workout_log_for_write(p_id);
+    v_owner := v_w.athlete_id; v_cur := v_w.scheduled_date; v_orig := v_w.original_scheduled_date;
+    v_state := v_w.status; v_source := v_w.validation_source; v_rpe := v_w.rpe_score;
+  ELSIF p_kind = 'energy' THEN
+    v_e := public._energy_assignment_for_write(p_id);
+    v_owner := v_e.athlete_id; v_cur := v_e.scheduled_date;
+    v_state := v_e.status; v_source := v_e.validation_source; v_rpe := v_e.rpe_score;
+  ELSE
+    RAISE EXCEPTION 'Type de séance inconnu' USING ERRCODE = '22023';
+  END IF;
+  IF v_owner <> auth.uid() THEN
+    RAISE EXCEPTION 'Seul l''athlète répond pour ses séances' USING ERRCODE = '42501';
+  END IF;
+  IF v_rpe IS NOT NULL OR (v_state = 'completed' AND COALESCE(v_source, '') NOT IN ('review', 'auto')) THEN
+    RAISE EXCEPTION 'Séance déjà validée' USING ERRCODE = '55000';
+  END IF;
+  -- Le jour prévu reste proche du jour actuel, même après une 1re réponse.
+  IF p_from IS NULL OR abs(p_from - v_cur) > 21 THEN
+    RAISE EXCEPTION 'Jour prévu invalide' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_answer = 'done' THEN
+    v_day := p_from; v_status := 'completed';
+  ELSIF p_answer = 'missed' THEN
+    IF p_reason IS NULL THEN
+      RAISE EXCEPTION 'Raison obligatoire' USING ERRCODE = '22023';
+    END IF;
+    v_day := p_from; v_status := 'skipped';
+  ELSIF p_answer = 'moved' THEN
+    IF p_date IS NULL OR p_date < date_trunc('week', p_from)::date OR p_date > v_today + 14 THEN
+      RAISE EXCEPTION 'Jour invalide' USING ERRCODE = '22023';
+    END IF;
+    -- Jour passé de la même semaine : faite ce jour-là. Semaine suivante (même
+    -- aujourd'hui, le lundi du bilan) : à faire.
+    v_day := p_date;
+    v_status := CASE WHEN p_date <= v_today AND p_date < date_trunc('week', p_from)::date + 7 THEN 'completed' ELSE 'planned' END;
+  ELSIF p_answer = 'undo' THEN
+    v_day := p_from; v_status := 'planned';
+  ELSE
+    RAISE EXCEPTION 'Réponse inconnue' USING ERRCODE = '22023';
+  END IF;
+  IF p_answer = 'done' AND p_from > v_today THEN
+    RAISE EXCEPTION 'Séance à venir' USING ERRCODE = '22023';
+  END IF;
+
+  IF p_kind = 'energy' THEN
+    UPDATE public.energy_session_assignments
+       SET status            = v_status,
+           scheduled_date    = v_day,
+           validation_source = CASE WHEN v_status = 'completed' THEN 'review' END,
+           cancel_kind       = CASE WHEN v_status = 'skipped' THEN 'athlete' END,
+           cancel_reason     = CASE WHEN v_status = 'skipped' THEN p_reason END,
+           moved_to          = NULL,
+           updated_at        = now()
+     WHERE id = p_id
+    RETURNING * INTO v_e;
+    RETURN jsonb_build_object('id', v_e.id, 'status', v_e.status, 'date', v_e.scheduled_date);
+  END IF;
+
+  -- La même séance du programme occupe déjà ce jour (index unique). Une ligne
+  -- retirée et sans saisie laisse sa place ; sinon l'athlète choisit un autre jour.
+  IF v_day <> v_cur THEN
+    SELECT * INTO v_other FROM public.workout_logs
+     WHERE athlete_id = v_w.athlete_id AND session_id = v_w.session_id AND scheduled_date = v_day AND id <> p_id
+     FOR UPDATE;
+    IF FOUND THEN
+      IF v_other.status <> 'skipped' OR v_other.rpe_score IS NOT NULL OR v_other.has_entries OR v_other.sets_done > 0 THEN
+        RAISE EXCEPTION 'Cette séance est déjà prévue ou faite ce jour-là' USING ERRCODE = '23505';
+      END IF;
+      -- La séance garde son identifiant et sa saisie : la ligne retirée prend
+      -- l'ancien jour (l'index unique impose un passage par une date libre).
+      UPDATE public.workout_logs SET scheduled_date = DATE '1900-01-01' + (random() * 30000)::int WHERE id = v_other.id;
+    END IF;
+  END IF;
+
+  UPDATE public.workout_logs
+     SET status                 = v_status,
+         scheduled_date         = v_day,
+         validation_source      = CASE WHEN v_status = 'completed' THEN 'review' END,
+         completed_at           = CASE WHEN v_status = 'completed' THEN (v_day + TIME '18:00') AT TIME ZONE 'UTC' END,
+         cancel_kind            = CASE WHEN v_status = 'skipped' THEN 'athlete' END,
+         cancel_reason          = CASE WHEN v_status = 'skipped' THEN p_reason END,
+         moved_to               = NULL,
+         rescheduled_by_athlete = CASE WHEN p_answer = 'moved' AND v_day <> p_from THEN true
+                                       WHEN v_cur <> v_day AND v_day = COALESCE(v_orig, v_day) THEN false
+                                       ELSE rescheduled_by_athlete END
+   WHERE id = p_id
+  RETURNING * INTO v_w;
+  IF v_other.id IS NOT NULL THEN
+    UPDATE public.workout_logs
+       SET scheduled_date = v_cur, original_scheduled_date = v_other.original_scheduled_date
+     WHERE id = v_other.id;
+  END IF;
+  RETURN jsonb_build_object('id', v_w.id, 'status', v_w.status, 'date', v_w.scheduled_date);
+END;
+$$;
+
+
+ALTER FUNCTION "public"."answer_session"("p_kind" "text", "p_id" "uuid", "p_answer" "text", "p_from" "date", "p_reason" "text", "p_date" "date") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."apply_cs_hr_max"("p_athlete" "uuid", "p_value" integer) RETURNS "void"
@@ -1658,7 +1873,7 @@ $$;
 ALTER FUNCTION "public"."competitions_stamp_cancel"() OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."complete_energy_assignment"("p_assignment" "uuid", "p_block_logs" "jsonb" DEFAULT NULL::"jsonb", "p_notes" "text" DEFAULT NULL::"text", "p_duration_min" integer DEFAULT NULL::integer, "p_activity_url" "text" DEFAULT NULL::"text", "p_activity_type" "text" DEFAULT NULL::"text", "p_distance_km" numeric DEFAULT NULL::numeric, "p_rpe" smallint DEFAULT NULL::smallint) RETURNS "public"."energy_session_assignments"
+CREATE OR REPLACE FUNCTION "public"."complete_energy_assignment"("p_assignment" "uuid", "p_block_logs" "jsonb" DEFAULT NULL::"jsonb", "p_notes" "text" DEFAULT NULL::"text", "p_duration_min" integer DEFAULT NULL::integer, "p_activity_url" "text" DEFAULT NULL::"text", "p_activity_type" "text" DEFAULT NULL::"text", "p_distance_km" numeric DEFAULT NULL::numeric, "p_rpe" smallint DEFAULT NULL::smallint, "p_planned_fields" "text"[] DEFAULT NULL::"text"[], "p_criterion_met" boolean DEFAULT NULL::boolean, "p_prescribed" "jsonb" DEFAULT NULL::"jsonb") RETURNS "public"."energy_session_assignments"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -1681,6 +1896,9 @@ BEGIN
   IF p_activity_type IS NOT NULL AND p_activity_type NOT IN ('course', 'velo', 'rameur', 'natation', 'autre') THEN
     RAISE EXCEPTION 'Activité inconnue' USING ERRCODE = '22023';
   END IF;
+  IF NOT COALESCE(p_planned_fields, '{}') <@ ARRAY['duree', 'distance', 'sport'] THEN
+    RAISE EXCEPTION 'Valeur prévue inconnue' USING ERRCODE = '22023';
+  END IF;
 
   UPDATE public.energy_session_assignments
      SET status              = 'completed',
@@ -1692,7 +1910,11 @@ BEGIN
          activity_type       = COALESCE(p_activity_type, activity_type),
          distance_km         = CASE WHEN p_activity_type IS NOT NULL THEN p_distance_km
                                     ELSE COALESCE(p_distance_km, distance_km) END,
-         rpe_score           = COALESCE(p_rpe, rpe_score)
+         rpe_score           = COALESCE(p_rpe, rpe_score),
+         planned_fields      = COALESCE(p_planned_fields, planned_fields),
+         criterion_met       = COALESCE(p_criterion_met, criterion_met),
+         prescribed          = CASE WHEN status = 'completed' THEN prescribed
+                                    ELSE COALESCE(public._prescribed_clean(p_prescribed, 'session'), prescribed) END
    WHERE id = p_assignment
   RETURNING * INTO v_row;
   RETURN v_row;
@@ -1700,10 +1922,10 @@ END;
 $$;
 
 
-ALTER FUNCTION "public"."complete_energy_assignment"("p_assignment" "uuid", "p_block_logs" "jsonb", "p_notes" "text", "p_duration_min" integer, "p_activity_url" "text", "p_activity_type" "text", "p_distance_km" numeric, "p_rpe" smallint) OWNER TO "postgres";
+ALTER FUNCTION "public"."complete_energy_assignment"("p_assignment" "uuid", "p_block_logs" "jsonb", "p_notes" "text", "p_duration_min" integer, "p_activity_url" "text", "p_activity_type" "text", "p_distance_km" numeric, "p_rpe" smallint, "p_planned_fields" "text"[], "p_criterion_met" boolean, "p_prescribed" "jsonb") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb" DEFAULT NULL::"jsonb", "p_run_km" numeric DEFAULT NULL::numeric, "p_rpe" smallint DEFAULT NULL::smallint) RETURNS "public"."workout_logs"
+CREATE OR REPLACE FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb" DEFAULT NULL::"jsonb", "p_run_km" numeric DEFAULT NULL::numeric, "p_rpe" smallint DEFAULT NULL::smallint, "p_duration_s" integer DEFAULT NULL::integer, "p_criterion_met" boolean DEFAULT NULL::boolean, "p_prescribed" "jsonb" DEFAULT NULL::"jsonb") RETURNS "public"."workout_logs"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
@@ -1721,6 +1943,9 @@ BEGIN
   IF p_run_km IS NOT NULL AND p_run_km < 0 THEN
     RAISE EXCEPTION 'Distance invalide' USING ERRCODE = '22023';
   END IF;
+  IF p_duration_s IS NOT NULL AND (p_duration_s <= 0 OR p_duration_s > 43200) THEN
+    RAISE EXCEPTION 'Durée invalide' USING ERRCODE = '22023';
+  END IF;
 
   v_mods := v_row.athlete_modifications;
   IF p_mods IS NOT NULL AND (p_mods - 'coachOverride') <> '{}'::jsonb THEN
@@ -1733,7 +1958,11 @@ BEGIN
          completed_at          = COALESCE(completed_at, now()),
          athlete_modifications = v_mods,
          run_distance_km       = COALESCE(p_run_km, run_distance_km),
-         rpe_score             = COALESCE(p_rpe, rpe_score)
+         rpe_score             = COALESCE(p_rpe, rpe_score),
+         duration_s            = COALESCE(p_duration_s, duration_s),
+         criterion_met         = COALESCE(p_criterion_met, criterion_met),
+         prescribed            = CASE WHEN status = 'completed' THEN prescribed
+                                      ELSE COALESCE(public._prescribed_clean(p_prescribed, 'blocs'), prescribed) END
    WHERE id = p_log
   RETURNING * INTO v_row;
   RETURN v_row;
@@ -1741,11 +1970,7 @@ END;
 $$;
 
 
-ALTER FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb", "p_run_km" numeric, "p_rpe" smallint) OWNER TO "postgres";
-
-
-COMMENT ON FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb", "p_run_km" numeric, "p_rpe" smallint) IS 'Valide une séance (athlète ou coach) : statut, completed_at conservé, saisie fusionnée sans toucher coachOverride. Idempotent.';
-
+ALTER FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb", "p_run_km" numeric, "p_rpe" smallint, "p_duration_s" integer, "p_criterion_met" boolean, "p_prescribed" "jsonb") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."consume_oauth_state"("p_state" "text") RETURNS TABLE("athlete_id" "uuid", "provider" "public"."data_source", "api_host" "text", "code_verifier" "text", "redirect_uri" "text")
@@ -5653,7 +5878,9 @@ BEGIN
          rpe_score           = NULL,
          actual_duration_min = NULL,
          activity_type       = NULL,
-         distance_km         = NULL
+         distance_km         = NULL,
+         planned_fields      = NULL,
+         criterion_met       = NULL
    WHERE id = p_assignment
   RETURNING * INTO v_row;
   RETURN v_row;
@@ -5676,7 +5903,7 @@ BEGIN
     RETURN v_row;
   END IF;
   UPDATE public.workout_logs
-     SET status = 'planned', completed_at = NULL, rpe_score = NULL
+     SET status = 'planned', completed_at = NULL, rpe_score = NULL, duration_s = NULL, criterion_met = NULL
    WHERE id = p_log
   RETURNING * INTO v_row;
   RETURN v_row;
@@ -7902,6 +8129,45 @@ END $$;
 ALTER FUNCTION "public"."tg_cs_effort_values"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."tg_energy_prescribed"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_started boolean := EXISTS (
+    SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(NEW.block_logs) = 'object' THEN NEW.block_logs ELSE '{}'::jsonb END) b
+     WHERE b.value ->> 'done' = 'true');
+BEGIN
+  IF NEW.status = 'skipped' THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.status IN ('planned', 'in_progress') AND NOT v_started AND NEW.rpe_score IS NULL THEN
+    NEW.prescribed := NULL;
+    RETURN NEW;
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    NEW.prescribed := COALESCE(NEW.prescribed, public._energy_prescribed(NEW.energy_session_id));
+    RETURN NEW;
+  END IF;
+  IF NEW.prescribed IS DISTINCT FROM OLD.prescribed THEN
+    RETURN NEW;
+  END IF;
+  IF (OLD.status IN ('planned', 'in_progress', 'skipped') AND OLD.rpe_score IS NULL AND OLD.prescribed IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(OLD.block_logs) = 'object' THEN OLD.block_logs ELSE '{}'::jsonb END) b
+         WHERE b.value ->> 'done' = 'true'))
+     OR NEW.energy_session_id <> OLD.energy_session_id
+  THEN
+    NEW.prescribed := public._energy_prescribed(NEW.energy_session_id);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."tg_energy_prescribed"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."tg_fczone_refresh"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -8369,6 +8635,53 @@ $$;
 
 
 ALTER FUNCTION "public"."tg_test_values_propose_zones"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."tg_workout_prescribed"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_entries     boolean := public.workout_log_has_entries(NEW.athlete_modifications) OR public.workout_sets_done(NEW.athlete_modifications) > 0;
+  v_old_entries boolean := false;
+  v_old_open    boolean := true;
+BEGIN
+  IF NEW.status = 'skipped' THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.status IN ('planned', 'in_progress') AND NOT v_entries AND NEW.rpe_score IS NULL THEN
+    NEW.prescribed := NULL;
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.prescribed IS NULL THEN
+      NEW.prescribed := public._workout_prescribed(NEW);
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.prescribed IS DISTINCT FROM OLD.prescribed THEN
+    RETURN NEW;  -- envoyé par l'app : ce que l'athlète avait sous les yeux
+  END IF;
+
+  v_old_entries := public.workout_log_has_entries(OLD.athlete_modifications) OR public.workout_sets_done(OLD.athlete_modifications) > 0;
+  v_old_open := OLD.status IN ('planned', 'in_progress', 'skipped') AND NOT v_old_entries AND OLD.rpe_score IS NULL
+                AND OLD.prescribed IS NULL;
+  IF v_old_open
+     -- Séance manquée faite plus tard : le programme du jour où elle est faite.
+     OR (OLD.status = 'missed' AND v_entries AND NOT v_old_entries)
+     -- Le coach adapte une séance commencée : c'est la nouvelle consigne.
+     OR (NEW.status <> 'completed' AND OLD.prescribed IS NOT NULL
+         AND (NEW.athlete_modifications -> 'coachOverride') IS DISTINCT FROM (OLD.athlete_modifications -> 'coachOverride'))
+  THEN
+    NEW.prescribed := public._workout_prescribed(NEW);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."tg_workout_prescribed"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."toggle_coach_certification"("p_target_id" "uuid", "p_certified" boolean) RETURNS "void"
@@ -10135,6 +10448,7 @@ CREATE TABLE IF NOT EXISTS "public"."energy_sessions" (
     "fiches" "jsonb",
     "archived_at" timestamp with time zone,
     "hidden_at" timestamp with time zone,
+    "success_criterion" "text",
     CONSTRAINT "energy_sessions_custom_kind_check" CHECK ((("session_kind" <> 'custom'::"text") OR ("custom_kind" IS NOT NULL))),
     CONSTRAINT "energy_sessions_format_check" CHECK ((("format" = ANY (ARRAY['wod'::"text", 'classique'::"text"])) AND (("format" = 'wod'::"text") OR ("session_kind" = 'specifique'::"text")))),
     CONSTRAINT "energy_sessions_kind_check" CHECK (("session_kind" = ANY (ARRAY['vo2'::"text", 'tempo'::"text", 'seuil'::"text", 'footing'::"text", 'fartlek'::"text", 'autre'::"text", 'custom'::"text", 'specifique'::"text"]))),
@@ -10155,6 +10469,10 @@ COMMENT ON COLUMN "public"."energy_sessions"."schema" IS 'Optional field schema 
 
 
 COMMENT ON COLUMN "public"."energy_sessions"."images" IS 'Array of {url, caption?} for session illustration photos';
+
+
+
+COMMENT ON COLUMN "public"."energy_sessions"."success_criterion" IS '« Séance validée si… » : l''athlète répond oui ou non à la fin';
 
 
 
@@ -11493,7 +11811,7 @@ CREATE TABLE IF NOT EXISTS "public"."session_events" (
     CONSTRAINT "session_events_action_check" CHECK (("action" = ANY (ARRAY['moved'::"text", 'cancelled'::"text", 'removed'::"text", 'restored'::"text"]))),
     CONSTRAINT "session_events_actor_role_check" CHECK (("actor_role" = ANY (ARRAY['athlete'::"text", 'coach'::"text"]))),
     CONSTRAINT "session_events_kind_check" CHECK (("kind" = ANY (ARRAY['workout'::"text", 'energy'::"text"]))),
-    CONSTRAINT "session_events_reason_check" CHECK (("reason" = ANY (ARRAY['maladie'::"text", 'douleur'::"text", 'blessure'::"text", 'imprevu'::"text", 'autre'::"text"])))
+    CONSTRAINT "session_events_reason_check" CHECK (("reason" = ANY (ARRAY['maladie'::"text", 'douleur'::"text", 'blessure'::"text", 'imprevu'::"text", 'autre'::"text", 'temps'::"text", 'fatigue'::"text", 'materiel'::"text", 'motivation'::"text"])))
 );
 
 
@@ -13596,6 +13914,14 @@ CREATE OR REPLACE TRIGGER "session_journal" AFTER INSERT OR DELETE OR UPDATE OF 
 
 
 CREATE OR REPLACE TRIGGER "session_journal" AFTER INSERT OR DELETE OR UPDATE OF "status", "scheduled_date" ON "public"."workout_logs" FOR EACH ROW EXECUTE FUNCTION "public"."tg_session_journal"();
+
+
+
+CREATE OR REPLACE TRIGGER "session_prescribed" BEFORE INSERT OR UPDATE ON "public"."energy_session_assignments" FOR EACH ROW EXECUTE FUNCTION "public"."tg_energy_prescribed"();
+
+
+
+CREATE OR REPLACE TRIGGER "session_prescribed" BEFORE INSERT OR UPDATE ON "public"."workout_logs" FOR EACH ROW EXECUTE FUNCTION "public"."tg_workout_prescribed"();
 
 
 
@@ -17321,6 +17647,11 @@ GRANT ALL ON FUNCTION "public"."_energy_assignment_for_write"("p_assignment" "uu
 
 
 
+REVOKE ALL ON FUNCTION "public"."_energy_prescribed"("p_session" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."_energy_prescribed"("p_session" "uuid") TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."_error_diag"("text", "text", "text", "text", "text", "text", "text", "text", "text", "text") TO "postgres";
 GRANT ALL ON FUNCTION "public"."_error_diag"("text", "text", "text", "text", "text", "text", "text", "text", "text", "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."_error_diag"("text", "text", "text", "text", "text", "text", "text", "text", "text", "text") TO "authenticated";
@@ -18133,6 +18464,11 @@ GRANT ALL ON FUNCTION "public"."_pg_sv_type_array"("oid"[]) TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."_prescribed_clean"("p" "jsonb", "p_list" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."_prescribed_clean"("p" "jsonb", "p_list" "text") TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."_prokind"("p_oid" "oid") TO "postgres";
 GRANT ALL ON FUNCTION "public"."_prokind"("p_oid" "oid") TO "anon";
 GRANT ALL ON FUNCTION "public"."_prokind"("p_oid" "oid") TO "authenticated";
@@ -18539,6 +18875,11 @@ GRANT ALL ON FUNCTION "public"."_workout_log_for_write"("p_log" "uuid", "p_coach
 
 
 
+REVOKE ALL ON FUNCTION "public"."_workout_prescribed"("p_row" "public"."workout_logs") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."_workout_prescribed"("p_row" "public"."workout_logs") TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."accept_staff_invitation"("p_token" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."accept_staff_invitation"("p_token" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."accept_staff_invitation"("p_token" "text") TO "service_role";
@@ -18632,6 +18973,12 @@ GRANT ALL ON FUNCTION "public"."alike"("anyelement", "text", "text") TO "postgre
 GRANT ALL ON FUNCTION "public"."alike"("anyelement", "text", "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."alike"("anyelement", "text", "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."alike"("anyelement", "text", "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."answer_session"("p_kind" "text", "p_id" "uuid", "p_answer" "text", "p_from" "date", "p_reason" "text", "p_date" "date") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."answer_session"("p_kind" "text", "p_id" "uuid", "p_answer" "text", "p_from" "date", "p_reason" "text", "p_date" "date") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."answer_session"("p_kind" "text", "p_id" "uuid", "p_answer" "text", "p_from" "date", "p_reason" "text", "p_date" "date") TO "service_role";
 
 
 
@@ -19470,15 +19817,15 @@ GRANT ALL ON FUNCTION "public"."competitions_stamp_cancel"() TO "service_role";
 
 
 
-REVOKE ALL ON FUNCTION "public"."complete_energy_assignment"("p_assignment" "uuid", "p_block_logs" "jsonb", "p_notes" "text", "p_duration_min" integer, "p_activity_url" "text", "p_activity_type" "text", "p_distance_km" numeric, "p_rpe" smallint) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."complete_energy_assignment"("p_assignment" "uuid", "p_block_logs" "jsonb", "p_notes" "text", "p_duration_min" integer, "p_activity_url" "text", "p_activity_type" "text", "p_distance_km" numeric, "p_rpe" smallint) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."complete_energy_assignment"("p_assignment" "uuid", "p_block_logs" "jsonb", "p_notes" "text", "p_duration_min" integer, "p_activity_url" "text", "p_activity_type" "text", "p_distance_km" numeric, "p_rpe" smallint) TO "service_role";
+REVOKE ALL ON FUNCTION "public"."complete_energy_assignment"("p_assignment" "uuid", "p_block_logs" "jsonb", "p_notes" "text", "p_duration_min" integer, "p_activity_url" "text", "p_activity_type" "text", "p_distance_km" numeric, "p_rpe" smallint, "p_planned_fields" "text"[], "p_criterion_met" boolean, "p_prescribed" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."complete_energy_assignment"("p_assignment" "uuid", "p_block_logs" "jsonb", "p_notes" "text", "p_duration_min" integer, "p_activity_url" "text", "p_activity_type" "text", "p_distance_km" numeric, "p_rpe" smallint, "p_planned_fields" "text"[], "p_criterion_met" boolean, "p_prescribed" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."complete_energy_assignment"("p_assignment" "uuid", "p_block_logs" "jsonb", "p_notes" "text", "p_duration_min" integer, "p_activity_url" "text", "p_activity_type" "text", "p_distance_km" numeric, "p_rpe" smallint, "p_planned_fields" "text"[], "p_criterion_met" boolean, "p_prescribed" "jsonb") TO "service_role";
 
 
 
-REVOKE ALL ON FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb", "p_run_km" numeric, "p_rpe" smallint) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb", "p_run_km" numeric, "p_rpe" smallint) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb", "p_run_km" numeric, "p_rpe" smallint) TO "service_role";
+REVOKE ALL ON FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb", "p_run_km" numeric, "p_rpe" smallint, "p_duration_s" integer, "p_criterion_met" boolean, "p_prescribed" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb", "p_run_km" numeric, "p_rpe" smallint, "p_duration_s" integer, "p_criterion_met" boolean, "p_prescribed" "jsonb") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."complete_workout"("p_log" "uuid", "p_mods" "jsonb", "p_run_km" numeric, "p_rpe" smallint, "p_duration_s" integer, "p_criterion_met" boolean, "p_prescribed" "jsonb") TO "service_role";
 
 
 
@@ -25606,6 +25953,11 @@ GRANT ALL ON FUNCTION "public"."tg_cs_effort_values"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."tg_energy_prescribed"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_energy_prescribed"() TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."tg_fczone_refresh"() TO "anon";
 GRANT ALL ON FUNCTION "public"."tg_fczone_refresh"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."tg_fczone_refresh"() TO "service_role";
@@ -25692,6 +26044,11 @@ GRANT ALL ON FUNCTION "public"."tg_test_session_fiche"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."tg_test_values_propose_zones"() TO "anon";
 GRANT ALL ON FUNCTION "public"."tg_test_values_propose_zones"() TO "authenticated";
 GRANT ALL ON FUNCTION "public"."tg_test_values_propose_zones"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."tg_workout_prescribed"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_workout_prescribed"() TO "service_role";
 
 
 

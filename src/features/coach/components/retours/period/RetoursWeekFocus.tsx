@@ -17,7 +17,7 @@ export function RetoursWeekFocus({ athleteId, monday }: {
 }) {
   const prev = addDaysIso(monday, -7);
   const sunday = addDaysIso(monday, 6);
-  const { byWeek, isLoading } = useMuscleVolume(athleteId, prev, sunday);
+  const { byWeek, isLoading, isError } = useMuscleVolume(athleteId, prev, sunday);
   const cur = rollUpToGroups(byWeek[monday] ?? {});
   const before = rollUpToGroups(byWeek[prev] ?? {});
   const rows = MTREE.map((g) => g.id).filter((id) => (cur[id]?.planned ?? 0) > 0 || (cur[id]?.done ?? 0) > 0);
@@ -31,6 +31,8 @@ export function RetoursWeekFocus({ athleteId, monday }: {
         </div>
         {isLoading ? (
           <div className="py-4 text-center text-[12px] text-agon-tx3">Calcul du volume…</div>
+        ) : isError ? (
+          <div className="py-4 text-center text-[12px] text-agon-tx3">Séries faites indisponibles pour le moment.</div>
         ) : rows.length === 0 ? (
           <div className="py-4 text-center text-[12px] text-agon-tx3">Aucune série prévue cette semaine.</div>
         ) : (

@@ -3,6 +3,7 @@
 // ── Nutrition ─────────────────────────────────────────────────────────────────
 // Stockée dans `app_data` (`asp:nutrition_strategy`, `asp:nutrition_log`), lue
 // via `src/api/nutrition.ts`. Les écarts de la stratégie sont en % signés.
+import type { PlannedField } from '@shared/domain/sessionEntry';
 import type { NutritionDay, NutritionStrategy } from "@/lib/nutrition";
 export type { NutritionDay, NutritionStrategy };
 
@@ -86,10 +87,19 @@ export interface EnergySessionDetail {
   status: string;
   completed: boolean;
   partial: boolean;
-  validation_source?: "rpe" | "auto" | null;
+  validation_source?: "rpe" | "auto" | "review" | null;
   duration_min: number | null;   // energy_sessions.total_duration_s / 60 (planned)
   actual_duration_min: number | null; // athlete-reported actual duration
   distance_m: number | null;     // energy_sessions.total_distance_m
+  /** Distance et sport déclarés par l'athlète. */
+  actual_distance_km?: number | null;
+  activity_type?: string | null;
+  /** Valeurs restées au prévu, jamais confirmées ; null = séance d'avant la règle. */
+  planned_fields?: PlannedField[] | null;
+  criterion?: string | null;
+  criterion_met?: boolean | null;
+  plan_frozen?: boolean;
+  plan_changed?: boolean;
   session_kind: string | null;   // energy_sessions.session_kind
   note: string | null;           // plain-text note (coach or athlete)
   rpe_score: number | null;
@@ -138,10 +148,16 @@ export interface WeeklyRetourData {
     notes: string | null;
     rpe_score: number | null;
     /** Validée sans clic (RPE ou clôture de nuit), séries prévues et faites : voir sessionState. */
-    validation_source?: "rpe" | "auto" | null;
+    validation_source?: "rpe" | "auto" | "review" | null;
     sets_done?: number | null;
     sets_total?: number | null;
     has_entries?: boolean | null;
+    /** « Séance validée si… » ce jour-là, et la réponse de l'athlète (null = pas de réponse). */
+    criterion?: string | null;
+    criterion_met?: boolean | null;
+    /** Prévu lu = celui du jour de la séance ; `plan_changed` : programme modifié depuis. */
+    plan_frozen?: boolean;
+    plan_changed?: boolean;
     wellness_day: number | null;
     /** Douleur pendant la séance (question de fin de séance) : zone → note 1-10. */
     pain_levels?: Record<string, number>;
@@ -223,10 +239,16 @@ export interface WorkoutDetail {
   notes: string | null;
   rpe_score: number | null;
   /** Validée sans clic (RPE ou clôture de nuit), séries prévues et faites : voir sessionState. */
-  validation_source?: "rpe" | "auto" | null;
+  validation_source?: "rpe" | "auto" | "review" | null;
   sets_done?: number | null;
   sets_total?: number | null;
   has_entries?: boolean | null;
+  /** « Séance validée si… » ce jour-là, et la réponse de l'athlète (null = pas de réponse). */
+  criterion?: string | null;
+  criterion_met?: boolean | null;
+  /** Prévu lu = celui du jour de la séance ; `plan_changed` : programme modifié depuis. */
+  plan_frozen?: boolean;
+  plan_changed?: boolean;
   wellness_day: number | null;
   /** Douleur pendant la séance (question de fin de séance) : zone → note 1-10. */
   pain_levels?: Record<string, number>;

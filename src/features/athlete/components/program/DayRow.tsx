@@ -65,7 +65,7 @@ export function DayRow({
   const linkedCard = new Map(watchCards.filter((c) => c.planned).map((c) => [`${c.planned!.kind}:${c.planned!.id}`, c]));
   const freeWatch = watchCards.filter(standsAlone);
   const watchCard = (c: (typeof watchCards)[number]) => (
-    <WatchCard key={c.key} card={c} day={watch!.day} athleteId={watch!.athleteId} seancePath={(id) => `/athlete/program/activity/${id}`} />
+    <WatchCard key={c.key} card={c} day={watch!.day} athleteId={watch!.athleteId} narrow={vertical} seancePath={(id) => `/athlete/program/activity/${id}`} />
   );
   const [showAdd, setShowAdd] = useState(false);
   const isEmpty = day.sessions.length === 0 && day.tests.length === 0 && freeActivities.length === 0 && dayFiches.length === 0 && freeWatch.length === 0;
@@ -105,7 +105,7 @@ export function DayRow({
 
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         {(isToday || !isDayThemeEmpty(dayTheme)) && (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 16 }}>
+          <div style={{ display: "flex", flexWrap: vertical ? "wrap" : undefined, alignItems: "center", gap: vertical ? 4 : 8, minHeight: 16 }}>
             {isToday && <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: C.ac }}>Aujourd’hui</span>}
             {!isDayThemeEmpty(dayTheme) && <DayThemePill theme={dayTheme} title={dayThemeFullLabel(dayTheme)} />}
           </div>
@@ -153,9 +153,10 @@ export function DayRow({
           return tagged(c ? (
             // Séance faite avec la montre : la carte de la montre remplace la carte prévue ;
             // l'icône de partage reste en haut à droite (la ligne des pastilles est à gauche).
-            <div key={s.id} style={{ position: "relative" }}>
+            // En colonne étroite, l'icône passe dessous : en haut, elle cachait les pastilles.
+            <div key={s.id} style={vertical ? { display: "flex", flexDirection: "column", gap: 6 } : { position: "relative" }}>
               {watchCard(c)}
-              <span style={{ position: "absolute", top: 8, right: 8 }}>
+              <span style={vertical ? { display: "inline-flex" } : { position: "absolute", top: 8, right: 8 }}>
                 <ShareSessionButton target={{ kind: s.kind, id: s.id }} />
               </span>
             </div>
@@ -167,12 +168,13 @@ export function DayRow({
               onPress={onSessionPress}
               onReschedule={viewOnly ? undefined : onReschedule}
               onStart={viewOnly ? undefined : onStart}
+              stacked={vertical}
             />
           ));
         })}
 
-        {day.tests.map(t => <TestChip key={t.id} test={t} onPress={onTestPress} />)}
-        {freeActivities.map(f => <FreeActivityChip key={f.id} activity={f} onPress={onEditActivity} />)}
+        {day.tests.map(t => <TestChip key={t.id} test={t} onPress={onTestPress} stacked={vertical} />)}
+        {freeActivities.map(f => <FreeActivityChip key={f.id} activity={f} onPress={onEditActivity} stacked={vertical} />)}
         {freeWatch.map(watchCard)}
         {dayFiches.length > 0 && <DayFiches items={dayFiches} />}
 

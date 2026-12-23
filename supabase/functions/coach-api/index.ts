@@ -452,7 +452,7 @@ async function getProgram(admin: SupabaseClient, caller: Caller, athleteId: stri
     nextOccurrences(admin, athleteId, prog.map((s) => s.id), today),
     // Séances énergie des 4 prochaines semaines : ids à citer, modalité, km prévus.
     admin.from("energy_session_assignments")
-      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, energy_sessions(name, session_kind, modality, total_duration_s, total_distance_m, intervals)")
+      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, planned_fields, energy_sessions(name, session_kind, modality, total_duration_s, total_distance_m, intervals)")
       .eq("athlete_id", athleteId).gte("scheduled_date", today).lte("scheduled_date", addDays(today, PROGRAM_ENERGY_DAYS - 1))
       .order("scheduled_date").limit(200),
     readPaceRefs(admin, athleteId),
@@ -511,7 +511,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
       .eq("athlete_id", athlete.id).gte("date", from).lte("date", to)
       .order("date").limit(500),
     admin.from("energy_session_assignments")
-      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, block_logs, validation_source, cancel_kind, cancel_reason, moved_to, original_scheduled_date, energy_sessions(name, session_kind, modality, total_duration_s, total_distance_m, intervals)")
+      .select("energy_session_id, scheduled_date, status, rpe_score, actual_duration_min, distance_km, planned_fields, block_logs, validation_source, cancel_kind, cancel_reason, moved_to, original_scheduled_date, energy_sessions(name, session_kind, modality, total_duration_s, total_distance_m, intervals)")
       .eq("athlete_id", athlete.id).gte("scheduled_date", from).lte("scheduled_date", until)
       .order("scheduled_date").limit(500),
     // Pas `athlete_comment` ni `notes` : texte libre. Annulées exclues.

@@ -19,6 +19,8 @@ import type { VideoRequestStatus,
 import type { SetRow, Exercise, BlockConfig, ArchivedBlock, AthleteModifications, SessionSetLog } from "@/features/shared/types/athlete";
 import type { ProgSession, Exercice, Bloc } from "@/features/coach/components/programmation/types";
 import { resolveExerciceParams, resolveVideoRequest } from "@/lib/sessionOccurrence";
+import { workoutPlanSource } from "@/lib/prescribed";
+import { energyCriterion } from "@shared/domain/sessionEntry";
 import { fetchOccurrencesForSessions } from "./useSessionOccurrence";
 import { startOfWeek, endOfWeek, subWeeks, format, addDays } from "date-fns";
 import { averageWellness, dailyWellness } from "@/lib/retoursWellness";
@@ -203,22 +205,23 @@ async function fetchWeekData(
     // ── Planned: try asp:prog first, fallback to legacy asp:exos ──────────
     const progSession = progSessions.find((s) => s.id === w.session_id);
     const wkNum = occurrences.get(w.id) ?? (w.week_number as number | undefined) ?? 1;
-    // Modif ponctuelle du coach : c'est la version que l'athlète a eue
-    const ovr = (w.athlete_modifications as AthleteModifications | null)?.coachOverride;
-    const sourceBlocs: Bloc[] = ovr?.blocs?.length ? (ovr.blocs as Bloc[]) : (progSession?.blocs ?? []);
+    // Ce que l'athlète a eu ce jour-là : prévu figé, sinon modif ponctuelle du
+    // coach, sinon programme actuel (séances d'avant le prévu figé).
+    const plan = workoutPlanSource(w, progSession, wkNum);
+    const sourceBlocs: Bloc[] = plan.blocs;
     // Retours vidéo demandés pour cette occurrence + suivi athlète
     const videoSent = (w.athlete_modifications as AthleteModifications | null)?.videoSent ?? {};
     const videoRequests: VideoRequestStatus[] = sourceBlocs.flatMap((b) => b.exercices.flatMap((ex) => {
-      const v = resolveVideoRequest(ex, wkNum);
+      const v = resolveVideoRequest(ex, plan.occurrence);
       return v ? [{ exercise_id: ex.id, exercise_name: ex.exercise_name, note: v.note ?? null, sent: !!videoSent[ex.id] }] : [];
     }));
 
     let planned: PlannedExercise[];
-    if (progSession && sourceBlocs.length > 0) {
+    if ((progSession || plan.frozen) && sourceBlocs.length > 0) {
       // New system: read from asp:prog
       planned = sourceBlocs.flatMap((b) =>
         b.exercices.map((ex: Exercice): PlannedExercise => {
-          const params = resolveExerciceParams(ex.params, wkNum);
+          const params = resolveExerciceParams(ex.params, plan.occurrence);
           // Formateur unique : « 30 s » en iso, « 8-10 » sinon
           const repsRange = params ? formatReps(params) : null;
           const charge = params?.charge?.mode === "global" ? params.charge.value : null;
@@ -309,6 +312,10 @@ async function fetchWeekData(
       sets_done:      w.sets_done,
       sets_total:     w.sets_total,
       has_entries:    w.has_entries,
+      criterion:      plan.criterion,
+      criterion_met:  w.criterion_met,
+      plan_frozen:    plan.frozen,
+      plan_changed:   plan.changed,
       pain_levels:    painBySession.get(sessionPainKey.workout(w.id))?.levels ?? {},
       pain_note:      painBySession.get(sessionPainKey.workout(w.id))?.note ?? null,
       wellness_day:   mergedWH[w.scheduled_date] ? wellnessScore(mergedWH[w.scheduled_date]) : null,
@@ -354,6 +361,13 @@ async function fetchWeekData(
       duration_min:  es.total_duration_s != null ? Math.round(es.total_duration_s / 60) : null,
       actual_duration_min: e.actual_duration_min ?? null,
       distance_m:    es.total_distance_m ?? null,
+      actual_distance_km: e.distance_km  ?? null,
+      activity_type: e.activity_type     ?? null,
+      planned_fields: e.planned_fields   ?? null,
+      criterion:     energyCriterion(e.energy_sessions),
+      criterion_met: e.criterion_met     ?? null,
+      plan_frozen:   e.plan_changed !== undefined,
+      plan_changed:  e.plan_changed === true,
       session_kind:  es.session_kind     ?? null,
       note,
       rpe_score:     e.rpe_score         ?? null,

@@ -24,10 +24,15 @@ export type SessionKind = "workout" | "energy" | "test" | "competition";
  */
 export type SessionState = "todo" | "done" | "partial" | "to_confirm" | "missed" | "cancelled" | "removed";
 
-export type CancelReason = "maladie" | "douleur" | "blessure" | "imprevu" | "autre";
-export const CANCEL_REASONS: readonly CancelReason[] = ["maladie", "douleur", "blessure", "imprevu", "autre"];
+export type CancelReason =
+  | "temps" | "fatigue" | "douleur" | "blessure" | "maladie" | "materiel" | "motivation" | "imprevu" | "autre";
+/** Une seule liste, dans Programme et dans « Ta semaine » (Hugo, 22/12/2026). */
+export const CANCEL_REASONS: readonly CancelReason[] = [
+  "temps", "fatigue", "douleur", "blessure", "maladie", "materiel", "motivation", "imprevu", "autre",
+];
 export const CANCEL_REASON_LABEL: Record<CancelReason, string> = {
-  maladie: "Maladie", douleur: "Douleur", blessure: "Blessure", imprevu: "Imprévu", autre: "Autre",
+  temps: "Temps", fatigue: "Fatigue", douleur: "Douleur", blessure: "Blessure", maladie: "Maladie",
+  materiel: "Matériel", motivation: "Motivation", imprevu: "Imprévu", autre: "Autre",
 };
 /** Raisons choisies à l'annulation qui rendent la séance non due. */
 export const EXCUSING_REASONS: ReadonlySet<CancelReason> = new Set<CancelReason>(["maladie", "douleur", "blessure"]);
@@ -49,8 +54,8 @@ export interface SessionFacts {
   started: boolean;
   /** Une sortie de montre ou de fichier est rattachée (jamais prise en muscu). */
   watch: boolean;
-  /** Comment la séance est passée à « completed » sans validation de l'athlète. */
-  validation: "rpe" | "auto" | null;
+  /** Validée sans « Terminer » : RPE noté, clôture de nuit, ou « Faite » dans « Ta semaine ». */
+  validation: "rpe" | "auto" | "review" | null;
   cancelKind: "athlete" | "coach" | null;
   cancelReason: CancelReason | null;
   /** Ancienne place d'une séance déplacée : la séance vit à cette date. */
@@ -132,6 +137,21 @@ const numOrNull = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+/** Une série est faite quand l'athlète l'a cochée sans la marquer « sautée ». */
+export function isDoneSet(s: unknown): boolean {
+  return isObj(s) && s.done === true && s.skipped !== true;
+}
+
+/** Séries faites par exercice, d'après `sessionSets` (exercices ajoutés compris, zéros omis). */
+export function doneSetsByExercise(sessionSets: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [exId, rows] of Object.entries(isObj(sessionSets) ? sessionSets : {})) {
+    const n = Array.isArray(rows) ? rows.filter(isDoneSet).length : 0;
+    if (n > 0) out[exId] = n;
+  }
+  return out;
+}
+
 /**
  * Séries prévues, faites et saisie présente d'après `athlete_modifications`
  * (les exercices ajoutés en cours de séance ne sont pas « prévus »). Même
@@ -147,7 +167,7 @@ export function setUnits(mods: unknown): { done: number; total: number; started:
       if (s.kg != null || s.reps != null) started = true;
       if (exId.startsWith("ajout-")) continue;
       total++;
-      if (s.done === true && s.skipped !== true) done++;
+      if (isDoneSet(s)) done++;
     }
   }
   return { done, total, started };
@@ -211,7 +231,8 @@ function common(r: SessionRow): CommonFacts {
     date: day(r.scheduled_date) ?? r.scheduled_date,
     status: r.status,
     rpe: numOrNull(r.rpe_score),
-    validation: r.validation_source === "rpe" || r.validation_source === "auto" ? r.validation_source : null,
+    validation: r.validation_source === "rpe" || r.validation_source === "auto" || r.validation_source === "review"
+      ? r.validation_source : null,
     cancelKind: r.cancel_kind === "athlete" || r.cancel_kind === "coach" ? r.cancel_kind : null,
     cancelReason: CANCEL_REASONS.includes(r.cancel_reason as CancelReason) ? (r.cancel_reason as CancelReason) : null,
     movedTo: day(r.moved_to),

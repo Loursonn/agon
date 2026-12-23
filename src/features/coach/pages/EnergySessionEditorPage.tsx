@@ -7,6 +7,7 @@
  *   /coach/energy-library/new
  *   /coach/energy-library/:sessionId/edit
  */
+import { CriterionInput } from "@/features/coach/components/programmation/CriterionInput";
 import { useState, useEffect, type ReactNode } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { Zap } from "lucide-react";
@@ -194,6 +195,7 @@ export interface EnergySessionPayload {
   schema: FieldSchema | null; images: SessionImage[] | null; fiches: FicheAttachment[] | null;
   sport_id: string | null; quality_id: string | null; format: SessionFormat;
   classique_structure: { blocks: SessionBlock[] } | null; created_by: string | null;
+  success_criterion: string | null;
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -255,6 +257,7 @@ export function EnergySessionEditor({ athleteId, sessionId, embedded }: {
   const [showTextImport, setShowTextImport] = useState(searchParams.get("import") === "texte");
   const [importIssues, setImportIssues] = useState<ImportIssue[]>([]);
   const [notes, setNotes] = useState("");
+  const [criterion, setCriterion] = useState("");
 
   // Spécifique : sport / qualité / format
   // Nouvelle séance spécifique = toujours par blocs (mix Classique/WOD).
@@ -295,6 +298,7 @@ export function EnergySessionEditor({ athleteId, sessionId, embedded }: {
       setRoot(rootG);
       setFieldSchema(existingSession.schema ?? null);
       setNotes(existingSession.notes ?? "");
+      setCriterion(existingSession.success_criterion ?? "");
       setImages((existingSession.images ?? []).filter((img: SessionImage) => !img.url.startsWith("blob:")));
       setFiches(existingSession.fiches ?? []);
       setSportId(existingSession.sport_id ?? null);
@@ -312,6 +316,7 @@ export function EnergySessionEditor({ athleteId, sessionId, embedded }: {
     setSport(energySportOf(session.modality));
     setStructureType(session.structure_type);
     setNotes(session.notes ?? "");
+    setCriterion(session.success_criterion ?? "");
     const clonedChildren = deepCloneIntervals(session.intervals ?? []);
     setRoot({
       type: "group", id: "__root__", role: "open", repeat: 1,
@@ -437,6 +442,7 @@ export function EnergySessionEditor({ athleteId, sessionId, embedded }: {
       // Spécifique : séance « course sur tapis » côté montre, le sport n'est pas demandé.
       modality: isSpecifique ? (existingSession?.modality ?? null) : sport,
       notes: notes.trim() || null,
+      success_criterion: criterion.trim() || null,
       structure_type: structureType,
       intervals: root.children,
       schema: fieldSchema ?? null,
@@ -755,6 +761,7 @@ export function EnergySessionEditor({ athleteId, sessionId, embedded }: {
                 className="box-border w-full resize-y rounded-[10px] border border-agon-brd-l bg-agon-bg px-[11px] py-[9px] text-[13px] leading-[1.5] text-agon-tx outline-none"
               />
             </label>
+            <CriterionInput value={criterion} onCommit={setCriterion} />
             {!embedded && <>
             <button
               onClick={() => void handleSave()}

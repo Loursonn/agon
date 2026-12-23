@@ -203,6 +203,8 @@ export interface CoachSessionOverride {
   note?: string;             // optional coach note for the day
   /** Fiches de la séance pour ce jour (flattened, pas de variante par semaine) */
   fiches?: import("./fiches").FicheAttachment[];
+  /** « Séance validée si… » de ce jour (absent = celui du programme). */
+  success_criterion?: string | null;
   createdAt: string;         // ISO timestamp
   /**
    * Version figée par le coach en modifiant « cette séance et les suivantes » :

@@ -1,10 +1,10 @@
 import { C } from "@/lib/theme";
-import { EnergyActiveSession } from "@/features/athlete/components/program/EnergyActiveSession";
 import { ShareSessionLauncher } from "@/features/athlete/components/share/ShareSessionButton";
 import { SessionPreviewModal } from "@/features/coach/components/energy/SessionPreviewModal";
-import type { StepState } from "@/features/athlete/components/program/programTypes";
 import { useEnergySession } from "@/features/shared/hooks/useEnergySessions";
+import { useEnergyAssignment } from "@/features/shared/hooks/useEnergyAssignment";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { EnergyPreviewOverlay as EnergyDayOverlay } from "@/features/athlete/components/today/EnergyPreviewOverlay";
 import type { UnifiedCalendarEvent } from "@/features/shared/hooks/useUnifiedCalendar";
 
@@ -13,7 +13,7 @@ import type { UnifiedCalendarEvent } from "@/features/shared/hooks/useUnifiedCal
 export function EnergyPreviewOverlay({
   energySessionId, assignmentId, scheduledDate, initialStatus, today,
   athleteId, onClose,
-  onRescheduleToToday, onComplete, onCancel,
+  onRescheduleToToday, onCancel,
 }: {
   energySessionId: string;
   assignmentId: string;
@@ -23,12 +23,15 @@ export function EnergyPreviewOverlay({
   athleteId: string;
   onClose: () => void;
   onRescheduleToToday: () => void;
-  onComplete: (log: Map<string, StepState>) => void;
   onCancel: () => void;
 }) {
-  const { data: session, isLoading, isError } = useEnergySession(energySessionId);
-  const [isNowToday,    setIsNowToday]    = useState(scheduledDate === today);
-  const [sessionActive, setSessionActive] = useState(false);
+  const navigate = useNavigate();
+  const { data: librarySession, isLoading, isError } = useEnergySession(energySessionId);
+  const isCompleted = initialStatus === "completed";
+  // Séance faite : ce qui était prévu ce jour-là.
+  const { data: assignment } = useEnergyAssignment(athleteId, isCompleted ? assignmentId : null);
+  const session = assignment?.energy_sessions ?? librarySession;
+  const [isNowToday, setIsNowToday] = useState(scheduledDate === today);
   // Partage en story (séance prévue ou faite), comme partout ailleurs.
   const [sharing, setSharing] = useState(false);
 
@@ -60,8 +63,6 @@ export function EnergyPreviewOverlay({
   );
   if (!session) return null;
 
-  const isCompleted = initialStatus === "completed";
-
   // Séance d'énergie du jour (ou déjà faite) : même parcours que l'accueil
   // (lecture, plein écran, faite sur la montre, notation — planche EnergieTel).
   const energyKind = session.session_kind !== "specifique" && session.format !== "classique";
@@ -72,18 +73,6 @@ export function EnergyPreviewOverlay({
     return <EnergyDayOverlay event={event} athleteId={athleteId} onClose={onClose} />;
   }
 
-  // — Active mode: interactive step-by-step validation —
-  if (sessionActive) {
-    return (
-      <EnergyActiveSession
-        session={session}
-        athleteId={athleteId}
-        onTerminate={(log) => onComplete(log)}
-        onClose={onClose}
-      />
-    );
-  }
-
   // — Preview mode —
   const startLabel = !isCompleted
     ? (isNowToday ? "Faire la séance ▶" : "Faire la séance aujourd'hui")
@@ -91,7 +80,10 @@ export function EnergyPreviewOverlay({
 
   const onStartFn = !isCompleted
     ? isNowToday
-      ? () => setSessionActive(true)
+      // Spécifique : même écran que depuis l'accueil (blocs, minuteur, durée,
+      // distance, RPE, douleur). L'ancien parcours n'affichait pas les blocs du
+      // format classique et n'enregistrait rien de tout cela.
+      ? () => { onClose(); navigate(`/athlete/specific/${assignmentId}`); }
       : () => { onRescheduleToToday(); setIsNowToday(true); }
     : undefined;
 

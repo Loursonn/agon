@@ -86,7 +86,8 @@ export function sessionDisplayStatus(s: SessionStatusInput, today: string = loca
     date: day,
     status: s.completed ? "completed" : s.status ?? null,
     rpe: s.rpe_score == null || s.rpe_score === "" ? null : Number(s.rpe_score),
-    validation: s.validation_source === "rpe" || s.validation_source === "auto" ? s.validation_source : null,
+    validation: s.validation_source === "rpe" || s.validation_source === "auto" || s.validation_source === "review"
+      ? s.validation_source : null,
     cancelKind: cancelKind === "athlete" || cancelKind === "coach" ? cancelKind : null,
     cancelReason: null,
     movedTo: s.moved_to ? toIsoDay(s.moved_to) : null,

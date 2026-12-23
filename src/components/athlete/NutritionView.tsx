@@ -312,7 +312,7 @@ export default function NutritionView({ athleteId, bmr, nutritionStrategy, weigh
                 <span className={KICK}>Série en cours</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className={cn("agon-mono text-[40px] leading-none", streakData.streak > 0 ? "text-agon-alerte" : "text-agon-tx3")}>{streakData.streak}</span>
+                <span className={cn("agon-mono flex-none whitespace-nowrap text-[40px] leading-none", streakData.streak > 0 ? "text-agon-alerte" : "text-agon-tx3")}>{streakData.streak}</span>
                 <span className="text-[12px] leading-[1.3] text-agon-tx2">jour{streakData.streak > 1 ? "s" : ""} dans l'objectif</span>
               </div>
               <div className="flex gap-[3px]">

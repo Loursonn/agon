@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { addDays, type IsoDay } from "@shared/domain/dates";
+import { addDays, localIsoDay, type IsoDay } from "@shared/domain/dates";
+import { readsFrozen } from "@shared/domain/sessionEntry";
 import { fiveZoneBounds } from "@shared/domain/hrZones";
 import type { WatchLap } from "@shared/activityFiles/stream";
 import { isStepSport } from "@shared/activityFiles/stream";
@@ -78,14 +79,16 @@ export async function getLoadWeeks(athleteId: string, lastMonday: IsoDay, count 
 
   const workouts = workoutRows.map((w) => {
     const mods = w.athlete_modifications;
-    const blocs = mods?.coachOverride?.blocs;
+    // Prévu figé : séance faite ou passée, avec son occurrence.
+    const p = readsFrozen(w.status, w.scheduled_date, localIsoDay()) && w.prescribed?.blocs?.length ? w.prescribed : null;
+    const blocs = p?.blocs ?? mods?.coachOverride?.blocs;
     return {
       id: w.id,
       day: w.scheduled_date,
       status: w.status,
       sessionId: w.session_id,
       name: w.session_name || "Séance",
-      weekNumber: w.week_number,
+      weekNumber: p?.occurrence ?? w.week_number,
       sessionSets: (mods?.sessionSets ?? null) as Record<string, LoadSetRow[]> | null,
       overrideBlocs: Array.isArray(blocs) && blocs.length > 0 ? (blocs as ProgBlocLite[]) : null,
     };

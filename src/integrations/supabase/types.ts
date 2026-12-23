@@ -2021,6 +2021,7 @@ export type Database = {
           cancel_reason: string | null
           coach_id: string | null
           created_at: string
+          criterion_met: boolean | null
           distance_km: number | null
           energy_session_id: string
           id: string
@@ -2028,6 +2029,8 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          planned_fields: string[] | null
+          prescribed: Json | null
           rpe_score: number | null
           scheduled_date: string
           status: string
@@ -2045,6 +2048,7 @@ export type Database = {
           cancel_reason?: string | null
           coach_id?: string | null
           created_at?: string
+          criterion_met?: boolean | null
           distance_km?: number | null
           energy_session_id: string
           id?: string
@@ -2052,6 +2056,8 @@ export type Database = {
           moved_to?: string | null
           notes?: string | null
           original_scheduled_date?: string | null
+          planned_fields?: string[] | null
+          prescribed?: Json | null
           rpe_score?: number | null
           scheduled_date: string
           status?: string
@@ -2068,6 +2074,7 @@ export type Database = {
           cancel_reason?: string | null
           coach_id?: string | null
           created_at?: string
+          criterion_met?: boolean | null
           distance_km?: number | null
           energy_session_id?: string
           id?: string
@@ -2075,6 +2082,8 @@ export type Database = {
           moved_to?: string | null
           notes?: string | null
           original_scheduled_date?: string | null
+          planned_fields?: string[] | null
+          prescribed?: Json | null
           rpe_score?: number | null
           scheduled_date?: string
           status?: string
@@ -2137,6 +2146,7 @@ export type Database = {
           session_kind: string
           sport_id: string | null
           structure_type: string
+          success_criterion: string | null
           total_distance_m: number | null
           total_duration_s: number | null
           updated_at: string
@@ -2168,6 +2178,7 @@ export type Database = {
           session_kind: string
           sport_id?: string | null
           structure_type: string
+          success_criterion?: string | null
           total_distance_m?: number | null
           total_duration_s?: number | null
           updated_at?: string
@@ -2198,6 +2209,7 @@ export type Database = {
           session_kind?: string
           sport_id?: string | null
           structure_type?: string
+          success_criterion?: string | null
           total_distance_m?: number | null
           total_duration_s?: number | null
           updated_at?: string
@@ -6573,6 +6585,7 @@ export type Database = {
           coach_id: string | null
           completed_at: string | null
           created_at: string
+          criterion_met: boolean | null
           duration_s: number | null
           has_entries: boolean | null
           id: string
@@ -6580,6 +6593,7 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          prescribed: Json | null
           rescheduled_by_athlete: boolean
           rpe_score: number | null
           run_distance_km: number | null
@@ -6593,8 +6607,9 @@ export type Database = {
           updated_at: string
           validation_source: string | null
           week_number: number | null
+          _workout_prescribed: Json | null
         }
-        ComputedFields: never
+        ComputedFields: "_workout_prescribed"
         Insert: {
           added_by_athlete?: boolean
           athlete_id: string
@@ -6605,6 +6620,7 @@ export type Database = {
           coach_id?: string | null
           completed_at?: string | null
           created_at?: string
+          criterion_met?: boolean | null
           duration_s?: number | null
           has_entries?: never
           id?: string
@@ -6612,6 +6628,7 @@ export type Database = {
           moved_to?: string | null
           notes?: string | null
           original_scheduled_date?: string | null
+          prescribed?: Json | null
           rescheduled_by_athlete?: boolean
           rpe_score?: number | null
           run_distance_km?: number | null
@@ -6636,6 +6653,7 @@ export type Database = {
           coach_id?: string | null
           completed_at?: string | null
           created_at?: string
+          criterion_met?: boolean | null
           duration_s?: number | null
           has_entries?: never
           id?: string
@@ -6643,6 +6661,7 @@ export type Database = {
           moved_to?: string | null
           notes?: string | null
           original_scheduled_date?: string | null
+          prescribed?: Json | null
           rescheduled_by_athlete?: boolean
           rpe_score?: number | null
           run_distance_km?: number | null
@@ -6960,6 +6979,7 @@ export type Database = {
           cancel_reason: string | null
           coach_id: string | null
           created_at: string
+          criterion_met: boolean | null
           distance_km: number | null
           energy_session_id: string
           id: string
@@ -6967,6 +6987,8 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          planned_fields: string[] | null
+          prescribed: Json | null
           rpe_score: number | null
           scheduled_date: string
           status: string
@@ -6980,6 +7002,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      _energy_prescribed: { Args: { p_session: string }; Returns: Json }
       _extensions: { Args: Record<PropertyKey, never>; Returns: unknown[] }
       _get: { Args: { "": string }; Returns: number }
       _get_latest: { Args: { "": string }; Returns: number[] }
@@ -6997,6 +7020,7 @@ export type Database = {
         Returns: undefined
       }
       _paris_today: { Args: Record<PropertyKey, never>; Returns: string }
+      _prescribed_clean: { Args: { p: Json; p_list: string }; Returns: Json }
       _prokind: { Args: { p_oid: unknown }; Returns: unknown }
       _query: { Args: { "": string }; Returns: string }
       _refine_vol: { Args: { "": string }; Returns: string }
@@ -7026,6 +7050,7 @@ export type Database = {
           coach_id: string | null
           completed_at: string | null
           created_at: string
+          criterion_met: boolean | null
           duration_s: number | null
           has_entries: boolean | null
           id: string
@@ -7033,6 +7058,7 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          prescribed: Json | null
           rescheduled_by_athlete: boolean
           rpe_score: number | null
           run_distance_km: number | null
@@ -7053,6 +7079,15 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      _workout_prescribed: {
+        Args: {
+          p_row: Omit<
+            Database["public"]["Tables"]["workout_logs"]["Row"],
+            Database["public"]["Tables"]["workout_logs"]["ComputedFields"]
+          >
+        }
+        Returns: Json
       }
       accept_staff_invitation: { Args: { p_token: string }; Returns: string }
       account_retention_candidates: {
@@ -7109,6 +7144,17 @@ export type Database = {
         Args: { p_athlete: string }
         Returns: Database["public"]["Enums"]["data_source"][]
       }
+      answer_session: {
+        Args: {
+          p_answer: string
+          p_date?: string
+          p_from: string
+          p_id: string
+          p_kind: string
+          p_reason?: string
+        }
+        Returns: Json
+      }
       apply_cs_hr_max: {
         Args: { p_athlete: string; p_value: number }
         Returns: undefined
@@ -7133,6 +7179,7 @@ export type Database = {
           coach_id: string | null
           completed_at: string | null
           created_at: string
+          criterion_met: boolean | null
           duration_s: number | null
           has_entries: boolean | null
           id: string
@@ -7140,6 +7187,7 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          prescribed: Json | null
           rescheduled_by_athlete: boolean
           rpe_score: number | null
           run_distance_km: number | null
@@ -7212,9 +7260,12 @@ export type Database = {
           p_activity_url?: string
           p_assignment: string
           p_block_logs?: Json
+          p_criterion_met?: boolean
           p_distance_km?: number
           p_duration_min?: number
           p_notes?: string
+          p_planned_fields?: string[]
+          p_prescribed?: Json
           p_rpe?: number
         }
         Returns: {
@@ -7227,6 +7278,7 @@ export type Database = {
           cancel_reason: string | null
           coach_id: string | null
           created_at: string
+          criterion_met: boolean | null
           distance_km: number | null
           energy_session_id: string
           id: string
@@ -7234,6 +7286,8 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          planned_fields: string[] | null
+          prescribed: Json | null
           rpe_score: number | null
           scheduled_date: string
           status: string
@@ -7249,8 +7303,11 @@ export type Database = {
       }
       complete_workout: {
         Args: {
+          p_criterion_met?: boolean
+          p_duration_s?: number
           p_log: string
           p_mods?: Json
+          p_prescribed?: Json
           p_rpe?: number
           p_run_km?: number
         }
@@ -7264,6 +7321,7 @@ export type Database = {
           coach_id: string | null
           completed_at: string | null
           created_at: string
+          criterion_met: boolean | null
           duration_s: number | null
           has_entries: boolean | null
           id: string
@@ -7271,6 +7329,7 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          prescribed: Json | null
           rescheduled_by_athlete: boolean
           rpe_score: number | null
           run_distance_km: number | null
@@ -7741,6 +7800,7 @@ export type Database = {
           coach_id: string | null
           completed_at: string | null
           created_at: string
+          criterion_met: boolean | null
           duration_s: number | null
           has_entries: boolean | null
           id: string
@@ -7748,6 +7808,7 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          prescribed: Json | null
           rescheduled_by_athlete: boolean
           rpe_score: number | null
           run_distance_km: number | null
@@ -7988,6 +8049,7 @@ export type Database = {
           cancel_reason: string | null
           coach_id: string | null
           created_at: string
+          criterion_met: boolean | null
           distance_km: number | null
           energy_session_id: string
           id: string
@@ -7995,6 +8057,8 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          planned_fields: string[] | null
+          prescribed: Json | null
           rpe_score: number | null
           scheduled_date: string
           status: string
@@ -8020,6 +8084,7 @@ export type Database = {
           coach_id: string | null
           completed_at: string | null
           created_at: string
+          criterion_met: boolean | null
           duration_s: number | null
           has_entries: boolean | null
           id: string
@@ -8027,6 +8092,7 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          prescribed: Json | null
           rescheduled_by_athlete: boolean
           rpe_score: number | null
           run_distance_km: number | null
@@ -8183,6 +8249,7 @@ export type Database = {
           coach_id: string | null
           completed_at: string | null
           created_at: string
+          criterion_met: boolean | null
           duration_s: number | null
           has_entries: boolean | null
           id: string
@@ -8190,6 +8257,7 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          prescribed: Json | null
           rescheduled_by_athlete: boolean
           rpe_score: number | null
           run_distance_km: number | null
@@ -8259,6 +8327,7 @@ export type Database = {
           cancel_reason: string | null
           coach_id: string | null
           created_at: string
+          criterion_met: boolean | null
           distance_km: number | null
           energy_session_id: string
           id: string
@@ -8266,6 +8335,8 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          planned_fields: string[] | null
+          prescribed: Json | null
           rpe_score: number | null
           scheduled_date: string
           status: string
@@ -8360,6 +8431,7 @@ export type Database = {
           coach_id: string | null
           completed_at: string | null
           created_at: string
+          criterion_met: boolean | null
           duration_s: number | null
           has_entries: boolean | null
           id: string
@@ -8367,6 +8439,7 @@ export type Database = {
           moved_to: string | null
           notes: string | null
           original_scheduled_date: string | null
+          prescribed: Json | null
           rescheduled_by_athlete: boolean
           rpe_score: number | null
           run_distance_km: number | null

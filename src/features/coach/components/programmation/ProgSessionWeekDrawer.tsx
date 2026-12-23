@@ -26,6 +26,8 @@ import { IsoBadge } from "@/features/shared/components/IsoBadge"
 import { useCoachSessionOverride } from "@/features/shared/hooks/useCoachSessionOverride"
 import { compareDone, type Cmp } from "@/lib/compareDone"
 import { copyRealiseParams } from "@/lib/sessionRecap"
+import { weekLogPlan } from "@/lib/prescribed"
+import { PlanChangedTag } from "@/features/coach/components/retours/SessionEntryFacts"
 
 /** Statuts : fait = succès, manqué = erreur, partiel / à programmer = alerte (remplacent vert, rouge vif et ambre hérités). */
 type Tone = "succes" | "erreur" | "alerte"
@@ -347,7 +349,9 @@ export function ProgSessionWeekDrawer({ session, cycleId, athleteId, onChange, o
 
   // Modif ponctuelle (override coach) : c'est elle que l'athlète a eue / aura
   const currentOverride = atMods?.coachOverride?.blocs?.length ? atMods.coachOverride : null
-  const prevuBlocs: Bloc[] = currentOverride ? (currentOverride.blocs as Bloc[]) : session.blocs
+  // Séance faite : son prévu figé, même si le programme a changé depuis.
+  const plan = useMemo(() => weekLogPlan(currentLog, session, activeWeek), [currentLog, session, activeWeek])
+  const prevuBlocs = plan.blocs
   const nextOverride = nextLog?.athleteModifications?.coachOverride?.blocs?.length ? nextLog : null
   const showOverrideBanner = !!nextOverride && !keptOverrides.has(nextOverride.id)
 
@@ -394,7 +398,7 @@ export function ProgSessionWeekDrawer({ session, cycleId, athleteId, onChange, o
       ...bloc,
       exercices: bloc.exercices.map(ex => {
         const src = sourceByExo.get(ex.id) ?? ex
-        const thisWeek = resolveParams(src, activeWeek) ?? resolveParams(ex, activeWeek)
+        const thisWeek = resolveParams(src, sourceByExo.has(ex.id) ? plan.occurrence : activeWeek) ?? resolveParams(ex, activeWeek)
         if (!thisWeek) return ex
         const next = source === "realise"
           ? copyRealiseParams(thisWeek, atMods?.sessionSets?.[ex.id] as SessionSetLog[] | undefined)
@@ -484,6 +488,13 @@ export function ProgSessionWeekDrawer({ session, cycleId, athleteId, onChange, o
               <>
                 <span>{dateLabel(currentLog.scheduledDate, { weekday: "short", day: "numeric", month: "short" })}</span>
                 {currentLog.rpeScore !== null && <span>RPE <strong className="text-agon-tx">{currentLog.rpeScore}</strong></span>}
+                <span>Durée <strong className="text-agon-tx">{currentLog.durationS != null ? `${Math.round(currentLog.durationS / 60)} min` : "—"}</strong></span>
+                {plan.criterion && (
+                  <span title={plan.criterion}>Critère <strong className={currentLog.criterionMet == null ? "text-agon-tx3" : currentLog.criterionMet ? "text-agon-succes" : "text-agon-alerte"}>
+                    {currentLog.criterionMet == null ? "—" : currentLog.criterionMet ? "oui" : "non"}
+                  </strong></span>
+                )}
+                {plan.changed && <PlanChangedTag />}
                 {atMods?.sessionForme != null && <span>Forme <strong className="text-agon-tx">{atMods.sessionForme}/5</strong></span>}
               </>
             ) : currentLog ? (
@@ -548,16 +559,18 @@ export function ProgSessionWeekDrawer({ session, cycleId, athleteId, onChange, o
             <div key={bloc.id}>
               <div className="px-4"><BlocLabel bloc={bloc} index={bi} /></div>
               {bloc.exercices.map(ex => {
-                const done = prevuBlocs.flatMap(b => b.exercices).find(x => x.id === ex.id) ?? ex
+                const prevu = prevuBlocs.flatMap(b => b.exercices).find(x => x.id === ex.id)
+                const done = prevu ?? ex
+                const doneWeek = prevu ? plan.occurrence : activeWeek
                 return (
                   <div key={ex.id} className="grid grid-cols-1 border-b border-agon-brd md:grid-cols-2">
                     <div className="px-4 py-2.5">
                       <RealiseTable
                         exercice={done}
-                        params={resolveParams(done, activeWeek)}
+                        params={resolveParams(done, doneWeek)}
                         sets={(atMods?.sessionSets?.[ex.id] ?? []) as SessionSetLog[]}
                         comment={atMods?.exerciceComments?.[ex.id]}
-                        week={activeWeek}
+                        week={doneWeek}
                         videoSent={!!atMods?.videoSent?.[ex.id]}
                         showRealise={!!currentLog && (currentLog.status === "completed" || hasAnySets)}
                       />

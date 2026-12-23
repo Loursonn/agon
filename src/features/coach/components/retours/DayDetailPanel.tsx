@@ -1,3 +1,4 @@
+import { SessionEntryFacts } from "./SessionEntryFacts";
 import { useState } from "react";
 import { DOMS_LEVEL_COLOR, DOMS_LEVEL_LABEL, PAIN_COLORS, levelsList } from "@/lib/bodyZones";
 import { WatchRunTag } from "@/features/shared/components/WatchRunTag";
@@ -295,6 +296,13 @@ function WorkoutCard({ w, onOpenEvolution }: { w: WorkoutDetail; onOpenEvolution
         <div className="mb-2.5"><VideoRequestsList requests={w.video_requests} /></div>
       )}
 
+      {w.status === "completed" && (w.criterion || w.plan_changed || w.duration_s != null) && (
+        <SessionEntryFacts className="mb-2.5" facts={{
+          durationMin: w.duration_s != null ? Math.round(w.duration_s / 60) : null,
+          criterion: w.criterion, criterionMet: w.criterion_met, planChanged: w.plan_changed,
+        }} />
+      )}
+
       {/* Exercises: planned target + actual sets merged */}
       {exIds.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -448,7 +456,7 @@ function EnergyCard({ e, day, athleteId }: { e: EnergySessionDetail; day: string
           )}
         </div>
         <div className="flex flex-none items-center gap-1.5">
-          {dur  && <span className="text-[10px] text-agon-tx3">{dur}</span>}
+          {dur  && <span title="Durée prévue" className="text-[10px] text-agon-tx3">{dur}</span>}
           {dist && <span className="text-[10px] text-agon-tx3">{dist}</span>}
           {e.rpe_score != null && <span className="text-[10px] font-bold text-agon-tx3">RPE {e.rpe_score}</span>}
           {e.watch_run && !e.completed && !e.partial && <WatchRunTag match={e.watch_run} size={9} />}
@@ -468,6 +476,16 @@ function EnergyCard({ e, day, athleteId }: { e: EnergySessionDetail; day: string
 
       {e.pain_levels && Object.keys(e.pain_levels).length > 0 && (
         <div className="px-3 pb-2"><SessionPainDetail levels={e.pain_levels} note={e.pain_note} /></div>
+      )}
+
+      {e.status === "completed" && (e.actual_duration_min != null || e.actual_distance_km != null || e.criterion || e.plan_changed) && (
+        <div className="px-3 pb-2">
+          <SessionEntryFacts facts={{
+            durationMin: e.actual_duration_min,
+            distanceKm: e.activity_type === "course" || e.actual_distance_km != null ? e.actual_distance_km ?? null : undefined,
+            plannedFields: e.planned_fields, criterion: e.criterion, criterionMet: e.criterion_met, planChanged: e.plan_changed,
+          }} />
+        </div>
       )}
 
       {/* Expanded: blocks */}
