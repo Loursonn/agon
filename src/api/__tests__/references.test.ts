@@ -1,6 +1,7 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { fakeDb, type Row } from "@shared/__tests__/fakeDb";
+import { localIsoDay } from "@shared/domain/dates";
 import { setDbForTests } from "@/api/client";
 import {
   activateReference,
@@ -144,11 +145,28 @@ describe("écritures", () => {
     await activateReference("a", "l1", "FCmax");
     await reviewMeasurement("n1", "l1", true);
     expect(calls).toEqual([
-      ["set_performance_reference", { p_athlete: "a", p_metric: "VC", p_value: 15.2, p_unit: "km/h", p_date: null, p_validated: true }],
+      ["set_performance_reference", { p_athlete: "a", p_metric: "VC", p_value: 15.2, p_unit: "km/h", p_date: localIsoDay(), p_validated: true }],
       ["save_fc_zones", { p_athlete: "a", p_zones: { FCzone_Z0_min: 60, FCzone_Z1_max: 121 } }],
       ["set_active_performance_reference", { p_performance_log_id: "l1", p_athlete_id: "a", p_metric_name: "FCmax" }],
       ["review_performance_notification", { p_notification: "n1", p_log: "l1", p_approve: true }],
     ]);
+  });
+
+  it("setReference date du jour de l'appareil, même juste après minuit ; une date fournie est gardée", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 11, 23, 0, 11)); // 0 h 11 : encore le 22 en UTC à Paris
+      const dates: unknown[] = [];
+      const { db } = fakeDb({}, undefined, {
+        set_performance_reference: (args: Record<string, unknown>) => (dates.push(args.p_date), "id"),
+      });
+      setDbForTests(db);
+      await setReference({ athleteId: "a", metricName: "Allure SV1", value: 12 });
+      await setReference({ athleteId: "a", metricName: "VMA", value: 18, date: "2026-10-01" });
+      expect(dates).toEqual(["2026-12-23", "2026-10-01"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("saveFcZones refuse une clé inconnue avant tout appel", async () => {
