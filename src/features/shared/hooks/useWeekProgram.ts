@@ -54,6 +54,16 @@ export interface DayProgram {
   tests: TestSess[];
 }
 
+/** Séances de musculation de la semaine (lecture seule, partagée par clé de cache). */
+export function useWeekWorkouts(athleteId: string | null | undefined, mondayISO: string, sundayISO: string) {
+  return useQuery({
+    queryKey: planningKeys.week(athleteId ?? "", mondayISO),
+    enabled: !!athleteId,
+    staleTime: STALE_MS,
+    queryFn: () => getWeekWorkouts(athleteId!, mondayISO, sundayISO),
+  });
+}
+
 /** Format local date as YYYY-MM-DD without UTC conversion. */
 /**
  * Returns the 7-day programme for a given ISO week start (Monday).
@@ -78,12 +88,7 @@ export function useWeekProgram(weekStart: string | null): DayProgram[] {
   }, [weekStart]);
 
   // Fetch workout_logs for this week from Supabase
-  const { data: workoutLogs = [] } = useQuery({
-    queryKey: planningKeys.week(athleteId ?? "", mondayISO),
-    enabled: !!athleteId,
-    staleTime: STALE_MS,
-    queryFn: () => getWeekWorkouts(athleteId!, mondayISO, sundayISO),
-  });
+  const { data: workoutLogs = [] } = useWeekWorkouts(athleteId, mondayISO, sundayISO);
 
   const { data: progSessions = [] } = useProgrammation(athleteId ?? undefined);
 

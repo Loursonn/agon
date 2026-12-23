@@ -16,7 +16,9 @@ export function WatchRunTag({ match, size = 10 }: { match: RunMatch | null | und
       title="Sortie enregistrée par la montre ou importée, rattachée à cette séance (même jour, même sport)"
       style={{
         fontSize: size, fontWeight: 600, padding: "1px 6px", borderRadius: 4,
-        background: C.g + "20", color: C.g, whiteSpace: "nowrap", flexShrink: 0,
+        background: C.g + "20", color: C.g, flexShrink: 0,
+        // Colonne étroite : passe à la ligne, le modèle de montre reste lisible (règle Garmin).
+        maxWidth: "100%", overflowWrap: "anywhere",
       }}
     >
       {watchRunText(match)}

@@ -46,22 +46,37 @@ import { toast } from "sonner";
 import { useAthleteCoaches } from "@/features/shared/hooks/useCoCoach";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useDayThemesRange } from "@/features/shared/hooks/useDayThemes";
+import { useElementWidth } from "@/hooks/useElementWidth";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { ProgramLoadError } from "@/features/athlete/components/ProgramLoadError";
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { useRescheduleWorkout } from "@/features/shared/hooks/useRescheduleWorkout";
 
+/**
+ * Sept colonnes seulement si chacune fait au moins ~140 px : en dessous (portable,
+ * aperçu coach à côté du menu), les noms des séances n'étaient plus lisibles et la
+ * semaine s'affiche en liste, comme au téléphone.
+ */
+const WEEK_COLUMNS_MIN = 1040;
+
 export function ProgramSessionsView() {
   const isDesktop = useIsDesktop();
+  const [weekRef, weekWidth] = useElementWidth<HTMLDivElement>();
+  const columns = isDesktop && (weekWidth === null || weekWidth >= WEEK_COLUMNS_MIN);
   const navigate  = useNavigate();
   const qc        = useQueryClient();
   const { athleteId, viewOnly, freeSessions, setFreeSessions, athleteProfile } = useAthleteContext();
   const { data: athleteCoaches } = useAthleteCoaches(athleteId);
   const myCoachId = athleteProfile?.coach_id ?? null;
   const [weekOffset, setWeekOffset] = useState(0);
-  const { data, isLoading, isPlaceholderData } = useActivePlan(athleteId ?? "", weekOffset);
+  const { data, isLoading, isError, isFetching, fetchStatus, isPlaceholderData, refetch } = useActivePlan(athleteId ?? "", weekOffset);
+
+  // Lecture impossible (erreur, ou pas de réseau) et rien en mémoire pour cette
+  // semaine : on le dit. Pendant l'attente, `data` est encore l'autre semaine.
+  const unreadable = (!data || isPlaceholderData) && (isError || fetchStatus === "paused");
 
   const [workoutPreview,   setWorkoutPreview]   = useState<WeekSession | null>(null);
   const [shareTarget,      setShareTarget]      = useState<ShareTarget | null>(null);
@@ -280,7 +295,7 @@ export function ProgramSessionsView() {
           <div className="flex flex-col gap-agon-xl">
             {data?.cycle ? (
               <ActivePlanCard meso={data.cycle} />
-            ) : (
+            ) : unreadable ? null : (
               <EmptyState
                 icon={CalendarDays}
                 title="Aucun cycle en cours"
@@ -308,8 +323,8 @@ export function ProgramSessionsView() {
               >
                 <div style={{ ...DISPLAY, fontSize: 15, color: C.tx, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{weekLabel(weekOffset)}</div>
                 <div style={{ ...MONO, fontSize: 11, color: C.tx3, marginTop: 2 }}>
-                  {weekRangeLabel(data?.weekDays ?? [])}
-                  {weekDone.planned > 0 && (
+                  {unreadable ? "—" : isPlaceholderData ? "Chargement…" : weekRangeLabel(data?.weekDays ?? [])}
+                  {!isPlaceholderData && weekDone.planned > 0 && (
                     <> · <span style={{ color: TYPE_COLOR.fait }}>{weekDone.done}</span> / {weekDone.planned} faites</>
                   )}
                   {weekOffset !== 0 && <span style={{ color: C.ac }}> · revenir à aujourd'hui</span>}
@@ -324,13 +339,16 @@ export function ProgramSessionsView() {
                 <ChevronRight size={18} />
               </button>
             </div>
-            <div className="flex flex-col gap-[18px] lg:col-span-2">
-            {!data?.weekDays.length ? (
+            <div ref={weekRef} className="flex flex-col gap-[18px] lg:col-span-2">
+            {unreadable ? (
+              // La navigation reste : une autre semaine peut déjà être en mémoire.
+              <ProgramLoadError onRetry={() => void refetch()} busy={isFetching} />
+            ) : !data?.weekDays.length ? (
               <div className="rounded-lg border border-agon-brd bg-agon-s1 px-agon-lg py-agon-xl text-center text-agon-sm text-agon-tx3">
                 Aucune séance cette semaine
               </div>
             ) : (
-              <div className={cn("flex flex-col gap-[14px] transition-opacity duration-150 lg:grid lg:grid-cols-7 lg:items-stretch lg:gap-2", isPlaceholderData && "opacity-50")}>
+              <div className={cn("transition-opacity duration-150", columns ? "grid grid-cols-7 items-stretch gap-2" : "flex flex-col gap-[14px]", isPlaceholderData && "opacity-50")}>
                 {data.weekDays.map(day => (
                   <DayRow
                     key={day.date}
@@ -350,7 +368,7 @@ export function ProgramSessionsView() {
                     dayTheme={dayThemesByDate[day.date] ?? null}
                     dayFiches={fichesByDate.get(day.date)}
                     watch={athleteId ? { day: watchByDate.get(day.date), athleteId, now: watchNow } : undefined}
-                    vertical={isDesktop}
+                    vertical={columns}
                   />
                 ))}
               </div>

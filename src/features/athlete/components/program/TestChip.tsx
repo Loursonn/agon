@@ -5,9 +5,10 @@ import { haptic } from "@/features/athlete/components/program/programUtils";
 
 // ── Test chip ─────────────────────────────────────────────────────────────────
 
-export function TestChip({ test, onPress }: { test: TestBrief; onPress: (id: string) => void }) {
+export function TestChip({ test, onPress, stacked }: { test: TestBrief; onPress: (id: string) => void; stacked?: boolean }) {
   return (
     <ProgramSessionCard
+      stacked={stacked}
       color={TYPE_COLOR.test}
       typeLabel={test.type === "biometric" ? "Biométrie" : TYPE_LABEL.test}
       title={test.title}

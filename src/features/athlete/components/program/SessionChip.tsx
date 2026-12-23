@@ -14,6 +14,7 @@ export function SessionChip({
   onPress,
   onReschedule,
   onStart,
+  stacked,
 }: {
   session: WeekSession;
   today: string;
@@ -21,6 +22,8 @@ export function SessionChip({
   onReschedule?: (s: WeekSession) => void;
   /** Jour même, séance de musculation à faire : démarre directement. */
   onStart?: (s: WeekSession) => void;
+  /** Colonne étroite : nom entier, actions dessous. */
+  stacked?: boolean;
 }) {
   const isDone   = isDoneStatus(sessionDisplayStatus(session.state, today));
   const isMissed = isMissedWeekSession(session, today);
@@ -37,6 +40,7 @@ export function SessionChip({
 
   return (
     <ProgramSessionCard
+      stacked={stacked}
       color={color}
       typeLabel={typeLabel}
       title={session.sessionName}

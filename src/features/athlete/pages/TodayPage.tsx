@@ -13,7 +13,9 @@ import { CitationLine } from "@/features/shared/components/CitationDuJour";
 import { CoachRetourCard } from "@/features/athlete/components/CoachRetourCard";
 import { CompetitionDayCard, type CompetitionDayCardData } from "@/features/athlete/components/CompetitionDayCard";
 import { DayPreviewSheet } from "@/features/athlete/components/today/DayPreviewSheet";
-import { type DayProgram, useWeekProgram } from "@/features/shared/hooks/useWeekProgram";
+import { type DayProgram, useWeekProgram, useWeekWorkouts } from "@/features/shared/hooks/useWeekProgram";
+import { ProgramLoadError } from "@/features/athlete/components/ProgramLoadError";
+import { Skeleton } from "@/ui/Skeleton";
 import { EnergyPreviewOverlay } from "@/features/athlete/components/today/EnergyPreviewOverlay";
 import { EventFormPage } from "@/features/athlete/components/EventFormPage";
 import { FreeActivityModal } from "@/features/athlete/components/FreeActivityModal";
@@ -155,10 +157,17 @@ export default function TodayPage() {
     };
   }, []);
 
-  const { data: calEvents = [] } = useUnifiedCalendar(
+  const calendar = useUnifiedCalendar(
     athleteId ?? "",
     { start: mondayISO, end: sundayISO },
   );
+  const { data: calEvents = [] } = calendar;
+  // Musculation et endurance viennent de deux lectures : « Repos » n'est dit
+  // qu'une fois les deux arrivées.
+  const weekWorkouts = useWeekWorkouts(athleteId, mondayISO, sundayISO);
+  const dayReads = [weekWorkouts, calendar];
+  const dayRead = dayReads.every((q) => q.data !== undefined);
+  const dayUnreadable = dayReads.some((q) => q.data === undefined && (q.isError || q.fetchStatus === "paused"));
 
   // Thèmes du jour posés par le coach, sur la semaine affichée : le bandeau
   // d'aujourd'hui et la fiche d'un jour quelconque lisent le même index.
@@ -202,7 +211,7 @@ export default function TodayPage() {
   const allDoneToday = workouts.length > 0 && workouts.every((w) => w.isCompleted);
   const restDay = workouts.length === 0 && todayEnergySessions.length === 0;
   // « Faire une autre séance » : seulement une fois la journée finie (ou vide).
-  const dayDone = allDoneToday || (restDay && weekDays.length > 0);
+  const dayDone = dayRead && (allDoneToday || (restDay && weekDays.length > 0));
   const { data: activePlanData } = useActivePlan(!viewOnly && dayDone ? athleteId ?? "" : "");
 
   // ── Séances non complétées de la semaine (hors aujourd'hui) ──────────────
@@ -371,7 +380,15 @@ export default function TodayPage() {
     <div data-tip="seance" className="contents">
       <TodaySection title="Aujourd'hui">
         {todayComps.map((c) => <CompetitionDayCard key={c.id} competition={c} viewOnly={viewOnly} />)}
-        {onlyOther ? null : (
+        {dayUnreadable && (
+          <ProgramLoadError
+            busy={dayReads.some((q) => q.isFetching)}
+            onRetry={() => { for (const q of dayReads) if (q.data === undefined) void q.refetch(); }}
+          />
+        )}
+        {onlyOther || (!dayRead && !hasPending) ? (
+          !dayRead && !dayUnreadable && <Skeleton role="status" aria-label="Chargement des séances" className="h-20 rounded-xl" />
+        ) : (
           totalToday === 0 ? (
                 <div className="rounded-xl border border-agon-brd bg-agon-s1 px-3.5 py-4 text-center">
                   <div className="mb-1 text-[16px] font-medium text-agon-tx">Repos</div>

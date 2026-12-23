@@ -352,7 +352,7 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
 
       {/* ── Bouton flottant « Reprendre » (séance libre) ── */}
       {activeFreeSess && (
-        <div className="fixed bottom-[88px] right-4 z-[140] lg:bottom-6 lg:right-[max(48px,calc(50%-672px))]">
+        <div className="fixed bottom-[88px] right-4 z-40 lg:bottom-6 lg:right-[max(48px,calc(50%-672px))]">
           <button
             type="button"
             onClick={() => navigate("log", { state: { initialSess: activeFreeSess } })}
@@ -369,17 +369,20 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
       {!viewOnly && !isOnWorkoutPage && pendingFinish && (
         <div
           className={cn(
-            "fixed inset-x-4 z-[141] lg:inset-x-auto lg:left-1/2 lg:w-[448px] lg:-translate-x-1/2",
+            // Au-dessus de la barre d'onglets (30), sous les fenêtres (50) : le rappel
+            // recouvrait « Démarrer la séance » dans l'aperçu.
+            "fixed inset-x-4 z-40 lg:inset-x-auto lg:left-1/2 lg:w-[448px] lg:-translate-x-1/2",
             activeWorkout ? "bottom-[156px] lg:bottom-[84px]" : "bottom-[92px] lg:bottom-6",
           )}
         >
-          <div className="flex items-center gap-agon-md rounded-lg border border-agon-alerte/70 bg-agon-s1 px-agon-md py-agon-md">
+          <div className="flex flex-wrap items-center gap-x-agon-md gap-y-agon-sm rounded-lg border border-agon-alerte/70 bg-agon-s1 px-agon-md py-agon-sm lg:flex-nowrap lg:py-agon-md">
             <span className="text-agon-xl leading-none">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
             </span>
-            <div className="min-w-0 flex-1">
+            {/* Téléphone : texte sur sa ligne, boutons dessous (sinon il s'écrivait mot par mot). */}
+            <div className="min-w-0 flex-1 basis-[calc(100%-90px)] lg:basis-0">
               <div className="text-agon-sm font-bold text-agon-tx">Séance non terminée</div>
-              <div className="mt-agon-2xs text-agon-xs text-agon-tx3">
+              <div className="mt-agon-2xs truncate text-agon-xs text-agon-tx3 lg:whitespace-normal">
                 {pendingFinish.sessionName} — {formatPendingDate(pendingFinish.scheduledDate)} ·{" "}
                 {pendingFinish.loggedSets} série{pendingFinish.loggedSets > 1 ? "s" : ""} saisie
                 {pendingFinish.loggedSets > 1 ? "s" : ""}
@@ -388,14 +391,14 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
             <button
               type="button"
               onClick={() => navigate(`program/workout/${pendingFinish.id}?finish=1`)}
-              className="min-h-10 shrink-0 rounded-md bg-agon-succes-vif px-agon-md text-agon-xs font-bold text-agon-ink"
+              className="order-1 min-h-10 flex-1 shrink-0 lg:order-none lg:flex-none rounded-md bg-agon-succes-vif px-agon-md text-agon-xs font-bold text-agon-ink"
             >
               Clôturer
             </button>
             <button
               type="button"
               onClick={() => setCancelUnfinished({ id: pendingFinish.id, name: pendingFinish.sessionName })}
-              className="min-h-10 shrink-0 rounded-md border border-agon-brd-l px-agon-sm text-agon-xs font-semibold text-agon-tx2"
+              className="order-1 min-h-10 flex-1 shrink-0 lg:order-none lg:flex-none rounded-md border border-agon-brd-l px-agon-sm text-agon-xs font-semibold text-agon-tx2"
             >
               Annuler
             </button>
@@ -423,7 +426,7 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
 
       {/* ── Bouton flottant « Revenir à la séance » (musculation) ── */}
       {activeWorkout && !isOnWorkoutPage && (
-        <div className="fixed inset-x-4 bottom-[92px] z-[140] lg:inset-x-auto lg:bottom-6 lg:left-1/2 lg:w-[448px] lg:-translate-x-1/2">
+        <div className="fixed inset-x-4 bottom-[92px] z-40 lg:inset-x-auto lg:bottom-6 lg:left-1/2 lg:w-[448px] lg:-translate-x-1/2">
           <button
             type="button"
             onClick={() => navigate(`program/workout/${activeWorkout.id}`)}
@@ -603,7 +606,7 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
  * sans elle, le dernier bouton de la page reste caché dessous.
  */
 function floatingPadding(timer: boolean, unfinished: boolean, resume: boolean): CSSProperties {
-  const phone = 88 + (timer ? 48 : 0) + (unfinished ? 84 : 0) + (resume ? 64 : 0);
+  const phone = 88 + (timer ? 48 : 0) + (unfinished ? 116 : 0) + (resume ? 64 : 0);
   const desk = 32 + (timer ? 48 : 0) + (unfinished ? 84 : 0) + (resume ? 64 : 0);
   return { "--athlete-pb": `${phone}px`, "--athlete-pb-lg": `${desk}px` } as CSSProperties;
 }
