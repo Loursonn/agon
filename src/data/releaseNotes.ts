@@ -38,6 +38,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-24-programme-erreur-chargement",
+    date: "2026-12-24",
+    kind: "fix",
+    title: "La page Programme s'ouvre de nouveau chez tous les athlètes",
+    summary: "Après la mise à jour du 22 décembre, certains athlètes voyaient « Erreur au chargement » en ouvrant Programme. C'est corrigé.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "L'athlète n'a rien à faire : la page s'ouvre dès que son app est à jour.",
+          "Aucune séance ni aucune saisie n'a été perdue.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-23-api-raisons-annulation",
     date: "2026-12-23",
     kind: "feature",

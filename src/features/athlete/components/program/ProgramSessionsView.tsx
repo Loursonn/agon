@@ -1,7 +1,7 @@
 import { START_NOW } from "@/lib/workoutStart";
 import { chainMoveBlocker, moveErrorMessage } from "@/lib/moveErrorMessage";
 import { ActivePlanCard } from "@/features/athlete/components/program/ActivePlanCard";
-import { isDoneStatus, isOutStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
+import { isDoneStatus, isOutStatus } from "@/lib/sessionStatus";
 import { C } from "@/lib/theme";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { CompetitionFormModal } from "@/features/coach/components/planning/CompetitionFormModal";
@@ -24,7 +24,7 @@ import { type WeekSession, useActivePlan } from "@/features/shared/hooks/useActi
 import { WorkoutPreviewDrawer } from "@/features/athlete/components/program/WorkoutPreviewDrawer";
 import { cn } from "@/lib/utils";
 import { groupScheduleByDate, useDocSchedule } from "@/features/shared/hooks/fiches/useDocSchedule";
-import { haptic, isMissedWeekSession, localMonday, mondayOfDay, weekLabel, weekRangeLabel } from "@/features/athlete/components/program/programUtils";
+import { haptic, isMissedWeekSession, localMonday, mondayOfDay, weekLabel, weekRangeLabel, weekSessionStatus } from "@/features/athlete/components/program/programUtils";
 import { indexDayThemesByDate } from "@/lib/dayTheme";
 import { invalidateEnergy, moveEnergyAssignment, reopenEnergyAssignment, restEnergyAssignment } from "@/api/energy";
 import { useFollowChainMove, useSessionChainsRange } from "@/features/shared/hooks/useSessionChains";
@@ -131,7 +131,7 @@ export function ProgramSessionsView() {
     let planned = 0, done = 0;
     for (const d of data?.weekDays ?? []) {
       const live = d.sessions.flatMap((x) => {
-        const v = sessionDisplayStatus(x.state, today);
+        const v = weekSessionStatus(x, today);
         return isOutStatus(v) ? [] : [{ key: weekSessionKey(x) ?? `x:${x.id}`, done: isDoneStatus(v) }];
       });
       const chains = chainsByDay.get(d.date) ?? [];
