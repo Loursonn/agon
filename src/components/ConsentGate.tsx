@@ -5,12 +5,12 @@ import { AuthLogo } from "@/pages/auth/AuthUi";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { errorMessage } from "@/lib/errors";
-import { AI_CONSENT_SINCE, LEGAL_ROUTES } from "@/lib/legal";
+import { LEGAL_ROUTES } from "@/lib/legal";
 import { canOfferAiConsent } from "@/lib/age";
 import {
   CONSENT_COPY,
+  hasAnsweredAi,
   hasDecided,
-  hasDecidedSince,
   hasValidCoreConsent,
   useConsents,
   useSetConsent,
@@ -41,9 +41,10 @@ import {
  * modifiable dans le profil.
  *
  * Accord IA (`ai_programming`, facultatif) : même mécanisme, pour les mêmes
- * rôles. Le texte du 30 octobre 2026 nomme l'assistant Claude du coach ; une
- * réponse donnée sous l'ancien texte (Gemini seul) ne porte pas sur lui et vaut
- * absence de réponse (`AI_CONSENT_SINCE`). L'athlète voit alors un écran court
+ * rôles. Un accord donné sous un texte plus ancien que `AI_CONSENT_SINCE` ne
+ * couvre pas tout ce que l'assistant du coach peut lire aujourd'hui : la question
+ * est reposée. Un refus récent (`AI_REFUSAL_SINCE`) reste un refus. L'athlète voit
+ * alors un écran court
  * qui ne pose que cette question, avant celui du staff s'il manque aussi. Oui et
  * non ont le même poids, les deux sont enregistrés, et un refus ne ferme rien.
  */
@@ -151,7 +152,7 @@ export default function ConsentGate({ children }: { children: React.ReactNode })
   // Accord IA réservé aux 18 ans et plus (conditions de Claude) : un
   // athlète de 15 à 17 ans ne le voit ni à l'inscription ni en écran court.
   const aiOffered = canOfferAiConsent(profile?.birth_date);
-  const askAi = athlete && aiOffered && !hasDecidedSince(consents, "ai_programming", AI_CONSENT_SINCE);
+  const askAi = athlete && aiOffered && !hasAnsweredAi(consents);
 
   if (hasValidCoreConsent(consents)) {
     // Une question à la fois : l'accord IA d'abord, puis le staff s'il manque.
@@ -344,7 +345,7 @@ function StaffSharingStep() {
 
 /**
  * Écran court pour un athlète déjà inscrit : seul l'accord IA est demandé,
- * parce qu'il n'a jamais répondu ou qu'il a répondu sous l'ancien texte.
+ * parce qu'il n'a jamais répondu ou qu'il a accepté sous un ancien texte.
  * Accepter et refuser ont exactement le même style : rien ne pousse vers le oui.
  */
 function AiProgrammingStep({ isUpdate }: { isUpdate: boolean }) {
@@ -356,10 +357,11 @@ function AiProgrammingStep({ isUpdate }: { isUpdate: boolean }) {
       intro={
         isUpdate ? (
           <>
-            Le texte de l'accord sur l'intelligence artificielle a changé : l'assistant Claude de
-            ton coach peut maintenant lire aussi ta douleur et ta maladie du matin et ton bilan de
-            la semaine (tes notes et tes choix, jamais tes phrases). Ta réponse précédente portait
-            sur l'ancien texte, la question t'est donc reposée.
+            Le texte de l'accord sur l'intelligence artificielle a changé : quand tu annules une
+            séance, l'assistant Claude de ton coach peut maintenant lire la raison que tu choisis
+            (temps, fatigue, douleur, blessure, maladie, matériel, motivation, imprévu ou autre).
+            Ta réponse précédente portait sur l'ancien texte, la question t'est donc reposée. Le
+            texte complet est juste en dessous.
           </>
         ) : (
           <>
@@ -369,7 +371,7 @@ function AiProgrammingStep({ isUpdate }: { isUpdate: boolean }) {
           </>
         )
       }
-      footer="Si tu refuses, tu continues d'utiliser Agon normalement. Ta réponse ne change rien à tes autres accords et reste modifiable à tout moment depuis ton profil, rubrique Confidentialité."
+      footer="Si tu refuses, aucune IA ne lit tes données et tu continues d'utiliser Agon normalement. Ta réponse ne change rien à tes autres accords et reste modifiable à tout moment depuis ton profil, rubrique Confidentialité."
     />
   );
 }

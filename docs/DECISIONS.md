@@ -2996,3 +2996,32 @@ Décisions d'Hugo (questions du 23/12), sans migration. Calcul : `src/lib/muscle
 - **Fait** : les séries cochées et non sautées des séances terminées, jamais le prévu.
 - **Séance terminée sans série cochée** : 0 série faite (elle reste « Faite » pour l'assiduité).
 - **Exercice de la banque ajouté par l'athlète** : compté ; « fait » peut dépasser « prévu ». Un ajout au nom libre n'a pas de muscle connu, il ne compte pas.
+
+## 2026-12-23 — Bilan des 4 semaines : calcul et API (P45, étape 3)
+
+Choix d'Hugo (questions du 23/12), sans migration ni écran. Calcul : `_shared/domain/bilan.ts` ; prescrit série par série : `_shared/domain/workoutPlan.ts` (repris par `src/lib/prescribed.ts`) ; lecture commune : `_shared/bilanRead.ts` ; app : `src/api/bilan.ts` ; API : `_shared/coachApiBilan.ts`, route `GET /athletes/:id/bilan`.
+
+- **Semaines** : S1 à S4 = 7 jours chacune depuis le « Début du coaching » (28 jours), pas du lundi au dimanche. Dates modifiables, 90 jours au plus.
+- **Weekly review** : « envoyée ou non ». L'app la ferme le lundi soir, une review envoyée n'est donc jamais en retard. Elle compte dans la semaine de son dimanche, une fois fermée. Suivi non activé pour l'athlète : bloc absent. La date d'activation n'est pas enregistrée : activée en cours de période, les reviews d'avant comptent comme attendues.
+- **Engagements** : « Tenu » et « En partie » comptent comme tenus, avec « dont N en partie ».
+- **Montre** : dans l'app, la sortie rattachée donne la durée et les km d'une séance faite, avec leur origine. Elle ne change ni les faites ni les dues. L'API ne la reçoit jamais : ses km réels peuvent être plus bas.
+- **Raisons d'annulation** : visibles dans l'app. Hugo veut que l'assistant les lise, ce qui demande un **nouveau texte d'accord IA** accepté par chaque athlète (chantier à part). D'ici là, l'API donne le nombre d'annulations dues, ni la raison ni le nombre d'excusées.
+- **Nutrition** : dans l'app seulement, l'accord IA ne la cite pas.
+- **Prévu et réel** : « prévu, non confirmé » est à part, jamais dans le réel. Chaque écart se lit sur les seules séances qui ont les deux valeurs. Charge en % : 1RM connu **avant** la séance, sinon hors comparaison.
+- **RPE visé** : Agon n'a pas de champ. Il est lu dans la consigne de la séance, ou dans son bloc d'effort si elle n'en a qu'un ; jamais dans un intervalle, dont le RPE n'est pas celui de la séance.
+- **« À retenir »** : 3 points forts et 2 leviers au plus, les premières règles vraies dans l'ordre. Points forts : assiduité ≥ 85 % (6 dues au moins), record battu, test meilleur que le précédent, critères ≥ 80 % (3 réponses), toutes les weekly reviews, engagements ≥ 75 % (3), wellness ≥ 80 % des jours, une note en hausse de 0,5. Leviers : douleur ≥ 4/10 pendant 3 jours, assiduité < 70 %, 3 séances sans réponse, sommeil 30 min sous l'objectif (7 nuits au moins), une note en baisse de 0,5, RIR à 1 point du visé (10 séries au moins), séries < 80 % du prévu, weekly reviews < 3 sur 4, wellness < 50 %. Seuils : `TAKEAWAY_RULES`.
+- **Étape 4** : le résultat (`Bilan`, champ `version`) est du JSON simple, à figer tel quel au partage. L'API devra figer sa propre version, sans montre.
+- **`/summary`** : prescrit en face du fait, critère, blocs cochés, `donnees_manquantes`. Que des ajouts. Le nom libre d'un exercice ajouté par l'athlète ne sort plus : c'est un texte à lui.
+
+## 2026-12-23 — L'assistant Claude du coach lit la raison des annulations (accord IA du 23/12)
+
+Suite du bilan des 4 semaines. Textes et choix validés par Hugo le 23/12, avant le code. Aucune migration.
+
+- **Ce qui part** : la raison choisie dans la liste (temps, fatigue, douleur, blessure, maladie, matériel, motivation, imprévu, autre). `raison_annulation` sur chaque séance annulée de `/summary`, `raisons_annulation` (raison et nombre) dans `/bilan`, au total et par semaine. Pas de texte libre, rien d'une montre. L'API Claude d'Agon (`athlete-insights`, `ai-program`) ne les reçoit pas.
+- **Palier** : `AI_CANCEL_REASONS_SINCE` (2026-12-23), sur le modèle de `AI_HEALTH_DETAILS_SINCE`. Un accord plus ancien reste valable et la réponse de l'API ne change pas. `aiConsentScope` (`coachApiOps.ts`) dit ce que couvre une version.
+- **Qui est re-sollicité** : ceux qui ont accepté sous un ancien texte, et ceux qui n'ont jamais répondu. Un refus donné depuis le 15/11 reste un refus (`AI_REFUSAL_SINCE`) : le nouveau texte ne fait qu'élargir. Accord socle inchangé.
+- **Un seul accord IA** : refuser le nouveau texte coupe tout l'assistant pour cet athlète, pas seulement les raisons. L'écran le dit.
+- **Nutrition** : pas citée, donc toujours pas envoyée. L'envoyer un jour demandera un nouveau texte.
+- **Politique** : § 3, 4.1 et 4.3. Le « feu » du bilan hebdo, encore cité au § 3, est retiré : il ne part plus depuis le 22/12.
+- **Nombres** : `raisons_annulation` compte aussi les annulations excusées ; le total peut dépasser `annulees` (les dues seulement).
+- **Mise en prod** : `coach-api` peut être déployée avant ou après le client. Tant que `main` ne porte pas le nouveau texte, personne n'atteint la nouvelle version.

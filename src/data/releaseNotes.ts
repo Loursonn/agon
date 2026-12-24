@@ -38,6 +38,79 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-23-api-raisons-annulation",
+    date: "2026-12-23",
+    kind: "feature",
+    title: "Ton assistant Claude sait pourquoi une séance est annulée",
+    summary: "Temps, fatigue, douleur, imprévu… : la raison choisie par l'athlète entre dans le bilan et dans l'analyse de la semaine, s'il est d'accord.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "Séance par séance, et en nombre pour chaque raison dans le bilan des 4 semaines.",
+          "Seulement la raison choisie dans la liste : aucune phrase écrite par l'athlète ne part.",
+        ],
+      },
+      {
+        title: "L'accord de tes athlètes",
+        points: [
+          "Un écran leur pose la question à la prochaine ouverture d'Agon. Ceux qui ont déjà refusé l'IA ne sont pas redérangés.",
+          "Tant qu'un athlète n'a pas répondu, ton assistant lit la même chose qu'avant, sans les raisons.",
+          "S'il refuse, ton assistant ne lit plus aucune de ses données. Il peut changer d'avis dans son profil, rubrique Confidentialité.",
+        ],
+      },
+      {
+        title: "Pour l'utiliser",
+        points: ["Redonne à Claude le mode d'emploi ci-dessous : il saura lire ces raisons."],
+      },
+    ],
+    resources: [
+      {
+        label: "Mode d'emploi pour Claude",
+        description: "À donner à Claude Code sur ton ordinateur, avec ta clé (Paramètres → Assistant IA).",
+        text: COACH_API_PROMPT,
+        filename: COACH_API_PROMPT_FILENAME,
+      },
+    ],
+  },
+  {
+    id: "2026-12-23-api-bilan-4-semaines",
+    date: "2026-12-23",
+    kind: "feature",
+    title: "Ton assistant Claude prépare le bilan des 4 semaines",
+    summary: "Avant ton appel de la 4e semaine, demande-lui le bilan : séances faites, prévu et réalisé, bien-être et progrès, semaine par semaine.",
+    sections: [
+      {
+        title: "Ce qu'il peut te dire",
+        points: [
+          "Séances faites sur séances dues, au total, par type et de la semaine 1 à la semaine 4 depuis le début du coaching.",
+          "Durée, kilomètres, séries, charges et RIR prévus, en face de ce que l'athlète a vraiment fait.",
+          "Records, tests, bien-être, et une proposition de points forts et de leviers à travailler.",
+          "Ce qui manque pour conclure, par exemple une durée jamais confirmée.",
+        ],
+      },
+      {
+        title: "Ce qu'il ne voit pas",
+        points: [
+          "Les données de montre et la nutrition restent dans Agon.",
+          "Une séance vue seulement par la montre lui apparaît « sans réponse ».",
+        ],
+      },
+      {
+        title: "Pour l'utiliser",
+        points: ["Redonne-lui le mode d'emploi ci-dessous, puis dis-lui : « prépare le bilan des 4 semaines de » suivi du prénom."],
+      },
+    ],
+    resources: [
+      {
+        label: "Mode d'emploi pour Claude",
+        description: "À donner à Claude Code sur ton ordinateur, avec ta clé (Paramètres → Assistant IA).",
+        text: COACH_API_PROMPT,
+        filename: COACH_API_PROMPT_FILENAME,
+      },
+    ],
+  },
+  {
     id: "2026-12-23-programme-lisible-ordinateur",
     date: "2026-12-23",
     kind: "fix",

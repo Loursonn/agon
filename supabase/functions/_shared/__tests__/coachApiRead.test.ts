@@ -137,9 +137,55 @@ describe("buildSummary", () => {
     const seance = buildSummary(input()).seances[0];
     expect(seance).toMatchObject({ rpe: 8, duree_min: 60, forme: 4 });
     expect(seance.exercices).toEqual([{
+      exercice_id: "e1",
       exercice: "Squat",
       series: [{ kg: 100, reps: 5, rir: 2, faite: true }, { kg: null, reps: null, rir: null, faite: false }],
     }]);
+  });
+});
+
+describe("buildSummary : prescrit en face du fait (P45, étape 3)", () => {
+  const prescribed = {
+    v: 1, occurrence: 2, rank: 2, success_criterion: "5 séries propres",
+    blocs: [{ id: "b", name: "Force", exercices: [
+      { id: "e1", exercise_name: "Squat", mode: "classique", params: { nb_series: 2, charge_unit: "kg", reps: { mode: "global", value: 5 }, charge: { mode: "par_serie", values: [100, 105] }, rir: { mode: "global", value: 2 } } },
+      { id: "e9", exercise_name: "Fentes", mode: "classique", params: { nb_series: 1, charge_unit: "PDC", reps: { mode: "global", value: 10 } } },
+    ] }],
+  };
+  const base = input().workoutLogs[0];
+
+  it("donne le prévu figé, le critère et la réponse, même pour un exercice pas fait", () => {
+    const s = buildSummary(input({ workoutLogs: [{ ...base, prescribed, criterion_met: false }] })).seances[0];
+    expect(s.critere).toEqual({ texte: "5 séries propres", atteint: false });
+    expect(s.prescrit).toEqual([
+      { exercice_id: "e1", exercice: "Squat", unite_charge: "kg", series: [{ reps: 5, charge: 100, rir: 2 }, { reps: 5, charge: 105, rir: 2 }] },
+      { exercice_id: "e9", exercice: "Fentes", unite_charge: "PDC", series: [{ reps: 10, charge: null, rir: null }] },
+    ]);
+  });
+
+  it("séance à venir : rien en face, le contenu est dans /program", () => {
+    const s = buildSummary(input({ workoutLogs: [{ ...base, scheduled_date: "2026-10-28", status: "planned", rpe_score: null, athlete_modifications: null }] })).seances[0];
+    expect(s).not.toHaveProperty("prescrit");
+  });
+
+  it("endurance : prévu du jour, blocs cochés, critère, et ce qui manque", () => {
+    const step = (id: string) => ({ type: "interval", id, role: "work", duration: { kind: "time", value: 600 }, target: { kind: "none" } });
+    const now = { name: "Seuil", session_kind: "seuil", total_duration_s: 6000, total_distance_m: 20000, intervals: [step("a"), step("b")], notes: "Séance validée si : allure tenue" };
+    const s = buildSummary(input({
+      workoutLogs: [],
+      energyLogs: [{
+        scheduled_date: "2026-10-06", status: "completed", rpe_score: null, actual_duration_min: 50, distance_km: null, planned_fields: ["duree"],
+        block_logs: { a: { done: true }, b: { done: false, note: "mollet" } }, criterion_met: true, energy_sessions: now,
+        prescribed: { v: 1, session: { ...now, total_duration_s: 3000 } },
+      }],
+    }));
+    expect(s.seances_energie[0]).toMatchObject({
+      statut: "faite_en_partie", duree_prevue_min: 50, blocs: { coches: 1, prevus: 2 }, critere: { texte: "allure tenue", atteint: true }, non_confirme: ["duree_min"],
+    });
+    expect(s.donnees_manquantes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ donnee: "rpe", nombre: 1, sur: 1 }), expect.objectContaining({ donnee: "non_confirme", nombre: 1, sur: 1 }),
+    ]));
+    expect(JSON.stringify(s)).not.toContain("mollet");
   });
 });
 
@@ -164,6 +210,29 @@ describe("buildSummary : assiduité (règle commune)", () => {
     expect(s.assiduite).toMatchObject({ faites: 1, dues: 4, pourcentage: 25, sans_reponse: 2, annulees: 1 });
     expect(s.seances.map((x) => x.statut)).toEqual(["faite", "sans_reponse", "sans_reponse", "annulee", "retiree", "a_faire"]);
     expect(JSON.stringify(s)).not.toContain("imprevu");
+  });
+
+  it("raison d'une annulation : seulement avec l'accord du 23/12, et rien d'autre ne change", () => {
+    const energy = (over: Record<string, unknown>) => ({
+      scheduled_date: "2026-10-06", status: "skipped", rpe_score: null, actual_duration_min: null, distance_km: null, energy_sessions: null, ...over,
+    });
+    const over = {
+      injuries: [],
+      workoutLogs: [
+        log({ status: "completed", rpe_score: 7 }),
+        log({ scheduled_date: "2026-10-08", status: "skipped", cancel_kind: "athlete", cancel_reason: "imprevu" }),
+        log({ scheduled_date: "2026-10-09", status: "skipped", cancel_kind: "athlete", cancel_reason: null }),
+        log({ scheduled_date: "2026-10-10", status: "skipped", cancel_kind: "coach", cancel_reason: "fatigue" }), // retirée par le coach
+      ],
+      energyLogs: [energy({ cancel_kind: "athlete", cancel_reason: "blessure" })],
+    };
+    const old = buildSummary(input(over));
+    const s = buildSummary(input({ ...over, cancelReasons: true }));
+    expect(s.seances.map((x) => x.raison_annulation)).toEqual([undefined, "imprevu", null, undefined]);
+    expect(s.seances_energie.map((x) => x.raison_annulation)).toEqual(["blessure"]);
+    expect(JSON.stringify(old)).not.toMatch(/raison_annulation|imprevu|blessure"/);
+    const strip = JSON.parse(JSON.stringify(s, (k, v) => (k === "raison_annulation" ? undefined : v)));
+    expect(strip).toEqual(JSON.parse(JSON.stringify(old)));
   });
 
   it("ne compte rien avant le début du coaching", () => {

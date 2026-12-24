@@ -22,7 +22,7 @@
  * Les corrections purement rédactionnelles (typo, reformulation) ne doivent PAS
  * l'incrémenter, sinon on harcèle les utilisateurs pour rien.
  */
-export const LEGAL_VERSION = "2026-12-21";
+export const LEGAL_VERSION = "2026-12-23";
 
 /**
  * Plus ancienne version sous laquelle l'accord socle (`health_data`) reste
@@ -50,10 +50,13 @@ export const CORE_CONSENT_SINCE = "2026-11-28";
 // 21 décembre 2026 : notifications sur le téléphone (facultatives, activées par
 // l'utilisateur, messages sans aucune donnée de santé). Nouveau texte, sans
 // nouvelle donnée de santé : l'accord socle du 28 novembre reste valable.
+// 23 décembre 2026 : raisons d'annulation lues par l'assistant du coach. Seul
+// l'accord IA est concerné (`AI_CONSENT_SINCE`), l'accord socle reste valable.
 
 /**
- * Plus ancienne version sous laquelle une réponse à l'accord IA
- * (`ai_programming`) compte encore comme une réponse.
+ * Plus ancienne version sous laquelle un « oui » à l'accord IA
+ * (`ai_programming`) évite de reposer la question. Un « non » suit
+ * `AI_REFUSAL_SINCE`.
  *
  * Le texte du 30 octobre 2026 nomme l'assistant Claude du coach en plus de
  * Gemini. Une décision prise sous l'ancien texte (Gemini seul) ne porte pas sur
@@ -70,14 +73,27 @@ export const CORE_CONSENT_SINCE = "2026-11-28";
  * la maladie du matin, les courbatures et douleurs par zone, la douleur de
  * suivi d'une blessure et le bilan hebdomadaire (chiffres et choix, jamais les
  * phrases). La question IA est reposée à tous ; un accord plus ancien reste
- * valable pour ce qu'il nommait (le serveur sert alors l'ancien résumé). Même
- * valeur que `AI_HEALTH_DETAILS_SINCE` (`supabase/functions/_shared/coachApiOps.ts`),
- * vérifiée par un test.
+ * valable pour ce qu'il nommait (le serveur sert alors l'ancien résumé :
+ * `AI_HEALTH_DETAILS_SINCE`, `supabase/functions/_shared/coachApiOps.ts`).
+ *
+ * 23 décembre 2026 : l'assistant du coach peut aussi lire la raison choisie
+ * quand l'athlète annule une séance. Même palier : un accord plus ancien reste
+ * valable, sans les raisons. Même valeur que `AI_CANCEL_REASONS_SINCE`
+ * (`supabase/functions/_shared/coachApiOps.ts`), vérifiée par un test.
  */
-export const AI_CONSENT_SINCE = "2026-11-15";
+export const AI_CONSENT_SINCE = "2026-12-23";
+
+/**
+ * Plus ancienne version sous laquelle un refus de l'accord IA reste un refus.
+ *
+ * Le texte du 23 décembre 2026 ne fait qu'élargir ce que lit l'assistant : qui a
+ * refusé moins n'a pas à redire non (choix d'Hugo du 23/12/2026). L'athlète peut
+ * changer d'avis dans son profil.
+ */
+export const AI_REFUSAL_SINCE = "2026-11-15";
 
 /** Date d'entrée en vigueur affichée en tête des documents. */
-export const LEGAL_EFFECTIVE_DATE = "21 décembre 2026";
+export const LEGAL_EFFECTIVE_DATE = "23 décembre 2026";
 
 /**
  * Marqueur des champs que seul Hugo peut renseigner (données d'état civil et

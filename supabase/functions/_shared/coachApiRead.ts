@@ -19,7 +19,9 @@
  * Module pur, testé par vitest.
  */
 import { attendanceOf, energyFacts, excuseFinder, judge, PUBLIC_STATE, workoutFacts, type ExcuseSources, type Judged } from "./domain/sessionState.ts";
-import { addedExerciseNames } from "./domain/athleteMods.ts";
+import { addedExercisesOf } from "./domain/athleteMods.ts";
+import { type BilanItem, bilanItems, type BilanSessionsInput, energySessionOf, sessionGaps, wellnessGaps, wellnessOf } from "./domain/bilan.ts";
+import { gapsOut } from "./coachApiBilan.ts";
 import { isUnconfirmed, parsePlannedFields } from "./domain/sessionEntry.ts";
 import { exportableInjuries } from "./domain/injuries.ts";
 import { wellnessEntries, wellnessScore } from "./domain/wellness.ts";
@@ -183,11 +185,13 @@ export interface SessionStateColumns {
 /**
  * Ce que l'assistant lit d'une séance : l'état de la règle commune. « Manquée » et
  * « à confirmer » se confondent (`sans_reponse`) : les distinguer révélerait ce
- * que la montre a vu. La raison d'une annulation ne sort pas.
+ * que la montre a vu. La raison d'une annulation (par l'athlète) ne sort que si
+ * son accord IA la nomme (`cancelReasons`).
  */
-function publicState({ facts, verdict }: Judged) {
+function publicState({ facts, verdict }: Judged, cancelReasons: boolean) {
   return {
     statut: PUBLIC_STATE[verdict.state],
+    ...(cancelReasons && verdict.state === "cancelled" ? { raison_annulation: facts.cancelReason } : {}),
     ...(facts.movedTo ? { deplacee_au: facts.movedTo } : {}),
     ...(facts.originalDate && facts.originalDate !== facts.date ? { deplacee_du: facts.originalDate } : {}),
   };
@@ -210,8 +214,15 @@ export interface SummaryInput {
    * texte IA qui les nomme ; absent sinon, et le bloc `details_sante` aussi.
    */
   healthDetails?: HealthDetailsInput | null;
+  /** L'athlète a accepté le texte IA qui nomme les raisons d'annulation (`AI_CANCEL_REASONS_SINCE`). */
+  cancelReasons?: boolean;
   prog: unknown;
   workoutLogs: Array<{
+    id?: string;
+    /** Réponse de l'athlète à « Séance validée si… ». */
+    criterion_met?: boolean | null;
+    /** Prévu figé au moment de la séance. */
+    prescribed?: unknown;
     scheduled_date: string;
     session_id: string | null;
     session_name: string | null;
@@ -220,6 +231,8 @@ export interface SummaryInput {
     duration_s: number | null;
     athlete_modifications: unknown;
   } & SessionStateColumns>;
+  /** Places des séances sans prévu figé, pour lire la bonne occurrence du programme. */
+  occurrenceLogs?: BilanSessionsInput["occurrenceLogs"];
   prs: Array<{ date: string; exercise_ref: string; kg: number }>;
   activities: Array<Record<string, unknown>>;
   dailies: Array<Record<string, unknown>>;
@@ -242,6 +255,9 @@ export interface SummaryInput {
   dayThemes?: Array<{ date: string; label: string | null; intensity: string | null; dominante: string | null }>;
   /** Séances énergétiques planifiées (`energy_session_assignments`). */
   energyLogs?: Array<{
+    id?: string;
+    criterion_met?: boolean | null;
+    prescribed?: unknown;
     energy_session_id?: string;
     scheduled_date: string;
     status: string;
@@ -259,6 +275,10 @@ export interface SummaryInput {
       total_distance_m: number | null;
       /** Étapes : cibles d'allure (`cibles_allure`) et km prévus. */
       intervals?: unknown;
+      /** Lus pour le critère de validation seulement. */
+      notes?: string | null;
+      classique_structure?: unknown;
+      success_criterion?: string | null;
     } | null;
     /** Blocs cochés : lus pour compter, jamais transmis. */
     block_logs?: unknown;
@@ -281,16 +301,21 @@ export function energyModality(m: unknown): string {
 
 type EnergyLog = NonNullable<SummaryInput["energyLogs"]>[number];
 
+/** Contexte des km prévus : les références de l'athlète, sans valeur de montre (`readPaceRefs`). */
+export function apiRunContext(paceRefs: Record<string, number> | null | undefined, zoneBounds?: number[] | null) {
+  const refs = { ...(paceRefs ?? {}) };
+  const s1 = refs[S1_REF_KEY] ?? null;
+  delete refs[S1_REF_KEY];
+  return runPlanContextFromRefs(refs, { csKmh: refs.VC ?? null, s1Kmh: s1, bounds: zoneBounds ?? null });
+}
+
 /**
  * Km de course prévus de chaque séance, par le calcul de la carte « Course à
  * pied » du Planning (`plannedRunKm`) : chaque bloc en durée converti avec son
  * allure cible, blocs vélo / rameur exclus. Clé : index dans `logs`.
  */
 export function energyPlannedKm(logs: readonly EnergyLog[], paceRefs: Record<string, number> | null | undefined, zoneBounds?: number[] | null) {
-  const refs = { ...(paceRefs ?? {}) };
-  const s1 = refs[S1_REF_KEY] ?? null;
-  delete refs[S1_REF_KEY];
-  const ctx = runPlanContextFromRefs(refs, { csKmh: refs.VC ?? null, s1Kmh: s1, bounds: zoneBounds ?? null });
+  const ctx = apiRunContext(paceRefs, zoneBounds);
   const rows: PlannedRunInput[] = logs.map((l, i) => {
     const e = l.energy_sessions;
     return {
@@ -376,16 +401,20 @@ function exerciseNames(prog: unknown): Map<string, string> {
 
 function performedSets(mods: unknown, progNames: Map<string, string>) {
   const sets = obj(obj(mods).sessionSets);
-  // Exercices ajoutés par l'athlète pendant la séance : nommés dans la saisie.
-  const added = addedExerciseNames(mods);
-  const names = added.size ? new Map([...progNames, ...[...added].map(([id, n]) => [id, `${n} (ajouté par l'athlète)`] as [string, string])]) : progNames;
-  const out: Array<{ exercice: string; series: Array<{ kg: number | null; reps: number | null; rir: number | null; faite: boolean }> }> = [];
+  // Exercices ajoutés par l'athlète pendant la séance. Pris dans la banque : son
+  // nom. Nom libre : c'est un texte de l'athlète, il ne sort pas.
+  const added = addedExercisesOf(mods);
+  const names = added.length
+    ? new Map([...progNames, ...added.map((a) => [a.id, a.exercise_id ? `${a.name} (ajouté par l'athlète)` : "Exercice ajouté par l'athlète"] as [string, string])])
+    : progNames;
+  const out: Array<{ exercice_id: string; exercice: string; series: Array<{ kg: number | null; reps: number | null; rir: number | null; faite: boolean }> }> = [];
   for (const [exId, rows] of Object.entries(sets)) {
     const name = names.get(exId);
     // Exercice retiré du programme depuis : on ne sait plus ce que c'était,
     // et un nom deviné serait une donnée fausse.
     if (!name || !Array.isArray(rows)) continue;
     out.push({
+      exercice_id: exId.slice(0, 80),
       exercice: name,
       series: rows.slice(0, 30).map((r) => {
         const o = obj(r);
@@ -400,6 +429,29 @@ function performedSets(mods: unknown, progNames: Map<string, string>) {
   }
   return out;
 }
+
+/** Le prescrit d'une séance passée, en face de `exercices` (même `exercice_id`). */
+function prescribedOut(item: BilanItem) {
+  return item.prescribed.map((e) => ({
+    exercice_id: e.id,
+    exercice: label(e.name, 80),
+    unite_charge: e.chargeUnit,
+    ...(e.iso ? { reps_en_secondes: true } : {}),
+    series: e.sets.slice(0, 30).map((s) => ({
+      reps: num(s.reps, 0, 3600), ...(s.repsMax != null ? { reps_max: num(s.repsMax, 0, 3600) } : {}),
+      charge: num(s.charge, 0, 1000), rir: num(s.rir, 0, 10),
+    })),
+  }));
+}
+
+/** Critère « Séance validée si… » écrit par le coach, et la réponse de l'athlète. */
+function criterionOut(item: BilanItem) {
+  const texte = item.criterion ? cleanText(item.criterion.slice(0, 300), 300, "critere") : null;
+  return texte ? { critere: { texte, atteint: item.criterionMet } } : {};
+}
+
+/** Séance à venir ou retirée : rien à mettre en face du prescrit. */
+const isPastSession = (j: Judged) => j.verdict.state !== "todo" && j.verdict.state !== "removed";
 
 /** `results_structured.variables` : nombres seulement, clés bornées. */
 function testValues(raw: unknown): Record<string, number> | null {
@@ -453,6 +505,20 @@ export function buildSummary(input: SummaryInput) {
   const energy = judge((input.energyLogs ?? []).map((l) => energyFacts(l as never)), ctx);
   const attendance = attendanceOf([...workouts, ...energy], from, to);
   const energyStates = energy.filter((j) => inRange(j.facts.date, from, to));
+  // Prescrit, critère et manques : la lecture du bilan (`domain/bilan`), sans montre.
+  const items = bilanItems({
+    today: input.today, coachingStart: input.coachingStart ?? null,
+    excuses: { wellness, injuries: (input.injuries ?? []) as ExcuseSources["injuries"], events: (input.lifeEvents ?? []) as ExcuseSources["events"] },
+    workouts: input.workoutLogs.map((l, i) => ({ ...l, id: l.id ?? `w${i}` })) as never,
+    energy: energyLogs.map((l, i) => ({ ...l, id: l.id ?? `e${i}` })) as never,
+    program: input.prog, occurrenceLogs: input.occurrenceLogs ?? [], records: [],
+    runContext: apiRunContext(input.paceRefs, input.zoneBounds),
+  });
+  const workoutItems = items.slice(0, input.workoutLogs.length);
+  const energyItems = items.slice(input.workoutLogs.length);
+  // Une séance faite ou passée se relit avec ce qui était prévu ce jour-là. Le
+  // total `km_course_prevus` reste celui de la carte du Planning (`planned`).
+  const readLogs = energyLogs.map((l) => ({ ...l, energy_sessions: energySessionOf(l, input.today) as EnergyLog["energy_sessions"] }));
 
   return {
     athlete: { id: input.athlete.id, prenom: firstName(input.athlete) },
@@ -502,19 +568,20 @@ export function buildSummary(input: SummaryInput) {
       repoussees_apres_la_periode: attendance.postponed,
     },
     seances: input.workoutLogs
-      .map((l, i) => ({ l, state: workouts[i] }))
+      .map((l, i) => ({ l, state: workouts[i], item: workoutItems[i] }))
       .filter(({ l }) => inRange(l.scheduled_date, from, to))
       .sort((a, b) => a.l.scheduled_date.localeCompare(b.l.scheduled_date))
-      .map(({ l, state }) => ({
+      .map(({ l, state, item }) => ({
         date: l.scheduled_date,
         // Pour retirer une séance prévue (remove_placement).
         session_id: l.session_id,
         nom: label(l.session_name, 80),
-        ...publicState(state),
+        ...publicState(state, input.cancelReasons === true),
         rpe: num(l.rpe_score, 1, 10),
         duree_min: l.duration_s === null ? null : num(Math.round(l.duration_s / 60), 0, 600),
         forme: num(obj(l.athlete_modifications).sessionForme, 1, 5),
-        exercices: performedSets(l.athlete_modifications, names),
+        exercices: performedSets(l.athlete_modifications, new Map([...names, ...item.prescribed.map((e) => [e.id, label(e.name, 80) ?? ""] as [string, string]).filter(([, n]) => n)])),
+        ...(isPastSession(state) ? { ...withList("prescrit", prescribedOut(item)), ...criterionOut(item) } : {}),
       })),
     // Événements de la période : ce qui contraint ou rythme le planning.
     evenements: {
@@ -561,8 +628,14 @@ export function buildSummary(input: SummaryInput) {
         intensite: label(t.intensity, 20),
         dominante: label(t.dominante, 20),
       })),
-    seances_energie: energySessionsOut(energyLogs, input.paceRefs, input.zoneBounds, planned)
-      .map((out, i) => ({ ...out, ...publicState(energyStates[i]) })),
+    seances_energie: energySessionsOut(readLogs, input.paceRefs, input.zoneBounds)
+      .map((out, i) => ({
+        ...out,
+        ...publicState(energyStates[i], input.cancelReasons === true),
+        ...(isPastSession(energyStates[i])
+          ? { ...(energyItems[i].blocks ? { blocs: { coches: energyItems[i].blocks!.done, prevus: energyItems[i].blocks!.planned } } : {}), ...criterionOut(energyItems[i]) }
+          : {}),
+      })),
     // Total de la carte « Course à pied » du Planning sur la période.
     km_course_prevus: {
       km: kmTotal.km,
@@ -604,6 +677,11 @@ export function buildSummary(input: SummaryInput) {
     // Les 7 allures de course de l'athlète (EF → VMA), pour lire et écrire ses cibles.
     ...(input.paceRefs ? { allures: athletePaces(input.paceRefs) } : {}),
     ...(input.healthDetails ? { details_sante: buildHealthDetails(wellness, input.healthDetails, from, to) } : {}),
+    // Ce qui manque pour conclure : à dire au coach plutôt qu'à deviner.
+    donnees_manquantes: gapsOut([
+      ...sessionGaps(items.filter((i) => inRange(i.judged.facts.date, from, to))),
+      ...wellnessGaps(wellnessOf(wellness, from, to, { today: input.today, coachingStart: input.coachingStart ?? null })),
+    ], { health: !!input.healthDetails }),
   };
 }
 

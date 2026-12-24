@@ -235,7 +235,7 @@ export default function PrivacyPolicy() {
             ],
             [
               "Produire par intelligence artificielle des analyses, des synthèses et des visualisations de vos données d'entraînement, et proposer à votre coach des axes de travail — via l'API Claude (Anthropic) utilisée par Agon, ou via l'assistant Claude de votre coach",
-              "Historique d'entraînement, moyennes de bien-être (récupération, sommeil, stress, énergie), poids, objectifs, blessures déclarées ; pour l'assistant Claude, également vos compétitions, tests, les titres des événements de votre calendrier, la douleur et la maladie déclarées le matin, les courbatures et douleurs par zone, la douleur notée pour une blessure et votre bilan hebdomadaire (notes, choix et feu, jamais vos phrases). Jamais les données Garmin ou COROS (voir 4.3)",
+              "Historique d'entraînement, moyennes de bien-être (récupération, sommeil, stress, énergie), poids, objectifs, blessures déclarées ; pour l'assistant Claude, également vos compétitions, tests, les titres des événements de votre calendrier, la douleur et la maladie déclarées le matin, les courbatures et douleurs par zone, la douleur notée pour une blessure, votre bilan hebdomadaire (notes et choix, jamais vos phrases) et la raison choisie quand vous annulez une séance. Jamais les données Garmin ou COROS (voir 4.3)",
               "Consentement explicite (art. 9.2.a), proposé seulement à partir de 18 ans",
             ],
             [
@@ -302,7 +302,9 @@ export default function PrivacyPolicy() {
           le texte du 15 novembre 2026, la douleur et la maladie déclarées le matin, vos courbatures
           et douleurs par zone, la douleur notée pour une blessure et votre bilan hebdomadaire (vos
           notes de 1 à 5, vos engagements tenus ou non, la cause d'un blocage, la douleur de la
-          semaine) — jamais vos commentaires libres sur vos séances, votre
+          semaine), ainsi que, depuis le texte du 23 décembre 2026, la raison que vous choisissez
+          quand vous annulez une séance (temps, fatigue, douleur, blessure, maladie, matériel,
+          motivation, imprévu ou autre) — jamais vos commentaires libres sur vos séances, votre
           ressenti ou vos blessures, ni les phrases de votre bilan. Il aide votre coach à
           planifier et à périodiser votre entraînement, et peut l'inscrire dans Agon (séances,
           cycles, compétitions, tests, fiches, habitudes) — uniquement à la demande de votre coach,
@@ -385,10 +387,11 @@ export default function PrivacyPolicy() {
           d'Agon ni à l'assistant de votre coach : les données de vos montres Garmin et COROS et leur copie
           intégrale, les valeurs qui en viennent (nuit relevée par la montre, vitesse critique tirée
           d'une sortie, feu du matin), vos photos du corps, votre suivi du cycle, la charge calculée
-          et les phrases de votre bilan hebdomadaire. La douleur et la maladie déclarées le matin et
-          votre bilan hebdomadaire ne sont jamais transmis à l'API Claude d'Agon ; seul l'assistant
-          de votre coach les reçoit, dans les limites décrites plus haut et si vous avez accepté le texte du
-          15 novembre 2026.
+          et les phrases de votre bilan hebdomadaire. La douleur et la maladie déclarées le matin, votre
+          bilan hebdomadaire et la raison de vos séances annulées ne sont jamais transmis à l'API
+          Claude d'Agon ; seul l'assistant de votre coach les reçoit, dans les limites décrites plus
+          haut : la douleur, la maladie et le bilan si vous avez accepté le texte du 15 novembre
+          2026, la raison des annulations si vous avez accepté celui du 23 décembre 2026.
         </P>
 
         <P>

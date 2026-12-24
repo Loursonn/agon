@@ -4,7 +4,7 @@ import {
   type ConsentPurpose, type ConsentState,
 } from "@/api/account";
 import { useAuth } from "@/hooks/useAuth";
-import { CORE_CONSENT_SINCE, LEGAL_VERSION } from "@/lib/legal";
+import { AI_CONSENT_SINCE, AI_REFUSAL_SINCE, CORE_CONSENT_SINCE, LEGAL_VERSION } from "@/lib/legal";
 
 /**
  * Lecture et écriture du consentement RGPD.
@@ -42,7 +42,7 @@ export const CONSENT_COPY: Record<
     label:
       "J'accepte que mes données d'entraînement soient traitées par l'intelligence artificielle Claude (Anthropic), utilisée par Agon et par l'assistant de mon coach, pour en produire des analyses, des synthèses et des visualisations, et proposer à mon coach des axes de travail et de développement.",
     detail:
-      "Facultatif, et révocable à tout moment. Ton coach reste seul à décider de tes programmes : l'IA l'aide à t'analyser et à préparer son travail, et n'inscrit rien dans Agon sans son accord. L'assistant de ton coach voit aussi les titres des événements que tu ajoutes à ton calendrier (examens, voyages…) : n'y écris rien que tu ne veux pas partager. Il voit également ta douleur et ta maladie déclarées le matin, tes courbatures et douleurs par zone, la douleur notée pour une blessure et ton bilan de la semaine (tes notes, tes choix), jamais les phrases que tu écris. Pour les analyses d'Agon, tes données ne servent pas à entraîner les modèles d'Anthropic. Pour l'assistant de ton coach, elles passent par son compte personnel : leur usage dépend des réglages de ce compte, qu'Agon ne contrôle pas. Si tu refuses, tu gardes tes statistiques et tes graphiques, sans analyse rédigée par l'IA. Réservé aux 18 ans et plus.",
+      "Facultatif, et révocable à tout moment. Ton coach reste seul à décider de tes programmes : l'IA l'aide à t'analyser et à préparer son travail, et n'inscrit rien dans Agon sans son accord. L'assistant de ton coach voit aussi les titres des événements que tu ajoutes à ton calendrier (examens, voyages…) : n'y écris rien que tu ne veux pas partager. Il voit également ta douleur et ta maladie déclarées le matin, tes courbatures et douleurs par zone, la douleur notée pour une blessure et ton bilan de la semaine (tes notes, tes choix), jamais les phrases que tu écris. Quand tu annules une séance, il voit aussi la raison que tu choisis : temps, fatigue, douleur, blessure, maladie, matériel, motivation, imprévu ou autre. Pour les analyses d'Agon, tes données ne servent pas à entraîner les modèles d'Anthropic. Pour l'assistant de ton coach, elles passent par son compte personnel : leur usage dépend des réglages de ce compte, qu'Agon ne contrôle pas. Si tu refuses, tu gardes tes statistiques et tes graphiques, sans analyse rédigée par l'IA. Réservé aux 18 ans et plus.",
     summary: "Facultatif, révocable à tout moment. L'IA aide ton coach à t'analyser ; il reste seul à décider de ton programme.",
     required: false,
   },
@@ -143,6 +143,15 @@ export function hasDecidedSince(
   since: string,
 ): boolean {
   return !!consents?.some((c) => c.purpose === purpose && c.docVersion >= since);
+}
+
+/**
+ * Vrai si l'accord IA n'a pas à être (re)demandé : « oui » donné sous le texte
+ * en vigueur, ou « non » donné depuis `AI_REFUSAL_SINCE` (on n'insiste pas).
+ */
+export function hasAnsweredAi(consents: ConsentState[] | undefined): boolean {
+  const since = isGranted(consents, "ai_programming") ? AI_CONSENT_SINCE : AI_REFUSAL_SINCE;
+  return hasDecidedSince(consents, "ai_programming", since);
 }
 
 /** État d'une finalité facultative, en traitant l'absence comme un refus. */
