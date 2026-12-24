@@ -9,6 +9,7 @@ vi.mock("@/hooks/useAuth", () => ({
 }));
 vi.mock("@/features/shared/hooks/useAppUpdates", () => ({ useAppUpdates: () => ({ unseen: [] }) }));
 vi.mock("@/features/staff/hooks/useMyStaffLinks", () => ({ useHasStaffLinks: () => ({ hasLinks: false }) }));
+vi.mock("@/features/shared/components/notifications/NotificationsGate", () => ({ NotificationsGate: () => null }));
 vi.mock("@/features/coach/components/CommandPalette", () => ({ CommandPalette: () => null }));
 vi.mock("@/features/shared/components/OfflineBanner", () => ({
   default: ({ variant }: { variant?: string }) => <div data-testid="offline-banner">{variant}</div>,

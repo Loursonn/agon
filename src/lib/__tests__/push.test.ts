@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  PUSH_PROMPT_SNOOZE_MS, base64UrlToBytes, bytesToBase64Url, detectPlatform, isPromptSnoozed, pushAvailability,
-  snoozePrompt, type PushEnvironment,
+  base64UrlToBytes, bytesToBase64Url, detectPlatform, iosTooOld, iosVersion, phoneBrowser, pushAvailability,
+  type PushEnvironment,
 } from "../push";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Version/17.4 Mobile/15E148 Safari/604.1";
@@ -41,12 +41,22 @@ describe("push", () => {
     expect(bytesToBase64Url(null)).toBe("");
   });
 
-  it("« Plus tard » : 3 jours", () => {
-    const m = new Map<string, string>();
-    const storage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
-    expect(isPromptSnoozed(1000, storage)).toBe(false);
-    snoozePrompt(1000, storage);
-    expect(isPromptSnoozed(1000 + PUSH_PROMPT_SNOOZE_MS - 1, storage)).toBe(true);
-    expect(isPromptSnoozed(1000 + PUSH_PROMPT_SNOOZE_MS, storage)).toBe(false);
+  it("version d'iOS : Safari 26 fige « OS 18 », iPad se dit Mac", () => {
+    const safari26 = IPHONE.replace("17_4", "18_6").replace("17.4", "26.0");
+    expect(iosVersion(safari26)).toEqual({ major: 26, minor: 0 });
+    expect(iosVersion(IPAD_AS_MAC)).toEqual({ major: 17, minor: 4 });
+    expect(iosVersion("rien")).toBeNull();
+    const old = IPHONE.replace("17_4", "16_3").replace("17.4", "16.3");
+    expect(iosTooOld(old)).toBe(true);
+    expect(iosTooOld(old.replace("16_3", "16_4").replace("16.3", "16.4"))).toBe(false);
+    expect(pushAvailability(env({ userAgent: old }))).toBe("unsupported");
+  });
+
+  it("navigateur du téléphone", () => {
+    expect(phoneBrowser(IPHONE)).toBe("system");
+    expect(phoneBrowser(ANDROID)).toBe("system");
+    expect(phoneBrowser(IPHONE.replace("Version/17.4", "CriOS/131.0"))).toBe("other");
+    expect(phoneBrowser(IPHONE.replace(" Safari/604.1", "") + " Instagram 300.0")).toBe("in-app");
+    expect(phoneBrowser(IPHONE.replace(" Safari/604.1", ""))).toBe("in-app");
   });
 });

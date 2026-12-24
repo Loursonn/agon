@@ -21,6 +21,7 @@ vi.mock("@/features/shared/hooks/useUnfinishedWorkouts", () => ({ useUnfinishedW
 vi.mock("@/features/athlete/hooks/useCancelWorkout", () => ({ useCancelWorkout: () => ({ mutate: vi.fn(), isPending: false }) }));
 vi.mock("@/features/staff/hooks/useAthleteStaff", () => ({ useAthleteStaff: () => ({ data: [] }) }));
 vi.mock("@/features/shared/components/fiches/FicheViewerHost", () => ({ FicheViewerHost: () => null }));
+vi.mock("@/features/shared/components/notifications/NotificationsGate", () => ({ NotificationsGate: () => null }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: null, profile: null }) }));
 vi.mock("@/features/shared/hooks/useCoCoach", () => ({ useAthleteCoaches: () => ({ data: null }) }));
 vi.mock("@/features/athlete/components/AppFbForm", () => ({ default: () => null }));

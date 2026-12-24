@@ -75,6 +75,15 @@ describe("ProgramSessionsView", () => {
     expect(screen.getAllByTestId("day")).toHaveLength(7);
   });
 
+  it("copie hors ligne d'une ancienne version (séances sans `state`) : la semaine s'affiche", () => {
+    const old = (id: string, kind: string, status: string) => ({ id, kind, status, sessionName: id, scheduledDate: "2026-12-21", sessionId: id });
+    const days = week.map((d, i) => (i === 0
+      ? { ...d, sessions: [old("s1", "workout", "completed"), old("s2", "energy", "planned")] } : d));
+    plan.value = { data: { cycle: null, pastCycles: [], weekDays: days }, isError: false, isLoading: false, isFetching: false, fetchStatus: "idle" };
+    show();
+    expect(screen.getAllByTestId("day")).toHaveLength(7);
+  });
+
   it.each([[1184, "true"], [812, "false"]])("ordinateur, %i px de place : colonnes = %s", (width, vertical) => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width } as DOMRect);

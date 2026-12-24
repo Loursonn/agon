@@ -69,4 +69,56 @@ describe("composeNotification", () => {
       .join(" ");
     expect(all).not.toMatch(/\d+\s*\/\s*10|sommeil|douleur|fatigue/i);
   });
+
+  const ID = "00000000-0000-4000-a000-000000000a01";
+  const ID2 = "00000000-0000-4000-a000-000000000a02";
+
+  it("coach : douleur annoncée sans dire quoi, lien direct vers la santé", () => {
+    const m = composeNotification("team", { at: "12241230", items: [{ kind: "athlete_alert", name: "Léa", athlete: ID }] })!;
+    expect(m.body).toBe("Léa a signalé quelque chose d'important.");
+    expect(`${m.title} ${m.body}`).not.toMatch(/douleur|bless|santé/i);
+    expect(m.url).toBe(`/coach/athletes/${ID}/suivi?view=sante`);
+    expect(m.tag).toBe("agon-team-12241230");
+    expect(m.tag.length).toBeLessThanOrEqual(32);
+  });
+
+  it("coach : faits groupés, l'urgent d'abord, prénoms sans doublon", () => {
+    const m = composeNotification("team", { items: [
+      { kind: "athlete_comment", name: "Léa", athlete: ID },
+      { kind: "athlete_comment", name: "Léa", athlete: ID },
+      { kind: "athlete_comment", name: "Tom", athlete: ID2 },
+      { kind: "athlete_activated", name: "Tom", athlete: ID2 },
+      { kind: "athlete_alert", name: "Tom", athlete: ID2 },
+    ] })!;
+    expect(m.title).toBe("Du nouveau chez tes athlètes");
+    expect(m.body.split("\n")).toEqual([
+      "Tom a signalé quelque chose d'important.",
+      "Léa et Tom ont commenté leur séance.",
+      "Tom a activé ses notifications.",
+    ]);
+    expect(m.url).toBe("/coach");
+    expect(composeNotification("team", { items: [] })).toBeNull();
+  });
+
+  it("coach : identifiant inattendu → accueil, jamais une adresse fabriquée", () => {
+    const m = composeNotification("team", { items: [{ kind: "athlete_alert", name: "", athlete: "../x" }] })!;
+    expect(m.url).toBe("/coach");
+    expect(m.body).toBe("Un athlète a signalé quelque chose d'important.");
+  });
+
+  it("coach, matin : séances d'hier", () => {
+    const one = composeNotification("team_morning", { items: [{ kind: "athlete_missed", name: "Léa", athlete: ID }] })!;
+    expect(one.body).toBe("Léa n'a pas validé sa séance d'hier.");
+    expect(one.url).toBe(`/coach/athletes/${ID}/planning`);
+    const many = composeNotification("team_morning", { items: [
+      { kind: "athlete_missed", name: "Léa", athlete: ID }, { kind: "athlete_missed", name: "Tom", athlete: ID2 },
+    ] })!;
+    expect(many.body).toBe("Léa et Tom n'ont pas validé leur séance d'hier.");
+    expect(many.url).toBe("/coach");
+  });
+
+  it("essai : ouvre l'espace de celui qui l'a demandé", () => {
+    expect(composeNotification("test", {})!.url).toBe("/athlete/profil");
+    expect(composeNotification("test", { coach: true })!.url).toBe("/coach");
+  });
 });
