@@ -8,7 +8,7 @@ import {
 } from "@/api/notifications";
 import {
   currentPushEnvironment, currentPushSubscription, detectPlatform, pushAvailability, pushRegistration,
-  subscribeThisDevice, subscriptionKeys, workerHandlesPush, type PushAvailability,
+  requestPushPermission, subscribeThisDevice, subscriptionKeys, workerHandlesPush, type PushAvailability,
 } from "@/lib/push";
 
 export type DeviceState =
@@ -82,9 +82,13 @@ export function usePushNotifications() {
   });
 
   const enable = useMutation({
-    mutationFn: async () => {
-      const reg = await pushRegistration(5000);
-      if (!reg || !env.vapidKey) throw new Error("unsupported");
+    mutationFn: async (asked: Promise<NotificationPermission>) => {
+      const permission = await asked;
+      if (permission !== "granted") throw new Error(permission === "denied" ? "denied" : "dismissed");
+      // À la première ouverture, le service worker n'est prêt qu'après avoir téléchargé l'app.
+      const reg = await pushRegistration(30_000);
+      if (!reg || !env.vapidKey) throw new Error("not-ready");
+      if (!(await workerHandlesPush(reg))) { setDevice("needs-update"); throw new Error("needs-update"); }
       const sub = await subscribeThisDevice(reg, env.vapidKey);
       const keys = subscriptionKeys(sub);
       if (!keys) throw new Error("unsupported");
@@ -94,6 +98,10 @@ export function usePushNotifications() {
     },
     onSettled: () => invalidateNotifications(qc, userId),
   });
+
+  /** À appeler directement dans le clic : la demande d'autorisation part tout de suite. */
+  const activate = (options?: { onSuccess?: () => void; onError?: (e: unknown) => void }) =>
+    enable.mutate(requestPushPermission(), options);
 
   const disable = useMutation({
     mutationFn: async () => {
@@ -107,7 +115,7 @@ export function usePushNotifications() {
     onSettled: () => invalidateNotifications(qc, userId),
   });
 
-  const test = useMutation({ mutationFn: sendTestNotification });
+  const test = useMutation({ mutationFn: (coach: boolean) => sendTestNotification(coach) });
 
   const toggleType = useMutation({
     mutationFn: ({ type, enabled }: { type: NotificationType; enabled: boolean }) => setNotificationSetting(userId, type, enabled),
@@ -121,5 +129,5 @@ export function usePushNotifications() {
     onSettled: () => invalidateNotifications(qc, userId),
   });
 
-  return { availability, device, env, settings, devices, enable, disable, test, toggleType, refresh };
+  return { availability, device, env, settings, devices, activate, activating: enable.isPending, disable, test, toggleType, refresh };
 }

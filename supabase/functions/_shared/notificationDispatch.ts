@@ -1,6 +1,6 @@
 /**
  * Distribution d'une notification réservée (`notification_log`) sur tous les
- * appareils de l'athlète, puis compte rendu à la base. Pur : la base et
+ * appareils de son destinataire, puis compte rendu à la base. Pur : la base et
  * l'envoi sont injectés (tests vitest, Edge Function `notifications-dispatch`).
  *
  * Journaux : des nombres seulement, jamais d'identifiant ni d'adresse

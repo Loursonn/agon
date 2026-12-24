@@ -5,15 +5,17 @@ import { dispatchAll, type ClaimedNotification, type DispatchDeps } from "../_sh
 import { sendWebPush, type VapidKeys } from "../_shared/webPush.ts";
 
 /**
- * Notifications push des athlètes (Web Push).
+ * Notifications push des athlètes et de leurs coachs (Web Push).
  *
  * Deux appelants :
  *   - le cron `notifications-dispatch` (porteur = clé service_role, toutes les
  *     15 min de 7 h à 21 h, heure de Paris) : `notification_claim_due` réserve
  *     ce qui est dû — plafond 3 par jour, créneaux 8 h / 11 h / 19 h, retour du
- *     coach au plus 1 par heure — et la fonction l'envoie ;
- *   - l'athlète lui-même (son JWT) avec `{"test": true}` : une notification
- *     d'essai sur ses appareils, 1 par minute, 10 par jour ;
+ *     coach au plus 1 par heure — et `notification_claim_due_team` ce qui est dû
+ *     aux coachs ; la fonction envoie le tout ;
+ *   - l'utilisateur lui-même (son JWT) avec `{"test": true}` (et `"coach": true`
+ *     depuis l'espace coach) : une notification d'essai sur ses appareils, 1 par
+ *     minute, 10 par jour ;
  *   - le coach (son JWT) avec `{"nudge_athlete": "<id>"}` : « Ton coach attend
  *     ton wellness », 1 par minute et par athlète, hors plafond de 3 par jour
  *     (`notification_coach_nudge` vérifie que c'est bien son athlète).
@@ -71,14 +73,19 @@ serve(async (req) => {
   try {
     // ── Cron ──
     if (await isServiceRoleBearer(bearer)) {
-      const { data, error } = await admin.rpc("notification_claim_due", { p_now: new Date().toISOString() });
-      if (error) throw new Error(`réservation : ${error.message}`);
-      const report = await dispatchAll((data ?? []) as ClaimedNotification[], deps);
+      const p_now = new Date().toISOString();
+      const athletes = await admin.rpc("notification_claim_due", { p_now });
+      if (athletes.error) throw new Error(`réservation : ${athletes.error.message}`);
+      // Une panne côté coachs n'empêche pas l'envoi de ce qui est réservé pour les athlètes.
+      const coaches = await admin.rpc("notification_claim_due_team", { p_now });
+      if (coaches.error) console.error("notifications-dispatch", `réservation coachs : ${coaches.error.message}`);
+      const report = await dispatchAll(
+        [...(athletes.data ?? []), ...(coaches.data ?? [])] as ClaimedNotification[], deps);
       console.log("notifications-dispatch", JSON.stringify(report));
       return json(report);
     }
 
-    // ── Essai demandé par l'athlète ──
+    // ── Essai demandé par l'utilisateur ──
     const { data: auth, error: authError } = await admin.auth.getUser(bearer);
     if (authError || !auth.user) return json({ error: "Non autorisé" }, 401);
     const body = await req.json().catch(() => ({}));
@@ -105,7 +112,7 @@ serve(async (req) => {
     if (error) throw new Error(`essai : ${error.message}`);
     if (!logId) return json({ error: "Trop d'essais, réessaie dans une minute." }, 429);
 
-    const report = await dispatchAll([{ log_id: logId as string, user_id: auth.user.id, kind: "test", parts: {} }], deps);
+    const report = await dispatchAll([{ log_id: logId as string, user_id: auth.user.id, kind: "test", parts: { coach: body.coach === true } }], deps);
     return json({ delivered: report.delivered > 0, gone: report.gone, failed: report.failed });
   } catch (err) {
     console.error("notifications-dispatch", err instanceof Error ? err.message : "erreur");

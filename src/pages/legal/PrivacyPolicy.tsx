@@ -400,7 +400,11 @@ export default function PrivacyPolicy() {
           Android, Mozilla pour Firefox). Le message est chiffré sur nos serveurs avec une clé que
           seul votre appareil détient : ce service ne peut pas le lire, il voit seulement qu'un
           message est envoyé à votre appareil et quand. Les messages ne contiennent jamais de
-          donnée de santé (par exemple « Nouveau retour : Paul t'a laissé un message »). Vous pouvez les couper
+          donnée de santé (par exemple « Nouveau retour : Paul t'a laissé un message »).
+          Si votre coach active les siennes, il est prévenu, avec votre prénom, quand vous activez vos
+          notifications, laissez un mot sur une séance, envoyez votre bilan hebdomadaire, n'avez pas
+          validé une séance ou signalez quelque chose d'important ; dans ce dernier cas, le message ne
+          dit pas de quoi il s'agit : le coach le lit dans l'application. Vous pouvez couper vos notifications
           à tout moment dans votre profil ou dans les réglages de votre téléphone.
         </P>
 

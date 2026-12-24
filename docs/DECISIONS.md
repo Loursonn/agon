@@ -3025,3 +3025,14 @@ Suite du bilan des 4 semaines. Textes et choix validés par Hugo le 23/12, avant
 - **Politique** : § 3, 4.1 et 4.3. Le « feu » du bilan hebdo, encore cité au § 3, est retiré : il ne part plus depuis le 22/12.
 - **Nombres** : `raisons_annulation` compte aussi les annulations excusées ; le total peut dépasser `annulees` (les dues seulement).
 - **Mise en prod** : `coach-api` peut être déployée avant ou après le client. Tant que `main` ne porte pas le nouveau texte, personne n'atteint la nouvelle version.
+
+## 2026-12-24 — Notifications : fenêtre d'activation et messages au coach
+
+Choix d'Hugo (questions du 24/12). Détail technique : `docs/NOTIFICATIONS_ATHLETE.md`.
+
+- **Fenêtre plein écran** à la place du bandeau d'Aujourd'hui, chez l'athlète et chez le coach. « Plus tard » existe, mais la fenêtre revient à chaque ouverture de l'app tant que ce n'est pas activé.
+- **Guide en images** pour l'écran d'accueil : dessins, pas de captures, adaptés au téléphone et au navigateur.
+- **Le coach reçoit** : athlète qui active ses notifications, douleur ou blessure, mot sur une séance et weekly review (1 message par heure au plus), séances d'hier sans réponse (un message à 8 h). Chaque type se coupe.
+- **Douleur ou blessure** : le message dit « a signalé quelque chose d'important », sans nommer la douleur. La politique de confidentialité promet des messages sans donnée de santé, et ils s'affichent sur l'écran verrouillé.
+- **Politique** : § 4.3 complété (version du 24/12). Aucun accord redemandé : le coach voit déjà ces informations dans l'app.
+- **Pas fait** : wellness en alerte, événements du staff, nouveautés d'Agon, e-mail, compteur de non lus chez le coach.

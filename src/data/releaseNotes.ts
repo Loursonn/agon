@@ -38,6 +38,33 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-24-notifications-coach",
+    date: "2026-12-24",
+    kind: "feature",
+    title: "Agon te prévient quand il se passe quelque chose chez tes athlètes",
+    summary: "Tu reçois maintenant des notifications sur ton téléphone ou ton ordinateur. Tes athlètes sont guidés en images pour activer les leurs.",
+    sections: [
+      {
+        title: "Ce que tu reçois",
+        points: [
+          "Un athlète signale une douleur ou une blessure : tu es prévenu dans le quart d'heure. Le message dit seulement « quelque chose d'important », le détail se lit dans l'app.",
+          "Un mot laissé sur une séance ou une weekly review envoyée : regroupés, un message par heure au plus.",
+          "À 8 h : un seul message avec les athlètes qui n'ont pas validé leur séance d'hier.",
+          "Un athlète vient d'activer ses notifications.",
+          "Rien entre 21 h et 7 h. Tu choisis ce que tu reçois dans Paramètres, partie Notifications.",
+        ],
+      },
+      {
+        title: "Chez tes athlètes",
+        points: [
+          "À l'ouverture d'Agon, une fenêtre leur propose d'activer les notifications. Elle revient à chaque ouverture tant que ce n'est pas fait.",
+          "Si Agon n'est pas sur leur écran d'accueil, des images leur montrent où toucher, étape par étape.",
+          "Sur iPhone, ils devront se reconnecter une fois en ouvrant Agon depuis la nouvelle icône : garde ça en tête si on te pose la question.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-24-programme-erreur-chargement",
     date: "2026-12-24",
     kind: "fix",
