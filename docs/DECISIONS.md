@@ -3039,7 +3039,7 @@ Choix d'Hugo (questions du 24/12). Détail technique : `docs/NOTIFICATIONS_ATHLE
 
 ## 2026-12-28 — L'assistant Claude du coach lit les notes de bloc (accord IA du 28/12)
 
-Demande d'Hugo : l'assistant doit lire les chronos saisis à la main pour faire le retour de séance. Aucune migration. **Textes à valider par Hugo avant la mise en prod.**
+Demande d'Hugo : l'assistant doit lire les chronos saisis à la main pour faire le retour de séance. Aucune migration. **Textes validés par Hugo le 28/12/2026.**
 
 - **Pourquoi un nouveau texte** : l'accord du 24/12 disait « jamais les phrases que tu écris » et la politique « jamais vos commentaires libres ». Une note de bloc est du texte libre.
 - **Ce qui part** : les notes de `block_logs` des séances d'énergie, sur `/summary` seulement (`notes_blocs`). Ni le commentaire de séance, ni le ressenti. Rien d'une montre. L'API Claude d'Agon ne les reçoit pas.
