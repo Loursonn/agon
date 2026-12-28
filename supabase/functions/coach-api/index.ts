@@ -87,6 +87,8 @@ interface AllowedAthlete {
   health_details: boolean;
   /** Accord IA donné sous le texte qui nomme les raisons d'annulation (`AI_CANCEL_REASONS_SINCE`). */
   cancel_reasons: boolean;
+  /** Accord IA donné sous le texte qui nomme les notes de bloc (`AI_BLOCK_NOTES_SINCE`). */
+  block_notes: boolean;
 }
 
 /**
@@ -563,6 +565,7 @@ async function getSummary(admin: SupabaseClient, caller: Caller, athlete: Allowe
     health,
     healthDetails: details,
     cancelReasons: athlete.cancel_reasons,
+    blockNotes: athlete.block_notes,
     prog: values["asp:prog"],
     workoutLogs: logs.data ?? [],
     occurrenceLogs,

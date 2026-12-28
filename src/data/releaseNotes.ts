@@ -38,6 +38,32 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-28-api-notes-blocs",
+    date: "2026-12-28",
+    kind: "feature",
+    title: "Ton assistant lit les chronos que tes athlètes tapent après une séance",
+    summary: "Les notes saisies bloc par bloc sur une séance d'énergie arrivent à ton assistant Claude. Il peut faire le retour sur les vrais chronos.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "Demande à ton assistant le retour d'une séance : il voit la note de chaque bloc, avec la distance ou la durée prévue.",
+          "Chaque athlète doit d'abord accepter le nouveau texte, qu'Agon lui propose à l'ouverture. Sans son accord, rien ne change.",
+          "Les mesures Garmin et COROS ne lui sont toujours pas transmises, ni le commentaire de séance.",
+          "Remplace le mode d'emploi donné à ton assistant par celui joint ici.",
+        ],
+      },
+    ],
+    resources: [
+      {
+        label: "Mode d'emploi pour Claude",
+        description: "À donner à ton assistant à la place de l'ancien.",
+        text: COACH_API_PROMPT,
+        filename: COACH_API_PROMPT_FILENAME,
+      },
+    ],
+  },
+  {
     id: "2026-12-24-notifications-coach",
     date: "2026-12-24",
     kind: "feature",

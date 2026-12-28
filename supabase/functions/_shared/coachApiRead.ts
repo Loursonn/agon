@@ -7,9 +7,11 @@
  *
  * Exclu volontairement : tout texte libre écrit par l'athlète (ressenti,
  * commentaires de séance, note d'interruption de sommeil, commentaire de
- * blessure, commentaire de compétition, note de résultat de test). Seule
- * exception : le titre des événements de son calendrier (examens, voyages…),
- * dont le texte de consentement le prévient. Ce sont les champs où une donnée de santé non prévue peut se
+ * blessure, commentaire de compétition, note de résultat de test). Deux
+ * exceptions, que le texte de consentement nomme : le titre des événements de
+ * son calendrier (examens, voyages…) et les notes tapées sur les blocs d'une
+ * séance d'énergie (chronos, allures), sous le texte IA du 28/12/2026
+ * (`blockNotesOut`). Le texte libre est là où une donnée de santé non prévue peut se
  * glisser — un diagnostic, un traitement, un cycle — et l'athlète a consenti
  * à l'analyse de ses données d'entraînement, pas de ses confidences.
  *
@@ -216,6 +218,8 @@ export interface SummaryInput {
   healthDetails?: HealthDetailsInput | null;
   /** L'athlète a accepté le texte IA qui nomme les raisons d'annulation (`AI_CANCEL_REASONS_SINCE`). */
   cancelReasons?: boolean;
+  /** L'athlète a accepté le texte IA qui nomme les notes de bloc (`AI_BLOCK_NOTES_SINCE`). */
+  blockNotes?: boolean;
   prog: unknown;
   workoutLogs: Array<{
     id?: string;
@@ -280,7 +284,7 @@ export interface SummaryInput {
       classique_structure?: unknown;
       success_criterion?: string | null;
     } | null;
-    /** Blocs cochés : lus pour compter, jamais transmis. */
+    /** Blocs cochés : comptés. Leurs notes : transmises sous accord (`blockNotesOut`). */
     block_logs?: unknown;
   } & SessionStateColumns>;
   /**
@@ -341,10 +345,67 @@ function unconfirmedOut(l: EnergyLog): string[] {
   ];
 }
 
+/** Ce qui était demandé sur un bloc : « 400 m », « 3 min », « 20 cal ». */
+function blockAsk(duration: unknown): string | null {
+  const d = obj(duration);
+  const v = num(d.value, 1, 1_000_000);
+  if (v == null) return null;
+  if (d.kind === "distance") return `${v} m`;
+  if (d.kind === "calories") return `${v} cal`;
+  if (d.kind !== "time") return null;
+  const min = Math.floor(v / 60);
+  const s = Math.round(v % 60);
+  if (!min) return `${s} s`;
+  return s ? `${min} min ${s} s` : `${min} min`;
+}
+
+/**
+ * Notes tapées à la main sur les blocs d'une séance d'énergie (chronos,
+ * allures), dans l'ordre de l'écran de saisie (`logBlocks`). `block_logs` n'est
+ * écrit que par les écrans de l'athlète : aucune donnée de montre. Seule la note
+ * sort, bornée. Celle d'un bloc disparu de la séance suit, sans numéro.
+ */
+export function blockNotesOut(blockLogs: unknown, intervals: unknown) {
+  const logs = obj(blockLogs);
+  const blocks: Array<{ id: string; rep: string | null; ask: string | null }> = [];
+  const walk = (list: unknown, repeat: number) => {
+    if (!Array.isArray(list)) return;
+    for (const step of list) {
+      const s = obj(step);
+      if (s.type === "interval" && s.role === "work") {
+        for (let r = 0; r < repeat && blocks.length < 200; r++) {
+          blocks.push({
+            id: repeat > 1 ? `${s.id}__r${r}` : String(s.id),
+            rep: repeat > 1 ? `${r + 1}/${repeat}` : null,
+            ask: blockAsk(s.duration),
+          });
+        }
+      } else if (s.type === "group") {
+        walk(s.children, (num(s.repeat, 1, 200) ?? 1) * repeat);
+      }
+    }
+  };
+  walk(intervals, 1);
+  const noteOf = (id: string) => label(obj(logs[id]).note, 200);
+  const known = new Set(blocks.map((b) => b.id));
+  const out: Array<{ bloc?: number; repetition?: string; demande?: string; note: string }> = [];
+  blocks.forEach((b, i) => {
+    const note = noteOf(b.id);
+    if (!note) return;
+    out.push({ bloc: i + 1, ...(b.rep ? { repetition: b.rep } : {}), ...(b.ask ? { demande: b.ask } : {}), note });
+  });
+  for (const id of Object.keys(logs)) {
+    const note = known.has(id) ? null : noteOf(id);
+    if (note) out.push({ note });
+  }
+  return out.slice(0, 60);
+}
+
 /**
  * Séances énergie, prévues et réalisées : km de course du Planning
  * (`energyPlannedKm`), modalité, cibles d'allure. Ni les notes de l'athlète ni
- * ses validations de blocs : texte libre.
+ * ses validations de blocs : texte libre. Les notes de bloc ne sortent que par
+ * le résumé, sous accord (`blockNotesOut`).
  */
 export function energySessionsOut(
   logs: readonly EnergyLog[],
@@ -632,6 +693,9 @@ export function buildSummary(input: SummaryInput) {
       .map((out, i) => ({
         ...out,
         ...publicState(energyStates[i], input.cancelReasons === true),
+        ...(input.blockNotes === true
+          ? withList("notes_blocs", blockNotesOut(energyLogs[i].block_logs, readLogs[i].energy_sessions?.intervals))
+          : {}),
         ...(isPastSession(energyStates[i])
           ? { ...(energyItems[i].blocks ? { blocs: { coches: energyItems[i].blocks!.done, prevus: energyItems[i].blocks!.planned } } : {}), ...criterionOut(energyItems[i]) }
           : {}),

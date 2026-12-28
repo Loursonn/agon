@@ -49,9 +49,10 @@ Ce que l'assistant reçoit : prénom, séances et charges réalisées, séances
 compétitions, tests (valeurs mesurées), événements du calendrier de l'athlète
 (dates et titre), bien-être, poids, blessures (zones, dates, statut et étape de résolution), records,
 objectifs, données de montre autorisées. Jamais le texte libre écrit par
-l'athlète sur ses séances, ses tests, ses compétitions ou ses blessures ;
-seul le titre de ses événements de calendrier passe, et le texte de
-consentement le lui dit.
+l'athlète sur ses séances, ses tests, ses compétitions ou ses blessures.
+Deux exceptions, nommées dans le texte de consentement : le titre de ses
+événements de calendrier, et les notes qu'il tape sur les blocs d'une séance
+d'énergie (`notes_blocs`, accord du 28/12/2026).
 Les données Garmin ne sont jamais transmises à une IA (COROS non plus, par
 précaution). `/summary` le dit à l'assistant : `montre.sources_exclues`
 (`["coros", "garmin"]`) et `montre.sources_exclues_note`, pour qu'une liste
@@ -407,6 +408,17 @@ pas. Valeurs : `temps`, `fatigue`, `douleur`, `blessure`, `maladie`,
 `materiel`, `motivation`, `imprevu`, `autre` ; `null` si l'athlète n'en a pas
 donné. C'est un choix dans une liste, jamais une phrase de l'athlète.
 
+**Notes de bloc** (`notes_blocs`, `seances_energie` de `/summary`) : ce que
+l'athlète a tapé à la main sur un bloc d'effort après sa séance (chrono,
+allure, remarque). Seulement s'il a accepté le texte IA du 28 décembre 2026 ;
+les notes déjà saisies passent aussi. Chaque entrée : `bloc` (numéro du bloc
+d'effort, dans l'ordre de l'écran de saisie), `repetition` (`2/4`, si le bloc
+est répété), `demande` (distance, durée ou calories prévues), `note` (200
+caractères au plus, 60 notes par séance). Sans `bloc` : le bloc a été retiré
+de la séance depuis la saisie. Champ absent : pas de note, ou pas d'accord.
+Ces notes viennent de l'athlète, jamais d'une montre. Ni le commentaire de
+séance ni le ressenti ne passent, et `/bilan` et `/program` ne les portent pas.
+
 ### Prescrit en face du fait (`/summary`, 23/12/2026)
 
 Pour une séance passée ou faite (pas pour une séance à venir ou retirée) :
@@ -467,7 +479,8 @@ Lire `prevu_realise` :
   montre seule est `sans_reponse`, comme une séance manquée ;
 - la nutrition : l'accord IA de l'athlète ne la cite pas ;
 - la raison des annulations, tant que l'athlète n'a pas accepté le texte IA du
-  23/12/2026.
+  23/12/2026 ;
+- les notes de bloc : elles sont dans `/summary` seulement.
 
 ### Séances énergétiques : sport et km prévus
 
