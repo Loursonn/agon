@@ -52,6 +52,11 @@ describe("glanceWeeks", () => {
     expect(weeks.map((w) => w.kinds)).toEqual([["start"], ["load"], ["load"], ["load"], ["load"], ["test", "deload"], ["load"], ["race"]]);
     expect(weeks.findIndex((w) => w.isCurrent)).toBe(1);
   });
+  it("semaine vide entre deux cycles d'un méso : pas de bloc", () => {
+    const gap = { ...tree, cycles: tree.cycles.filter((c) => c.id !== "b") };
+    const g = glanceWeeks(gap, range, [], "2027-01-13");
+    expect(g.blocks.map((b) => [b.name, b.span])).toEqual([["A", 3], ["", 3], ["C", 2]]);
+  });
   it("sans bloc : aucune étiquette", () => {
     const g = glanceWeeks(none, glanceRange(none, "2026-12-29", "prep"), [], "2026-12-29");
     expect(g.weeks.map((w) => w.kinds)).toEqual([[], []]);

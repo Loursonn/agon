@@ -97,6 +97,7 @@ export interface GlanceBlock {
 
 export function glanceWeeks(tree: GlanceTree, range: GlanceRange, events: GlanceEvent[], today: IsoDay): { weeks: GlanceWeek[]; blocks: GlanceBlock[] } {
   const firstDay = firstWeeks(tree);
+  const bareMesos = tree.mesocycles.filter((m) => !tree.cycles.some((c) => c.mesocycle_id === m.id));
   const weeks: GlanceWeek[] = [];
   const blocks: GlanceBlock[] = [];
   for (let i = 0; i < range.weeks; i++) {
@@ -105,7 +106,8 @@ export function glanceWeeks(tree: GlanceTree, range: GlanceRange, events: Glance
     // Deux blocs la même semaine : celui qui commence le plus tard l'emporte.
     const last = <T extends Period>(list: T[]) => list.filter((p) => overlaps(p, monday, sunday)).sort(byStart).pop() ?? null;
     const cycle = last(tree.cycles);
-    const block = cycle ?? last(tree.mesocycles);
+    // Un méso découpé en cycles a ses semaines vides : pas d'accolade à sa place.
+    const block = cycle ?? last(bareMesos);
     const micro = cycle ? tree.microcycles.find((m) => m.cycle_id === cycle.id && overlaps(m, monday, sunday)) ?? null : null;
     const evs = events.filter((e) => e.day >= monday && e.day <= sunday).sort((a, b) => a.day.localeCompare(b.day));
 

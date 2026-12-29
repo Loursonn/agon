@@ -38,6 +38,31 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-29-cycle-coup-d-oeil",
+    date: "2026-12-29",
+    kind: "feature",
+    title: "Tout le cycle en un coup d'œil, et des séances plus faciles à lire",
+    summary: "La Frise s'ouvre sur ta préparation semaine par semaine. Dans la semaine, tu ajoutes une séance d'un clic et tu lis la muscu bloc par bloc.",
+    sections: [
+      {
+        title: "Planning, vue Frise",
+        points: [
+          "Une colonne par semaine et une accolade par bloc : mise en route, charge, décharge, tests et courses se repèrent à la couleur.",
+          "En dessous : les séances importantes, la part d'intensité et le volume prévus de chaque semaine.",
+          "Clique sur une semaine pour voir ses séances.",
+          "Clique sur le nom d'un bloc pour le décaler d'une semaine : les blocs suivants suivent. Les séances déjà posées restent à leur date.",
+        ],
+      },
+      {
+        title: "Planning, vue Semaine",
+        points: [
+          "Un « + » en bas de chaque jour ajoute une séance à cette date.",
+          "Le détail d'une séance de muscu est présenté par blocs A, B, C.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-28-api-notes-blocs",
     date: "2026-12-28",
     kind: "feature",

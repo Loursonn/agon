@@ -40,6 +40,8 @@ const VOLUME = [
 ] as const;
 
 const BAR_H = 72;
+/** Largeur minimale d'une semaine (px) : en dessous, les semaines défilent. */
+const MIN_COL = 56;
 const dayMonth = (d: string) => format(parseISO(d), "d/MM");
 const points = (v: number | null) => (v === null ? DASH : Math.round(v).toLocaleString("fr-FR"));
 
@@ -103,7 +105,7 @@ export function CycleGlance({ athleteId }: { athleteId: string }) {
 
   const failed = tree.isError || full.isError;
   const maxPoints = Math.max(1, ...(grid?.weeks ?? []).map((w) => plans(w.monday)?.points ?? 0));
-  const cols = { gridTemplateColumns: `repeat(${range?.weeks ?? 1}, minmax(52px, 1fr))` };
+  const cols = { gridTemplateColumns: `repeat(${range?.weeks ?? 1}, minmax(0, 1fr))` };
   const week = grid?.weeks.find((w) => w.monday === selected) ?? null;
 
   return (
@@ -145,7 +147,7 @@ export function CycleGlance({ athleteId }: { athleteId: string }) {
 
       {open && !failed && grid && range && (
         <div className="overflow-x-auto px-agon-md pb-agon-md md:px-5">
-          <div className="flex min-w-full flex-col gap-agon-lg" style={{ width: "max-content" }}>
+          <div className="flex flex-col gap-agon-lg" style={{ minWidth: range.weeks * MIN_COL }}>
             <div className="flex flex-col gap-agon-xs">
               {/* Accolades : un bloc, ses semaines. */}
               <div className="grid gap-x-1" style={cols}>
@@ -187,7 +189,7 @@ export function CycleGlance({ athleteId }: { athleteId: string }) {
               <div className="h-32 animate-pulse rounded-md bg-agon-s2" />
             ) : (
               <>
-                <Section title="Intensité prévue" legend={<>{[1, 2, 3].map((z) => <Dot key={z} color={zoneColor(z, 3)}>Zone {z}</Dot>)}<span className="text-agon-xs text-agon-tx3">% du temps de course, d'ergo et de séance mixte</span></>}>
+                <Section title="Intensité prévue" legend={<>{[1, 2, 3].map((z) => <Dot key={z} color={zoneColor(z, 3)}>Zone {z}</Dot>)}<span className="text-agon-xs text-agon-tx3">Chiffre : part du temps en Zones 2 et 3 (course, ergos, séances mixtes)</span></>}>
                   <div className="grid gap-x-1" style={cols}>
                     {grid.weeks.map((w) => <IntensityBar key={w.monday} minutes={plans(w.monday)?.minutes ?? null} />)}
                   </div>

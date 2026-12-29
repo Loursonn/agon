@@ -58,7 +58,7 @@ export function BlockShiftPopover({ block, tree, athleteId, today, onOpen }: {
           {preview?.ok && moved ? (
             <>
               <p className="text-agon-sm text-agon-tx2">
-                Nouvelles dates : {day(moved.start)} au {day(moved.end)}.
+                Du {day(moved.start)} au {day(moved.end)} désormais.
                 {preview.followers > 0 && ` ${preview.followers === 1 ? "Le bloc suivant se décale" : `Les ${preview.followers} blocs suivants se décalent`} aussi d'une semaine.`}
                 {" "}Les séances déjà posées restent à leur date.
               </p>
