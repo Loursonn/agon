@@ -18,6 +18,7 @@ import { WatchCard } from "@/features/shared/components/planning/WatchCard";
 import type { WeekDay, WeekSession } from "@/features/shared/hooks/useActivePlan";
 import { haptic } from "@/features/athlete/components/program/programUtils";
 import { LIFE_EVENT_LABEL, type LifeEventKind } from "@/types/planning";
+import type { WeekTemplateDay } from "@/lib/weekTemplate";
 import { useState, type ReactNode } from "react";
 import { standsAlone, watchCardsOfDay } from "@/lib/planningCard";
 
@@ -26,7 +27,7 @@ import { standsAlone, watchCardsOfDay } from "@/lib/planningCard";
 export function DayRow({
   day, today, onSessionPress, onReschedule, onStart, onTestPress,
   freeActivities, onAddActivity, onEditActivity, onAddCompetition, onAddEvent, viewOnly,
-  dayTheme, dayFiches = [], watch, vertical = false, chainTags,
+  dayTheme, dayFiches = [], watch, vertical = false, chainTags, weekTemplate,
 }: {
   /** Séances enchaînées : étiquette par séance (id de la séance), « Enchaînement · 1/2 ». */
   chainTags?: Map<string, string>;
@@ -51,6 +52,8 @@ export function DayRow({
   watch?: { day: PlannedVsDoneDay | undefined; athleteId: string; now: number };
   /** Ordinateur (planche AthOrdiAProgramme) : une colonne par jour, date en tête. */
   vertical?: boolean;
+  /** Semaine type : seul un jour indisponible chaque semaine s'affiche. */
+  weekTemplate?: WeekTemplateDay | null;
 }) {
   const isToday = day.date === today;
   const isPast  = day.date < today;
@@ -140,6 +143,18 @@ export function DayRow({
             <span title={e.title} style={{ minWidth: 0, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.title}</span>
           </div>
         ))}
+
+        {weekTemplate && !weekTemplate.available && (
+          <div style={{
+            display: "flex", flexDirection: vertical ? "column" : "row", alignItems: vertical ? "flex-start" : "center", gap: vertical ? 3 : 8,
+            padding: vertical ? "7px 8px" : "7px 10px", borderRadius: 10, fontSize: 12.5, color: C.tx2, minWidth: 0,
+            border: `1px dashed ${alpha(C.o, 0.5)}`,
+            background: `repeating-linear-gradient(135deg, ${alpha(C.o, 0.08)} 0 6px, transparent 6px 12px)`,
+          }}>
+            <span style={{ ...MONO, fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", color: C.o, flex: "none" }}>Indisponible</span>
+            <span style={{ minWidth: 0, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{weekTemplate.note ?? "Chaque semaine"}</span>
+          </div>
+        )}
 
         {day.sessions.map(s => {
           const c = linkedCard.get(`${s.kind}:${s.id}`);

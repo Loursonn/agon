@@ -25,6 +25,8 @@ import { WorkoutPreviewDrawer } from "@/features/athlete/components/program/Work
 import { cn } from "@/lib/utils";
 import { groupScheduleByDate, useDocSchedule } from "@/features/shared/hooks/fiches/useDocSchedule";
 import { haptic, isMissedWeekSession, localMonday, mondayOfDay, weekLabel, weekRangeLabel, weekSessionStatus } from "@/features/athlete/components/program/programUtils";
+import { templateDayOn } from "@/lib/weekTemplate";
+import { useWeekDays } from "@/features/shared/hooks/useWeekDays";
 import { indexDayThemesByDate } from "@/lib/dayTheme";
 import { invalidateEnergy, moveEnergyAssignment, reopenEnergyAssignment, restEnergyAssignment } from "@/api/energy";
 import { useFollowChainMove, useSessionChainsRange } from "@/features/shared/hooks/useSessionChains";
@@ -89,6 +91,7 @@ export function ProgramSessionsView() {
   const [eventDate,        setEventDate]        = useState<string | null>(null);
   const [showPastCycles,   setShowPastCycles]   = useState(false);
 
+  const { data: weekTemplate } = useWeekDays(athleteId ?? "");
   const today         = useMemo(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -369,6 +372,7 @@ export function ProgramSessionsView() {
                     dayFiches={fichesByDate.get(day.date)}
                     watch={athleteId ? { day: watchByDate.get(day.date), athleteId, now: watchNow } : undefined}
                     vertical={columns}
+                    weekTemplate={templateDayOn(weekTemplate, day.date, today)}
                   />
                 ))}
               </div>
@@ -492,6 +496,7 @@ export function ProgramSessionsView() {
           coachName={athleteCoaches?.referent?.full_name ?? null}
           initialType="soin"
           initialDate={eventDate}
+          onOpenWeekTemplate={() => navigate("/athlete/profil#ma-semaine")}
           onClose={() => setEventDate(null)}
         />
       )}

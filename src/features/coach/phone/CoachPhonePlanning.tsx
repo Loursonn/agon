@@ -27,6 +27,10 @@ import { useCurrentCycle } from "./CoachPhoneAthleteHeader";
 import { CompetitionActions, type CompetitionActionTarget } from "@/features/shared/components/CompetitionActions";
 import { cancelledByLabel } from "@shared/domain/competitions";
 import { useAuth } from "@/hooks/useAuth";
+import { AvailabilityButton } from "@/features/shared/components/availability/AvailabilityButton";
+import { WeekDayBadge } from "@/features/shared/components/availability/WeekDayBadge";
+import { useWeekDays } from "@/features/shared/hooks/useWeekDays";
+import { templateDayOn, unavailableNotice } from "@/lib/weekTemplate";
 import { useCreateTestSession } from "@/features/shared/hooks/useUnifiedCalendar";
 import { PhoneTestPicker } from "./PhoneTestPicker";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
@@ -66,6 +70,7 @@ export default function CoachPhonePlanning() {
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(monday, i)), [monday]);
 
   const cal = useUnifiedCalendar(athleteId, { start: monday, end: sunday });
+  const { data: weekTemplate } = useWeekDays(athleteId);
   const themes = useDayThemesRange(athleteId, monday, sunday);
   const themeByDay = useMemo(() => indexDayThemesByDate(themes.data), [themes.data]);
   const load = useLoadWeeks(athleteId, monday, 2);
@@ -145,6 +150,8 @@ export default function CoachPhonePlanning() {
         <StatTile label="Ratio charge" value={cur?.ratio != null ? fmtDec(cur.ratio, 2) : "—"} sub={`zone ${fmtDec(lo, 1)}–${fmtDec(hi, 1)}`} color={zone === "in" ? C.g : zone ? C.o : C.tx} />
       </div>
 
+      <AvailabilityButton athleteId={athleteId} className="min-h-11 justify-center" />
+
       {cal.isError && <div style={{ fontSize: 12, color: C.o }}>Planning : lecture impossible.</div>}
 
       {days.map((d, i) => {
@@ -159,6 +166,7 @@ export default function CoachPhonePlanning() {
               {tint && <span aria-hidden style={{ width: 8, height: 8, borderRadius: "50%", background: tint, marginTop: 3 }} />}
             </div>
             <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
+              <WeekDayBadge day={templateDayOn(weekTemplate, d, today)} />
               {list.length === 0 ? (
                 d >= today ? (
                   <button type="button" onClick={() => setAddDay(d)} style={{
@@ -252,7 +260,7 @@ export default function CoachPhonePlanning() {
         />
       )}
 
-      {addDay && <AddSessionSheet athleteId={athleteId} coachId={coachId} date={addDay} onClose={() => setAddDay(null)} onAdd={(s) => assign.mutate(
+      {addDay && <AddSessionSheet notice={unavailableNotice(templateDayOn(weekTemplate, addDay, today))} athleteId={athleteId} coachId={coachId} date={addDay} onClose={() => setAddDay(null)} onAdd={(s) => assign.mutate(
         { sessionId: s.id, sessionName: s.name, athleteId, coachId, date: addDay }, { onSuccess: () => setAddDay(null) },
       )} onAddTest={(t) => createTest.mutate(
         { athleteId, coachId, title: t.title, type: t.type, date: addDay }, { onSuccess: () => setAddDay(null) },
@@ -289,7 +297,9 @@ function CompetitionSheet({ event, onClose, onEdit }: { event: UnifiedCalendarEv
 }
 
 /** « Ajouter » un jour vide : une séance du programme de l'athlète, ou un test de la banque. */
-function AddSessionSheet({ athleteId, coachId, date, onAdd, onAddTest, onClose, pending }: {
+function AddSessionSheet({ notice, athleteId, coachId, date, onAdd, onAddTest, onClose, pending }: {
+  /** Jour indisponible dans la semaine type. */
+  notice: string | null;
   athleteId: string; coachId: string; date: string; pending: boolean; onClose: () => void;
   onAdd: (s: { id: string; name: string }) => void;
   onAddTest: (t: { title: string; type: string }) => void;
@@ -309,6 +319,7 @@ function AddSessionSheet({ athleteId, coachId, date, onAdd, onAddTest, onClose, 
           <DrawerDescription style={{ fontSize: 12, color: C.tx3, margin: 0 }}>
             {mode === "seance" ? "Une séance de musculation de son programme." : "Un test de ta banque, rangé par dominante."}
           </DrawerDescription>
+          {notice && <div role="note" style={{ fontSize: 12.5, color: C.o }}>{notice}</div>}
           <div role="tablist" aria-label="Type" style={{ display: "flex", gap: 6 }}>
             {([["seance", "Séance"], ["test", "Test"]] as const).map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} style={{

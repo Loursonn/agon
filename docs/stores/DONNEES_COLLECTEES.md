@@ -74,6 +74,7 @@ Légende : **Obl.** = obligatoire pour utiliser l'app ; **Fac.** = facultatif.
 | Tests, résultats HYROX, compétitions | `test_*`, `athlete_test_*`, `hyrox_*`, `competitions` | Fac. | Suivi, programmation | Oui | Oui |
 | Habitudes | `habits`, `habit_logs` | Fac. | Suivi | Non | Oui (fiches/habitudes écrites) |
 | Événements de vie (examens, voyages) | `athlete_life_events` | Fac. | Planification | Non | Titres et dates |
+| Semaine type (jours disponibles, moment, durée, note) et matériel accessible | `athlete_week_days`, `athlete_equipment` | Fac. | Planification | Non | Non |
 
 \* Facultatif au sens strict (l'app s'ouvre sans), mais c'est l'objet même de l'app.
 

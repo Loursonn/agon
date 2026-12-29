@@ -45,6 +45,8 @@ const SIDEBAR_CATS = [
 ];
 
 interface QuickAddDialogProps {
+  /** Avertissement sur ce jour (indisponible dans la semaine type). */
+  notice?: string | null;
   open: boolean;
   onClose: () => void;
   date: Date | null;
@@ -81,7 +83,7 @@ const emptyTxt: React.CSSProperties = {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function QuickAddDialog({
-  open, onClose, date, athleteId, coachId, sessions,
+  open, onClose, date, athleteId, coachId, sessions, notice,
 }: QuickAddDialogProps) {
   const [tab, setTab]                           = useState<Tab>(getSavedTab);
   const [selectedSession, setSelectedSession]   = useState("");
@@ -220,6 +222,7 @@ export function QuickAddDialog({
           <div>
             <div style={{ fontSize: 14, fontWeight: 700, color: C.tx }}>Ajouter au planning</div>
             <div style={{ fontSize: 11, color: C.tx3 }}>{dateLabel}</div>
+            {notice && <div role="note" style={{ fontSize: 12, color: C.o, marginTop: 3 }}>{notice}</div>}
           </div>
           <button onClick={handleClose} style={{
             width: 28, height: 28, borderRadius: 4,
