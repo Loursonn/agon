@@ -272,7 +272,7 @@ export const RETENTION = [
   { data: "Compte préparé par votre coach et jamais activé", duration: "Supprimé après 6 mois sans activation ni séance programmée" },
   { data: "Séances, charges, séries réalisées, journal des séances déplacées ou annulées (avec la raison donnée)", duration: "Durée de vie du compte" },
   { data: "Blessures déclarées", duration: "Durée de vie du compte, ou jusqu'à ce que vous ou l'auteur de l'entrée la supprimiez" },
-  { data: "Données de bien-être, bilans hebdomadaires, poids, mensurations, photos du corps, blessures", duration: "Durée de vie du compte" },
+  { data: "Données de bien-être, bilans hebdomadaires, bilans de période partagés par votre coach, poids, mensurations, photos du corps, blessures", duration: "Durée de vie du compte" },
   { data: "Données importées depuis une montre connectée, et copie intégrale des données Garmin", duration: "Durée de vie du compte, ou suppression immédiate à la déconnexion du service ou au retrait de l'accord" },
   { data: "Retours sur l'application", duration: "Durée de vie du compte" },
   { data: "Notifications : appareils inscrits et réglages", duration: "Jusqu'à ce que vous les coupiez ou que l'appareil ne réponde plus, et au plus la durée de vie du compte" },

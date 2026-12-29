@@ -38,6 +38,30 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-29-bilan-4-semaines",
+    date: "2026-12-29",
+    kind: "feature",
+    title: "Le bilan des 4 semaines, à partager à ton athlète",
+    summary: "Agon calcule le bilan de la période. Tu ajoutes ton mot, tu le partages ou tu en fais un PDF.",
+    sections: [
+      {
+        title: "Dans Suivi › Bilan 4 semaines",
+        points: [
+          "À retenir, assiduité, course, séries, wellness, puis le tableau semaine par semaine, les records et les tests.",
+          "Les 4 semaines se comptent depuis le début du coaching. Les flèches changent de période, et tu peux choisir tes dates (90 jours au plus).",
+          "« Pour toi seulement » : les raisons d'annulation et ce que l'athlète n'a pas rempli. Rien de ça ne part chez lui, ni dans le PDF.",
+        ],
+      },
+      {
+        title: "Chez ton athlète",
+        points: [
+          "Le bilan apparaît sur son accueil, avec ton mot. Il le retrouve ensuite dans son profil.",
+          "Les chiffres sont figés le jour du partage. Tu vois s'il l'a lu, et tu peux partager à nouveau ou retirer le partage.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-29-six-zones",
     date: "2026-12-29",
     kind: "feature",

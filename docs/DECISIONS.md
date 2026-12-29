@@ -3059,3 +3059,16 @@ Bornes et sort des athlètes en 7 zones validés par Hugo le 29/12. Sources : `d
 - **« Zone 1 à 5 » d'une séance** : en 6 zones, Zone 4 = Z4a + Z4b et Zone 5 = Z5. Même règle à l'écran et sur la montre (`hrZonesOfTarget`).
 - **Charge** : Z1-Z2 → 1, Z3 à Z4b → 2, Z5 → 3.
 - **Mise en prod** : déployer `provider-garmin-push-workout` et `provider-garmin-workouts` AVANT le client. Sinon, pour un athlète en 6 zones, « Zone 5 » partirait sur la montre à 87-95 % au lieu de plus de 95 %.
+
+## 2026-12-29 — Bilan des 4 semaines : écran, partage figé, PDF (P45, étape 4)
+
+Maquette et choix validés par Hugo le 29/12. Migration `20261229111500_bilan_shares.sql` (table `bilan_shares`), à appliquer en prod AVANT le client.
+
+- **Où** : Suivi › « Bilan 4 semaines » (`?view=periode`) chez le coach ; accueil puis Profil › Mes coachs chez l'athlète (`/athlete/bilan`).
+- **Période proposée** : le dernier bloc de 28 jours terminé depuis le « Début du coaching » (pas toujours les 4 premières semaines, comme le fait la route API sans dates).
+- **L'athlète reçoit** tout, sauf les raisons d'annulation, les saisies manquantes, la liste des séances et le levier « séances sans réponse ». Retirés avant l'écriture en base (`snapshotForAthlete`) : il peut lire sa ligne.
+- **Figé** : le `Bilan` et les phrases « À retenir ». Partager à nouveau la même période remplace, et le bilan redevient non lu.
+- **Montre** : la politique promet l'effacement à la déconnexion. La ligne garde donc aussi le bilan calculé sans la montre (`payload_declared`) ; un déclencheur sur `provider_activities` le met à la place dès que des sorties de la période sont effacées.
+- **Droits** : athlète, référent, co-coach. Rien pour le staff (douleur et wellness dedans).
+- **PDF** : fenêtre d'impression du navigateur, encre sur blanc, sans bibliothèque. Même contenu que la version de l'athlète.
+- **Pas fait** : notification au partage, retouche des phrases « À retenir » avant l'envoi.

@@ -239,6 +239,14 @@
   --agon-ui-brd: var(--agon-brd);
   --agon-ui-brd-sidebar: var(--agon-brd);
 
+  /* ── Impression (PDF du bilan) : encre sur blanc ─────────────────────── */
+  --agon-ui-print-fond: #FFFFFF;
+  --agon-ui-print-tx: #14110D;
+  --agon-ui-print-tx2: #575047;
+  --agon-ui-print-brd: #D9D2C6;
+  --agon-ui-print-succes: #2F6B2A;
+  --agon-ui-print-alerte: #9A5B00;
+
   /* ── Typographie ────────────────────────────────────────────────────── */
   --agon-font-display: "Archivo", system-ui, sans-serif;
   --agon-font-ui: "Geist", system-ui, sans-serif;

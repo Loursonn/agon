@@ -68,6 +68,8 @@ const OPTIONAL_TABLES = new Set([
   "wellness_lights",
   // Notifications (20261221100000), absentes tant que la migration n'est pas en prod.
   "push_subscriptions", "notification_settings", "notification_log",
+  // Bilans partagés (20261229111500), absents tant que la migration n'est pas en prod.
+  "bilan_shares",
 ]);
 
 export const EXPORT_JOBS: readonly ExportJob[] = [
@@ -145,6 +147,8 @@ export const EXPORT_JOBS: readonly ExportJob[] = [
   job("test_results", "athlete_id"),
   job("test_sessions", "athlete_id"),
   job("weekly_retours", "athlete_id"),
+  // Bilans de période partagés par le coach (chiffres figés).
+  job("bilan_shares", "athlete_id"),
   job("weekly_reviews", "athlete_id"),
   job("workout_logs", "athlete_id", "*, workout_exercise_comments(*)"),
   job("workout_rpe", "athlete_id"),

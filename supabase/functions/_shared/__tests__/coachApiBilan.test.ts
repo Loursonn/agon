@@ -86,7 +86,7 @@ afterEach(() => setDbForTests(null));
 describe("bilan de l'API", () => {
   it("mêmes séances faites et dues que l'app, en tout, par semaine et par type", async () => {
     setDbForTests(fakeDb(tables(), undefined, rpcs).db);
-    const app = (await getBilan(A, {}, TODAY))!;
+    const { bilan: app } = (await getBilan(A, {}, TODAY))!;
     const out = await api(tables());
     // Faites : n1, w1. Dues : elles, n2, n3 et w2 (w3 est excusée).
     expect(app.sessions.attendance).toMatchObject({ done: 2, due: 5, toConfirm: 1, missed: 1, cancelled: 1 });

@@ -1008,6 +1008,61 @@ export type Database = {
           },
         ]
       }
+      bilan_shares: {
+        Row: {
+          athlete_id: string
+          from_day: string
+          id: string
+          message: string | null
+          payload: NonNullable<Json>
+          payload_declared: Json | null
+          seen_at: string | null
+          shared_at: string
+          shared_by: string | null
+          to_day: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          from_day: string
+          id?: string
+          message?: string | null
+          payload: NonNullable<Json>
+          payload_declared?: Json | null
+          seen_at?: string | null
+          shared_at?: string
+          shared_by?: string | null
+          to_day: string
+        }
+        Update: {
+          athlete_id?: string
+          from_day?: string
+          id?: string
+          message?: string | null
+          payload?: NonNullable<Json>
+          payload_declared?: Json | null
+          seen_at?: string | null
+          shared_at?: string
+          shared_by?: string | null
+          to_day?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bilan_shares_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bilan_shares_shared_by_fkey"
+            columns: ["shared_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       body_weight_goals: {
         Row: {
           athlete_id: string
@@ -7703,6 +7758,7 @@ export type Database = {
         }[]
       }
       lives_ok: { Args: { "": string }; Returns: string }
+      mark_bilan_share_seen: { Args: { p_share: string }; Returns: undefined }
       mark_doc_seen: { Args: { doc_uuid: string }; Returns: undefined }
       mark_missed_workouts: {
         Args: Record<PropertyKey, never>

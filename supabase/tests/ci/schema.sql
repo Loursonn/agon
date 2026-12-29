@@ -1565,6 +1565,24 @@ $$;
 ALTER FUNCTION "public"."auto_link_day"("p_athlete" "uuid", "p_day" "date") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."bilan_shares_forget_watch"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  UPDATE public.bilan_shares b
+  SET payload = b.payload_declared, payload_declared = NULL
+  FROM (SELECT athlete_id, min(local_date) AS first_day, max(local_date) AS last_day FROM gone GROUP BY athlete_id) g
+  WHERE b.athlete_id = g.athlete_id
+    AND b.payload_declared IS NOT NULL
+    AND b.from_day <= g.last_day + 7 AND b.to_day >= g.first_day - 7;
+  RETURN NULL;
+END $$;
+
+
+ALTER FUNCTION "public"."bilan_shares_forget_watch"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."can_coach_athlete"("athlete_uuid" "uuid") RETURNS boolean
     LANGUAGE "sql" STABLE
     SET "search_path" TO 'public'
@@ -3930,6 +3948,18 @@ ALTER FUNCTION "public"."list_user_storage_objects"("target_user" "uuid") OWNER 
 
 
 COMMENT ON FUNCTION "public"."list_user_storage_objects"("target_user" "uuid") IS 'Chemins des fichiers appartenant à un utilisateur, pour purge lors de la suppression de compte. SECURITY DEFINER : storage.objects n''est pas lisible directement par le rôle authenticated.';
+
+
+CREATE OR REPLACE FUNCTION "public"."mark_bilan_share_seen"("p_share" "uuid") RETURNS "void"
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  UPDATE public.bilan_shares SET seen_at = now()
+  WHERE id = p_share AND athlete_id = (SELECT auth.uid()) AND seen_at IS NULL;
+$$;
+
+
+ALTER FUNCTION "public"."mark_bilan_share_seen"("p_share" "uuid") OWNER TO "postgres";
 
 
 
@@ -10217,6 +10247,30 @@ ALTER TABLE "public"."athlete_staff" OWNER TO "postgres";
 COMMENT ON TABLE "public"."athlete_staff" IS 'Lien pro ↔ athlète. Créé uniquement par accept_staff_invitation(). Jamais supprimé physiquement (révocation = status revoked), sauf effacement du compte (cascade).';
 
 
+CREATE TABLE IF NOT EXISTS "public"."bilan_shares" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "athlete_id" "uuid" NOT NULL,
+    "from_day" "date" NOT NULL,
+    "to_day" "date" NOT NULL,
+    "payload" "jsonb" NOT NULL,
+    "payload_declared" "jsonb",
+    "message" "text",
+    "shared_by" "uuid" DEFAULT "auth"."uid"(),
+    "shared_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "seen_at" timestamp with time zone,
+    CONSTRAINT "bilan_shares_days" CHECK ((("from_day" <= "to_day") AND (("to_day" - "from_day") < 90))),
+    CONSTRAINT "bilan_shares_message_check" CHECK (("char_length"("message") <= 2000)),
+    CONSTRAINT "bilan_shares_payload_check" CHECK (("jsonb_typeof"("payload") = 'object'::"text")),
+    CONSTRAINT "bilan_shares_payload_declared_check" CHECK ((("payload_declared" IS NULL) OR ("jsonb_typeof"("payload_declared") = 'object'::"text")))
+);
+
+
+ALTER TABLE "public"."bilan_shares" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."bilan_shares" IS 'Bilan de période partagé par le coach, chiffres figés au jour du partage. payload_declared : le même sans valeur de montre, il prend la place de payload quand les sorties sont effacées.';
+
+
 
 CREATE TABLE IF NOT EXISTS "public"."body_weight_goals" (
     "athlete_id" "uuid" NOT NULL,
@@ -12467,6 +12521,14 @@ ALTER TABLE ONLY "public"."athlete_test_values"
     ADD CONSTRAINT "athlete_test_values_result_id_variable_id_key" UNIQUE ("result_id", "variable_id");
 
 
+ALTER TABLE ONLY "public"."bilan_shares"
+    ADD CONSTRAINT "bilan_shares_pkey" PRIMARY KEY ("id");
+
+
+ALTER TABLE ONLY "public"."bilan_shares"
+    ADD CONSTRAINT "bilan_shares_unique" UNIQUE ("athlete_id", "from_day", "to_day");
+
+
 
 ALTER TABLE ONLY "public"."body_weight_goals"
     ADD CONSTRAINT "body_weight_goals_pkey" PRIMARY KEY ("athlete_id");
@@ -13182,6 +13244,9 @@ CREATE INDEX "athlete_staff_revoked_by_fk_idx" ON "public"."athlete_staff" USING
 
 
 CREATE INDEX "athlete_staff_staff_idx" ON "public"."athlete_staff" USING "btree" ("staff_id") WHERE ("status" = 'active'::"text");
+
+
+CREATE INDEX "bilan_shares_shared_by_idx" ON "public"."bilan_shares" USING "btree" ("shared_by");
 
 
 
@@ -14044,6 +14109,9 @@ CREATE OR REPLACE TRIGGER "athlete_test_values_cs_profile" AFTER INSERT OR UPDAT
 CREATE OR REPLACE TRIGGER "athlete_test_values_propose_zones" AFTER INSERT OR UPDATE OF "value" ON "public"."athlete_test_values" FOR EACH ROW EXECUTE FUNCTION "public"."tg_test_values_propose_zones"();
 
 
+CREATE OR REPLACE TRIGGER "bilan_shares_forget_watch" AFTER DELETE ON "public"."provider_activities" REFERENCING OLD TABLE AS "gone" FOR EACH STATEMENT EXECUTE FUNCTION "public"."bilan_shares_forget_watch"();
+
+
 
 CREATE OR REPLACE TRIGGER "citation_likes_sync" AFTER INSERT OR DELETE ON "public"."citation_likes" FOR EACH ROW EXECUTE FUNCTION "public"."citation_likes_sync"();
 
@@ -14550,6 +14618,14 @@ ALTER TABLE ONLY "public"."athlete_test_values"
 
 ALTER TABLE ONLY "public"."athlete_test_values"
     ADD CONSTRAINT "athlete_test_values_variable_id_fkey" FOREIGN KEY ("variable_id") REFERENCES "public"."test_variables"("id") ON DELETE RESTRICT;
+
+
+ALTER TABLE ONLY "public"."bilan_shares"
+    ADD CONSTRAINT "bilan_shares_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+ALTER TABLE ONLY "public"."bilan_shares"
+    ADD CONSTRAINT "bilan_shares_shared_by_fkey" FOREIGN KEY ("shared_by") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
 
 
 
@@ -15690,6 +15766,21 @@ CREATE POLICY "atv_update" ON "public"."athlete_test_values" FOR UPDATE USING ((
   WHERE (("r"."id" = "athlete_test_values"."result_id") AND ((( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("r"."athlete_id")) OR (EXISTS ( SELECT 1
            FROM "public"."profiles"
           WHERE (("profiles"."id" = ( SELECT "auth"."uid"() AS "uid")) AND ("profiles"."is_admin" = true)))))))));
+
+
+ALTER TABLE "public"."bilan_shares" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "bilan_shares_delete" ON "public"."bilan_shares" FOR DELETE TO "authenticated" USING ((( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")));
+
+
+CREATE POLICY "bilan_shares_insert" ON "public"."bilan_shares" FOR INSERT TO "authenticated" WITH CHECK ((("shared_by" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")));
+
+
+CREATE POLICY "bilan_shares_select" ON "public"."bilan_shares" FOR SELECT TO "authenticated" USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))));
+
+
+CREATE POLICY "bilan_shares_update" ON "public"."bilan_shares" FOR UPDATE TO "authenticated" USING ((( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))) WITH CHECK ((("shared_by" = ( SELECT "auth"."uid"() AS "uid")) AND ( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")));
 
 
 
@@ -19442,6 +19533,10 @@ GRANT ALL ON FUNCTION "public"."bag_ne"("text", "text", "text") TO "postgres";
 GRANT ALL ON FUNCTION "public"."bag_ne"("text", "text", "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."bag_ne"("text", "text", "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."bag_ne"("text", "text", "text") TO "service_role";
+
+
+REVOKE ALL ON FUNCTION "public"."bilan_shares_forget_watch"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."bilan_shares_forget_watch"() TO "service_role";
 
 
 
@@ -24407,6 +24502,11 @@ GRANT ALL ON FUNCTION "public"."lives_ok"("text", "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."lives_ok"("text", "text") TO "service_role";
 
 
+REVOKE ALL ON FUNCTION "public"."mark_bilan_share_seen"("p_share" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."mark_bilan_share_seen"("p_share" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."mark_bilan_share_seen"("p_share" "uuid") TO "service_role";
+
+
 
 REVOKE ALL ON FUNCTION "public"."mark_doc_seen"("doc_uuid" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."mark_doc_seen"("doc_uuid" "uuid") TO "authenticated";
@@ -27066,6 +27166,10 @@ GRANT ALL ON TABLE "public"."athlete_profile_items" TO "service_role";
 GRANT ALL ON TABLE "public"."athlete_staff" TO "anon";
 GRANT ALL ON TABLE "public"."athlete_staff" TO "authenticated";
 GRANT ALL ON TABLE "public"."athlete_staff" TO "service_role";
+
+
+GRANT ALL ON TABLE "public"."bilan_shares" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."bilan_shares" TO "authenticated";
 
 
 
