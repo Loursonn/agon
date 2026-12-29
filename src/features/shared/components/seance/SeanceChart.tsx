@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { ActivityStream } from "@shared/activityFiles/stream";
 import { zoneOf, zoneSeries } from "@shared/domain/hrZones";
+import { zoneTag } from "@shared/domain/zonePaces";
 import { smoothSeries } from "@shared/domain/lapMetrics";
 import type { ExpectedBlock } from "@shared/domain/hyroxLaps";
 import { downsampleStream, DISPLAY_MAX_POINTS } from "@/lib/streamDisplay";
@@ -496,6 +497,7 @@ export function SeanceChart(props: SeanceChartProps) {
 
       {ci >= 0 && (
         <Tooltip
+          zonesN={bounds ? bounds.length + 1 : 3}
           x={sx(xs[ci])}
           width={width}
           touch={!!touch}
@@ -537,7 +539,7 @@ function tooltipRows(
   return rows;
 }
 
-function Tooltip({ x, width, top, rows, touch }: { x: number; width: number; top: number; rows: ReturnType<typeof tooltipRows>; touch: boolean }) {
+function Tooltip({ x, width, top, rows, touch, zonesN }: { zonesN: number; x: number; width: number; top: number; rows: ReturnType<typeof tooltipRows>; touch: boolean }) {
   const w = touch ? 150 : 176;
   const left = touch
     ? Math.min(width - w - 2, Math.max(2, x - w / 2))
@@ -555,7 +557,7 @@ function Tooltip({ x, width, top, rows, touch }: { x: number; width: number; top
           <span style={{ color: C.tx2 }}>{r.k}</span>
           <span style={{ ...MONO, color: C.tx, display: "inline-flex", gap: 5, alignItems: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {r.v}
-            {r.zone ? <ZonePill zone={r.zone} n={3} small /> : null}
+            {r.zone ? <ZonePill zone={r.zone} n={zonesN} small /> : null}
           </span>
         </div>
       ))}
@@ -573,7 +575,7 @@ export function ZonePill({ zone, n = 3, small }: { zone: number | null | undefin
         background: zoneColor(zone, n), color: C.bg, ...MONO, fontSize: small ? 9 : 10, fontWeight: 500,
       }}
     >
-      Z{zone}
+      {zoneTag(zone, n)}
     </span>
   );
 }

@@ -603,7 +603,6 @@ export default function ProfilSportifPage({ section }: { section: ProfilSportifS
             <ZoneModelPanel
               athleteId={athleteId!}
               fcmax={fcmax ?? null}
-              fcrep={restingWatch?.bpm ?? fcrep ?? null}
               refs={refs}
               restingWatch={restingWatch?.bpm ?? null}
               fiveBounds={fiveZoneBounds(storedFcZones)}

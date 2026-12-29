@@ -6,6 +6,7 @@ import { DASH, fmtClock, fmtInt, fmtKm, fmtPaceOrSpeed, fmtUpDown, plannedLabel,
 import { doneValue } from "@/lib/seanceHyrox";
 import type { DetailLap, DetailLapWithMetrics } from "@/lib/activityDetail";
 import { ZonePill } from "./SeanceChart";
+import { zoneTag } from "@shared/domain/zonePaces";
 import { StationIcon } from "./StationIcon";
 import { MONO, pillStyle } from "./seanceUi";
 import { PlannedSelect } from "./PlannedSelect";
@@ -105,7 +106,7 @@ export function SeanceLapsMobile({ laps, names, kinds, blocks, hyrox, zonesN, op
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
                     <Fig k="FC moy." v={fmtInt(m.avgHr)} />
                     <Fig k="FC max" v={fmtInt(m.maxHr)} />
-                    <Fig k="Zone" v={m.meanZone ? `Z${m.meanZone}` : DASH} />
+                    <Fig k="Zone" v={m.meanZone ? zoneTag(m.meanZone, zonesN) : DASH} />
                   </div>
                 )}
                 {kind === "station" && onPatch && done.field && (

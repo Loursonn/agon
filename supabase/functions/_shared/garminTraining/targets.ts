@@ -9,6 +9,7 @@
  */
 import { REFERENCE_UNITS, normalizeMetricName, type ReferenceKey } from "../domain/performance.ts";
 import { NAMED_PACES, namedPaceDef, namedPaceSpeedRange } from "../domain/namedPaces.ts";
+import { hrZonesOfTarget } from "../domain/zonePaces.ts";
 import { estimateVcFromVma, VC_ESTIMATED_LABEL } from "../domain/vcEstimate.ts";
 import type { AgonTarget, AthleteTrainingContext, GarminSport, GarminTargetType } from "./types.ts";
 
@@ -38,7 +39,7 @@ function refOf(ctx: AthleteTrainingContext, metric: string): { value: number; un
   return { value: r.value, unit };
 }
 
-/** Fourchette bpm de la zone `zone` (1..N) avec les bornes basses des zones 2..N. */
+/** Fourchette bpm de la « Zone 1 à 5 » d'une séance, avec les bornes basses des zones 2..N de l'athlète. */
 export function zoneBpmRange(
   zone: number,
   bounds: readonly number[] | null,
@@ -47,9 +48,10 @@ export function zoneBpmRange(
 ): { low: number; high: number } | null {
   if (!bounds || bounds.length === 0) return null;
   const n = bounds.length + 1;
-  if (!Number.isInteger(zone) || zone < 1 || zone > n) return null;
-  const low = zone === 1 ? (ok(fcRest) ? round(fcRest) : HR_FLOOR) : bounds[zone - 2];
-  const high = zone === n ? (ok(fcMax) ? round(fcMax) : HR_CEIL) : bounds[zone - 1] - 1;
+  const z = hrZonesOfTarget(zone, n);
+  if (!z) return null;
+  const low = z.first === 1 ? (ok(fcRest) ? round(fcRest) : HR_FLOOR) : bounds[z.first - 2];
+  const high = z.last === n ? (ok(fcMax) ? round(fcMax) : HR_CEIL) : bounds[z.last - 1] - 1;
   return high > low ? { low, high } : null;
 }
 

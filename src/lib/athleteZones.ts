@@ -3,6 +3,9 @@
  * Pur et testé.
  */
 
+import { zoneNames } from "@shared/domain/hrZones";
+import { zoneTag } from "@shared/domain/zonePaces";
+
 export interface RestingDay {
   day: string;
   restingHr: number | null;
@@ -22,6 +25,8 @@ const LABELS_5 = ["Récupération", "Endurance", "Tempo", "Seuil", "Maximal"];
 
 export interface ZoneRow {
   zone: number;
+  /** « Z4a », « Z3 ». */
+  tag: string;
   label: string;
   /** « moins de 152 », « 152 – 171 », « 172 – 194 » (ou « 172 et plus » sans FC max). */
   range: string;
@@ -30,12 +35,12 @@ export interface ZoneRow {
 /** `bounds` = bornes basses des zones 2..N. */
 export function zoneRows(bounds: readonly number[], fcMax: number | null): ZoneRow[] {
   const n = bounds.length + 1;
-  const labels = n === 3 ? LABELS_3 : n === 5 ? LABELS_5 : null;
+  const labels = n === 3 ? LABELS_3 : n === 5 ? LABELS_5 : n === 6 ? zoneNames(6) : null;
   return Array.from({ length: n }, (_, i) => {
     const lo = i === 0 ? null : bounds[i - 1];
     const hi = i === n - 1 ? fcMax : bounds[i] - 1;
     const range = lo == null ? `moins de ${bounds[0]}` : hi == null ? `${lo} et plus` : `${lo} – ${hi}`;
-    return { zone: i + 1, label: labels?.[i] ?? `Zone ${i + 1}`, range };
+    return { zone: i + 1, tag: zoneTag(i + 1, n), label: labels?.[i] ?? `Zone ${i + 1}`, range };
   });
 }
 

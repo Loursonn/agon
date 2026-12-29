@@ -134,7 +134,7 @@ function Target({ t, color, size = 22 }: { t: MainTarget; color: string; size?: 
 /** Ligne de bloc (planche EnergieTelCas, « Lecture ») : barre de couleur, bloc à gauche, la cible en grand à droite. */
 function BlockRow({ b }: { b: ReadBlock }) {
   const color = tintColor(b.tint);
-  const sub = [b.target?.secondary, b.scale?.active ? `Z${b.scale.active}` : null].filter(Boolean).join(" · ");
+  const sub = [b.target?.secondary, b.scale?.active && b.target?.value !== `Z${b.scale.active}` ? `Z${b.scale.active}` : null].filter(Boolean).join(" · ");
   return (
     <div style={{ background: C.s1, border: `1px solid ${C.brd}`, borderRadius: 14, padding: "12px 14px", display: "flex", gap: 12, alignItems: "stretch" }}>
       <span aria-hidden style={{ width: 4, borderRadius: 2, background: color, flex: "none" }} />

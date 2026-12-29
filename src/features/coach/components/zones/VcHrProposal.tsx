@@ -16,17 +16,16 @@ import type { ActiveReferences } from "@/api/references";
 import { useSaveFcZones } from "@/features/shared/hooks/useReferences";
 import { useApplyCsHrMax, useVcHrMax } from "@/features/shared/hooks/useCsProfile";
 import { csHrFiveZoneMaxes, fcMaxForZones } from "@shared/domain/csZones";
-import { sevenZoneBounds } from "@shared/domain/hrZones";
+import { sixZoneBounds } from "@shared/domain/zonePaces";
 
 export function VcHrProposal({
-  athleteId, refs, choice, fcrep, onSevenBounds,
+  athleteId, refs, choice, onSixBounds,
 }: {
   athleteId: string;
   refs: ActiveReferences;
-  choice: 3 | 5 | 7;
-  fcrep: number | null;
-  /** 7 zones : remplit les champs avec les bornes calculées (enregistrées par « Enregistrer »). */
-  onSevenBounds: (bounds: number[]) => void;
+  choice: 3 | 5 | 6 | 7;
+  /** 6 zones : remplit les champs avec les bornes calculées (enregistrées par « Enregistrer »). */
+  onSixBounds: (bounds: number[]) => void;
 }) {
   const testMax = useVcHrMax(athleteId);
   const apply = useApplyCsHrMax(athleteId);
@@ -67,11 +66,11 @@ export function VcHrProposal({
         fiveMaxes.forEach((v, i) => { z[`FCzone_Z${i + 1}_max`] = v; });
         await saveZones.mutateAsync(z);
       }
-      if (choice === 7) {
-        const b = sevenZoneBounds(fcMax, fcrep);
-        if (b) onSevenBounds(b);
+      if (choice === 6) {
+        const b = sixZoneBounds(fcMax);
+        if (b) onSixBounds(b);
       }
-      toast.success(choice === 7 ? "FC max adoptée : vérifie les bornes puis enregistre" : "Valeurs des tests VC adoptées");
+      toast.success(choice === 6 ? "FC max adoptée : vérifie les bornes puis enregistre" : "Valeurs des tests VC adoptées");
       setOpen(false);
     } catch {
       toast.error("Valeurs non adoptées");
@@ -89,7 +88,7 @@ export function VcHrProposal({
           ? "La FC max des tests devient la FC max du profil (source « Test VC »)."
           : "La FC max du profil est plus haute : elle est gardée, seules les zones sont recalculées."}
         {choice === 5 && fiveMaxes && ` Zones 1 à 4 jusqu'à ${fiveMaxes.slice(0, 4).join(", ")} bpm, zone 5 jusqu'à ${fiveMaxes[4]}.`}
-        {choice === 7 && " Les 6 bornes sont recalculées depuis la FC max (à enregistrer ensuite)."}
+        {choice === 6 && " Les 5 bornes sont recalculées depuis la FC max (à enregistrer ensuite)."}
         {choice === 3 && " SV1 et SV2 ne se déduisent pas des tests VC : saisis-les ou prends ceux d'un test de seuil. Seule la FC max est adoptée."}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
