@@ -620,6 +620,7 @@ export function CalendarMonthView({
                 athleteId={athleteId}
                 dayThemesByDate={dayThemesByDate}
                 onDayClick={(d) => { setDrawerDay(parseISO(d)); setDrawerInitialEvent(null); }}
+                onAddSession={(d) => setQuickAddDay(parseISO(d))}
                 renderDayTop={(d) => (
                   <DayEventBanners
                     events={dayBannerEvents(eventsByDate[d])}

@@ -219,7 +219,7 @@ async function fetchWeekData(
     let planned: PlannedExercise[];
     if ((progSession || plan.frozen) && sourceBlocs.length > 0) {
       // New system: read from asp:prog
-      planned = sourceBlocs.flatMap((b) =>
+      planned = sourceBlocs.flatMap((b, blocIndex) =>
         b.exercices.map((ex: Exercice): PlannedExercise => {
           const params = resolveExerciceParams(ex.params, plan.occurrence);
           // Formateur unique : « 30 s » en iso, « 8-10 » sinon
@@ -234,6 +234,9 @@ async function fetchWeekData(
             kg:            typeof charge === "number" ? charge : null,
             rir:           params?.rir?.mode === "global" ? (params.rir.value ?? null) : null,
             method:        ex.mode === "methode" ? (ex.methode_id ?? "méthode") : null,
+            bloc_index:    blocIndex,
+            bloc_name:     b.name || null,
+            bloc_color:    b.color ?? null,
           };
         })
       );

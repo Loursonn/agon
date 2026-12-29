@@ -55,4 +55,17 @@ describe("colonne du jour (Planning semaine)", () => {
     expect(screen.getByText("Genou droit")).toBeTruthy();
     expect(screen.getByText("Kiné 18h")).toBeTruthy();
   });
+
+  it("« + » en bas du jour : ajoute à cette date, sans ouvrir le jour", () => {
+    const onAddSession = vi.fn(), onHeaderClick = vi.fn();
+    show({ onAddSession, onHeaderClick });
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter une séance le lundi 14 décembre" }));
+    expect(onAddSession).toHaveBeenCalledOnce();
+    expect(onHeaderClick).not.toHaveBeenCalled();
+  });
+
+  it("sans droit d'ajout : pas de « + »", () => {
+    show();
+    expect(screen.queryByRole("button", { name: /Ajouter une séance/ })).toBeNull();
+  });
 });

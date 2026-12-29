@@ -12,13 +12,15 @@ interface WeekViewProps {
   arrangeItems?: DayColumnProps["arrangeItems"];
   wrapDay?:     (date: string, node: React.ReactElement) => React.ReactNode;
   onDayClick?:  (date: string) => void;
+  /** Planning : « + » en bas de chaque jour. */
+  onAddSession?: (date: string) => void;
   /** Planning : bandeaux en tête du jour (compétitions, événements de l'athlète). */
   renderDayTop?: (date: string) => React.ReactNode;
   /** Thèmes du jour indexés par date (`indexDayThemesByDate`). */
   dayThemesByDate?: Record<string, DayThemeLike>;
 }
 
-export function WeekView({ weekData, prevWeekData, athleteId, renderItem, arrangeItems, wrapDay = (_d, node) => node, onDayClick, renderDayTop, dayThemesByDate }: WeekViewProps) {
+export function WeekView({ weekData, prevWeekData, athleteId, renderItem, arrangeItems, wrapDay = (_d, node) => node, onDayClick, onAddSession, renderDayTop, dayThemesByDate }: WeekViewProps) {
   const weekStart = startOfWeek(new Date(weekData.start_date + "T12:00:00"), { weekStartsOn: 1 });
   const weekEnd   = endOfWeek(weekStart, { weekStartsOn: 1 });
   const days      = eachDayOfInterval({ start: weekStart, end: weekEnd });
@@ -92,6 +94,7 @@ export function WeekView({ weekData, prevWeekData, athleteId, renderItem, arrang
               arrangeItems={arrangeItems}
               topSlot={renderDayTop?.(dateStr)}
               onHeaderClick={onDayClick ? () => onDayClick(dateStr) : undefined}
+              onAddSession={onAddSession ? () => onAddSession(dateStr) : undefined}
               dayTheme={dayThemesByDate?.[dateStr] ?? null}
             />,
           );
