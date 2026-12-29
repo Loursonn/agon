@@ -338,6 +338,29 @@ export async function setCycleDates(p: {
   return row;
 }
 
+/**
+ * Décale des cycles (`planBlockShift`) : parents d'abord, puis chaque cycle
+ * dans l'ordre reçu. Aucune séance n'est retirée ni changée de jour ; les
+ * semaines de décharge gardent leur rang dans le cycle.
+ */
+export async function shiftCycles(p: {
+  parents: Array<{ level: "mesocycles" | "macrocycles"; id: string; start: IsoDay; end: IsoDay }>;
+  cycles: Array<{ id: string; start: IsoDay; end: IsoDay; deloadRanks: number[] }>;
+}): Promise<void> {
+  for (const x of p.parents) await updatePeriod(x.level, x.id, { start_date: x.start, end_date: x.end });
+  for (const c of p.cycles) {
+    await setCycleDates({ cycleId: c.id, start: c.start, end: c.end, dropPlanned: false });
+    const weeks = unwrapRows<Pick<Microcycle, "id" | "week_number" | "is_deload">>(
+      (await db().from("microcycles").select("id, week_number, is_deload").eq("cycle_id", c.id)) as never,
+      "Lecture des semaines impossible",
+    );
+    for (const w of weeks) {
+      const deload = c.deloadRanks.includes(w.week_number);
+      if (w.is_deload !== deload) await updatePeriod("microcycles", w.id, { is_deload: deload });
+    }
+  }
+}
+
 export async function createMacrocycle(p: { athleteId: string; coachId: string; name: string; start: IsoDay; end: IsoDay }): Promise<Macrocycle> {
   const row = unwrap<Macrocycle>(
     (await db().from("macrocycles").insert({

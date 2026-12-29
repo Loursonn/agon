@@ -13,3 +13,13 @@ export function useLoadWeeks(athleteId: string | null | undefined, lastMonday: I
     queryFn: () => getLoadWeeks(athleteId!, lastMonday, count),
   });
 }
+
+/** Le prévu seul, sur une longue plage (sans lire les séries de montre). */
+export function usePlannedLoadWeeks(athleteId: string | null | undefined, lastMonday: IsoDay | null, count: number) {
+  return useQuery<LoadWeeks>({
+    queryKey: loadKeys.planned(athleteId ?? "", lastMonday ?? "", count),
+    enabled: !!athleteId && !!lastMonday && count > 0,
+    staleTime: STALE_MS,
+    queryFn: () => getLoadWeeks(athleteId!, lastMonday!, count, { plannedOnly: true }),
+  });
+}

@@ -4,7 +4,7 @@ import { fakeDb, type Row } from "@shared/__tests__/fakeDb";
 import { setDbForTests } from "@/api/client";
 import {
   createCycle, cycleKeys, deleteCycle, deletePeriod, getCycleTree, getLatestCycle, getMicrocycle,
-  invalidateCycles, listAthleteCycles, listCyclesEndingSoon, setCycleDates, updatePeriod,
+  invalidateCycles, listAthleteCycles, listCyclesEndingSoon, setCycleDates, shiftCycles, updatePeriod,
 } from "@/api/cycles";
 
 afterEach(() => setDbForTests(null));
@@ -139,6 +139,24 @@ describe("createCycle / setCycleDates (RPC)", () => {
     const { db } = seed({}, undefined, { set_cycle_dates: () => null });
     setDbForTests(db);
     await expect(setCycleDates({ cycleId: "x", start: "2027-01-04", end: "2027-01-10" })).rejects.toThrow();
+  });
+});
+
+describe("shiftCycles", () => {
+  it("parents puis cycles, sans retirer de séance, décharge au même rang", async () => {
+    const calls: Record<string, unknown>[] = [];
+    const { db, tables } = seed({}, undefined, {
+      set_cycle_dates: (a: Record<string, unknown>) => (calls.push(a), { id: a.p_cycle }),
+    });
+    setDbForTests(db);
+    await shiftCycles({
+      parents: [{ level: "mesocycles", id: "me1", start: "2026-09-01", end: "2027-01-10" }],
+      cycles: [{ id: "c-nested", start: "2026-10-12", end: "2026-11-08", deloadRanks: [1] }],
+    });
+    expect(tables.mesocycles[0]).toMatchObject({ end_date: "2027-01-10" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ p_cycle: "c-nested", p_start: "2026-10-12", p_drop_planned: false, p_trim_after_end: false });
+    expect(tables.microcycles.filter((m) => m.cycle_id === "c-nested").map((m) => m.is_deload)).toEqual([true, false]);
   });
 });
 

@@ -35,6 +35,7 @@ export const CHRONIC_WEEKS = 4;
 export const loadKeys = {
   all: (aid: string) => ["load", aid] as const,
   weeks: (aid: string, lastMonday: IsoDay, count: number) => ["load", aid, "weeks", lastMonday, count] as const,
+  planned: (aid: string, lastMonday: IsoDay, count: number) => ["load", aid, "planned", lastMonday, count] as const,
 };
 
 /**
@@ -57,11 +58,19 @@ const day = (v: unknown): IsoDay => String(v ?? "").slice(0, 10);
 /**
  * Semaines de charge se terminant par celle qui commence `lastMonday`
  * (`count` semaines affichées, la plus ancienne en premier).
+ *
+ * `plannedOnly` : le prévu seul, sur une longue plage (frise). Les activités
+ * de la plage, leurs séries et leurs tours ne sont pas lus ; seuls `planned` et `plannedMinutes` ont
+ * alors un sens, le réalisé et la charge chronique non.
  */
-export async function getLoadWeeks(athleteId: string, lastMonday: IsoDay, count = 6): Promise<LoadWeeks> {
+export async function getLoadWeeks(
+  athleteId: string, lastMonday: IsoDay, count = 6, opts: { plannedOnly?: boolean } = {},
+): Promise<LoadWeeks> {
+  const plannedOnly = opts.plannedOnly === true;
+  const extra = plannedOnly ? 0 : CHRONIC_WEEKS;
   const shown = Math.max(1, count);
   const firstShown = addDays(lastMonday, -(shown - 1) * 7);
-  const from = addDays(firstShown, -CHRONIC_WEEKS * 7);
+  const from = addDays(firstShown, -extra * 7);
   const to = addDays(lastMonday, 6);
   // 30 jours avant la plus ancienne semaine pour le plafond de séance.
   const actFrom = addDays(from, -30);
@@ -69,12 +78,13 @@ export async function getLoadWeeks(athleteId: string, lastMonday: IsoDay, count 
   const [energyRows, workoutRows, actRows, links, program, zoneModels, refs, cs] = await Promise.all([
     listEnergyAssignments({ athleteIds: [athleteId], from, to, join: "full" }),
     listWorkoutLogs({ athleteIds: [athleteId], from, to }),
-    getActivitiesBetween(athleteId, actFrom, to),
-    listPlanLinks(athleteId, from, to),
+    plannedOnly ? [] : getActivitiesBetween(athleteId, actFrom, to),
+    plannedOnly ? [] : listPlanLinks(athleteId, from, to),
     getProgram(athleteId),
     getZoneModels(athleteId),
     getActiveReferences(athleteId),
-    getAthleteCriticalSpeed(athleteId, to),
+    // Une plage à venir se lit avec la VC d'aujourd'hui (aucune course dans le futur).
+    getAthleteCriticalSpeed(athleteId, plannedOnly && to > localIsoDay() ? localIsoDay() : to),
   ]);
 
   const workouts = workoutRows.map((w) => {
@@ -168,7 +178,7 @@ export async function getLoadWeeks(athleteId: string, lastMonday: IsoDay, count 
 
   const inputs: LoadInputs = {
     from,
-    weeks: shown + CHRONIC_WEEKS,
+    weeks: shown + extra,
     energy: energyRows.map((r) => {
       const s = (r as unknown as { energy_sessions?: Row | null }).energy_sessions ?? null;
       return {
@@ -197,5 +207,5 @@ export async function getLoadWeeks(athleteId: string, lastMonday: IsoDay, count 
     csKmh: cs.current?.csKmh ?? null,
   };
   const all = buildLoadWeeks(inputs);
-  return { ...all, weeks: all.weeks.slice(CHRONIC_WEEKS) };
+  return { ...all, weeks: all.weeks.slice(extra) };
 }
