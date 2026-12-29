@@ -38,6 +38,31 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-29-six-zones",
+    date: "2026-12-29",
+    kind: "feature",
+    title: "Les zones donnent la fréquence cardiaque et l'allure",
+    summary: "Un nouveau modèle à 6 zones coupe le seuil en deux. Chaque zone affiche ses battements et son allure, chez toi et chez ton athlète.",
+    sections: [
+      {
+        title: "Dans Profil › Performance",
+        points: [
+          "Le 6 zones : endurance fondamentale, endurance active, tempo, sous le SV2 (Z4a), SV2 (Z4b), VO₂max, et le sprint en allure seulement.",
+          "Le 5 zones affiche aussi ses allures. Le 3 zones (SV1 et SV2) ne change pas.",
+          "Les allures viennent de la vitesse critique. « ≈ » : elle est estimée depuis la VMA.",
+          "Tes athlètes en 7 zones y restent. Le bouton « Passer en 6 zones » montre l'avant et l'après, puis s'applique à partir du jour que tu choisis.",
+        ],
+      },
+      {
+        title: "Dans les séances",
+        points: [
+          "Quand tu programmes « Zone 2 », tu vois les battements et l'allure de ton athlète, et lui aussi.",
+          "En 6 zones, « Zone 4 » couvre Z4a et Z4b.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-29-cycle-coup-d-oeil",
     date: "2026-12-29",
     kind: "feature",

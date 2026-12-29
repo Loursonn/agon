@@ -1,6 +1,6 @@
 # P46 : bornes proposées pour le modèle « 6 zones »
 
-29/12/2026. **Proposition à valider par Hugo, rien n'est codé.** En gras : ce que je propose. Le reste vient de l'appel du 22/12.
+29/12/2026. **Validé par Hugo le 29/12/2026** (bornes et sort des athlètes en 7 zones), codé dans `domain/zonePaces.ts`. En gras : bornes proposées ce jour-là. Le reste vient de l'appel du 22/12.
 
 | Zone | FC (% FC max) | Allure (% VC) |
 |---|---|---|
@@ -31,11 +31,6 @@ Vitesse à VO2max : la VMA de l'athlète. Sans VMA : VC ÷ 0,85, affichée « �
 Proposé : rien ne change tout seul. Leurs séances passées gardent leurs zones. Dans le profil, un bouton « Passer en 6 zones » montre l'avant et l'après, puis s'applique à partir du jour choisi. Le 7 zones n'est plus proposé aux autres.
 
 Pour la charge (3 intensités) : Z1-Z2 → 1, Z3, Z4a et Z4b → 2, Z5 → 3.
-
-## À trancher
-
-1. Ces bornes, telles quelles ou corrigées.
-2. Le sort des athlètes en 7 zones.
 
 ## Sources
 
