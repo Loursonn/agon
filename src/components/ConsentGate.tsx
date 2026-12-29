@@ -357,11 +357,11 @@ function AiProgrammingStep({ isUpdate }: { isUpdate: boolean }) {
       intro={
         isUpdate ? (
           <>
-            Le texte de l'accord sur l'intelligence artificielle a changé : quand tu annules une
-            séance, l'assistant Claude de ton coach peut maintenant lire la raison que tu choisis
-            (temps, fatigue, douleur, blessure, maladie, matériel, motivation, imprévu ou autre).
-            Ta réponse précédente portait sur l'ancien texte, la question t'est donc reposée. Le
-            texte complet est juste en dessous.
+            Le texte de l'accord sur l'intelligence artificielle a changé : l'assistant Claude de
+            ton coach peut maintenant lire la note que tu tapes sur un bloc d'une séance d'énergie
+            (chrono, allure), telle que tu l'écris. Les données Garmin et COROS, jamais. Ta réponse
+            précédente portait sur l'ancien texte, la question t'est donc reposée. Le texte complet
+            est juste en dessous.
           </>
         ) : (
           <>

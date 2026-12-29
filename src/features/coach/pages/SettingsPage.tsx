@@ -8,12 +8,14 @@ import { initials } from "@/lib/initials";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { toast } from "sonner";
 import { bookingUrlError, normalizeBookingUrl } from "@/lib/booking";
+import { NotificationsSetting } from "@/features/shared/components/notifications/NotificationsSetting";
 import { PrivacySection } from "@/features/shared/components/PrivacySection";
 import { CoachApiKeysSection } from "@/features/coach/components/CoachApiKeysSection";
 
-type Section = "compte" | "athletes" | "ia" | "donnees";
+type Section = "compte" | "notifications" | "athletes" | "ia" | "donnees";
 const SECTIONS: { key: Section; label: string; sub: string }[] = [
   { key: "compte",   label: "Mon compte",   sub: "Profil, mode coach-athlète" },
+  { key: "notifications", label: "Notifications", sub: "Ce que tu reçois, cet appareil" },
   { key: "athletes", label: "Mes athlètes", sub: "Code coach, point hebdo" },
   { key: "ia",       label: "Assistant IA", sub: "Clés pour ton assistant" },
   { key: "donnees",  label: "Données",      sub: "Confidentialité, export, suppression" },
@@ -172,6 +174,8 @@ export default function SettingsPage() {
               </div>
             </>
           )}
+
+          {show("notifications") && <NotificationsSetting audience="coach" />}
 
           {show("athletes") && (
             <>

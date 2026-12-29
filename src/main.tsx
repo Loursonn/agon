@@ -3,6 +3,7 @@ import { Component, ReactNode } from "react";
 import App from "./App.tsx";
 import "./index.css";
 import { initNativeShell } from "./lib/native";
+import { captureInstallPrompt } from "./lib/installPrompt";
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   constructor(props: { children: ReactNode }) {
@@ -35,6 +36,8 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 
 // App Store / Play Store : liens entrants, bouton retour Android (sans effet sur le web).
 initNativeShell();
+// Android : Chrome propose l'installation très tôt, une seule fois. On la garde pour le guide.
+captureInstallPrompt();
 
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>

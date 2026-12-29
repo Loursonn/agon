@@ -235,6 +235,46 @@ describe("buildSummary : assiduité (règle commune)", () => {
     expect(strip).toEqual(JSON.parse(JSON.stringify(old)));
   });
 
+  it("notes de bloc : seulement avec l'accord du 28/12, numérotées comme à la saisie, et rien d'autre ne change", () => {
+    const work = (id: string, duration: Record<string, unknown>) => ({ type: "interval", id, role: "work", duration, target: { kind: "none" } });
+    const over = {
+      workoutLogs: [],
+      energyLogs: [{
+        scheduled_date: "2026-10-06", status: "completed", rpe_score: 8, actual_duration_min: 40, distance_km: null,
+        notes: "SECRET-commentaire", athlete_comment: "SECRET-ressenti",
+        block_logs: {
+          a: { done: true, note: "  12:05\nrégulier ", bpm: 182 },
+          b__r0: { done: true, note: "1'32" },
+          b__r1: { done: true },
+          b__r2: { done: false, note: "x".repeat(500) },
+          disparu: { done: true, note: "3:45/km" },
+        },
+        energy_sessions: {
+          name: "Seuil", session_kind: "seuil", total_duration_s: 2400, total_distance_m: null,
+          intervals: [
+            work("a", { kind: "time", value: 750 }),
+            { type: "group", id: "g", role: "work", repeat: 3, children: [
+              work("b", { kind: "distance", value: 400 }),
+              { type: "interval", id: "r", role: "recovery", duration: { kind: "time", value: 60 }, target: { kind: "none" } },
+            ] },
+          ],
+        },
+      }],
+    };
+    const old = buildSummary(input(over));
+    const s = buildSummary(input({ ...over, blockNotes: true }));
+    expect(s.seances_energie[0].notes_blocs).toEqual([
+      { bloc: 1, demande: "12 min 30 s", note: "12:05 régulier" },
+      { bloc: 2, repetition: "1/3", demande: "400 m", note: "1'32" },
+      { bloc: 4, repetition: "3/3", demande: "400 m", note: "x".repeat(200) },
+      { note: "3:45/km" },
+    ]);
+    expect(JSON.stringify(old)).not.toMatch(/notes_blocs|régulier|3:45/);
+    expect(JSON.stringify(s)).not.toMatch(/SECRET|182/);
+    const strip = JSON.parse(JSON.stringify(s, (k, v) => (k === "notes_blocs" ? undefined : v)));
+    expect(strip).toEqual(JSON.parse(JSON.stringify(old)));
+  });
+
   it("ne compte rien avant le début du coaching", () => {
     const s = buildSummary(input({
       coachingStart: "2026-10-06",

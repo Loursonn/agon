@@ -1,14 +1,17 @@
 /**
- * Texte des notifications athlète, à partir de ce que `notification_claim_due`
- * a réuni (`parts`). Pur : testé dans vitest, appelé par l'Edge Function
+ * Texte des notifications (athlètes et coachs), à partir de ce que
+ * `notification_claim_due` et `notification_claim_due_team` ont réuni (`parts`). Pur : testé dans vitest, appelé par l'Edge Function
  * `notifications-dispatch`.
  *
  * Règle d'écriture : une phrase courte, tutoiement, ce qu'il y a à faire.
  * Aucune donnée de santé dans le texte (il transite par Apple / Google, et
- * s'affiche sur l'écran verrouillé) : « ton wellness », jamais une valeur.
+ * s'affiche sur l'écran verrouillé) : « ton wellness », jamais une valeur. Côté
+ * coach, une douleur ou une blessure s'annonce « a signalé quelque chose
+ * d'important » : le détail se lit dans l'app.
  */
 
-export type NotificationKind = "morning" | "wellness2" | "evening" | "coach" | "watch" | "test" | "nudge";
+export type NotificationKind = "morning" | "wellness2" | "evening" | "coach" | "watch" | "test" | "nudge"
+  | "team" | "team_morning";
 
 export interface NotificationMessage {
   title: string;
@@ -33,6 +36,55 @@ export function listNames(names: string[], max = 2): string {
   const rest = names.length - max;
   return `${names.slice(0, max).join(", ")} et ${rest} autre${rest > 1 ? "s" : ""}`;
 }
+
+/** Un fait d'un athlète, annoncé à son coach. */
+interface TeamItem { kind: string; name: string; athlete: string }
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+function teamItems(v: unknown): TeamItem[] {
+  if (!Array.isArray(v)) return [];
+  return (v as Array<Record<string, unknown>>).map((i) => ({
+    kind: str(i?.kind),
+    name: str(i?.name) || "Un athlète",
+    athlete: UUID.test(str(i?.athlete)) ? str(i?.athlete) : "",
+  }));
+}
+
+/** Prénoms distincts par athlète : deux Léa restent deux personnes. */
+function athleteNames(items: TeamItem[]): string[] {
+  const seen = new Map<string, string>();
+  items.forEach((i, n) => seen.set(i.athlete || String(n), i.name));
+  return [...seen.values()];
+}
+
+/** Du plus urgent au moins urgent : l'ordre des lignes du message. */
+const TEAM_KINDS: { kind: string; title: string; line: (who: string, many: boolean) => string; url: (athlete: string) => string }[] = [
+  {
+    kind: "athlete_alert",
+    title: "À regarder maintenant",
+    line: (who, many) => `${who} ${many ? "ont" : "a"} signalé quelque chose d'important.`,
+    url: (id) => (id ? `/coach/athletes/${id}/suivi?view=sante` : "/coach"),
+  },
+  {
+    kind: "athlete_comment",
+    title: "Un mot sur une séance",
+    line: (who, many) => `${who} ${many ? "ont" : "a"} commenté ${many ? "leur" : "sa"} séance.`,
+    url: (id) => (id ? `/coach/athletes/${id}/planning` : "/coach"),
+  },
+  {
+    kind: "athlete_review",
+    title: "Weekly review reçue",
+    line: (who, many) => `${who} ${many ? "ont" : "a"} envoyé ${many ? "leur" : "sa"} weekly review.`,
+    url: () => "/coach/reviews",
+  },
+  {
+    kind: "athlete_activated",
+    title: "Notifications activées",
+    line: (who, many) => `${who} ${many ? "ont" : "a"} activé ${many ? "leurs" : "ses"} notifications.`,
+    url: () => "/coach/athletes",
+  },
+];
 
 const PROVIDER_LABEL: Record<string, string> = { coros: "COROS", garmin: "Garmin" };
 
@@ -109,11 +161,42 @@ export function composeNotification(kind: NotificationKind, parts: Parts = {}): 
         url: "/athlete",
         tag: "agon-morning",
       };
+    case "team": {
+      const items = teamItems(parts.items);
+      const groups = TEAM_KINDS
+        .map((k) => ({ ...k, items: items.filter((i) => i.kind === k.kind) }))
+        .filter((g) => g.items.length > 0);
+      if (groups.length === 0) return null;
+      const lines = groups.map((g) => {
+        const names = athleteNames(g.items);
+        return g.line(listNames(names, 3), names.length > 1);
+      });
+      const ids = new Set(groups[0].items.map((i) => i.athlete));
+      const at = str(parts.at);
+      return {
+        title: groups.length === 1 ? groups[0].title : "Du nouveau chez tes athlètes",
+        body: lines.join("\n"),
+        url: groups.length === 1 ? groups[0].url(ids.size === 1 ? [...ids][0] : "") : "/coach",
+        // Un tag par envoi : un message pas encore lu n'est jamais remplacé par le suivant.
+        tag: /^\d{8}$/.test(at) ? `agon-team-${at}` : "agon-team",
+      };
+    }
+    case "team_morning": {
+      const items = teamItems(parts.items);
+      const names = athleteNames(items);
+      if (names.length === 0) return null;
+      return {
+        title: names.length > 1 ? `${names.length} séances d'hier sans réponse` : "Séance d'hier sans réponse",
+        body: `${listNames(names, 4)} ${names.length > 1 ? "n'ont" : "n'a"} pas validé ${names.length > 1 ? "leur" : "sa"} séance d'hier.`,
+        url: names.length === 1 && items[0].athlete ? `/coach/athletes/${items[0].athlete}/planning` : "/coach",
+        tag: "agon-team-morning",
+      };
+    }
     case "test":
       return {
         title: "Notifications activées",
         body: "C'est bon : tu recevras ici les messages d'Agon.",
-        url: "/athlete/profil",
+        url: parts.coach === true ? "/coach" : "/athlete/profil",
         tag: "agon-test",
       };
     default:

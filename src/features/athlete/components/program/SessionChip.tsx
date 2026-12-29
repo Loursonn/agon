@@ -1,10 +1,10 @@
 import { ShareSessionButton } from "@/features/athlete/components/share/ShareSessionButton";
-import { isDoneStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
+import { isDoneStatus } from "@/lib/sessionStatus";
 import { DOW_SHORT_FR, ENERGY_KIND_LABEL } from "@/features/athlete/components/program/programConstants";
 import { ProgramSessionCard } from "@/features/athlete/components/program/ProgramSessionCard";
 import { TYPE_COLOR, TYPE_LABEL } from "@/lib/peps";
 import type { WeekSession } from "@/features/shared/hooks/useActivePlan";
-import { haptic, isMissedWeekSession } from "@/features/athlete/components/program/programUtils";
+import { haptic, isMissedWeekSession, weekSessionStatus } from "@/features/athlete/components/program/programUtils";
 
 // ── Session chip (within a day) ───────────────────────────────────────────────
 
@@ -25,7 +25,7 @@ export function SessionChip({
   /** Colonne étroite : nom entier, actions dessous. */
   stacked?: boolean;
 }) {
-  const isDone   = isDoneStatus(sessionDisplayStatus(session.state, today));
+  const isDone   = isDoneStatus(weekSessionStatus(session, today));
   const isMissed = isMissedWeekSession(session, today);
   const hyrox    = session.kind === "energy" && session.sessionKind === "specifique";
   const color    = session.kind === "workout" ? TYPE_COLOR.muscu : hyrox ? TYPE_COLOR.hyrox : TYPE_COLOR.energie;
@@ -46,7 +46,7 @@ export function SessionChip({
       title={session.sessionName}
       done={isDone}
       muted={isMissed}
-      badge={sessionDisplayStatus(session.state, today)}
+      badge={weekSessionStatus(session, today)}
       status={moved}
       statusColor={TYPE_COLOR.hyrox}
       highlight={isToday && canAct}

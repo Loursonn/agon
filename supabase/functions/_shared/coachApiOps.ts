@@ -64,16 +64,26 @@ export const AI_HEALTH_DETAILS_SINCE = "2026-11-15";
  * blessure, maladie, matériel, motivation, imprévu, autre).
  *
  * Même palier que ci-dessus : sous un accord plus ancien, l'API sert la réponse
- * d'avant, sans raison. Égal à `AI_CONSENT_SINCE` (`src/lib/legal.ts`), qui fait
- * reposer la question : un test le vérifie.
+ * d'avant, sans raison.
  */
 export const AI_CANCEL_REASONS_SINCE = "2026-12-23";
+
+/**
+ * Version du texte IA qui nomme aussi, pour l'assistant du coach, les notes que
+ * l'athlète tape sur les blocs d'une séance d'énergie (chronos, allures).
+ *
+ * Même palier que ci-dessus : sous un accord plus ancien, l'API sert la réponse
+ * d'avant, sans note. Égal à `AI_CONSENT_SINCE` (`src/lib/legal.ts`), qui fait
+ * reposer la question : un test le vérifie.
+ */
+export const AI_BLOCK_NOTES_SINCE = "2026-12-28";
 
 /** Ce que couvre un accord IA donné sous cette version du texte (`AAAA-MM-JJ`). */
 export function aiConsentScope(docVersion: string) {
   return {
     health_details: docVersion >= AI_HEALTH_DETAILS_SINCE,
     cancel_reasons: docVersion >= AI_CANCEL_REASONS_SINCE,
+    block_notes: docVersion >= AI_BLOCK_NOTES_SINCE,
   };
 }
 

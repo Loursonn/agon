@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useLocation, useNavigate, Outlet, Navigate } from "react-router-dom";
 import { useHasStaffLinks } from "@/features/staff/hooks/useMyStaffLinks";
 import {
@@ -25,6 +26,8 @@ import { useAppUpdates } from "@/features/shared/hooks/useAppUpdates";
 import OfflineBanner from "@/features/shared/components/OfflineBanner";
 import { useIsPhone } from "@/hooks/useIsPhone";
 import CoachPhoneShell from "./phone/CoachPhoneShell";
+
+const NotificationsGate = lazy(() => import("@/features/shared/components/notifications/NotificationsGate").then((m) => ({ default: m.NotificationsGate })));
 
 // ── Agon brand icons (inline SVG, currentColor) ─────────────────────────────
 
@@ -277,10 +280,12 @@ export default function CoachShell() {
   // Compte athlète (lien ancien, /coach tapé à la main) : pas d'espace coach.
   if (profile?.role === "athlete" && !profile.is_admin) return <Navigate to="/athlete" replace />;
   // Téléphone : app coach à part (barre du bas, en-têtes des planches « Coach tél. »).
-  if (isPhone) return <CoachPhoneShell />;
+  const gate = <Suspense fallback={null}><NotificationsGate audience="coach" /></Suspense>;
+  if (isPhone) return <><CoachPhoneShell />{gate}</>;
   return (
     <CommandPaletteProvider>
       <CoachShellInner />
+      {gate}
     </CommandPaletteProvider>
   );
 }

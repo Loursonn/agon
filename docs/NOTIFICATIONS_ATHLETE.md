@@ -1,8 +1,8 @@
-# Notifications athlète (Web Push)
+# Notifications (Web Push) : athlètes et coachs
 
-Livré le 2026-12-21 (décisions d'Hugo, `docs/DECISIONS.md`). Destinataires : `athlete` et `coach_athlete`.
+Athlètes : livré le 2026-12-21. Coachs et fenêtre d'activation : 2026-12-24 (décisions d'Hugo, `docs/DECISIONS.md`).
 
-## Ce qui part, et quand (heure de Paris)
+## Ce qui part vers l'athlète, et quand (heure de Paris)
 
 | Créneau | Contenu | Réglage |
 |---|---|---|
@@ -14,6 +14,27 @@ Livré le 2026-12-21 (décisions d'Hugo, `docs/DECISIONS.md`). Destinataires : `
 
 Plafond : 3 notifications par jour (hors essai), 0 si rien à dire. Un envoi qui n'atteint aucun appareil ne compte pas.
 Textes : `supabase/functions/_shared/notificationText.ts`, jamais de valeur de santé.
+
+## Ce qui part vers le coach (référent et co-coachs)
+
+| Quand | Contenu | Réglage |
+|---|---|---|
+| passage suivant du cron (15 min) | un athlète a signalé une douleur ou une blessure ; le message dit « quelque chose d'important », jamais quoi | `athlete_alert` |
+| passage suivant du cron (15 min) | un athlète a activé ses notifications (son premier appareil) ; attend si le coach n'a pas encore activé les siennes | `athlete_activated` |
+| 1 message par heure au plus | mot laissé sur une séance terminée, weekly review envoyée ; partent aussi avec un des deux premiers | `athlete_comment`, `athlete_review` |
+| 8 h | un seul message : les athlètes sans réponse sur leur séance d'hier (ni commencée, ni notée, ni rattachée à la montre, ni jour d'indisponibilité) | `athlete_missed` |
+
+Rien entre 21 h et 7 h. Pas de plafond par jour ; ces envois ne comptent pas dans les 3 de l'athlète pour un coach-athlète. Un athlète masqué de la liste n'annonce rien. `notification_log` ne garde que des nombres, jamais un prénom.
+Migration : `supabase/migrations/20261224160000_coach_notifications.sql` (`_notify_coaches`, `notification_claim_due_team`) ; tests : `supabase/tests/coach_notifications.sql`.
+**Ordre de mise en prod : migration, puis `notifications-dispatch`, puis le client.**
+
+## Fenêtre d'activation
+
+- `NotificationsGate` (`src/features/shared/components/notifications/`), montée dans `AthleteLayout` et `CoachShell`. Logique pure : `src/lib/notificationsGate.ts`.
+- Revient à chaque ouverture (chargement, ou retour après 30 min) tant que l'appareil n'est pas activé. « Plus tard » la ferme jusqu'à la suivante. Jamais pendant une séance, le wellness, l'accueil des nouveaux, ni dans l'aperçu du coach.
+- iPhone hors écran d'accueil : guide en images (`src/lib/installGuide.ts`, `InstallArt.tsx`), selon la version de Safari, l'iPad, un autre navigateur, ou la fenêtre d'Instagram / Facebook. L'app installée a son propre stockage : l'athlète s'y reconnecte une fois.
+- Android : bouton « Installer Agon » quand Chrome le permet (`src/lib/installPrompt.ts`), sinon les étapes.
+- iPhone avant iOS 16.4 : rien ne s'affiche, les notifications y sont impossibles.
 
 ## Chaîne
 
@@ -29,7 +50,7 @@ Migration : `supabase/migrations/20261221100000_athlete_notifications.sql` ; tes
 - `src/lib/push.ts` : disponibilité (iPhone hors écran d'accueil → « ios-install »), abonnement, ping du service worker.
 - `public/push-sw.js`, importé par le service worker Workbox (`vite.config.ts`, `importScripts`). Un ancien service worker sans ce code ne répond pas au ping : l'app propose « Mettre à jour et activer » (recharge sur la nouvelle version).
 - Le service worker n'est enregistré qu'en build de prod (`UpdatePrompt`) : en `npm run dev`, les notifications sont « indisponibles ». Tester avec `vite build --mode staging && vite preview`.
-- Athlète : bandeau sur Aujourd'hui (`NotificationsPromptBanner`, « Plus tard » = 3 jours), réglages dans Profil (`NotificationsSetting`).
+- Réglages : `NotificationsSetting` (`audience`), dans Profil côté athlète, dans Paramètres › Notifications côté coach.
 - Coach : cloche barrée dans la liste, ligne d'état sur la fiche (RPC `notification_status_for_athletes`, nombre d'appareils seulement).
 
 ## Secrets et mise en place

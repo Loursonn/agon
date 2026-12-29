@@ -4095,6 +4095,7 @@ export type Database = {
       }
       notification_events: {
         Row: {
+          about: string | null
           created_at: string
           id: string
           kind: string
@@ -4105,6 +4106,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          about?: string | null
           created_at?: string
           id?: string
           kind: string
@@ -4114,6 +4116,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          about?: string | null
           created_at?: string
           id?: string
           kind?: string
@@ -4123,6 +4126,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "notification_events_about_fkey"
+            columns: ["about"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "notification_events_user_id_fkey"
             columns: ["user_id"]
@@ -4173,6 +4183,11 @@ export type Database = {
       }
       notification_settings: {
         Row: {
+          athlete_activated: boolean
+          athlete_alert: boolean
+          athlete_comment: boolean
+          athlete_missed: boolean
+          athlete_review: boolean
           coach_feedback: boolean
           missed_workout: boolean
           program: boolean
@@ -4184,6 +4199,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          athlete_activated?: boolean
+          athlete_alert?: boolean
+          athlete_comment?: boolean
+          athlete_missed?: boolean
+          athlete_review?: boolean
           coach_feedback?: boolean
           missed_workout?: boolean
           program?: boolean
@@ -4194,6 +4214,11 @@ export type Database = {
           wellness?: boolean
         }
         Update: {
+          athlete_activated?: boolean
+          athlete_alert?: boolean
+          athlete_comment?: boolean
+          athlete_missed?: boolean
+          athlete_review?: boolean
           coach_feedback?: boolean
           missed_workout?: boolean
           program?: boolean
@@ -6952,6 +6977,7 @@ export type Database = {
     }
     Functions: {
       _cleanup: { Args: Record<PropertyKey, never>; Returns: boolean }
+      _coaches_of: { Args: { p_athlete: string }; Returns: string[] }
       _contract_on: { Args: { "": string }; Returns: unknown }
       _cs_efforts: {
         Args: { p_athlete: string }
@@ -7010,6 +7036,10 @@ export type Database = {
       _is_verbose: { Args: Record<PropertyKey, never>; Returns: boolean }
       _new_coach_code: { Args: Record<PropertyKey, never>; Returns: string }
       _notify_author_name: { Args: Record<PropertyKey, never>; Returns: string }
+      _notify_coaches: {
+        Args: { p_athlete: string; p_kind: string; p_ref: string }
+        Returns: undefined
+      }
       _notify_event: {
         Args: {
           p_kind: string
@@ -7038,6 +7068,7 @@ export type Database = {
       _table_privs: { Args: Record<PropertyKey, never>; Returns: unknown[] }
       _temptypes: { Args: { "": string }; Returns: string }
       _todo: { Args: Record<PropertyKey, never>; Returns: string }
+      _workout_has_comment: { Args: { p_mods: Json }; Returns: boolean }
       _workout_log_for_write: {
         Args: { p_coach_only?: boolean; p_log: string }
         Returns: {
@@ -7737,6 +7768,16 @@ export type Database = {
       no_plan: { Args: Record<PropertyKey, never>; Returns: boolean[] }
       normalize_metric_name: { Args: { p_name: string }; Returns: string }
       notification_claim_due: {
+        Args: { p_now?: string }
+        Returns: {
+          kind: string
+          log_id: string
+          parts: Json
+          slot: string
+          user_id: string
+        }[]
+      }
+      notification_claim_due_team: {
         Args: { p_now?: string }
         Returns: {
           kind: string

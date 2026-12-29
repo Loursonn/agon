@@ -22,7 +22,7 @@
  * Les corrections purement rédactionnelles (typo, reformulation) ne doivent PAS
  * l'incrémenter, sinon on harcèle les utilisateurs pour rien.
  */
-export const LEGAL_VERSION = "2026-12-23";
+export const LEGAL_VERSION = "2026-12-28";
 
 /**
  * Plus ancienne version sous laquelle l'accord socle (`health_data`) reste
@@ -52,6 +52,11 @@ export const CORE_CONSENT_SINCE = "2026-11-28";
 // nouvelle donnée de santé : l'accord socle du 28 novembre reste valable.
 // 23 décembre 2026 : raisons d'annulation lues par l'assistant du coach. Seul
 // l'accord IA est concerné (`AI_CONSENT_SINCE`), l'accord socle reste valable.
+// 24 décembre 2026 : le coach reçoit aussi des notifications (prénom de l'athlète,
+// jamais une donnée de santé). Il voit déjà ces informations dans l'app : aucun
+// accord n'est redemandé.
+// 28 décembre 2026 : notes tapées sur les blocs d'une séance d'énergie lues par
+// l'assistant du coach. Seul l'accord IA est concerné.
 
 /**
  * Plus ancienne version sous laquelle un « oui » à l'accord IA
@@ -79,21 +84,28 @@ export const CORE_CONSENT_SINCE = "2026-11-28";
  * 23 décembre 2026 : l'assistant du coach peut aussi lire la raison choisie
  * quand l'athlète annule une séance. Même palier : un accord plus ancien reste
  * valable, sans les raisons. Même valeur que `AI_CANCEL_REASONS_SINCE`
- * (`supabase/functions/_shared/coachApiOps.ts`), vérifiée par un test.
+ * (`supabase/functions/_shared/coachApiOps.ts`).
+ *
+ * 28 décembre 2026 : l'assistant du coach peut aussi lire les notes tapées sur
+ * les blocs d'une séance d'énergie (chronos, allures). Même palier : un accord
+ * plus ancien reste valable, sans les notes. Même valeur que
+ * `AI_BLOCK_NOTES_SINCE` (`supabase/functions/_shared/coachApiOps.ts`),
+ * vérifiée par un test.
  */
-export const AI_CONSENT_SINCE = "2026-12-23";
+export const AI_CONSENT_SINCE = "2026-12-28";
 
 /**
  * Plus ancienne version sous laquelle un refus de l'accord IA reste un refus.
  *
- * Le texte du 23 décembre 2026 ne fait qu'élargir ce que lit l'assistant : qui a
- * refusé moins n'a pas à redire non (choix d'Hugo du 23/12/2026). L'athlète peut
+ * Les textes des 23 et 28 décembre 2026 ne font qu'élargir ce que lit
+ * l'assistant : qui a refusé moins n'a pas à redire non (choix d'Hugo du
+ * 23/12/2026). L'athlète peut
  * changer d'avis dans son profil.
  */
 export const AI_REFUSAL_SINCE = "2026-11-15";
 
 /** Date d'entrée en vigueur affichée en tête des documents. */
-export const LEGAL_EFFECTIVE_DATE = "23 décembre 2026";
+export const LEGAL_EFFECTIVE_DATE = "28 décembre 2026";
 
 /**
  * Marqueur des champs que seul Hugo peut renseigner (données d'état civil et

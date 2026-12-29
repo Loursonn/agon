@@ -40,6 +40,36 @@ export function isIos(ua: string, maxTouchPoints = 0): boolean {
   return /Macintosh/i.test(ua) && maxTouchPoints > 1;
 }
 
+/** Version d'iOS / de Safari. Safari 26 fige « OS 18_x » : « Version/26 » fait foi quand il est là. */
+export function iosVersion(ua: string): { major: number; minor: number } | null {
+  const found = [/ OS (\d+)[_.](\d+)/.exec(ua), /Version\/(\d+)\.(\d+)/.exec(ua)]
+    .filter((m): m is RegExpExecArray => m !== null)
+    // « Mac OS X 10_15_7 » (iPad déguisé en Mac) n'est pas une version d'iOS.
+    .filter((m) => !(m[0].startsWith(" OS") && /Macintosh/i.test(ua)))
+    .map((m) => ({ major: Number(m[1]), minor: Number(m[2]) }));
+  return found.sort((x, y) => y.major - x.major || y.minor - x.minor)[0] ?? null;
+}
+
+/** Notifications d'une app web : iOS 16.4 au minimum. */
+export function iosTooOld(ua: string): boolean {
+  const v = iosVersion(ua);
+  return v !== null && (v.major < 16 || (v.major === 16 && v.minor < 4));
+}
+
+/**
+ * Où l'app est ouverte sur un téléphone : navigateur du système, autre
+ * navigateur, ou fenêtre intégrée d'une autre app (Instagram, Facebook…), d'où
+ * rien ne s'installe.
+ */
+export type PhoneBrowser = "system" | "other" | "in-app";
+
+export function phoneBrowser(ua: string): PhoneBrowser {
+  if (/Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|TikTok|musical_ly|BytedanceWebview|LinkedInApp|; wv\)/i.test(ua)) return "in-app";
+  if (/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|Brave/i.test(ua)) return "other";
+  if (/iPhone|iPad|iPod/i.test(ua) && !/Safari\//i.test(ua)) return "in-app";
+  return "system";
+}
+
 export function detectPlatform(ua: string, maxTouchPoints = 0): PushPlatform {
   if (isIos(ua, maxTouchPoints)) return "ios";
   if (/Android/i.test(ua)) return "android";
@@ -51,6 +81,7 @@ export function pushAvailability(env: PushEnvironment): PushAvailability {
   if (env.native) return "unsupported";
   if (!env.vapidKey) return "not-configured";
   const ios = isIos(env.userAgent, env.maxTouchPoints);
+  if (ios && iosTooOld(env.userAgent)) return "unsupported";
   if (ios && !env.standalone) return "ios-install";
   if (!env.hasServiceWorker || !env.hasPushManager || !env.hasNotification) return "unsupported";
   if (env.permission === "denied") return "denied";
@@ -101,19 +132,6 @@ export function subscriptionKeys(sub: PushSubscription): { endpoint: string; p25
   return { endpoint: sub.endpoint, p256dh, auth };
 }
 
-/** « Plus tard » sur le bandeau d'accueil : 3 jours sans le revoir. */
-export const PUSH_PROMPT_SNOOZE_MS = 3 * 24 * 3600 * 1000;
-const SNOOZE_KEY = "agon:push-prompt-snoozed-until";
-
-export function isPromptSnoozed(now = Date.now(), storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): boolean {
-  const until = Number(storage?.getItem(SNOOZE_KEY) ?? 0);
-  return Number.isFinite(until) && until > now;
-}
-
-export function snoozePrompt(now = Date.now(), storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void {
-  storage?.setItem(SNOOZE_KEY, String(now + PUSH_PROMPT_SNOOZE_MS));
-}
-
 // ── Navigateur ──
 
 /** Service worker actif, en attendant au plus `timeoutMs` (il s'enregistre ~8 s après l'ouverture). */
@@ -152,10 +170,17 @@ export async function currentPushSubscription(): Promise<PushSubscription | null
   return (await reg?.pushManager.getSubscription()) ?? null;
 }
 
-/** Demande l'autorisation (doit suivre un geste de l'utilisateur) puis abonne cet appareil. */
+/**
+ * Demande l'autorisation. À appeler dans le geste même de l'utilisateur, avant
+ * toute attente : iOS ignore une demande faite plus tard.
+ */
+export function requestPushPermission(): Promise<NotificationPermission> {
+  if (typeof Notification === "undefined") return Promise.resolve("denied");
+  return Notification.requestPermission();
+}
+
+/** Abonne cet appareil (autorisation déjà accordée). */
 export async function subscribeThisDevice(reg: ServiceWorkerRegistration, vapidKey: string): Promise<PushSubscription> {
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") throw new Error(permission === "denied" ? "denied" : "dismissed");
   const existing = await reg.pushManager.getSubscription();
   if (existing) return existing;
   return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(vapidKey) });

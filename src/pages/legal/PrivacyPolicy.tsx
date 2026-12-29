@@ -235,7 +235,7 @@ export default function PrivacyPolicy() {
             ],
             [
               "Produire par intelligence artificielle des analyses, des synthèses et des visualisations de vos données d'entraînement, et proposer à votre coach des axes de travail — via l'API Claude (Anthropic) utilisée par Agon, ou via l'assistant Claude de votre coach",
-              "Historique d'entraînement, moyennes de bien-être (récupération, sommeil, stress, énergie), poids, objectifs, blessures déclarées ; pour l'assistant Claude, également vos compétitions, tests, les titres des événements de votre calendrier, la douleur et la maladie déclarées le matin, les courbatures et douleurs par zone, la douleur notée pour une blessure, votre bilan hebdomadaire (notes et choix, jamais vos phrases) et la raison choisie quand vous annulez une séance. Jamais les données Garmin ou COROS (voir 4.3)",
+              "Historique d'entraînement, moyennes de bien-être (récupération, sommeil, stress, énergie), poids, objectifs, blessures déclarées ; pour l'assistant Claude, également vos compétitions, tests, les titres des événements de votre calendrier, la douleur et la maladie déclarées le matin, les courbatures et douleurs par zone, la douleur notée pour une blessure, votre bilan hebdomadaire (notes et choix, jamais vos phrases), la raison choisie quand vous annulez une séance et les notes que vous tapez sur les blocs d'une séance d'énergie (chronos, allures). Jamais les données Garmin ou COROS (voir 4.3)",
               "Consentement explicite (art. 9.2.a), proposé seulement à partir de 18 ans",
             ],
             [
@@ -304,8 +304,10 @@ export default function PrivacyPolicy() {
           notes de 1 à 5, vos engagements tenus ou non, la cause d'un blocage, la douleur de la
           semaine), ainsi que, depuis le texte du 23 décembre 2026, la raison que vous choisissez
           quand vous annulez une séance (temps, fatigue, douleur, blessure, maladie, matériel,
-          motivation, imprévu ou autre) — jamais vos commentaires libres sur vos séances, votre
-          ressenti ou vos blessures, ni les phrases de votre bilan. Il aide votre coach à
+          motivation, imprévu ou autre) et, depuis le texte du 28 décembre 2026, les notes que vous
+          tapez sur les blocs d'une séance d'énergie (chronos, allures), telles que vous les
+          écrivez, y compris celles déjà saisies. Il ne reçoit jamais vos commentaires libres sur
+          une séance entière, votre ressenti ou vos blessures, ni les phrases de votre bilan. Il aide votre coach à
           planifier et à périodiser votre entraînement, et peut l'inscrire dans Agon (séances,
           cycles, compétitions, tests, fiches, habitudes) — uniquement à la demande de votre coach,
           qui décide. Il ne supprime jamais ce que vous avez déjà réalisé ou renseigné.
@@ -391,7 +393,9 @@ export default function PrivacyPolicy() {
           bilan hebdomadaire et la raison de vos séances annulées ne sont jamais transmis à l'API
           Claude d'Agon ; seul l'assistant de votre coach les reçoit, dans les limites décrites plus
           haut : la douleur, la maladie et le bilan si vous avez accepté le texte du 15 novembre
-          2026, la raison des annulations si vous avez accepté celui du 23 décembre 2026.
+          2026, la raison des annulations si vous avez accepté celui du 23 décembre 2026, les notes
+          de bloc si vous avez accepté celui du 28 décembre 2026. Les notes de bloc ne sont pas non
+          plus transmises à l'API Claude d'Agon.
         </P>
 
         <P>
@@ -400,7 +404,11 @@ export default function PrivacyPolicy() {
           Android, Mozilla pour Firefox). Le message est chiffré sur nos serveurs avec une clé que
           seul votre appareil détient : ce service ne peut pas le lire, il voit seulement qu'un
           message est envoyé à votre appareil et quand. Les messages ne contiennent jamais de
-          donnée de santé (par exemple « Nouveau retour : Paul t'a laissé un message »). Vous pouvez les couper
+          donnée de santé (par exemple « Nouveau retour : Paul t'a laissé un message »).
+          Si votre coach active les siennes, il est prévenu, avec votre prénom, quand vous activez vos
+          notifications, laissez un mot sur une séance, envoyez votre bilan hebdomadaire, n'avez pas
+          validé une séance ou signalez quelque chose d'important ; dans ce dernier cas, le message ne
+          dit pas de quoi il s'agit : le coach le lit dans l'application. Vous pouvez couper vos notifications
           à tout moment dans votre profil ou dans les réglages de votre téléphone.
         </P>
 

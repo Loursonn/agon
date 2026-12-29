@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { ApiError, check, db, unwrap, unwrapRows } from "./client";
 
 /**
- * Notifications push de l'athlète (Web Push) : appareils abonnés
+ * Notifications push de l'athlète et du coach (Web Push) : appareils abonnés
  * (`push_subscriptions`), choix par type (`notification_settings`), essai, et
  * état vu par le coach (`notification_status_for_athletes`).
  *
@@ -30,19 +30,26 @@ export interface NotificationSettings {
   missed_workout: boolean;
   watch: boolean;
   upcoming: boolean;
+  // Coach (migration 20261224160000)
+  athlete_activated: boolean;
+  athlete_alert: boolean;
+  athlete_comment: boolean;
+  athlete_review: boolean;
+  athlete_missed: boolean;
 }
 
 export type NotificationType = keyof NotificationSettings;
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   wellness: true, coach_feedback: true, program: true, missed_workout: true, watch: true, upcoming: true,
+  athlete_activated: true, athlete_alert: true, athlete_comment: true, athlete_review: true, athlete_missed: true,
 };
 
 /** Choix de l'utilisateur ; tout est activé tant qu'il n'a rien changé. */
 export async function getNotificationSettings(userId: string): Promise<NotificationSettings> {
   const row = unwrap(
     await db().from("notification_settings")
-      .select("wellness, coach_feedback, program, missed_workout, watch, upcoming")
+      .select("wellness, coach_feedback, program, missed_workout, watch, upcoming, athlete_activated, athlete_alert, athlete_comment, athlete_review, athlete_missed")
       .eq("user_id", userId).maybeSingle(),
     "Lecture des réglages de notifications impossible",
   );
@@ -101,9 +108,12 @@ export async function unregisterPushSubscription(endpoint: string): Promise<void
   );
 }
 
-/** Notification d'essai sur tous les appareils de l'utilisateur. Vrai si au moins un l'a reçue. */
-export async function sendTestNotification(): Promise<boolean> {
-  const { data, error } = await db().functions.invoke("notifications-dispatch", { body: { test: true } });
+/**
+ * Notification d'essai sur tous les appareils de l'utilisateur. Vrai si au
+ * moins un l'a reçue. `coach` : elle ouvre l'espace coach.
+ */
+export async function sendTestNotification(coach = false): Promise<boolean> {
+  const { data, error } = await db().functions.invoke("notifications-dispatch", { body: coach ? { test: true, coach: true } : { test: true } });
   if (error) {
     const ctx = (error as { context?: { status?: number } }).context;
     if (ctx?.status === 429) throw new ApiError("Essai", { message: "trop d'essais, réessaie dans une minute", code: "429" });

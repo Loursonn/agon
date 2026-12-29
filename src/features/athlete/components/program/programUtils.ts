@@ -1,6 +1,6 @@
 import { MONTHS_FR } from "@/features/athlete/components/program/programConstants";
 import type { WeekDay, WeekSession } from "@/features/shared/hooks/useActivePlan";
-import { isUnansweredStatus, sessionDisplayStatus } from "@/lib/sessionStatus";
+import { isUnansweredStatus, sessionDisplayStatus, type SessionDisplayStatus } from "@/lib/sessionStatus";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -16,9 +16,19 @@ export function isoFromDate(d: Date): string {
 }
 // ── Reschedule drawer ─────────────────────────────────────────────────────────
 
+/**
+ * Statut d'une séance de la semaine. Une copie hors ligne écrite par une version
+ * d'avant le 22/12 n'a pas `state` : on lit alors le statut et la date. La page
+ * s'affiche, puis la relecture en ligne remet la donnée complète.
+ */
+export function weekSessionStatus(s: WeekSession, today: string): SessionDisplayStatus {
+  const state = (s.state as WeekSession["state"] | undefined) ?? { kind: s.kind, status: s.status, date: s.scheduledDate };
+  return sessionDisplayStatus(state, today);
+}
+
 /** Séance ratée : jour passé sans la faire (« Manquée » ou « À confirmer »). */
 export function isMissedWeekSession(s: WeekSession, today: string): boolean {
-  return isUnansweredStatus(sessionDisplayStatus(s.state, today));
+  return isUnansweredStatus(weekSessionStatus(s, today));
 }
 export function localMonday(): string {
   const d = new Date();

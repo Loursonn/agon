@@ -1,8 +1,10 @@
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { reloadToLatestVersion, usePushNotifications } from "@/features/athlete/hooks/usePushNotifications";
+import { reloadToLatestVersion, usePushNotifications } from "@/features/shared/hooks/usePushNotifications";
 import { DEFAULT_NOTIFICATION_SETTINGS } from "@/api/notifications";
-import { IOS_INSTALL_STEPS, NOTIFICATION_TYPES, enableErrorMessage } from "./notificationCopy";
+import { detectPlatform } from "@/lib/push";
+import { openGate } from "@/lib/notificationsGate";
+import { AUDIENCE, deviceWord, enableErrorMessage, type NotificationAudience } from "./notificationCopy";
 
 function Switch({ on, label, busy, onClick }: { on: boolean; label: string; busy?: boolean; onClick: () => void }) {
   return (
@@ -20,22 +22,23 @@ function Switch({ on, label, busy, onClick }: { on: boolean; label: string; busy
 
 const btn = "h-9 cursor-pointer rounded-[18px] border border-agon-brd bg-transparent px-4 font-[inherit] text-[12px] text-agon-tx2 disabled:cursor-wait";
 
-/** Profil › Réglages : notifications sur ce téléphone, et lesquelles recevoir. */
-export function NotificationsSetting() {
-  const { availability, device, settings, devices, enable, disable, test, toggleType } = usePushNotifications();
+/** Réglages (Profil de l'athlète, Paramètres du coach) : cet appareil, et quelles notifications recevoir. */
+export function NotificationsSetting({ audience }: { audience: NotificationAudience }) {
+  const { availability, device, env, settings, devices, activate, activating, disable, test, toggleType } = usePushNotifications();
   const on = device === "on";
+  const here = deviceWord(detectPlatform(env.userAgent, env.maxTouchPoints));
   const values = settings.data ?? DEFAULT_NOTIFICATION_SETTINGS;
   const otherDevices = Math.max(0, (devices.data?.length ?? 0) - (on ? 1 : 0));
 
   const onToggleDevice = () => {
     if (on) disable.mutate(undefined, { onError: () => toast.error("Désactivation impossible, réessaie.") });
-    else enable.mutate(undefined, {
-      onSuccess: () => toast.success("Notifications activées sur ce téléphone"),
+    else activate({
+      onSuccess: () => toast.success(`Notifications activées sur ${here}`),
       onError: (e) => toast.error(enableErrorMessage(e)),
     });
   };
 
-  const onTest = () => test.mutate(undefined, {
+  const onTest = () => test.mutate(audience === "coach", {
     onSuccess: (delivered) => delivered
       ? toast.success("Essai envoyé : la notification arrive dans quelques secondes.")
       : toast.error("L'essai n'est arrivé sur aucun appareil. Désactive puis réactive les notifications."),
@@ -45,15 +48,15 @@ export function NotificationsSetting() {
   let status: React.ReactNode;
   if (availability === "ios-install") {
     status = (
-      <div className="text-[11px] leading-normal text-agon-tx3">
-        Sur iPhone, les notifications marchent quand Agon est installée sur l'écran d'accueil :
-        <ol className="m-0 mt-1 list-decimal pl-4">{IOS_INSTALL_STEPS.map((s) => <li key={s}>{s}</li>)}</ol>
+      <div className="flex flex-col items-start gap-2 text-[11px] leading-normal text-agon-tx3">
+        Sur iPhone, les notifications marchent quand Agon est installée sur l'écran d'accueil.
+        <button type="button" className={btn} onClick={openGate}>Voir comment faire, en images</button>
       </div>
     );
   } else if (availability === "denied") {
-    status = <div className="text-[11px] leading-normal text-agon-tx3">Notifications bloquées pour Agon. Autorise-les dans les réglages du téléphone (rubrique Notifications), puis reviens ici.</div>;
+    status = <div className="text-[11px] leading-normal text-agon-tx3">Notifications bloquées pour Agon. Autorise-les dans les réglages, puis reviens ici.</div>;
   } else if (availability === "unsupported" || availability === "not-configured" || device === "no-worker") {
-    status = <div className="text-[11px] leading-normal text-agon-tx3">Ce navigateur ne permet pas les notifications. Ouvre Agon dans Chrome (Android, ordinateur) ou installe-la sur l'écran d'accueil (iPhone).</div>;
+    status = <div className="text-[11px] leading-normal text-agon-tx3">Ce navigateur ne permet pas les notifications. Ouvre Agon dans Chrome (Android, ordinateur) ou installe-la sur l'écran d'accueil (iPhone, iOS 16.4 au moins).</div>;
   } else if (device === "needs-update") {
     status = (
       <div className="flex flex-col items-start gap-2 text-[11px] leading-normal text-agon-tx3">
@@ -71,20 +74,20 @@ export function NotificationsSetting() {
         <div>
           <div className="mb-0.5 text-[12px] font-bold text-agon-tx">Notifications</div>
           <div className="text-[11px] text-agon-tx3">
-            {device === "checking" && availability === "available" ? "Vérification…" : on ? "Activées sur ce téléphone" : "Pas activées sur ce téléphone"}
+            {device === "checking" && availability === "available" ? "Vérification…" : on ? `Activées sur ${here}` : `Pas activées sur ${here}`}
             {otherDevices > 0 && ` · ${otherDevices} autre${otherDevices > 1 ? "s" : ""} appareil${otherDevices > 1 ? "s" : ""}`}
           </div>
         </div>
         {canToggle && (
-          <Switch on={on} label="Notifications sur ce téléphone" busy={enable.isPending || disable.isPending} onClick={onToggleDevice} />
+          <Switch on={on} label={`Notifications sur ${here}`} busy={activating || disable.isPending} onClick={onToggleDevice} />
         )}
       </div>
       {status && <div className="mt-2.5">{status}</div>}
       {(on || otherDevices > 0) && (
         <>
-          <div className="mt-3 text-[11px] text-agon-tx3">Trois messages par jour au plus, aucun si tout est à jour.</div>
+          <div className="mt-3 text-[11px] text-agon-tx3">{AUDIENCE[audience].rhythm}</div>
           <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0">
-            {NOTIFICATION_TYPES.map((t) => (
+            {AUDIENCE[audience].types.map((t) => (
               <li key={t.type} className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-[12px] text-agon-tx">{t.label}</div>
