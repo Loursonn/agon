@@ -62,6 +62,7 @@ Légende : **Obl.** = obligatoire pour utiliser l'app ; **Fac.** = facultatif.
 |---|---|---|---|---|---|
 | Séances, charges, séries, RPE/RIR, records | `workout_logs`, `set_logs`, `exercise_pr_logs`, `workout_rpe`, `energy_*`, `performance_logs` | Fac.* | Fonctionnement, suivi coach | Oui (agrégats) | Oui |
 | Raison d'une séance annulée (liste de 9 choix, dont douleur, blessure, maladie) | `workout_logs.cancel_reason`, `energy_session_assignments.cancel_reason`, `session_events` | Fac. | Suivi coach, assiduité | Non | Oui, accord IA ≥ 23/12/2026 |
+| Note tapée sur un bloc d'une séance d'énergie (chrono, allure, texte libre) | `energy_session_assignments.block_logs` | Fac. | Suivi coach | Non | Oui, accord IA ≥ 28/12/2026 |
 | Bien-être (sommeil, fatigue, stress, courbatures) | `app_data` `asp:*`, `wellness_entries` | Fac. | Suivi coach, IA | Oui | Oui |
 | Poids, taille, masse grasse, métabolisme, mensurations | `profiles.weight_kg` / `height_cm` / `body_fat_pct` / `base_metabolism`, `body_weight_*`, `measurement_logs` | Fac. | Suivi, calculs | Oui (poids) | Oui (poids) |
 | Blessures sportives (zone, douleur, impact, arrêt, notes) | `medical_entries` | Fac. | Suivi coach / staff | Zones et dates seulement | Zones et dates seulement |

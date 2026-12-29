@@ -3036,3 +3036,14 @@ Choix d'Hugo (questions du 24/12). Détail technique : `docs/NOTIFICATIONS_ATHLE
 - **Douleur ou blessure** : le message dit « a signalé quelque chose d'important », sans nommer la douleur. La politique de confidentialité promet des messages sans donnée de santé, et ils s'affichent sur l'écran verrouillé.
 - **Politique** : § 4.3 complété (version du 24/12). Aucun accord redemandé : le coach voit déjà ces informations dans l'app.
 - **Pas fait** : wellness en alerte, événements du staff, nouveautés d'Agon, e-mail, compteur de non lus chez le coach.
+
+## 2026-12-28 — L'assistant Claude du coach lit les notes de bloc (accord IA du 28/12)
+
+Demande d'Hugo : l'assistant doit lire les chronos saisis à la main pour faire le retour de séance. Aucune migration. **Textes validés par Hugo le 28/12/2026.**
+
+- **Pourquoi un nouveau texte** : l'accord du 24/12 disait « jamais les phrases que tu écris » et la politique « jamais vos commentaires libres ». Une note de bloc est du texte libre.
+- **Ce qui part** : les notes de `block_logs` des séances d'énergie, sur `/summary` seulement (`notes_blocs`). Ni le commentaire de séance, ni le ressenti. Rien d'une montre. L'API Claude d'Agon ne les reçoit pas.
+- **Palier** : `AI_BLOCK_NOTES_SINCE` (2026-12-28), sur le modèle des raisons d'annulation. Un accord plus ancien reste valable et la réponse de l'API ne change pas. Un refus depuis le 15/11 reste un refus.
+- **Notes déjà saisies** : elles passent aussi après le nouvel accord. Le texte le dit.
+- **Limite connue** : la note est libre. L'athlète peut y écrire une douleur, ou recopier un chiffre lu sur sa montre.
+
