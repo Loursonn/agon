@@ -7,12 +7,14 @@ import { isToday, format, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { sessionDisplayStatus, SESSION_STATUS_LABEL, type SessionDisplayStatus, isDoneStatus, isOutStatus, isUnansweredStatus } from "@/lib/sessionStatus";
 import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBadge";
-import { Check, X, ChevronDown, ChevronUp, Heart, Hourglass } from "lucide-react";
+import { Check, X, ChevronDown, ChevronUp, Heart, Hourglass, Plus } from "lucide-react";
 import { C } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { localISO } from "@/lib/date";
 import { wellnessView } from "@/lib/wellness";
 import { WELLNESS_ITEMS, WELLNESS_ITEM_LABEL } from "@shared/domain/wellness";
+import { exerciseMark, groupExercisesByBloc } from "@/lib/blocGroups";
+import { BlocFrame } from "./BlocFrame";
 import { DayDetailPanel } from "./DayDetailPanel";
 import { LinkActivityButton } from "./LinkActivityDialog";
 import { SessionEvolutionDrawer } from "./SessionEvolutionDrawer";
@@ -89,6 +91,8 @@ export interface DayColumnProps {
   topSlot?:               React.ReactNode;
   /** Clic sur l'en-tête du jour (ex. ouvrir le panneau du jour dans le Planning). */
   onHeaderClick?:         () => void;
+  /** Planning : « + » en bas du jour, ajoute une séance ou un test à cette date. */
+  onAddSession?:          () => void;
   /** Thème du jour posé par le coach : visible sur l'en-tête, sans clic. */
   dayTheme?:              DayThemeLike | null;
 }
@@ -588,10 +592,7 @@ const formeTone = (f: number) =>
   f >= 4 ? "bg-agon-succes/10 text-agon-succes" : f >= 3 ? "bg-agon-alerte/10 text-agon-alerte" : "bg-agon-erreur/10 text-agon-erreur";
 
 function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWorkout; prevWorkout?: DayWorkout | null; onClose: () => void }) {
-  const exIds = [...new Set([
-    ...workout.planned_exercises.map((p) => p.exercise_id),
-    ...workout.performed_exercises.map((p) => p.exercise_id),
-  ])];
+  const groups = groupExercisesByBloc(workout.planned_exercises, workout.performed_exercises);
 
   return (
     <>
@@ -647,7 +648,10 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
           )}
 
           {/* Exercises */}
-          {exIds.length > 0 ? exIds.map((exId) => {
+          {groups.length > 0 ? groups.map((g) => (
+            <BlocFrame key={g.key} index={g.index} name={g.name} color={g.color}>
+            <div className="flex flex-col gap-2.5 p-2.5">
+            {g.exerciseIds.map((exId, exIndex) => {
             const planned   = workout.planned_exercises.find((p) => p.exercise_id === exId);
             const performed = workout.performed_exercises.find((p) => p.exercise_id === exId);
             const prevEx    = prevWorkout?.performed_exercises.find((p) => p.exercise_id === exId);
@@ -658,6 +662,7 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
             return (
               <div key={exId} className="rounded-[4px] border border-agon-brd bg-agon-s2 px-3 py-2.5">
                 <div className="mb-2 flex items-center gap-1.5">
+                  {g.index != null && <span className="text-[12px] text-agon-tx3">{exerciseMark(g.index, exIndex, g.exerciseIds.length)}</span>}
                   <span className="text-[12px] font-bold text-agon-tx">{name}</span>
                   {planned?.method && (
                     <span className={cn("rounded-[4px] px-[5px]", METHOD_CHIP)}>
@@ -766,7 +771,10 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
                 )}
               </div>
             );
-          }) : (
+            })}
+            </div>
+            </BlocFrame>
+          )) : (
             <div className="p-5 text-center text-[11px] italic text-agon-tx3">
               Aucun exercice enregistré
             </div>
@@ -779,7 +787,7 @@ function WorkoutDetailModal({ workout, prevWorkout, onClose }: { workout: DayWor
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
-export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId, renderItem = (_k, _id, node) => node, arrangeItems, onHeaderClick, topSlot, dayTheme }: DayColumnProps) {
+export function DayColumn({ date, workouts, energy, tests, wellness, previousWorkouts, rescheduledWorkoutIds, rescheduledEnergyIds, freeActivities = [], athleteId, renderItem = (_k, _id, node) => node, arrangeItems, onHeaderClick, onAddSession, topSlot, dayTheme }: DayColumnProps) {
   const today    = isToday(parseISO(date));
   const dayLabel = format(parseISO(date), "EEE", { locale: fr });
   const dayNum   = format(parseISO(date), "d");
@@ -884,6 +892,18 @@ export function DayColumn({ date, workouts, energy, tests, wellness, previousWor
             <div className="flex flex-1 items-center justify-center">
               <span className="text-[12px] text-agon-tx3">Repos</span>
             </div>
+          )}
+
+          {onAddSession && (
+            <button
+              type="button"
+              onClick={onAddSession}
+              aria-label={`Ajouter une séance le ${format(parseISO(date), "EEEE d MMMM", { locale: fr })}`}
+              title="Ajouter une séance ou un test"
+              className="mt-auto flex min-h-8 w-full cursor-pointer items-center justify-center rounded-[9px] border border-dashed border-agon-brd-l bg-transparent text-agon-tx3 hover:bg-agon-s2 hover:text-agon-tx"
+            >
+              <Plus size={15} aria-hidden />
+            </button>
           )}
         </div>
       </div>

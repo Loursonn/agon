@@ -401,6 +401,8 @@ export interface SessionLoad {
   done: number | null;
   /** Minutes réalisées par zone YOXX (endurance et mixte). */
   minutes?: YoxxMinutes | null;
+  /** Minutes prévues par zone YOXX (endurance et mixte). */
+  plannedMinutes?: YoxxMinutes | null;
   /** Km de course réalisés. */
   km?: number | null;
   /** Dont km en compromised (défaut : tous les km d'une séance mixte). */

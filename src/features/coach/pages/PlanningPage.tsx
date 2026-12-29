@@ -12,6 +12,7 @@ import { SeancePreviewProvider } from "@/features/coach/components/seance/Seance
 // La frise et la synthèse tirent Recharts (~100 kB compressés), inutiles pour
 // la vue semaine / mois affichée par défaut.
 const TimelineView = lazy(() => import("@/features/coach/components/planning/TimelineView").then((m) => ({ default: m.TimelineView })));
+const CycleGlance = lazy(() => import("@/features/coach/components/planning/CycleGlance").then((m) => ({ default: m.CycleGlance })));
 const SummaryView = lazy(() => import("@/features/coach/components/planning/SummaryView").then((m) => ({ default: m.SummaryView })));
 const CompetitionsView = lazy(() => import("@/features/coach/components/planning/CompetitionsView").then((m) => ({ default: m.CompetitionsView })));
 import { WeekLoadPanel } from "@/features/coach/components/load/WeekLoadPanel";
@@ -63,7 +64,10 @@ export default function PlanningPage() {
       <div className="px-4 pb-[60px] pt-4 md:px-6">
         <Suspense fallback={<Skeleton className="h-[300px] rounded-[6px] bg-agon-s1" />}>
         {view === "timeline" && (
-          <TimelineView athleteId={athleteId} />
+          <>
+            <CycleGlance athleteId={athleteId} />
+            <TimelineView athleteId={athleteId} />
+          </>
         )}
 
         {(view === "month" || view === "week") && (

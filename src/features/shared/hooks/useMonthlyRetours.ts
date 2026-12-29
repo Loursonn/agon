@@ -187,7 +187,7 @@ export async function fetchMonthData(athleteId: string, monthStart: Date): Promi
 
     let planned: PlannedExercise[];
     if ((progSession || plan.frozen) && sourceBlocs.length > 0) {
-      planned = sourceBlocs.flatMap((b) =>
+      planned = sourceBlocs.flatMap((b, blocIndex) =>
         b.exercices.map((ex: Exercice): PlannedExercise => {
           const params = resolveExerciceParams(ex.params, plan.occurrence);
           // Formateur unique : « 30 s » en iso, « 8-10 » sinon
@@ -202,6 +202,9 @@ export async function fetchMonthData(athleteId: string, monthStart: Date): Promi
             kg:            typeof charge === "number" ? charge : null,
             rir:           params?.rir?.mode === "global" ? (params.rir.value ?? null) : null,
             method:        ex.mode === "methode" ? (ex.methode_id ?? "méthode") : null,
+            bloc_index:    blocIndex,
+            bloc_name:     b.name || null,
+            bloc_color:    b.color ?? null,
           };
         })
       );

@@ -281,7 +281,7 @@ export function sessionLoads(inp: LoadInputs): SessionLoad[] {
     const km = runKm(act) ?? (DONE.has(e.status) && e.distanceKm ? e.distanceKm : null);
     out.push({
       id: e.id, day: e.day, label: e.name, focus: mixed ? "mixed" : "endurance",
-      planned, done: minutes ? pointsFromMinutes(minutes) : null, minutes, km, asPlanned,
+      planned, done: minutes ? pointsFromMinutes(minutes) : null, minutes, plannedMinutes: plannedMin, km, asPlanned,
     });
   }
 

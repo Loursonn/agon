@@ -42,6 +42,10 @@ export interface PlannedExercise {
   kg: number | null;
   rir: number | null;
   method: string | null;
+  /** Bloc de la séance (absent : ancien programme sans blocs) */
+  bloc_index?: number;
+  bloc_name?: string | null;
+  bloc_color?: string | null;
 }
 
 // ── Type wellness d'une journée ───────────────────────────────────────────────

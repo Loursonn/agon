@@ -20,7 +20,9 @@ import { resolveExerciceParams, toMultiWeekSession } from "@/lib/sessionOccurren
 import { formatSetsReps } from "@/lib/formatSetsReps"
 import { compareDone } from "@/lib/compareDone"
 import { weekLogPlan } from "@/lib/prescribed"
+import { exerciseMark } from "@/lib/blocGroups"
 import { PlanChangedTag } from "./SessionEntryFacts"
+import { BlocFrame } from "./BlocFrame"
 import { sessionPainText } from "@/lib/sessionPain"
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone"
 import type { IsoDay } from "@shared/domain/dates"
@@ -59,11 +61,6 @@ function pvAt<T>(pv: { mode: "global"; value: T } | { mode: "par_serie"; values:
   if (!pv) return null
   return pv.mode === "global" ? pv.value : (pv.values[i] ?? null)
 }
-/** A, B1, B2… : lettre du bloc, numéro si plusieurs exercices. */
-function letter(bi: number, ei: number, n: number) {
-  return String.fromCharCode(65 + bi) + (n > 1 ? String(ei + 1) : "")
-}
-
 const LAB = "font-data text-[10.5px] uppercase tracking-[0.14em] text-agon-tx3"
 const BTN = "flex cursor-pointer items-center gap-1 rounded-[8px] border border-agon-brd-l bg-transparent px-2.5 py-1.5 text-[11.5px] font-semibold text-agon-tx"
 
@@ -271,14 +268,16 @@ export function SessionRecapSheet({ session, athleteId, occurrence, onChange, on
                 )}
               </div>
 
-              <div className="mt-2 overflow-hidden rounded-[10px] border border-agon-brd">
-                <div className="hidden grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_auto] gap-3 border-b border-agon-brd bg-agon-s1 px-3 py-1.5 md:grid">
+              <div className="mt-2 flex flex-col gap-2.5">
+                <div className="hidden grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_auto] gap-3 px-3 md:grid">
                   <span className={LAB}>Exercice</span>
                   <span className={LAB}>Prévu → fait</span>
                   <span className={LAB}>Séance {nextWeek}</span>
                   <span />
                 </div>
-                {editable.blocs.map((b, bi) => b.exercices.map((ex, ei) => {
+                {editable.blocs.map((b, bi) => b.exercices.length === 0 ? null : (
+                <BlocFrame key={b.id} index={bi} name={b.name} color={b.color}>
+                {b.exercices.map((ex, ei) => {
                   const planned = plannedFor(ex)
                   const done = (sets?.[ex.id] ?? []) as SessionSetLog[]
                   const next = resolveExerciceParams(ex.params, nextWeek)
@@ -289,7 +288,7 @@ export function SessionRecapSheet({ session, athleteId, occurrence, onChange, on
                     <div key={ex.id} className="grid grid-cols-1 gap-2 border-b border-agon-brd px-3 py-2.5 last:border-b-0 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_auto] md:items-center md:gap-3">
                       <div className="min-w-0">
                         <div className="text-[13px] font-semibold text-agon-tx">
-                          <span className="mr-1.5 font-data font-normal text-agon-tx3">{letter(bi, ei, b.exercices.length)}</span>{ex.exercise_name || "—"}
+                          <span className="mr-1.5 font-data font-normal text-agon-tx3">{exerciseMark(bi, ei, b.exercices.length)}</span>{ex.exercise_name || "—"}
                         </div>
                         {comment && <div className="mt-0.5 text-[11.5px] italic text-agon-tx2">« {comment} »</div>}
                       </div>
@@ -327,7 +326,9 @@ export function SessionRecapSheet({ session, athleteId, occurrence, onChange, on
                       </div>
                     </div>
                   )
-                }))}
+                })}
+                </BlocFrame>
+                ))}
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
