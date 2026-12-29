@@ -38,6 +38,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-29-erreur-apres-mise-a-jour",
+    date: "2026-12-29",
+    kind: "fix",
+    title: "Plus d'écran « Erreur au chargement » après une mise à jour",
+    summary: "Quand Agon était resté ouvert pendant une mise à jour, une page pouvait refuser de s'ouvrir. L'app se recharge maintenant toute seule.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "Agon se recharge une fois tout seul et ouvre la page demandée.",
+          "Si ça ne suffit pas (connexion coupée, par exemple), un bouton « Recharger » s'affiche.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-29-bilan-4-semaines",
     date: "2026-12-29",
     kind: "feature",
