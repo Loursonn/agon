@@ -87,6 +87,32 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: "2026-12-29-semaine-type-materiel",
+    date: "2026-12-29",
+    kind: "feature",
+    title: "Tes athlètes te disent quand ils sont dispos, et avec quel matériel",
+    summary: "Chaque athlète règle sa semaine type et son matériel dans son profil. Tu les vois dans son planning au moment de programmer.",
+    sections: [
+      {
+        title: "Côté athlète, dans Profil",
+        points: [
+          "« Ma semaine type » : pour chaque jour, dispo ou indisponible chaque semaine, plutôt le matin, le midi ou le soir, et combien de temps au maximum.",
+          "« Mon matériel » : oui ou non pour chaque équipement (SkiErg, sled, rameur, piste…), avec un champ libre.",
+          "Les vacances et les rendez-vous restent des événements avec une date.",
+        ],
+      },
+      {
+        title: "Côté coach, dans le Planning",
+        points: [
+          "En vue Semaine, chaque jour affiche « Dispo 1 h 30 · matin » ou « Indispo chaque semaine ». En vue Mois, les jours indisponibles sont hachurés.",
+          "Le bouton « Dispos et matériel » montre tout au même endroit, ce qui manque en premier. Tu peux le remplir à la place de l'athlète.",
+          "Tu peux quand même poser une séance un jour indisponible : Agon te prévient.",
+          "Une indisponibilité chaque semaine n'excuse pas une séance manquée dans l'assiduité. Un événement daté, si.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-29-cycle-coup-d-oeil",
     date: "2026-12-29",
     kind: "feature",

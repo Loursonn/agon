@@ -1,7 +1,7 @@
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 import { useAthleteChrome } from "@/features/athlete/context/AthleteChromeContext";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
@@ -17,6 +17,9 @@ import { BookingSection } from "@/features/athlete/components/profile/BookingSec
 import { CoachActions } from "@/features/athlete/components/profile/CoachActions";
 import { SeenRetours } from "@/features/athlete/components/profile/SeenRetours";
 import { SharedBilansLink } from "@/features/athlete/components/profile/SharedBilansLink";
+import { useScrollToHash } from "@/features/athlete/hooks/useScrollToHash";
+import { WeekTemplatePanel } from "@/features/shared/components/availability/WeekTemplatePanel";
+import { EquipmentPanel } from "@/features/shared/components/availability/EquipmentPanel";
 import { AthleteStaffPanel } from "@/features/staff/components/AthleteStaffPanel";
 import { CoCoachPanel } from "@/features/shared/components/CoCoachPanel";
 import type { ReactNode } from "react";
@@ -55,11 +58,7 @@ export default function ProfilPage() {
 
   // Lien direct vers une section (#mes-coachs depuis le menu, #mon-staff…)
   const { hash, search } = useLocation();
-  useEffect(() => {
-    if (!hash) return;
-    const t = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
-    return () => window.clearTimeout(t);
-  }, [hash]);
+  useScrollToHash(hash);
   // Retour d'autorisation COROS / Garmin : le résultat s'affiche sur la page des montres.
   if (!viewOnly && /[?&](coros|garmin)=/.test(search)) return <Navigate to={`/athlete/montres${search}`} replace />;
 
@@ -147,6 +146,22 @@ export default function ProfilPage() {
 
       </div>
       <div className={isDesktop ? "flex min-w-0 flex-col" : "contents"}>
+      {/* ── Semaine type et matériel : lus par le coach dans son planning, il peut les compléter ── */}
+      {athleteId && (
+        <>
+          <div id="ma-semaine" className="mb-6 scroll-mt-14">
+            <SectionTitle>Ma semaine type</SectionTitle>
+            <p className="-mt-1.5 mb-3 text-[13px] text-agon-tx3">Ton coach s'en sert pour placer tes séances. Pour des vacances ou un rendez-vous, ajoute plutôt un événement.</p>
+            <WeekTemplatePanel athleteId={athleteId} />
+          </div>
+          <div id="mon-materiel" className="mb-6 scroll-mt-14">
+            <SectionTitle>Mon matériel</SectionTitle>
+            <p className="-mt-1.5 mb-3 text-[13px] text-agon-tx3">Ce que tu peux utiliser chez toi ou dans ta salle.</p>
+            <EquipmentPanel athleteId={athleteId} />
+          </div>
+        </>
+      )}
+
       {/* ── Mes coachs (double coach) ── */}
       {!viewOnly && athleteId && (
         <div id="mes-coachs" className="mb-6 scroll-mt-14">

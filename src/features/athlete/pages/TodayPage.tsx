@@ -782,6 +782,7 @@ export default function TodayPage() {
           coachName={coachName}
           initialType={eventForm.type}
           initialDate={eventForm.date}
+          onOpenWeekTemplate={() => navigate("/athlete/profil#ma-semaine")}
           onClose={() => setEventForm(null)}
         />
       )}
