@@ -68,6 +68,8 @@ const OPTIONAL_TABLES = new Set([
   "wellness_lights",
   // Notifications (20261221100000), absentes tant que la migration n'est pas en prod.
   "push_subscriptions", "notification_settings", "notification_log",
+  // Semaine type et matériel (20261229120000), absents tant que la migration n'est pas en prod.
+  "athlete_week_days", "athlete_equipment",
 ]);
 
 export const EXPORT_JOBS: readonly ExportJob[] = [
@@ -86,9 +88,11 @@ export const EXPORT_JOBS: readonly ExportJob[] = [
   job("female_intakes", "athlete_id"),
   job("wellness_lights", "athlete_id"),
   job("athlete_co_coaches", "athlete_id"),
+  job("athlete_equipment", "athlete_id"),
   job("athlete_life_events", "athlete_id"),
   job("athlete_profile_items", "athlete_id"),
   job("athlete_staff", "athlete_id"),
+  job("athlete_week_days", "athlete_id"),
   job("athlete_test_results", "athlete_id", "*, athlete_test_values(*)"),
   job("competitions", "athlete_id"),
   job("cycles", "athlete_id", "*, microcycles(*)"),

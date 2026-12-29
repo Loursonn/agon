@@ -42,6 +42,8 @@ interface Props {
   initialDate?: string;
   /** Compétition à modifier : formulaire pré-rempli, type figé, « Enregistrer » met à jour. */
   existing?: Competition | null;
+  /** « Ça revient chaque semaine ? » : ouvre la semaine type (Profil). */
+  onOpenWeekTemplate?: () => void;
   onClose: () => void;
 }
 
@@ -74,7 +76,7 @@ function Field({ label, right, children }: { label: string; right?: ReactNode; c
  *
  * Avec `existing` : « Modifier la compétition » (athlète, ou coach sur téléphone).
  */
-export function EventFormPage({ athleteId, coachId, coachName, initialType, initialDate, existing, onClose }: Props) {
+export function EventFormPage({ athleteId, coachId, coachName, initialType, initialDate, existing, onOpenWeekTemplate, onClose }: Props) {
   const isEdit = !!existing;
   const canCompete = !!coachId || isEdit;
   const [type, setType] = useState<EventType>(isEdit ? "competition" : initialType && (initialType !== "competition" || canCompete) ? initialType : canCompete ? "competition" : "voyage");
@@ -275,6 +277,11 @@ export function EventFormPage({ athleteId, coachId, coachName, initialType, init
                 <span className={cn("absolute top-[3px] size-5 rounded-full bg-agon-tx [transition:left_.15s]", unavailable ? "left-[21px]" : "left-[3px]")} />
               </span>
             </button>
+            {onOpenWeekTemplate && (
+              <button type="button" onClick={onOpenWeekTemplate} className="-mt-1 min-h-11 cursor-pointer self-start border-none bg-transparent p-0 text-left font-[inherit] text-[13px] text-agon-accent">
+                Ça revient chaque semaine ? Règle ta semaine type ›
+              </button>
+            )}
           </>
         )}
 

@@ -10145,6 +10145,24 @@ CREATE OR REPLACE VIEW "public"."athlete_current_values" WITH ("security_invoker
 ALTER VIEW "public"."athlete_current_values" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."athlete_equipment" (
+    "athlete_id" "uuid" NOT NULL,
+    "item" "text" NOT NULL,
+    "has_access" boolean NOT NULL,
+    "note" "text",
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "athlete_equipment_item_check" CHECK (("item" ~ '^[a-z][a-z0-9_]{1,39}$'::"text")),
+    CONSTRAINT "athlete_equipment_note_len" CHECK (("length"("note") <= 300))
+);
+
+
+ALTER TABLE "public"."athlete_equipment" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."athlete_equipment" IS 'Matériel accessible à l''athlète ; pas de ligne = non renseigné ; item « autre » = texte libre dans note';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."athlete_life_events" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "athlete_id" "uuid" NOT NULL,
@@ -10215,6 +10233,37 @@ ALTER TABLE "public"."athlete_staff" OWNER TO "postgres";
 
 
 COMMENT ON TABLE "public"."athlete_staff" IS 'Lien pro ↔ athlète. Créé uniquement par accept_staff_invitation(). Jamais supprimé physiquement (révocation = status revoked), sauf effacement du compte (cascade).';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."athlete_week_days" (
+    "athlete_id" "uuid" NOT NULL,
+    "dow" smallint NOT NULL,
+    "available" boolean NOT NULL,
+    "moment" "text",
+    "max_minutes" smallint,
+    "note" "text",
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "athlete_week_days_dow_check" CHECK ((("dow" >= 0) AND ("dow" <= 6))),
+    CONSTRAINT "athlete_week_days_minutes_check" CHECK ((("max_minutes" >= 10) AND ("max_minutes" <= 600))),
+    CONSTRAINT "athlete_week_days_moment_check" CHECK (("moment" = ANY (ARRAY['matin'::"text", 'midi'::"text", 'soir'::"text"]))),
+    CONSTRAINT "athlete_week_days_note_len" CHECK (("length"("note") <= 200)),
+    CONSTRAINT "athlete_week_days_unavailable_check" CHECK (("available" OR (("moment" IS NULL) AND ("max_minutes" IS NULL))))
+);
+
+
+ALTER TABLE "public"."athlete_week_days" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."athlete_week_days" IS 'Semaine type de l''athlète (dow : 0 = lundi … 6 = dimanche)';
+
+
+
+COMMENT ON COLUMN "public"."athlete_week_days"."moment" IS 'matin | midi | soir ; null = peu importe';
+
+
+
+COMMENT ON COLUMN "public"."athlete_week_days"."max_minutes" IS 'Durée maximum en minutes (120 = 2 h et plus) ; null = non précisée';
 
 
 
@@ -12428,6 +12477,11 @@ ALTER TABLE ONLY "public"."athlete_co_coaches"
 
 
 
+ALTER TABLE ONLY "public"."athlete_equipment"
+    ADD CONSTRAINT "athlete_equipment_pkey" PRIMARY KEY ("athlete_id", "item");
+
+
+
 ALTER TABLE "public"."athlete_life_events"
     ADD CONSTRAINT "athlete_life_events_dates_check" CHECK (("date_end" >= "date_start")) NOT VALID;
 
@@ -12465,6 +12519,11 @@ ALTER TABLE ONLY "public"."athlete_test_values"
 
 ALTER TABLE ONLY "public"."athlete_test_values"
     ADD CONSTRAINT "athlete_test_values_result_id_variable_id_key" UNIQUE ("result_id", "variable_id");
+
+
+
+ALTER TABLE ONLY "public"."athlete_week_days"
+    ADD CONSTRAINT "athlete_week_days_pkey" PRIMARY KEY ("athlete_id", "dow");
 
 
 
@@ -14029,6 +14088,10 @@ CREATE OR REPLACE TRIGGER "activity_zone_summaries_ai_policy" BEFORE INSERT OR U
 
 
 
+CREATE OR REPLACE TRIGGER "athlete_equipment_updated_at" BEFORE UPDATE ON "public"."athlete_equipment" FOR EACH ROW EXECUTE FUNCTION "public"."set_updated_at"();
+
+
+
 CREATE OR REPLACE TRIGGER "athlete_staff_before_insert" BEFORE INSERT ON "public"."athlete_staff" FOR EACH ROW EXECUTE FUNCTION "public"."athlete_staff_before_insert"();
 
 
@@ -14042,6 +14105,10 @@ CREATE OR REPLACE TRIGGER "athlete_test_values_cs_profile" AFTER INSERT OR UPDAT
 
 
 CREATE OR REPLACE TRIGGER "athlete_test_values_propose_zones" AFTER INSERT OR UPDATE OF "value" ON "public"."athlete_test_values" FOR EACH ROW EXECUTE FUNCTION "public"."tg_test_values_propose_zones"();
+
+
+
+CREATE OR REPLACE TRIGGER "athlete_week_days_updated_at" BEFORE UPDATE ON "public"."athlete_week_days" FOR EACH ROW EXECUTE FUNCTION "public"."set_updated_at"();
 
 
 
@@ -14503,6 +14570,11 @@ ALTER TABLE ONLY "public"."athlete_co_coaches"
 
 
 
+ALTER TABLE ONLY "public"."athlete_equipment"
+    ADD CONSTRAINT "athlete_equipment_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."athlete_life_events"
     ADD CONSTRAINT "athlete_life_events_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
@@ -14550,6 +14622,11 @@ ALTER TABLE ONLY "public"."athlete_test_values"
 
 ALTER TABLE ONLY "public"."athlete_test_values"
     ADD CONSTRAINT "athlete_test_values_variable_id_fkey" FOREIGN KEY ("variable_id") REFERENCES "public"."test_variables"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."athlete_week_days"
+    ADD CONSTRAINT "athlete_week_days_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
 
 
 
@@ -15602,6 +15679,13 @@ CREATE POLICY "athlete_claims_select_coach" ON "public"."athlete_claims" FOR SEL
 ALTER TABLE "public"."athlete_co_coaches" ENABLE ROW LEVEL SECURITY;
 
 
+ALTER TABLE "public"."athlete_equipment" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "athlete_equipment_all" ON "public"."athlete_equipment" TO "authenticated" USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")))) WITH CHECK ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))));
+
+
+
 ALTER TABLE "public"."athlete_life_events" ENABLE ROW LEVEL SECURITY;
 
 
@@ -15635,6 +15719,13 @@ ALTER TABLE "public"."athlete_test_results" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."athlete_test_values" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."athlete_week_days" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "athlete_week_days_all" ON "public"."athlete_week_days" TO "authenticated" USING ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")))) WITH CHECK ((("athlete_id" = ( SELECT "auth"."uid"() AS "uid")) OR (( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id"))));
+
 
 
 CREATE POLICY "atr_delete" ON "public"."athlete_test_results" FOR DELETE USING (((( SELECT "public"."i_am_coach"() AS "i_am_coach") AND "public"."is_coach_of"("athlete_id")) OR (EXISTS ( SELECT 1
@@ -27051,6 +27142,11 @@ GRANT ALL ON TABLE "public"."athlete_current_values" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."athlete_equipment" TO "authenticated";
+GRANT ALL ON TABLE "public"."athlete_equipment" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."athlete_life_events" TO "anon";
 GRANT ALL ON TABLE "public"."athlete_life_events" TO "authenticated";
 GRANT ALL ON TABLE "public"."athlete_life_events" TO "service_role";
@@ -27066,6 +27162,11 @@ GRANT ALL ON TABLE "public"."athlete_profile_items" TO "service_role";
 GRANT ALL ON TABLE "public"."athlete_staff" TO "anon";
 GRANT ALL ON TABLE "public"."athlete_staff" TO "authenticated";
 GRANT ALL ON TABLE "public"."athlete_staff" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."athlete_week_days" TO "authenticated";
+GRANT ALL ON TABLE "public"."athlete_week_days" TO "service_role";
 
 
 

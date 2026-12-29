@@ -12,6 +12,12 @@ import { ChevronLeft, ChevronRight, Dumbbell, Zap, FlaskConical, Ruler } from "l
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { WeekView } from "@/features/coach/components/retours/WeekView";
 import type { DayItem } from "@/features/coach/components/retours/DayColumn";
+import { AvailabilityButton } from "@/features/shared/components/availability/AvailabilityButton";
+import { WeekDayBadge } from "@/features/shared/components/availability/WeekDayBadge";
+import { useWeekDays } from "@/features/shared/hooks/useWeekDays";
+import { templateDayOn, unavailableNotice } from "@/lib/weekTemplate";
+import { localIsoDay } from "@shared/domain/dates";
+import { toast } from "sonner";
 import { DayEventBanners } from "./calendar/DayEventBanners";
 import { dayBannerEvents } from "./calendar/dayBannerEvents";
 import type { WeeklyRetourData } from "@/features/shared/types/retours.types";
@@ -153,6 +159,14 @@ export function CalendarMonthView({
   // Un seul appel pour toute la grille, indexé par date : la case ne requête pas.
   const { data: dayThemeRows = [] } = useDayThemesRange(athleteId, monthRange.start, monthRange.end);
   const dayThemesByDate = useMemo(() => indexDayThemesByDate(dayThemeRows), [dayThemeRows]);
+  // Semaine type de l'athlète : disponibilité de chaque jour, à partir de la semaine en cours.
+  const { data: weekTemplate } = useWeekDays(athleteId);
+  const templateOn = useCallback((d: string) => templateDayOn(weekTemplate, d, localIsoDay()), [weekTemplate]);
+  // Programmer un jour indisponible reste possible : le coach est prévenu.
+  const warnIfUnavailable = useCallback((d: string) => {
+    const notice = unavailableNotice(templateOn(d));
+    if (notice) toast.warning(notice);
+  }, [templateOn]);
   const { data: scheduledDocs = [] } = useDocSchedule(athleteId, monthRange);
   const fichesByDate = useMemo(() => groupScheduleByDate(scheduledDocs), [scheduledDocs]);
   const realEvents = useMemo(() => rawEvents.map(toCalEvent), [rawEvents]);
@@ -351,12 +365,13 @@ export function CalendarMonthView({
         await followChain.mutateAsync({ chainId: chain.id, detachKey: calEventChainKey(event)! });
       }
       setPendingMove(null);
+      warnIfUnavailable(to);
     } catch (e) {
       setMoveError(moveErrorMessage(e));
     } finally {
       setMoveBusy(false);
     }
-  }, [pendingMove, eventsByDate, moveOne, followChain]);
+  }, [pendingMove, eventsByDate, moveOne, followChain, warnIfUnavailable]);
 
   const handleDragStart = useCallback((e: DragStartEvent) => {
     const data = e.active.data.current as Record<string, unknown> | undefined;
@@ -393,12 +408,15 @@ export function CalendarMonthView({
         } else {
           reschedule({ event, newDate: dateStr, athleteId, coachId });
         }
+        warnIfUnavailable(dateStr);
         return;
       }
 
       // ── Bank drag → assign ─────────────────────────────────────────────────
       const sess = active.data.current as { id: string; name?: string; label?: string; sessionType?: BankItemType };
       if (!sess) return;
+      // Biométrie : la date se confirme dans une fenêtre, rien n'est encore posé.
+      if (sess.sessionType !== "biometric") warnIfUnavailable(dateStr);
 
       if (sess.sessionType === "energy" || sess.sessionType === "specifique") {
         assignEnergy({
@@ -429,7 +447,7 @@ export function CalendarMonthView({
         });
       }
     },
-    [assignWorkout, assignEnergy, createTestSession, reschedule, rescheduleEnergy, rescheduleTest, athleteId, coachId, chainOf],
+    [assignWorkout, assignEnergy, createTestSession, reschedule, rescheduleEnergy, rescheduleTest, athleteId, coachId, chainOf, warnIfUnavailable],
   );
 
   const activeDragSession = activeDragId
@@ -451,6 +469,7 @@ export function CalendarMonthView({
       onDragEnd={handleDragEnd}
     >
       <div className="flex flex-col gap-3">
+          {athleteId && <AvailabilityButton athleteId={athleteId} className="self-end" />}
 
           {hideNav ? null : isWeek ? (
             <div className="flex flex-wrap items-center gap-2.5">
@@ -622,10 +641,13 @@ export function CalendarMonthView({
                 onDayClick={(d) => { setDrawerDay(parseISO(d)); setDrawerInitialEvent(null); }}
                 onAddSession={(d) => setQuickAddDay(parseISO(d))}
                 renderDayTop={(d) => (
-                  <DayEventBanners
-                    events={dayBannerEvents(eventsByDate[d])}
-                    onOpen={(ev) => handleEventClick(parseISO(d), ev)}
-                  />
+                  <>
+                    <WeekDayBadge day={templateOn(d)} />
+                    <DayEventBanners
+                      events={dayBannerEvents(eventsByDate[d])}
+                      onOpen={(ev) => handleEventClick(parseISO(d), ev)}
+                    />
+                  </>
                 )}
                 wrapDay={(d, node) => <RetoursDropDay key={d} date={d}>{node}</RetoursDropDay>}
                 renderItem={(kind, id, node) => {
@@ -730,6 +752,7 @@ export function CalendarMonthView({
                       dayFiches={fichesByDate.get(dateStr)}
                       watchCards={watchByDate.get(dateStr)}
                       chains={chainsByDay.get(dateStr)}
+                      weekTemplate={templateOn(dateStr)}
                     />
                   );
                 })}
@@ -856,6 +879,7 @@ export function CalendarMonthView({
         open={!!quickAddDay}
         onClose={() => setQuickAddDay(null)}
         date={quickAddDay}
+        notice={quickAddDay ? unavailableNotice(templateOn(format(quickAddDay, "yyyy-MM-dd"))) : null}
         athleteId={athleteId}
         coachId={coachId}
         sessions={pickableProg}

@@ -13,6 +13,8 @@ import type { ScheduledDoc } from "@/features/shared/hooks/fiches/useDocSchedule
 import { DayFiches } from "@/features/shared/components/fiches/DayFiches";
 import { standsAlone, type PlanningCardModel } from "@/lib/planningCard";
 import { LIFE_EVENT_COLOR, CARD_MONO } from "./calendarConstants";
+import { WeekDayBadge } from "@/features/shared/components/availability/WeekDayBadge";
+import { weekDaySummary, type WeekTemplateDay } from "@/lib/weekTemplate";
 import { WatchFreeChip } from "./WatchFreeChip";
 import { DayThemeMenu } from "./DayThemeMenu";
 import { DraggableEventChip } from "./DraggableEventChip";
@@ -36,7 +38,10 @@ export function DroppableDay({
   tall = false,
   chains = [],
   painNote = null,
+  weekTemplate = null,
 }: {
+  /** Semaine type de l'athlète pour ce jour. */
+  weekTemplate?: WeekTemplateDay | null;
   /** « Blessé / malade » du wellness ce jour-là : pastille Douleur (note en infobulle). */
   painNote?: string | null;
   /** Séances enchaînées de ce jour (affichées groupées, dans leur ordre). */
@@ -74,6 +79,7 @@ export function DroppableDay({
     <div
       ref={setNodeRef}
       onClick={onClick}
+      title={!tall && weekTemplate ? [weekDaySummary(weekTemplate), weekTemplate.note].filter(Boolean).join(" · ") : undefined}
       style={tall ? {
         minHeight: 440,
         background: isOver ? C.acS : "transparent",
@@ -97,6 +103,8 @@ export function DroppableDay({
           ? C.s2
           : isActive
           ? C.s2 + "80"
+          : weekTemplate && !weekTemplate.available
+          ? `repeating-linear-gradient(135deg, ${alpha(C.o, 0.1)} 0 6px, transparent 6px 12px)`
           : "transparent",
         border: "1px solid " + (isOver ? C.ac + "60" : isCompDay ? C.r + "70" : today ? C.ac + "40" : C.brd),
         borderRadius: tall ? 12 : 4,
@@ -173,6 +181,8 @@ export function DroppableDay({
       </div>
       </DayThemeMenu>
       )}
+
+      {tall && <WeekDayBadge day={weekTemplate} />}
 
       {/* Jour de compétition — bandeau en tête du jour */}
       {comps.map((cp) => {

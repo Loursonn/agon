@@ -735,6 +735,39 @@ export type Database = {
           },
         ]
       }
+      athlete_equipment: {
+        Row: {
+          athlete_id: string
+          has_access: boolean
+          item: string
+          note: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          has_access: boolean
+          item: string
+          note?: string | null
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          has_access?: boolean
+          item?: string
+          note?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "athlete_equipment_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       athlete_life_events: {
         Row: {
           athlete_id: string
@@ -1004,6 +1037,45 @@ export type Database = {
             columns: ["variable_id"]
             isOneToOne: false
             referencedRelation: "test_variables"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      athlete_week_days: {
+        Row: {
+          athlete_id: string
+          available: boolean
+          dow: number
+          max_minutes: number | null
+          moment: string | null
+          note: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          athlete_id: string
+          available: boolean
+          dow: number
+          max_minutes?: number | null
+          moment?: string | null
+          note?: string | null
+          updated_at?: string
+        }
+        Update: {
+          athlete_id?: string
+          available?: boolean
+          dow?: number
+          max_minutes?: number | null
+          moment?: string | null
+          note?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "athlete_week_days_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
