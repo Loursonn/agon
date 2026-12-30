@@ -6,7 +6,7 @@
  * sortie de montre rattachée à une séance d'endurance, et la nutrition. La montre
  * ne change ni les séances faites ni les séances dues.
  *
- * Lecture seule. Le partage avec l'athlète (chiffres figés) est l'étape 4.
+ * Lecture seule. Le partage avec l'athlète (chiffres figés) : `src/api/bilanShares.ts`.
  */
 import type { QueryClient } from "@tanstack/react-query";
 import { readBilanInput, readCoachingStart } from "@shared/bilanRead";
@@ -85,6 +85,12 @@ async function readNutrition(athleteId: string): Promise<BilanInput["nutrition"]
   return { strategy, log, bmr: unwrap(me, "Lecture du profil impossible")?.base_metabolism ?? null };
 }
 
+export interface BilanViews {
+  bilan: Bilan;
+  /** Le même sans aucune valeur de montre ; `null` si aucune n'a servi. */
+  declared: Bilan | null;
+}
+
 /**
  * Bilan d'un athlète. Sans dates : les 4 semaines qui suivent le « Début du
  * coaching » ; `null` si aucun début n'est connu.
@@ -93,17 +99,18 @@ export async function getBilan(
   athleteId: string,
   dates: { from?: IsoDay | null; to?: IsoDay | null } = {},
   today: IsoDay = localIsoDay(),
-): Promise<Bilan | null> {
+): Promise<BilanViews | null> {
   const shared = db() as unknown as Db;
   const coachingStart = await readCoachingStart(shared, athleteId);
   if (!dates.from && !dates.to && !coachingStart) return null;
   const p = bilanPeriod(dates.from, dates.to, coachingStart);
   if (p.ok === false) throw new ApiError("Période du bilan invalide", { message: p.error });
   const { period } = p;
-  const [input, watch, nutrition] = await Promise.all([
+  const [read, watch, nutrition] = await Promise.all([
     readBilanInput(shared, athleteId, { period, today, coachingStart, runContext: runPlanContextFromRefs(null) }),
     readLinkedRuns(athleteId, period.from, period.to),
     readNutrition(athleteId),
   ]);
-  return computeBilan({ ...input, watch, nutrition, runContext: await runContext(athleteId, input.energy, today) });
+  const input = { ...read, nutrition, runContext: await runContext(athleteId, read.energy, today) };
+  return { bilan: computeBilan({ ...input, watch }), declared: watch.size ? computeBilan(input) : null };
 }

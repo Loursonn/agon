@@ -16,6 +16,7 @@ import { AppFeedbackSection } from "@/features/athlete/components/profile/AppFee
 import { BookingSection } from "@/features/athlete/components/profile/BookingSection";
 import { CoachActions } from "@/features/athlete/components/profile/CoachActions";
 import { SeenRetours } from "@/features/athlete/components/profile/SeenRetours";
+import { SharedBilansLink } from "@/features/athlete/components/profile/SharedBilansLink";
 import { useScrollToHash } from "@/features/athlete/hooks/useScrollToHash";
 import { WeekTemplatePanel } from "@/features/shared/components/availability/WeekTemplatePanel";
 import { EquipmentPanel } from "@/features/shared/components/availability/EquipmentPanel";
@@ -169,6 +170,7 @@ export default function ProfilPage() {
             <CoCoachPanel athleteId={athleteId} athleteName={displayProfile?.full_name ?? "toi"} mode="athlete" />
             <BookingSection />
             <SeenRetours athleteId={athleteId} />
+            <SharedBilansLink athleteId={athleteId} />
             <CoachActions />
           </div>
         </div>

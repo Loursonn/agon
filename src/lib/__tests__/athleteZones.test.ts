@@ -10,9 +10,9 @@ describe("athleteZones", () => {
 
   it("zones 3 : libellés et plages de la planche", () => {
     expect(zoneRows([152, 172], 194)).toEqual([
-      { zone: 1, label: "Facile · sous SV1", range: "moins de 152" },
-      { zone: 2, label: "Moyen · SV1 → SV2", range: "152 – 171" },
-      { zone: 3, label: "Dur · SV2 et plus", range: "172 – 194" },
+      { zone: 1, tag: "Z1", label: "Facile · sous SV1", range: "moins de 152" },
+      { zone: 2, tag: "Z2", label: "Moyen · SV1 → SV2", range: "152 – 171" },
+      { zone: 3, tag: "Z3", label: "Dur · SV2 et plus", range: "172 – 194" },
     ]);
     expect(zoneRows([152, 172], null)[2].range).toBe("172 et plus");
     expect(zoneRows([134, 152, 166, 178], 194).map((z) => z.label)).toEqual(["Récupération", "Endurance", "Tempo", "Seuil", "Maximal"]);

@@ -33,6 +33,7 @@ export const SUIVI_VIEWS = [
   { key: "sante", label: "Santé" },
   { key: "hyrox", label: "Hyrox", hyroxOnly: true },
   { key: "bilan", label: "Bilan de la semaine", short: "Bilan" },
+  { key: "periode", label: "Bilan 4 semaines", short: "4 semaines" },
 ] as const;
 export type SuiviView = (typeof SUIVI_VIEWS)[number]["key"];
 

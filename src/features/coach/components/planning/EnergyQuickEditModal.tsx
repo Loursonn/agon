@@ -6,6 +6,7 @@
  * dupliquer, monter / descendre, supprimer une station (blocs HYROX).
  * La portée se choisit en enregistrant, comme « Modifier la séance ».
  */
+import { energySportOf } from "@/lib/energy/sports";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, Copy, Trash2, X } from "lucide-react";
@@ -92,6 +93,7 @@ export function EnergyQuickEditModal({ event, athleteId, onClose, onSaved, onFul
           ) : (
             <EnergyBlockCards
               root={rootOf(intervals ?? session.intervals ?? [])}
+              run={energySportOf(session.modality) === "course"}
               onChange={(r) => setIntervals(r.children)}
               athleteId={athleteId}
               sessionKind={session.session_kind}

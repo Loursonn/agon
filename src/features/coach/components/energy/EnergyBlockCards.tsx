@@ -4,7 +4,7 @@
  * (voir src/lib/energy/blockCards.ts). Les blocs trop riches pour la carte
  * (groupes imbriqués, départ fixe, exercices) s'ouvrent dans l'éditeur détaillé.
  */
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -26,6 +26,9 @@ import { Segmented } from "@/features/shared/components/ordi/OrdiUi";
 import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
 import type { AthleteReferences } from "@/features/shared/hooks/useAthleteReferences";
 import { mainTarget } from "@/lib/energy/energyRun";
+import { withZoneRefs, zoneTargetHint } from "@shared/domain/zonePaces";
+import { localIsoDay } from "@shared/domain/dates";
+import { useZoneBoundsAt } from "@/features/shared/hooks/useZoneModels";
 import { NAMED_PACES, namedPaceDef } from "@shared/domain/namedPaces";
 import IntervalBuilder from "./IntervalBuilder";
 import { CommitInput } from "./CommitInput";
@@ -35,12 +38,16 @@ interface Props {
   onChange: (root: EnergyGroup) => void;
   athleteId?: string;
   sessionKind?: SessionKind;
+  /** Séance de course : une « Zone n » donne aussi son allure. */
+  run?: boolean;
 }
 
-export function EnergyBlockCards({ root, onChange, athleteId, sessionKind }: Props) {
+export function EnergyBlockCards({ root, onChange, athleteId, sessionKind, run = false }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   // Séance d'un athlète : son allure s'affiche sous les cibles en % ou en zone d'allure.
-  const { data: refs } = useAthletePaceRefs(athleteId);
+  const { data: paceRefs } = useAthletePaceRefs(athleteId);
+  const { data: zoneBounds } = useZoneBoundsAt(athleteId, localIsoDay());
+  const refs = useMemo(() => withZoneRefs(paceRefs, zoneBounds?.bounds, run), [paceRefs, zoneBounds, run]);
   const [detailId, setDetailId] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -393,6 +400,10 @@ function PctRange({ target, onChange }: { target: Extract<EnergyTarget, { kind: 
  * (« Pour l'athlète : 4:05–4:12 /km »), ou la règle de la zone en banque.
  */
 function AthletePace({ target, refs }: { target: EnergyTarget; refs: CardRefs }) {
+  if (target.kind === "hr_zone") {
+    const hint = zoneTargetHint(target.zone, refs);
+    return hint ? <span className="text-[12px] text-agon-tx2">Pour l’athlète : <span className={cn(MONO_CLS, "text-agon-tx")}>{hint}</span></span> : null;
+  }
   if (target.kind !== "pace_zone" && target.kind !== "pace_test_pct") return null;
   if (refs === undefined) {
     if (target.kind !== "pace_zone") return null;

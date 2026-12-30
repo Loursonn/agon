@@ -11,12 +11,14 @@ import type { UnifiedCalendarEvent } from "@/features/shared/hooks/useUnifiedCal
 import { clearDraft, energyDraftKey, loadDraft, saveDraft } from "@/lib/localDraft";
 import { queueIsDurable } from "@/lib/offline/writes";
 import { useCompleteEnergyAssignment, useUpdateEnergyAssignment, useUpsertEnergyRpe } from "@/features/shared/hooks/useEnergyAssignments";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useEnergySession } from "@/features/shared/hooks/useEnergySessions";
 import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
-import { useZoneModels } from "@/features/shared/hooks/useZoneModels";
+import { useZoneBoundsAt, useZoneModels } from "@/features/shared/hooks/useZoneModels";
 import { activeModelAt } from "@shared/domain/hrZones";
+import { withZoneRefs } from "@shared/domain/zonePaces";
+import { energySportOf } from "@/lib/energy/sports";
 import { localIsoDay } from "@shared/domain/dates";
 import { hrZoneCount } from "@/lib/energy/energyRun";
 import { EnergyReadView } from "@/features/athlete/components/energy/EnergyReadView";
@@ -70,13 +72,14 @@ export function EnergyPreviewOverlay({
   const [confirmCancel, setConfirmCancel] = useState(false);
 
   const { data: librarySession, isLoading, isError } = useEnergySession(sessionId);
-  const { data: refs } = useAthletePaceRefs(athleteId);
+  const { data: paceRefs } = useAthletePaceRefs(athleteId);
   const navigate = useNavigate();
   // Séance faite avec une montre : activité rattachée à cette séance prévue.
   const day = (event.date ?? undefined) as IsoDay | undefined;
   // Échelle des zones FC sous un bloc : modèle du coach valable le jour de la séance.
   const { data: zoneModels } = useZoneModels(athleteId);
   const hrZones = hrZoneCount(zoneModels ? activeModelAt(zoneModels, day ?? localIsoDay()) : null);
+  const { data: zoneBounds } = useZoneBoundsAt(athleteId, day ?? localIsoDay());
   const { data: pvd } = usePlannedVsDone(athleteId, day, day);
   const watchActivity = pvd?.flatMap((d) => d.planned).find((p) => p.kind === "energy" && p.id === assignmentId)?.activity ?? null;
   const complete        = useCompleteEnergyAssignment();
@@ -87,6 +90,12 @@ export function EnergyPreviewOverlay({
   // Séance faite : ce qui était prévu ce jour-là, pas la séance modifiée depuis.
   const session = isCompleted && fresh?.energy_sessions ? fresh.energy_sessions : librarySession;
   const saveFeedback    = useSaveSeanceFeedback(athleteId);
+
+  // « Zone 2 » d'une séance : FC de l'athlète, et son allure si c'est de la course.
+  const refs = useMemo(
+    () => withZoneRefs(paceRefs, zoneBounds?.bounds, energySportOf(session?.modality) === "course"),
+    [paceRefs, zoneBounds, session?.modality],
+  );
 
   const workBlocks = getWorkIntervals(session?.intervals ?? []);
   const isComplex  = workBlocks.length > 1;

@@ -64,6 +64,8 @@ export function yoxxZoneOf(zone: number, nZones: number): 1 | 2 | 3 | null {
   if (!Number.isInteger(zone) || zone < 1 || zone > nZones) return null;
   if (nZones === 3) return zone as 1 | 2 | 3;
   if (nZones === 5) return zone <= 2 ? 1 : zone <= 4 ? 2 : 3;
+  // 6 zones : Z1-Z2, puis Z3, Z4a et Z4b, puis Z5.
+  if (nZones === 6) return zone <= 2 ? 1 : zone <= 5 ? 2 : 3;
   if (nZones === 7) return zone <= 3 ? 1 : zone <= 5 ? 2 : 3;
   return null;
 }

@@ -38,6 +38,71 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-29-erreur-apres-mise-a-jour",
+    date: "2026-12-29",
+    kind: "fix",
+    title: "Plus d'écran « Erreur au chargement » après une mise à jour",
+    summary: "Quand Agon était resté ouvert pendant une mise à jour, une page pouvait refuser de s'ouvrir. L'app se recharge maintenant toute seule.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "Agon se recharge une fois tout seul et ouvre la page demandée.",
+          "Si ça ne suffit pas (connexion coupée, par exemple), un bouton « Recharger » s'affiche.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-29-bilan-4-semaines",
+    date: "2026-12-29",
+    kind: "feature",
+    title: "Le bilan des 4 semaines, à partager à ton athlète",
+    summary: "Agon calcule le bilan de la période. Tu ajoutes ton mot, tu le partages ou tu en fais un PDF.",
+    sections: [
+      {
+        title: "Dans Suivi › Bilan 4 semaines",
+        points: [
+          "À retenir, assiduité, course, séries, wellness, puis le tableau semaine par semaine, les records et les tests.",
+          "Les 4 semaines se comptent depuis le début du coaching. Les flèches changent de période, et tu peux choisir tes dates (90 jours au plus).",
+          "« Pour toi seulement » : les raisons d'annulation et ce que l'athlète n'a pas rempli. Rien de ça ne part chez lui, ni dans le PDF.",
+        ],
+      },
+      {
+        title: "Chez ton athlète",
+        points: [
+          "Le bilan apparaît sur son accueil, avec ton mot. Il le retrouve ensuite dans son profil.",
+          "Les chiffres sont figés le jour du partage. Tu vois s'il l'a lu, et tu peux partager à nouveau ou retirer le partage.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-29-six-zones",
+    date: "2026-12-29",
+    kind: "feature",
+    title: "Les zones donnent la fréquence cardiaque et l'allure",
+    summary: "Un nouveau modèle à 6 zones coupe le seuil en deux. Chaque zone affiche ses battements et son allure, chez toi et chez ton athlète.",
+    sections: [
+      {
+        title: "Dans Profil › Performance",
+        points: [
+          "Le 6 zones : endurance fondamentale, endurance active, tempo, sous le SV2 (Z4a), SV2 (Z4b), VO₂max, et le sprint en allure seulement.",
+          "Le 5 zones affiche aussi ses allures. Le 3 zones (SV1 et SV2) ne change pas.",
+          "Les allures viennent de la vitesse critique. « ≈ » : elle est estimée depuis la VMA.",
+          "Tes athlètes en 7 zones y restent. Le bouton « Passer en 6 zones » montre l'avant et l'après, puis s'applique à partir du jour que tu choisis.",
+        ],
+      },
+      {
+        title: "Dans les séances",
+        points: [
+          "Quand tu programmes « Zone 2 », tu vois les battements et l'allure de ton athlète, et lui aussi.",
+          "En 6 zones, « Zone 4 » couvre Z4a et Z4b.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-29-semaine-type-materiel",
     date: "2026-12-29",
     kind: "feature",

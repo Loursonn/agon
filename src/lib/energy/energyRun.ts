@@ -11,6 +11,7 @@
  * Les couleurs ne sont pas choisies ici : on renvoie une « teinte » (zone 1..5,
  * récup ou libre) que l'écran traduit avec `zoneColor` (src/lib/seance.ts).
  */
+import { zoneTargetHint } from "@shared/domain/zonePaces";
 import type { EnergyGroup, EnergyInterval, EnergyStep, EnergyTarget, ExerciseInterval } from "@/types/energy";
 import { estimateIntervalDuration, targetToIntensityPct } from "@/lib/energy";
 import { concreteTarget, paceBounds, paceZoneAsPace } from "./paceCompat";
@@ -129,7 +130,7 @@ export function mainTarget(step: Leaf, refs?: Refs): MainTarget | null {
   if (!t) return null;
   switch (t.kind) {
     case "none": return null;
-    case "hr_zone": return ok(t.zone) ? { value: `Z${t.zone}`, unit: "", secondary: null } : null;
+    case "hr_zone": return ok(t.zone) ? { value: `Z${t.zone}`, unit: "", secondary: zoneTargetHint(t.zone, refs) } : null;
     case "hr_pct": {
       const v = range(t.min, t.max, (x) => nf(x, 0));
       return v ? { value: v, unit: " % FCmax", secondary: null } : null;

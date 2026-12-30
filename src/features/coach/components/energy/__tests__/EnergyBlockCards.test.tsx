@@ -8,6 +8,10 @@ import type { EnergyGroup, EnergyInterval } from "@/types/energy";
 vi.mock("@/features/shared/hooks/useAthletePaceRefs", () => ({
   useAthletePaceRefs: (aid?: string) => ({ data: aid ? { VMA: 18, VC: 15 } : undefined, isLoading: false }),
 }));
+// Modèle 6 zones, FC max 200.
+vi.mock("@/features/shared/hooks/useZoneModels", () => ({
+  useZoneBoundsAt: (aid?: string) => ({ data: aid ? { modelId: "m", kind: "custom", bounds: [130, 144, 160, 174, 190] } : null }),
+}));
 
 // Carte « intervalles » : 3 × 100 m à 4'15-4'25 /km, récup 2 min (capture d'Hugo du 2026-11-15).
 const start = {

@@ -156,10 +156,11 @@ export function sevenZoneBounds(fcmax: number | null | undefined, fcrep?: number
   return validBounds(SEVEN_ZONE_PCTS.map((p) => (r ? r + (fcmax - r) * p : fcmax * p)));
 }
 
-/** Noms des zones selon le modèle (3, 5 ou 7) ; autre nombre : « Zone n ». */
+/** Noms des zones selon le modèle (3, 5, 6 ou 7) ; autre nombre : « Zone n ». */
 export function zoneNames(n: number): string[] {
   if (n === 3) return ["Sous SV1", "Entre SV1 et SV2", "Au-dessus de SV2"];
   if (n === 5) return ["Récupération", "Endurance", "Tempo", "Seuil", "VO₂max"];
+  if (n === 6) return ["Endurance fondamentale", "Endurance active", "Tempo", "Sous le SV2", "SV2", "VO₂max"];
   if (n === 7) return ["Récupération", "Endurance fondamentale", "Endurance active", "Tempo", "Seuil", "VO₂max", "Anaérobie"];
   return Array.from({ length: n }, (_, i) => `Zone ${i + 1}`);
 }

@@ -44,6 +44,7 @@ import { TypePill } from "@/features/athlete/components/today/TypePill";
 import { type UnifiedCalendarEvent, useUnifiedCalendar } from "@/features/shared/hooks/useUnifiedCalendar";
 import { WatchPushBadge } from "@/features/athlete/components/today/WatchPushBadge";
 import { type WeekSession, useActivePlan } from "@/features/shared/hooks/useActivePlan";
+import { useBilanShares } from "@/features/shared/hooks/useBilan";
 import { WeeklyReviewBanner } from "@/features/athlete/components/today/WeeklyReviewBanner";
 import { daysUntil } from "@/api/competitions";
 import { activeCompetitions } from "@shared/domain/competitions";
@@ -134,6 +135,8 @@ export default function TodayPage() {
   // Fiches jamais ouvertes : une ligne dans « Messages du coach ».
   const { data: docs } = useAthleteDocs(athleteId);
   const newFiches = (docs?.assigned ?? []).filter((a) => !a.seenAt);
+  const { data: bilans } = useBilanShares(athleteId);
+  const newBilan = bilans?.find((b) => !b.seenAt);
   // Bilan de la semaine à remplir (même condition que WeeklyReviewBanner).
   const reviewWeek = !viewOnly && isEnabled("weekly_review") ? openReviewWeek(today) : null;
   const { data: weekReview, isLoading: reviewLoading } = useWeeklyReview(athleteId, reviewWeek);
@@ -620,10 +623,10 @@ export default function TodayPage() {
       </span>
     </button>
   ) : null;
-  const messagesBlock = unreadRetours.length > 0 || recentFb || newFiches.length > 0 || reviewDue ? (
+  const messagesBlock = unreadRetours.length > 0 || recentFb || newFiches.length > 0 || newBilan || reviewDue ? (
     <TodaySection
       title="Messages du coach"
-      right={unreadRetours.length > 0 || newFiches.length > 0 ? <NewBadge /> : undefined}
+      right={unreadRetours.length > 0 || newFiches.length > 0 || newBilan ? <NewBadge /> : undefined}
     >
       {!viewOnly && <WeeklyReviewBanner athleteId={athleteId} />}
       {unreadRetours.map((r, i) => (
@@ -640,6 +643,11 @@ export default function TodayPage() {
         </CoachRetourCard>
       ))}
       {unreadRetours.length === 0 && fbBlock && <CoachRetourCard>{fbBlock}</CoachRetourCard>}
+      {newBilan && (
+        <TodayRow onClick={viewOnly ? undefined : () => { navigate(`/athlete/bilan?id=${newBilan.id}`); haptic(); }}>
+          Ton coach a partagé ton bilan
+        </TodayRow>
+      )}
       {newFiches.length > 0 && (
         <TodayRow onClick={viewOnly ? undefined : () => { navigate("/athlete/program?vue=fiches"); haptic(); }} value={newFiches.length > 1 ? newFiches.length : undefined}>
           {newFiches.length > 1 ? "Nouvelles fiches à lire" : "Nouvelle fiche à lire"}

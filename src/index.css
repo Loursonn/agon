@@ -86,3 +86,19 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* PDF du bilan (BilanPrint) : seul ce bloc s'imprime, en encre sur blanc. */
+.agon-print { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  html:has(.agon-print), body:has(> .agon-print) { background: var(--agon-ui-print-fond) !important; }
+  body:has(> .agon-print) > *:not(.agon-print) { display: none !important; }
+  .agon-print {
+    display: block;
+    --agon-bg: var(--agon-ui-print-fond); --agon-s1: var(--agon-ui-print-fond);
+    --agon-tx: var(--agon-ui-print-tx); --agon-tx2: var(--agon-ui-print-tx2);
+    --agon-brd: var(--agon-ui-print-brd);
+    --agon-succes: var(--agon-ui-print-succes); --agon-alerte: var(--agon-ui-print-alerte);
+    background: var(--agon-ui-print-fond); color: var(--agon-ui-print-tx); font-family: var(--agon-font-ui);
+  }
+}

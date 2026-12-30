@@ -1,6 +1,6 @@
 /**
  * Onglet « Suivi » de la fiche athlète (route `suivi`, sous-vue `?view=`) :
- * Retours, Wellness, Santé, Historique, Bilan de la semaine. Même découpage
+ * Retours, Wellness, Santé, Historique, Bilan de la semaine, Bilan 4 semaines. Même découpage
  * sur ordinateur et sur téléphone ; seul l'écran de chaque sous-vue change.
  * Le retour hebdo du coach s'écrit à un seul endroit : Retours, sous la semaine.
  */
@@ -11,6 +11,7 @@ import { suiviView } from "@/lib/coachAthleteTabs";
 
 const RetoursPage = lazy(() => import("./RetoursPage"));
 const HyroxPage = lazy(() => import("./HyroxPage"));
+const BilanPeriodePage = lazy(() => import("./BilanPeriodePage"));
 const CoachAthleteReviewPage = lazy(() => import("./CoachAthleteReviewPage"));
 const CoachPhoneRetours = lazy(() => import("../phone/CoachPhoneRetours"));
 const CoachPhoneWellness = lazy(() => import("../phone/CoachPhoneWellness"));
@@ -50,6 +51,9 @@ export default function SuiviPage() {
       break;
     case "bilan":
       body = <CoachAthleteReviewPage />;
+      break;
+    case "periode":
+      body = <BilanPeriodePage />;
       break;
   }
 

@@ -101,6 +101,7 @@ const ActivitySeancePage = lazy(() => import("./features/athlete/pages/ActivityS
 const LogSeancePage   = lazy(() => import("./features/athlete/pages/LogSeancePage.tsx"));
 const AlimPage        = lazy(() => import("./features/athlete/pages/AlimPage.tsx"));
 const ProgresPage     = lazy(() => import("./features/athlete/pages/ProgresPage.tsx"));
+const AthleteBilanPage = lazy(() => import("./features/athlete/pages/BilanPeriodePage.tsx"));
 const AthleteZonesPage = lazy(() => import("./features/athlete/pages/AthleteZonesPage.tsx"));
 const WeeklyReviewPage = lazy(() => import("./features/athlete/pages/WeeklyReviewPage.tsx"));
 const AthleteSantePage = lazy(() => import("./features/athlete/pages/AthleteSantePage.tsx"));
@@ -293,6 +294,7 @@ function AppRoutes() {
             <Route path="test" element={<ProgresRedirect view="tests" />} />
             <Route path="zones" element={<Page><AthleteZonesPage /></Page>} />
             <Route path="review" element={<Page><WeeklyReviewPage /></Page>} />
+            <Route path="bilan" element={<Page><AthleteBilanPage /></Page>} />
             <Route path="montres" element={<Page><AthleteMontresPage /></Page>} />
             <Route path="sante" element={<Page><AthleteSantePage /></Page>} />
             <Route path="cycle-bilan" element={<Page><CycleBilanPage /></Page>} />

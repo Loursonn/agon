@@ -710,7 +710,7 @@ export function EnergySessionEditor({ athleteId, sessionId, embedded }: {
           ) : (
             isSpecifique
               ? <IntervalBuilder root={root} onChange={setRoot} athleteId={athleteId} sessionKind={sessionKind} />
-              : <EnergyBlockCards root={root} onChange={setRoot} athleteId={athleteId} sessionKind={sessionKind} />
+              : <EnergyBlockCards root={root} onChange={setRoot} athleteId={athleteId} sessionKind={sessionKind} run={sport === "course"} />
           )}
         </section>
 

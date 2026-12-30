@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { C, alpha } from "@/lib/theme";
 import { DASH, fmtMinSec, zoneColor } from "@/lib/seance";
 import { zoneShares, type TimeInZones } from "@shared/domain/hrZones";
+import { zoneTag } from "@shared/domain/zonePaces";
 import { CARD, KICKER, MONO } from "./seanceUi";
 
 interface Props {
@@ -40,7 +41,7 @@ export function SeanceZoneCard({ zones, bounds, hasHr, thresholdsLink, threshold
         {Array.from({ length: n }, (_, i) => (
           <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5 }}>
             <span style={{ width: 9, height: 9, borderRadius: 2, background: empty ? alpha(C.tx3, 0.5) : zoneColor(i + 1, n), flex: "none" }} />
-            <span style={{ color: empty ? C.tx3 : C.tx, fontWeight: 500 }}>Zone {i + 1}</span>
+            <span style={{ color: empty ? C.tx3 : C.tx, fontWeight: 500 }}>{n === 6 ? zoneTag(i + 1, n) : `Zone ${i + 1}`}</span>
             {!compact && n === 3 && <span style={{ color: C.tx3 }}>{SUB[i]}</span>}
             <span style={{ flex: 1 }} />
             <span style={{ ...MONO, color: empty ? C.tx3 : zoneColor(i + 1, n), minWidth: 90, textAlign: "right" }}>

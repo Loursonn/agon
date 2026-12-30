@@ -13,6 +13,7 @@ import { zoneColor } from "@/lib/seance";
 import { paceRows, zoneBarScale, zoneRows } from "@/lib/athleteZones";
 import { useAthletePaceRefs } from "@/features/shared/hooks/useAthletePaceRefs";
 import { namedPaceInputsFromRefs, namedPaces } from "@shared/domain/namedPaces";
+import { fmtZonePace, paceIsEstimated, zonePaces } from "@shared/domain/zonePaces";
 import { AthletePageHeader } from "@/features/athlete/components/AthletePageHeader";
 
 const fmtShort = (d: string) => fmtDay(d.slice(0, 10));
@@ -74,6 +75,14 @@ export default function AthleteZonesPage() {
   const since = current ? (current.validFrom === "2000-01-01" ? current.createdAt.slice(0, 10) : current.validFrom) : null;
   const scale = b.length ? zoneBarScale(b, fcMax) : null;
   const n = b.length + 1;
+  const speeds = useMemo(() => zonePaces(n, paceRefs) ?? [], [n, paceRefs]);
+  const sprint = speeds.find((p) => p.hrZone === null && p.loKmh);
+  /** Allure de la zone FC, seuil bas et haut réunis en 5 zones. */
+  const zonePace = (zone: number) => {
+    const r = speeds.filter((p) => p.hrZone === zone);
+    if (!r.length) return null;
+    return `${fmtZonePace({ loKmh: r[0].loKmh, hiKmh: r[r.length - 1].hiKmh }, r.some((p) => paceIsEstimated(p, paceRefs)))} /km`;
+  };
 
   return (
     <div className="mx-auto max-w-[480px]">
@@ -106,7 +115,7 @@ export default function AthleteZonesPage() {
             {bounds && scale ? (
               <>
                 <div className="flex rounded-[11px] bg-agon-s2 p-[3px] text-[12px]" aria-label="Modèle choisi par ton coach">
-                  {([["five", "5 zones"], ["three", "3 zones SV1-SV2"], ["custom", "Personnalisé"]] as const).map(([k, l]) => (
+                  {([["five", "5 zones"], ["three", "3 zones SV1-SV2"], ["custom", n === 6 ? "6 zones" : "Personnalisé"]] as const).map(([k, l]) => (
                     <span key={k} className={cn(
                       "flex h-[30px] flex-1 items-center justify-center whitespace-nowrap rounded-[8px] px-2",
                       kind === k ? "border border-agon-brd-l bg-agon-s1 text-agon-tx" : "text-agon-tx3",
@@ -134,11 +143,21 @@ export default function AthleteZonesPage() {
                   <div className="mt-2">
                     {zoneRows(b, fcMax).map((z) => (
                       <div key={z.zone} className="flex min-h-10 items-center gap-2.5 border-t border-agon-brd">
-                        <span className="agon-mono box-border inline-flex h-5 min-w-7 items-center justify-center rounded-full px-1.5 text-[10.5px] font-medium text-agon-bg" style={{ background: zoneColor(z.zone, n) }}>Z{z.zone}</span>
+                        <span className="agon-mono box-border inline-flex h-5 min-w-7 items-center justify-center rounded-full px-1.5 text-[10.5px] font-medium text-agon-bg" style={{ background: zoneColor(z.zone, n) }}>{z.tag}</span>
                         <span className="min-w-0 flex-1 truncate text-[13px] text-agon-tx2">{z.label}</span>
-                        <span className="agon-mono whitespace-nowrap text-[13px] text-agon-tx">{z.range}</span>
+                        <span className="text-right">
+                          <span className="agon-mono block whitespace-nowrap text-[13px] text-agon-tx">{z.range}</span>
+                          {zonePace(z.zone) && <span className="agon-mono block whitespace-nowrap text-[11px] text-agon-tx3">{zonePace(z.zone)}</span>}
+                        </span>
                       </div>
                     ))}
+                    {sprint && (
+                      <div className="flex min-h-10 items-center gap-2.5 border-t border-agon-brd">
+                        <span className="agon-mono box-border inline-flex h-5 min-w-7 items-center justify-center rounded-full border border-agon-brd-l px-1.5 text-[10.5px] text-agon-tx2">Z6</span>
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-agon-tx2">Sprint</span>
+                        <span className="agon-mono whitespace-nowrap text-[11px] text-agon-tx3">{fmtZonePace(sprint, paceIsEstimated(sprint, paceRefs))} /km</span>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="text-[12.5px] leading-normal text-agon-tx3">Ces zones colorent ta courbe de FC et le temps par zone de chaque séance.</div>
