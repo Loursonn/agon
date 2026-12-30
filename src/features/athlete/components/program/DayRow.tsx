@@ -8,7 +8,7 @@ import { FreeActivityChip } from "@/features/athlete/components/program/FreeActi
 import type { FreeSession } from "@/features/shared/types/athlete";
 import { MONO } from "@/features/shared/components/seance/seanceUi";
 import type { PlannedVsDoneDay } from "@/lib/plannedVsDone";
-import { CalendarPlus, Plus, Trophy } from "lucide-react";
+import { CalendarClock, CalendarPlus, Plus, Trophy } from "lucide-react";
 import type { ScheduledDoc } from "@/features/shared/hooks/fiches/useDocSchedule";
 import { SessionChip } from "@/features/athlete/components/program/SessionChip";
 import { TYPE_COLOR } from "@/lib/peps";
@@ -26,7 +26,7 @@ import { standsAlone, watchCardsOfDay } from "@/lib/planningCard";
 
 export function DayRow({
   day, today, onSessionPress, onReschedule, onStart, onTestPress,
-  freeActivities, onAddActivity, onEditActivity, onAddCompetition, onAddEvent, viewOnly,
+  freeActivities, onAddActivity, onEditActivity, onAddCompetition, onAddEvent, onBookCoach, viewOnly,
   dayTheme, dayFiches = [], watch, vertical = false, chainTags, weekTemplate,
 }: {
   /** Séances enchaînées : étiquette par séance (id de la séance), « Enchaînement · 1/2 ». */
@@ -44,6 +44,8 @@ export function DayRow({
   onAddCompetition: ((date: string) => void) | null;
   /** Événement (kiné, rendez-vous…) : jamais compté comme séance faite. */
   onAddEvent?: (date: string) => void;
+  /** Rendez-vous avec le coach ; null = rien à réserver (voir useBookCoach). Jamais un jour passé. */
+  onBookCoach?: ((date: string) => void) | null;
   viewOnly: boolean;
   dayTheme?: DayThemeLike | null;
   /** Fiches posées sur ce jour par un pro du staff ou le coach */
@@ -70,6 +72,7 @@ export function DayRow({
   const watchCard = (c: (typeof watchCards)[number]) => (
     <WatchCard key={c.key} card={c} day={watch!.day} athleteId={watch!.athleteId} narrow={vertical} seancePath={(id) => `/athlete/program/activity/${id}`} />
   );
+  const canBook = !!onBookCoach && !isPast;
   const [showAdd, setShowAdd] = useState(false);
   const isEmpty = day.sessions.length === 0 && day.tests.length === 0 && freeActivities.length === 0 && dayFiches.length === 0 && freeWatch.length === 0;
 
@@ -97,7 +100,7 @@ export function DayRow({
           <button
             type="button"
             aria-expanded={showAdd}
-            aria-label={`Ajouter le ${DOW_SHORT_FR[day.dow].toLowerCase()}. ${dateNum} : entraînement libre, événement ou compétition`}
+            aria-label={`Ajouter le ${DOW_SHORT_FR[day.dow].toLowerCase()}. ${dateNum} : entraînement libre, événement${canBook ? ", compétition ou rendez-vous avec le coach" : " ou compétition"}`}
             onClick={() => { haptic(); setShowAdd((v) => !v); }}
             style={{ width: 28, height: 24, borderRadius: 8, border: "1px solid " + (showAdd ? C.ac : C.brd), background: "transparent", color: showAdd ? C.ac : C.tx3, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
           >
@@ -224,6 +227,15 @@ export function DayRow({
                 style={{ flex: "1 1 auto", height: 36, padding: "0 10px", whiteSpace: "nowrap", display: "flex", alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 10, border: "1px dashed " + alpha(TYPE_COLOR.competition, 0.45), background: "none", color: TYPE_COLOR.competition, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}
               >
                 <Trophy size={12} /> Compétition
+              </button>
+            )}
+            {canBook && (
+              <button
+                type="button"
+                onClick={() => { haptic(); setShowAdd(false); onBookCoach(day.date); }}
+                style={{ flex: "1 1 auto", minHeight: 36, padding: vertical ? "6px 8px" : "0 10px", whiteSpace: vertical ? "normal" : "nowrap", display: "flex", alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 10, border: "1px dashed " + alpha(C.coach, 0.45), background: "none", color: C.coach, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" }}
+              >
+                <CalendarClock size={12} style={{ flex: "none" }} /> Rendez-vous avec le coach
               </button>
             )}
           </div>

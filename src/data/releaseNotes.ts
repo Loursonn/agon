@@ -38,6 +38,29 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-30-rendez-vous-coach-semaine",
+    date: "2026-12-30",
+    kind: "feature",
+    title: "Tes athlètes réservent leur appel depuis leur semaine",
+    summary: "Le « + » d'un jour propose maintenant « Rendez-vous avec le coach » : ton calendrier s'ouvre directement à ce jour.",
+    sections: [
+      {
+        title: "Chez ton athlète",
+        points: [
+          "Dans sa semaine, il touche « + » sur un jour à venir, puis « Rendez-vous avec le coach ». Il choisit son créneau sans quitter Agon.",
+          "Sur l'accueil, le même bouton est dans le détail d'un jour. « Réserver mon point hebdo » reste dans son profil.",
+          "Le rendez-vous arrive dans vos mails et vos agendas. Il ne s'affiche pas encore dans la semaine Agon.",
+        ],
+      },
+      {
+        title: "De ton côté",
+        points: [
+          "Le bouton apparaît seulement si tu as collé ton lien Calendly dans Réglages. Un lien Meet seul ne suffit pas : il ne permet pas de choisir un créneau.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-29-erreur-apres-mise-a-jour",
     date: "2026-12-29",
     kind: "fix",

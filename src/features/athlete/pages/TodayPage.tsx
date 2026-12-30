@@ -55,6 +55,7 @@ import { localISO } from "@/lib/date";
 import { useAthleteCoaches } from "@/features/shared/hooks/useCoCoach";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useAthleteRetours, useReactWeeklyRetour } from "@/features/shared/hooks/useWeeklyCoachRetour";
+import { useBookCoach } from "@/features/athlete/hooks/useBookCoach";
 import { useAuth } from "@/hooks/useAuth";
 import { useCompetitions } from "@/hooks/useCompetitions";
 import { useDayThemesRange } from "@/features/shared/hooks/useDayThemes";
@@ -130,6 +131,7 @@ export default function TodayPage() {
   const { data: lifeEvents = [] } = useLifeEvents(athleteId ?? "");
   const { mutate: deleteLifeEvent } = useDeleteLifeEvent();
   const myCoachId = profile?.coach_id;
+  const { book: bookCoach, panel: bookingPanel } = useBookCoach();
   // Sections de l'accueil masquées par le coach
   const { isVisible: show, isEnabled } = useHomeHiddenSections(athleteId);
   // Fiches jamais ouvertes : une ligne dans « Messages du coach ».
@@ -718,6 +720,7 @@ export default function TodayPage() {
         competitionsByDate={competitionsByDate}
         onAddActivity={(date) => setActivityDate(date)}
         onAddEvent={viewOnly ? undefined : (date) => setEventForm({ type: "soin", date })}
+        onBookCoach={bookCoach}
         onEditActivity={(f) => setEditActivity(f)}
         lifeEvents={lifeEvents}
         onDeleteEvent={removeEvent}
@@ -735,6 +738,9 @@ export default function TodayPage() {
           onClose={() => setEnergyPreview(null)}
         />
       )}
+
+      {/* Appel avec le coach, ouvert au jour choisi */}
+      {bookingPanel}
 
       {/* Free activity create modal */}
       <FreeActivityModal
