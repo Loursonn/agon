@@ -1,6 +1,8 @@
-import { C } from "@/lib/theme";
+import { useSearchParams } from "react-router-dom";
+import { C, alpha } from "@/lib/theme";
 import { ROUGE } from "@/lib/peps";
 import { InjuryStageTrack } from "@/features/shared/components/medical/InjuryStageTrack";
+import { useScrollToTarget } from "@/features/shared/hooks/useScrollToTarget";
 import { useInjuryFollowups, useMedicalEntries } from "@/features/shared/hooks/useMedicalEntries";
 import { DECLARED_BY_LABEL, RECOVERY_STAGE_SHORT } from "@/features/shared/types/medical";
 import { activeInjuries, fmtInjuryDate, injuryFacts, injurySummary } from "@/lib/injuryDetails";
@@ -21,6 +23,11 @@ export function PhoneInjuries({ athleteId, n }: { athleteId: string; n?: number 
   const { data: followups = [], isError: followupsError } = useInjuryFollowups(athleteId);
   const injuries = entries.filter((e) => e.kind === "blessure");
   const active = activeInjuries(injuries);
+  // `?blessure=<id>` (clic sur la notification) : cette blessure, mise en évidence.
+  const [params] = useSearchParams();
+  const targetId = params.get("blessure");
+  const targetRef = useScrollToTarget();
+  const shown = injuries.filter((inj, i) => i < Math.max(6, active.length) || inj.id === targetId);
 
   return (
     <Section n={n} title="Blessures" count={active.length || undefined}>
@@ -32,11 +39,14 @@ export function PhoneInjuries({ athleteId, n }: { athleteId: string; n?: number 
         </div>
       ) : (
         <div style={{ ...CARD, padding: "2px 14px" }}>
-          {injuries.slice(0, Math.max(6, active.length)).map((inj, i) => {
+          {shown.map((inj, i) => {
             const ongoing = inj.status === "en_cours";
             const recent = followups.filter((f) => f.entry_id === inj.id).slice(-MAX_FOLLOWUPS).reverse();
             return (
-              <div key={inj.id} style={{ padding: "11px 0", boxShadow: rowLine(i), display: "flex", flexDirection: "column", gap: 8 }}>
+              <div key={inj.id} ref={inj.id === targetId ? targetRef : undefined} aria-current={inj.id === targetId || undefined} style={{
+                margin: "0 -14px", padding: "11px 14px", boxShadow: rowLine(i), display: "flex", flexDirection: "column", gap: 8,
+                background: inj.id === targetId ? alpha(C.ac, 0.1) : undefined,
+              }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 500 }}>{inj.title || inj.zone || "Blessure"}</div>

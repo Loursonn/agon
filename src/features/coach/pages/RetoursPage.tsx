@@ -67,6 +67,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
 import { isIsoDay } from "@shared/domain/dates";
 import type { SuiviView } from "@/lib/coachAthleteTabs";
+import { useScrollToTarget } from "@/features/shared/hooks/useScrollToTarget";
 import { useMedicalEntries } from "@/features/shared/hooks/useMedicalEntries";
 import { activeInjuries, fmtInjuryDate, injuryFacts, injurySummary } from "@/lib/injuryDetails";
 import { DECLARED_BY_LABEL, RECOVERY_STAGE_LABEL } from "@/features/shared/types/medical";
@@ -144,6 +145,9 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
   const light = useWellnessLight(athleteId);
   const cycleAttention = useCycleAttention(athleteId);
   const injuries = medicalEntries.filter((e) => e.kind === "blessure");
+  // `?blessure=<id>` (clic sur la notification) : cette blessure, mise en évidence.
+  const targetInjury = searchParams.get("blessure");
+  const targetInjuryRef = useScrollToTarget();
   const activeCount = activeInjuries(injuries).length;
 
   // ── Data ──────────────────────────────────────────────────────────────────
@@ -320,7 +324,8 @@ function RetoursPageContent({ section }: { section: RetoursSection }) {
               {injuries.map(inj => {
                 const ongoing = inj.status === "en_cours";
                 return (
-                  <div key={inj.id} className={cn("mb-1 rounded-[4px] border bg-agon-s2 px-3 py-2", ongoing ? "border-agon-erreur/[0.188]" : "border-agon-succes/[0.188]")}>
+                  <div key={inj.id} ref={inj.id === targetInjury ? targetInjuryRef : undefined} aria-current={inj.id === targetInjury || undefined}
+                    className={cn("mb-1 rounded-[4px] border bg-agon-s2 px-3 py-2", inj.id === targetInjury ? "border-agon-accent" : ongoing ? "border-agon-erreur/[0.188]" : "border-agon-succes/[0.188]")}>
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="text-[12px] font-semibold text-agon-tx">{inj.title}</div>

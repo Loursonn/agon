@@ -6,6 +6,7 @@ import { SelectedAthleteProvider } from "@/features/coach/context/SelectedAthlet
 import ContextBar from "@/features/coach/components/ContextBar";
 import AthleteProfileForm from "@/components/coach/AthleteProfileForm";
 import { useIsPhone } from "@/hooks/useIsPhone";
+import { AthleteWordDialog } from "@/features/coach/components/notifications/AthleteWordDialog";
 import CoachPhoneAthleteHeader from "@/features/coach/phone/CoachPhoneAthleteHeader";
 
 /**
@@ -41,6 +42,7 @@ export default function CoachAthleteArea() {
         <div style={{ flex: 1 }}>
           <Outlet />
         </div>
+        <AthleteWordDialog />
         {editProfileTab && selectedAthlete && (
           <ProfileFormInContext
             athlete={selectedAthlete}

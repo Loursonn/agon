@@ -1,6 +1,7 @@
 /** La notification « quelque chose d'important » ouvre Santé : la blessure et le mot de l'athlète doivent s'y lire. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { PhoneSanteInjuries } from "../PhoneInjuries";
 
 const state = vi.hoisted(() => ({ entries: {} as Record<string, unknown>, followups: {} as Record<string, unknown> }));
@@ -16,8 +17,10 @@ const injury = (over = {}) => ({
 });
 const followup = (id: string, day: string, over = {}) => ({ id, entry_id: "i1", day, pain_level: 6, note: null, session_name: "Force bas", ...over });
 
-const show = () => render(
-  <><PhoneSanteInjuries athleteId="a" slot="top" /><p>wellness</p><PhoneSanteInjuries athleteId="a" slot="bottom" /></>,
+const show = (search = "") => render(
+  <MemoryRouter initialEntries={["/" + search]}>
+    <PhoneSanteInjuries athleteId="a" slot="top" /><p>wellness</p><PhoneSanteInjuries athleteId="a" slot="bottom" />
+  </MemoryRouter>,
 );
 const before = (a: HTMLElement, b: HTMLElement) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
@@ -40,6 +43,13 @@ describe("Blessures dans Santé (téléphone coach)", () => {
     show();
     expect(screen.queryByText(/Séance 1/)).toBeNull();
     expect(before(screen.getByText(/Séance 4/), screen.getByText(/Séance 2/))).toBe(true);
+  });
+
+  it("clic sur la notification : la blessure visée est mise en évidence", () => {
+    state.entries = { data: [injury(), injury({ id: "i2", title: "Cheville" })], isLoading: false, isError: false };
+    show("?view=sante&blessure=i2");
+    expect(screen.getByText("Cheville").closest("[aria-current]")).toBeTruthy();
+    expect(screen.getByText("Douleur en séance").closest("[aria-current]")).toBeNull();
   });
 
   it("aucune blessure en cours : une seule fois, après le reste", () => {

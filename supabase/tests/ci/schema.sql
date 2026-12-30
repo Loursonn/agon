@@ -287,6 +287,53 @@ $$;
 ALTER FUNCTION "public"."_new_coach_code"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."_notification_target"("p_ref" "text") RETURNS "jsonb"
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_type text := split_part(p_ref, ':', 1);
+  v_id   uuid;
+  v_out  jsonb;
+BEGIN
+  BEGIN
+    v_id := split_part(p_ref, ':', 2)::uuid;
+  EXCEPTION WHEN invalid_text_representation THEN
+    RETURN NULL;
+  END;
+  CASE v_type
+    WHEN 'alert' THEN
+      SELECT jsonb_build_object('type', 'injury', 'id', m.id) INTO v_out
+        FROM public.medical_entries m WHERE m.id = v_id;
+    WHEN 'workout' THEN
+      SELECT jsonb_build_object('type', 'workout', 'id', w.id, 'day', w.scheduled_date) INTO v_out
+        FROM public.workout_logs w WHERE w.id = v_id;
+    WHEN 'energy' THEN
+      SELECT jsonb_build_object('type', 'energy', 'id', g.id, 'day', g.scheduled_date) INTO v_out
+        FROM public.energy_session_assignments g WHERE g.id = v_id;
+    WHEN 'review' THEN
+      SELECT jsonb_build_object('type', 'review', 'id', r.id, 'day', r.week_start) INTO v_out
+        FROM public.weekly_reviews r WHERE r.id = v_id;
+    WHEN 'retour' THEN
+      SELECT jsonb_build_object('type', 'retour', 'id', t.id, 'day', t.week_start) INTO v_out
+        FROM public.weekly_retours t WHERE t.id = v_id;
+    WHEN 'exo' THEN
+      SELECT jsonb_build_object('type', 'workout', 'id', c.workout_log_id) INTO v_out
+        FROM public.workout_exercise_comments c WHERE c.id = v_id;
+    WHEN 'doc' THEN
+      SELECT jsonb_build_object('type', 'doc', 'id', d.doc_id) INTO v_out
+        FROM public.doc_comments d WHERE d.id = v_id;
+    ELSE
+      RETURN NULL;
+  END CASE;
+  RETURN v_out;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."_notification_target"("p_ref" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."_notify_author_name"() RETURNS "text"
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -4496,7 +4543,8 @@ BEGIN
           WHERE l.user_id = u.id AND l.kind = 'coach' AND l.sent_at > p_now - interval '60 minutes') THEN
       SELECT array_agg(e.id), jsonb_build_object(
                'count', count(*),
-               'authors', coalesce(jsonb_agg(DISTINCT e.source) FILTER (WHERE e.source IS NOT NULL), '[]'::jsonb))
+               'authors', coalesce(jsonb_agg(DISTINCT e.source) FILTER (WHERE e.source IS NOT NULL), '[]'::jsonb),
+               'target', CASE WHEN count(*) = 1 THEN public._notification_target(min(e.ref)) END)
         INTO v_ids, v_parts
         FROM public.notification_events e
        WHERE e.user_id = u.id AND e.kind = 'coach_feedback' AND e.sent_at IS NULL;
@@ -4552,7 +4600,17 @@ BEGIN
               LEFT JOIN public.energy_sessions es ON es.id = ea.energy_session_id
              WHERE ea.athlete_id = u.id AND ea.scheduled_date = v_today - 1
                AND ea.status IN ('planned', 'missed')) x)
-          ELSE '[]'::jsonb END);
+          ELSE '[]'::jsonb END,
+        -- Une seule séance de muscu en attente : le clic l'ouvre.
+        'target', CASE WHEN u.st_missed AND 1 = (
+          SELECT count(*) FROM (
+            SELECT wl.id FROM public.workout_logs wl
+             WHERE wl.athlete_id = u.id AND wl.scheduled_date = v_today - 1 AND wl.status IN ('planned', 'missed')
+            UNION ALL
+            SELECT ea.id FROM public.energy_session_assignments ea
+             WHERE ea.athlete_id = u.id AND ea.scheduled_date = v_today - 1 AND ea.status IN ('planned', 'missed')) y) THEN (
+          SELECT jsonb_build_object('type', 'workout', 'id', wl.id) FROM public.workout_logs wl
+           WHERE wl.athlete_id = u.id AND wl.scheduled_date = v_today - 1 AND wl.status IN ('planned', 'missed')) END);
       IF (v_parts->>'wellness')::boolean OR jsonb_array_length(v_parts->'missed') > 0 THEN
         INSERT INTO public.notification_log (user_id, slot, kind, parts, sent_at)
         VALUES (u.id, 'morning:' || v_today, 'morning', v_parts, p_now)
@@ -4663,7 +4721,7 @@ BEGIN
     -- ── Faits du jour ──
     SELECT array_agg(e.id),
            bool_or(e.kind IN ('athlete_activated', 'athlete_alert')),
-           jsonb_agg(jsonb_build_object('kind', e.kind, 'athlete', e.about,
+           jsonb_agg(jsonb_build_object('kind', e.kind, 'athlete', e.about, 'target', public._notification_target(e.ref),
              'name', coalesce(nullif(btrim(p.first_name), ''), nullif(split_part(btrim(p.full_name), ' ', 1), '')))
              ORDER BY e.created_at)
       INTO v_ids, v_urgent, v_items
@@ -4693,7 +4751,8 @@ BEGIN
     IF u.st_missed AND v_minute BETWEEN 8 * 60 AND 11 * 60 - 1
        AND NOT EXISTS (SELECT 1 FROM public.notification_log l
                         WHERE l.user_id = u.id AND l.slot = 'team_morning:' || v_today) THEN
-      SELECT jsonb_agg(jsonb_build_object('kind', 'athlete_missed', 'athlete', x.id, 'name', x.name) ORDER BY x.name)
+      SELECT jsonb_agg(jsonb_build_object('kind', 'athlete_missed', 'athlete', x.id, 'name', x.name,
+               'target', jsonb_build_object('type', 'day', 'day', v_today - 1)) ORDER BY x.name)
         INTO v_items
         FROM (
           SELECT a.id, coalesce(nullif(btrim(a.first_name), ''), nullif(split_part(btrim(a.full_name), ' ', 1), '')) AS name
@@ -18849,6 +18908,11 @@ GRANT ALL ON FUNCTION "public"."_nosuch"("name", "name", "name"[]) TO "postgres"
 GRANT ALL ON FUNCTION "public"."_nosuch"("name", "name", "name"[]) TO "anon";
 GRANT ALL ON FUNCTION "public"."_nosuch"("name", "name", "name"[]) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."_nosuch"("name", "name", "name"[]) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."_notification_target"("p_ref" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."_notification_target"("p_ref" "text") TO "service_role";
 
 
 

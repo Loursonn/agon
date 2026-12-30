@@ -98,6 +98,7 @@ SELECT set_config('request.jwt.claims', '', true);
 CREATE TEMP TABLE due ON COMMIT DROP AS
 SELECT 'h0800'::text AS at, * FROM public.notification_claim_due(((SELECT d FROM ids) + time '08:15') AT TIME ZONE 'Europe/Paris');
 INSERT INTO r(k,v) SELECT 'E1 8 h 15 : retour coach + matin (coach,morning)', string_agg(kind, ',' ORDER BY kind) FROM due WHERE at = 'h0800' AND user_id = (SELECT athlete FROM ids);
+INSERT INTO r(k,v) SELECT 'E1b cible du retour coach (retour:2099-01-05)', (parts->'target'->>'type') || ':' || (parts->'target'->>'day') FROM due WHERE at = 'h0800' AND kind = 'coach';
 INSERT INTO r(k,v) SELECT 'E2 matin : wellness manquant (true)', parts->>'wellness' FROM due WHERE at = 'h0800' AND kind = 'morning';
 INSERT INTO r(k,v) SELECT 'E3 matin : séances d''hier coupées dans les réglages (0)', jsonb_array_length(parts->'missed')::text FROM due WHERE at = 'h0800' AND kind = 'morning';
 INSERT INTO due SELECT 'h0830', * FROM public.notification_claim_due(((SELECT d FROM ids) + time '08:30') AT TIME ZONE 'Europe/Paris');

@@ -117,6 +117,46 @@ describe("composeNotification", () => {
     expect(many.url).toBe("/coach");
   });
 
+  // ── Clic précis : la cible vient de `_notification_target` ──
+  const EL = "00000000-0000-4000-a000-0000000000e1";
+  const team = (kind: string, target: unknown) =>
+    composeNotification("team", { items: [{ kind, name: "Léa", athlete: ID, target }] })!.url;
+  const coach = (target: unknown, count = 1) => composeNotification("coach", { count, authors: ["Hugo"], target })!.url;
+
+  it("coach : le clic ouvre la blessure, la séance commentée, le bilan de la bonne semaine", () => {
+    expect(team("athlete_alert", { type: "injury", id: EL })).toBe(`/coach/athletes/${ID}/suivi?view=sante&blessure=${EL}`);
+    expect(team("athlete_comment", { type: "workout", id: EL, day: "2026-12-29" })).toBe(`/coach/athletes/${ID}/planning?week=2026-12-29&mot=workout:${EL}`);
+    expect(team("athlete_comment", { type: "energy", id: EL, day: "2026-12-29" })).toBe(`/coach/athletes/${ID}/planning?week=2026-12-29&mot=energy:${EL}`);
+    expect(team("athlete_review", { type: "review", id: EL, day: "2026-12-21" })).toBe(`/coach/athletes/${ID}/suivi?view=bilan&week=2026-12-21`);
+  });
+
+  it("coach : sans cible (ancienne base, élément supprimé) ou cible douteuse, la page générale", () => {
+    expect(team("athlete_comment", null)).toBe(`/coach/athletes/${ID}/planning`);
+    expect(team("athlete_review", null)).toBe("/coach/reviews");
+    expect(team("athlete_alert", { type: "injury", id: "../x" })).toBe(`/coach/athletes/${ID}/suivi?view=sante`);
+    expect(team("athlete_comment", { type: "workout", id: "x&y", day: "hier" })).toBe(`/coach/athletes/${ID}/planning`);
+  });
+
+  it("coach, matin : la semaine de la séance d'hier", () => {
+    const m = composeNotification("team_morning", { items: [{ kind: "athlete_missed", name: "Léa", athlete: ID, target: { type: "day", day: "2026-12-27" } }] })!;
+    expect(m.url).toBe(`/coach/athletes/${ID}/planning?week=2026-12-27`);
+  });
+
+  it("athlète : le clic ouvre la séance ou la fiche commentée, le mot de la semaine sur l'accueil", () => {
+    expect(coach({ type: "workout", id: EL })).toBe(`/athlete/program/workout/${EL}`);
+    expect(coach({ type: "doc", id: EL })).toBe(`/athlete/program?vue=fiches&fiche=${EL}`);
+    expect(coach({ type: "retour", id: EL, day: "2026-12-21" })).toBe("/athlete");
+    expect(coach(null, 3)).toBe("/athlete");
+    expect(coach(undefined)).toBe("/athlete/review");
+  });
+
+  it("athlète, matin : la séance d'hier s'il n'y en a qu'une et rien d'autre à faire", () => {
+    const url = (p: Record<string, unknown>) => composeNotification("morning", { target: { type: "workout", id: EL }, ...p })!.url;
+    expect(url({ missed: ["Force"] })).toBe(`/athlete/program/workout/${EL}`);
+    expect(url({ missed: ["Force"], wellness: true })).toBe("/athlete");
+    expect(url({ missed: ["Force", "Seuil"], target: null })).toBe("/athlete/program");
+  });
+
   it("essai : ouvre l'espace de celui qui l'a demandé", () => {
     expect(composeNotification("test", {})!.url).toBe("/athlete/profil");
     expect(composeNotification("test", { coach: true })!.url).toBe("/coach");
