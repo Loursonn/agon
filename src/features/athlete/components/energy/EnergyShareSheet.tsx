@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { BlockLogs, EnergySessionRow } from "@/types/energy";
 import type { DoneActivity } from "@/lib/plannedVsDone";
-import type { ActivityDetail } from "@/lib/activityDetail";
+import { openingLaps, type ActivityDetail } from "@/lib/activityDetail";
 import type { Refs } from "@/lib/energy/energyRun";
 import { SessionShareSheet, type ShareVariant } from "@/features/shared/components/share/SessionShareSheet";
 import { tintColor } from "@/features/athlete/components/energy/energyTint";
@@ -25,9 +25,10 @@ export interface EnergyShareDone {
 /** Tours de la montre → segments de la carte (nom, nature, temps, allure, prévu). */
 function shareLaps(detail: ActivityDetail | undefined): ShareLap[] | null {
   if (!detail?.laps?.length) return null;
+  const laps = openingLaps(detail);
   const blocks = detail.plannedBlocks ?? null;
-  const names = displayLapNames(detail.laps);
-  return detail.laps.map((l, i) => {
+  const names = displayLapNames(laps);
+  return laps.map((l, i) => {
     const b = l.plannedBlockRef ? blocks?.find((x) => x.ref === l.plannedBlockRef) : undefined;
     const label = b ? plannedLabel(b) : null;
     const planned = label && label !== "—" ? (b?.loadKg ? `${label} · ${nf(b.loadKg, 1)} kg` : label) : null;

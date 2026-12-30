@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-30-tours-comme-la-montre",
+    date: "2026-12-30",
+    kind: "fix",
+    title: "Tours : les mêmes chiffres que sur la montre",
+    summary: "Sur certaines séances liées à une séance prévue (HYROX, circuits), des tours affichaient un temps ou un nom différents de la montre. C'est corrigé.",
+    sections: [
+      {
+        title: "Ce qui est corrigé",
+        points: [
+          "Un atelier avec une distance prévue (sled, rameur…) garde le temps et la fréquence cardiaque enregistrés par la montre.",
+          "Quand la montre a enregistré des récups et que le nombre de tours ne colle pas à la séance prévue, les tours restent « Tour 1, Tour 2… » au lieu de recevoir des noms décalés.",
+          "Les tours jamais modifiés à la main se corrigent d'eux-mêmes à l'ouverture de la séance.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-30-rendez-vous-coach-semaine",
     date: "2026-12-30",
     kind: "feature",

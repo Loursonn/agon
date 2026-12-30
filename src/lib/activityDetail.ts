@@ -10,7 +10,7 @@ import {
   activityMetrics,
   lapMetrics,
   smoothedAltitude,
-  WATCH_MATCH_S,
+  closestWatchLap,
   type LapMetrics,
   type MetricsContext,
 } from "@shared/domain/lapMetrics";
@@ -188,7 +188,9 @@ export function buildActivityDetail(input: ActivityDetailInput): ActivityDetail 
   let proposalAvailable = false;
   if (!input.lapsEdited && input.plannedBlocks?.length) {
     const watchShaped: WatchLap[] = input.laps.map((l) => ({
-      startS: l.startS, endS: l.endS, trigger: null, intensity: null, watch: null,
+      startS: l.startS, endS: l.endS, trigger: null, watch: null,
+      // Le nommage a besoin de savoir si la montre a enregistré des récups.
+      intensity: closestWatchLap(l, input.watchLaps)?.intensity ?? null,
     }));
     const r = lapsForActivity(watchShaped, input.plannedBlocks);
     named = r.named;
@@ -269,7 +271,7 @@ export function withWatchPhases<T extends DetailLap>(laps: readonly T[], watchLa
   if (!structured) return [...laps];
   return laps.map((l) => {
     if (l.lapType || isManualLap(l)) return l;
-    const w = watchLaps.find((x) => Math.abs(x.startS - l.startS) <= WATCH_MATCH_S && Math.abs(x.endS - l.endS) <= WATCH_MATCH_S);
+    const w = closestWatchLap(l, watchLaps);
     const p = w ? phaseFromIntensity(w.intensity) : null;
     return p ? { ...l, lapType: p } : l;
   });
@@ -291,6 +293,12 @@ export function autoProposalLaps(
   if (detail.laps.length > 1) return null;
   const p = proposeDetailLaps(detail);
   return p.length ? p : null;
+}
+
+/** Tours à l'ouverture, avec leurs valeurs : ceux de l'écran de la séance et de l'image de partage. */
+export function openingLaps(detail: ActivityDetail): DetailLapWithMetrics[] {
+  const proposal = autoProposalLaps(detail);
+  return proposal ? recomputeLaps(detail, proposal) : detail.laps;
 }
 
 /** Découpage proposé par Agon d'après la série et la séance prévue (à enregistrer avec `resetLapsToProposal`). */

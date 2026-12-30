@@ -214,9 +214,17 @@ const fromBlock = (b: ExpectedBlock) => ({
 /** Tour de fin toléré après la dernière étape d'une séance guidée (s). */
 export const TRAILING_LAP_MAX_S = 120;
 
-/** Blocs comptés pour le nommage : avec les repos, sinon sans (l'athlète ne « lape » pas toujours le repos). */
-function countMatch(n: number, blocks: ExpectedBlock[]): ExpectedBlock[] | null {
+/** Étape de récup / repos au sens de la montre (FIT, TCX). */
+const WATCH_REST = new Set(["rest", "resting", "recovery"]);
+
+/**
+ * Blocs comptés pour le nommage : avec les repos, sinon sans (l'athlète ne
+ * « lape » pas toujours le repos). Sans les repos seulement si la montre n'a
+ * enregistré aucune récup : sinon un nom d'effort tomberait sur une récup.
+ */
+function countMatch(n: number, blocks: ExpectedBlock[], watchHasRest: boolean): ExpectedBlock[] | null {
   if (blocks.length === n) return blocks;
+  if (watchHasRest) return null;
   const noRest = blocks.filter((b) => b.kind !== "rest");
   return noRest.length === n ? noRest : null;
 }
@@ -245,7 +253,8 @@ export function lapsForActivity(
     needsReview: false,
   });
   if (!blocks || blocks.length === 0) return { laps: watchLaps.map(plain), named: false, proposalAvailable: false };
-  const match = countMatch(watchLaps.length, [...blocks]);
+  const hasRest = watchLaps.some((l) => WATCH_REST.has((l.intensity ?? "").trim().toLowerCase()));
+  const match = countMatch(watchLaps.length, [...blocks], hasRest);
   if (match) {
     return {
       laps: watchLaps.map((l, i) => ({ ...plain(l), ...fromBlock(match[i]), status: "proposed" })),
@@ -256,7 +265,7 @@ export function lapsForActivity(
   // Séance guidée terminée sur la montre : elle enregistre encore jusqu'à
   // l'arrêt, ce qui fait un court tour de plus, laissé sans nom.
   const last = watchLaps[watchLaps.length - 1];
-  const tail = last && last.endS - last.startS <= TRAILING_LAP_MAX_S ? countMatch(watchLaps.length - 1, [...blocks]) : null;
+  const tail = last && last.endS - last.startS <= TRAILING_LAP_MAX_S ? countMatch(watchLaps.length - 1, [...blocks], hasRest) : null;
   if (tail && tail.length > 0) {
     return {
       laps: watchLaps.map((l, i) => (i < tail.length ? { ...plain(l), ...fromBlock(tail[i]), status: "proposed" } : plain(l))),
