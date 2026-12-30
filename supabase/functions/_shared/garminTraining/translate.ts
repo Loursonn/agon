@@ -8,7 +8,8 @@
  *   d'Hugo, 2026-11-12) — runs en étapes, ateliers en étapes « bouton Tour »
  *   avec la consigne en description.
  * - Musculation : une étape par série (répétitions ou maintien), charge en kg
- *   calculée par Agon, repos du bloc ; supersets enchaînés par tour.
+ *   calculée par Agon, repos du bloc ; supersets enchaînés par tour. Un maintien
+ *   « par côté » fait deux étapes chronométrées : gauche, puis droite.
  *
  * Limites Garmin : 100 étapes par séance mono-sport, 512 caractères par
  * description d'étape, 1 024 pour la séance.
@@ -337,11 +338,22 @@ export function translateEnergySession(session: AgonEnergySession, ctx: AthleteT
 
 // ── Musculation ─────────────────────────────────────────────────────────────
 
-function setStep(ex: ResolvedStrengthExercise, set: ResolvedSet, warmup: boolean): GarminWorkoutStep {
-  const timed = set.iso && set.reps != null && set.reps > 0;
+const isTimed = (set: ResolvedSet): boolean => set.iso && set.reps != null && set.reps > 0;
+
+/**
+ * Étapes d'une série. La montre ne lance qu'un chrono par étape : un maintien
+ * « par côté » en demande deux. En répétitions, une étape suffit (pas de chrono).
+ */
+function setSteps(ex: ResolvedStrengthExercise, set: ResolvedSet, warmup: boolean, splitSides: boolean): GarminWorkoutStep[] {
+  if (!splitSides || !ex.perSide || !isTimed(set)) return [setStep(ex, set, warmup)];
+  return [setStep(ex, set, warmup, "Gauche"), setStep(ex, set, warmup, "Droite")];
+}
+
+function setStep(ex: ResolvedStrengthExercise, set: ResolvedSet, warmup: boolean, side?: "Gauche" | "Droite"): GarminWorkoutStep {
+  const timed = isTimed(set);
   const range = set.repsMax != null && set.reps != null && set.repsMax !== set.reps ? `${set.reps}–${set.repsMax} reps` : null;
   const description = join([
-    ex.name,
+    side ? `${side} : ${ex.name}` : ex.name,
     timed ? `maintien ${fmtDuration(set.reps as number)}` : range,
     set.kg == null ? set.loadText : null,
     set.rir != null ? `RIR ${set.rir}` : null,
@@ -394,7 +406,7 @@ function supersetGroups(exercises: ResolvedStrengthExercise[]): ResolvedStrength
   return groups;
 }
 
-function blocSteps(bloc: ResolvedStrengthBloc): GarminStep[] {
+function blocSteps(bloc: ResolvedStrengthBloc, splitSides: boolean): GarminStep[] {
   const warmup = (bloc.category ?? "").toLowerCase() === "echauffement";
   const out: GarminStep[] = [];
   for (const group of supersetGroups(bloc.exercises)) {
@@ -406,7 +418,7 @@ function blocSteps(bloc: ResolvedStrengthBloc): GarminStep[] {
     if (structured.length === 0) continue;
     const rounds = Math.max(...structured.map((e) => e.sets.length));
     const roundSteps = (i: number): GarminStep[] => [
-      ...structured.filter((e) => i < e.sets.length).map((e) => setStep(e, e.sets[i], warmup)),
+      ...structured.filter((e) => i < e.sets.length).flatMap((e) => setSteps(e, e.sets[i], warmup, splitSides)),
       restStep(bloc),
     ];
     const uniform = structured.every((e) => e.sets.length === rounds && e.sets.every((s) => sameSet(s, e.sets[0])));
@@ -433,6 +445,8 @@ export function translateStrengthSession(session: ResolvedStrengthSession): Tran
   const unmapped = new Set<string>();
   for (const b of session.blocs) for (const e of b.exercises) if (e.mode !== "libre" && !e.garmin) unmapped.add(e.name);
   if (unmapped.size) warnings.push(`sans équivalent Garmin : ${[...unmapped].join(", ")}`);
-  const steps = session.blocs.flatMap(blocSteps);
+  let steps = session.blocs.flatMap((b) => blocSteps(b, true));
+  // Dédoubler les côtés ne doit pas faire refuser une séance qui passait.
+  if (countSteps(steps) > MAX_STEPS) steps = session.blocs.flatMap((b) => blocSteps(b, false));
   return finish(session.name, null, "STRENGTH_TRAINING", steps, warnings);
 }
