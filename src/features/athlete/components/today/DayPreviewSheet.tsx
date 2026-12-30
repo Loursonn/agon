@@ -54,6 +54,8 @@ export interface DayPreviewSheetProps {
   onAddActivity: (date: string) => void;
   /** Événement (kiné, rendez-vous…) posé sur ce jour : jamais compté comme séance. */
   onAddEvent?: (date: string) => void;
+  /** Rendez-vous avec le coach ; null = rien à réserver (voir useBookCoach). Jamais un jour passé. */
+  onBookCoach?: ((date: string) => void) | null;
   onEditActivity: (session: FreeSession) => void;
   /** Événements de vie (kiné, voyage…) de l'athlète ; ceux du jour s'affichent, supprimables. */
   lifeEvents?: LifeEvent[];
@@ -66,7 +68,7 @@ export interface DayPreviewSheetProps {
   watchByPlanned?: Map<string, RunMatch>;
 }
 
-export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, energyByDate, onEnergyPreview, onShare, onAddActivity, onAddEvent, onEditActivity, lifeEvents = [], onDeleteEvent, onTestPress, competitionsByDate, viewOnly, dayTheme, watchByPlanned }: DayPreviewSheetProps) {
+export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, energyByDate, onEnergyPreview, onShare, onAddActivity, onAddEvent, onBookCoach, onEditActivity, lifeEvents = [], onDeleteEvent, onTestPress, competitionsByDate, viewOnly, dayTheme, watchByPlanned }: DayPreviewSheetProps) {
   if (!day) return null;
   const dayEvents = lifeEvents.filter((e) => e.date_start <= day.date && day.date <= e.date_end);
   const date = new Date(day.date + "T12:00:00");
@@ -287,6 +289,14 @@ export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, en
               className="mt-1 w-full cursor-pointer rounded-[4px] border border-dashed border-agon-brd-l bg-transparent py-[11px] font-[inherit] text-[13px] font-semibold text-agon-tx3"
             >
               + Événement (kiné, rendez-vous…)
+            </button>
+          )}
+          {onBookCoach && !viewOnly && !isPast && (
+            <button
+              onClick={() => { onBookCoach(day.date); onClose(); haptic(); }}
+              className="mt-1 w-full cursor-pointer rounded-[4px] border border-dashed border-agon-coach/[0.45] bg-transparent py-[11px] font-[inherit] text-[13px] font-semibold text-agon-coach"
+            >
+              + Rendez-vous avec le coach
             </button>
           )}
         </div>

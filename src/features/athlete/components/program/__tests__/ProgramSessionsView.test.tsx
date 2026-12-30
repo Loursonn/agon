@@ -24,6 +24,7 @@ vi.mock("@/features/shared/hooks/useSessionChains", () => ({
 vi.mock("@/features/shared/hooks/fiches/useDocSchedule", () => ({
   useDocSchedule: () => ({ data: [] }), groupScheduleByDate: () => new Map(),
 }));
+vi.mock("@/features/athlete/hooks/useBookCoach", () => ({ useBookCoach: () => ({ book: null, panel: null }) }));
 vi.mock("../ProgramHeader", () => ({ ProgramHeader: () => null }));
 vi.mock("../DayRow", () => ({ DayRow: ({ day, vertical }: { day: { date: string }; vertical: boolean }) => <div data-testid="day" data-vertical={String(vertical)}>{day.date}</div> }));
 vi.mock("@/features/athlete/components/TestEntryPage", () => ({ TestEntryPage: () => null }));

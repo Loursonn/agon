@@ -90,6 +90,11 @@ describe("bookingUrlError", () => {
     expect(err).toBeTruthy();
     expect(err).toContain("calendly.com");
   });
+
+  it("explique pourquoi un lien Meet ou Google Agenda ne passe pas", () => {
+    expect(bookingUrlError("https://meet.google.com/abc-defg-hij")).toContain("créneau");
+    expect(bookingUrlError("https://calendar.app.google/abc123")).toContain("Google Agenda");
+  });
 });
 
 describe("buildCalendlyEmbedUrl", () => {
@@ -134,6 +139,18 @@ describe("buildCalendlyEmbedUrl", () => {
     expect(params.get("embed_type")).toBe("Inline");
   });
 
+  it("ouvre le calendrier au jour demandé, à la place du mois du coach", () => {
+    const params = new URL(buildCalendlyEmbedUrl({ url: HUGO + "?month=2026-11", date: "2027-01-06" })!).searchParams;
+    expect(params.getAll("month")).toEqual(["2027-01"]);
+    expect(params.get("date")).toBe("2027-01-06");
+  });
+
+  it("ignore une date absente ou mal écrite", () => {
+    for (const date of [undefined, null, "", "20270106"]) {
+      expect(new URL(buildCalendlyEmbedUrl({ url: HUGO, date })!).searchParams.has("date")).toBe(false);
+    }
+  });
+
   it("garde le chemin du coach", () => {
     const out = buildCalendlyEmbedUrl({ url: HUGO });
     expect(new URL(out!).pathname).toBe("/prep-hugoo/30min");
@@ -151,6 +168,10 @@ describe("buildCalendlyFallbackUrl", () => {
     const out = buildCalendlyFallbackUrl(HUGO);
     expect(out).toBe(HUGO);
     expect(out).not.toContain("embed_type");
+  });
+
+  it("garde le jour demandé", () => {
+    expect(buildCalendlyFallbackUrl(HUGO, "2027-01-06")).toBe(HUGO + "?month=2027-01&date=2027-01-06");
   });
 
   it("rend null sur un lien absent ou invalide", () => {

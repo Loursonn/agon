@@ -193,7 +193,7 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              {/* Point hebdo — lien Calendly, visible par les athlètes dans leur profil */}
+              {/* Point hebdo — lien Calendly, visible par les athlètes (profil et « + » d'un jour) */}
               <div style={card}>
                 <span style={kick}>Point hebdo · lien de réservation</span>
                 <input
@@ -208,7 +208,7 @@ export default function SettingsPage() {
                 {bookingError ? (
                   <div style={{ fontSize: 12, color: C.r }}>{bookingError}</div>
                 ) : (
-                  <div style={{ fontSize: 12, color: C.tx3, lineHeight: 1.5 }}>Tes athlètes voient « Réserver mon point hebdo » dans leur profil. Laisse vide pour le retirer.</div>
+                  <div style={{ fontSize: 12, color: C.tx3, lineHeight: 1.5 }}>Tes athlètes réservent depuis leur profil (« Réserver mon point hebdo ») ou le « + » d’un jour de leur semaine. Laisse vide pour le retirer.</div>
                 )}
                 <button type="button" onClick={handleSaveBooking} disabled={!!bookingError || !bookingDirty || savingBooking} style={goldBtn(!bookingError && bookingDirty && !savingBooking)}>
                   {savingBooking ? "Enregistrement…" : "Enregistrer"}

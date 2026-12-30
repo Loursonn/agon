@@ -55,6 +55,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
+import { useBookCoach } from "@/features/athlete/hooks/useBookCoach";
 import { useRescheduleWorkout } from "@/features/shared/hooks/useRescheduleWorkout";
 
 /**
@@ -73,6 +74,7 @@ export function ProgramSessionsView() {
   const { athleteId, viewOnly, freeSessions, setFreeSessions, athleteProfile } = useAthleteContext();
   const { data: athleteCoaches } = useAthleteCoaches(athleteId);
   const myCoachId = athleteProfile?.coach_id ?? null;
+  const { book: bookCoach, panel: bookingPanel } = useBookCoach();
   const [weekOffset, setWeekOffset] = useState(0);
   const { data, isLoading, isError, isFetching, fetchStatus, isPlaceholderData, refetch } = useActivePlan(athleteId ?? "", weekOffset);
 
@@ -367,6 +369,7 @@ export function ProgramSessionsView() {
                     onEditActivity={setEditActivity}
                     onAddCompetition={myCoachId ? setCompDate : null}
                     onAddEvent={setEventDate}
+                    onBookCoach={bookCoach}
                     viewOnly={viewOnly}
                     dayTheme={dayThemesByDate[day.date] ?? null}
                     dayFiches={fichesByDate.get(day.date)}
@@ -500,6 +503,9 @@ export function ProgramSessionsView() {
           onClose={() => setEventDate(null)}
         />
       )}
+
+      {/* Appel avec le coach, ouvert au jour choisi */}
+      {bookingPanel}
 
       {/* Free activity create modal */}
       <FreeActivityModal
