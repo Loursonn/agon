@@ -10,6 +10,8 @@ import {
 interface Props {
   /** Lien Calendly du coach (déjà validé par le hook). */
   bookingUrl: string;
+  /** Jour à ouvrir dans le calendrier ("YYYY-MM-DD"), sinon le premier jour libre. */
+  date?: string;
   coachName: string;
   athleteName?: string | null;
   athleteEmail?: string | null;
@@ -26,6 +28,7 @@ interface Props {
  */
 export default function BookingPanel({
   bookingUrl,
+  date,
   coachName,
   athleteName,
   athleteEmail,
@@ -40,13 +43,14 @@ export default function BookingPanel({
         url: bookingUrl,
         name: athleteName,
         email: athleteEmail,
+        date,
         // Calendly n'émet ses postMessage que si embed_domain correspond à l'hôte.
         embedDomain: typeof window === "undefined" ? null : window.location.hostname,
       }),
-    [bookingUrl, athleteName, athleteEmail],
+    [bookingUrl, athleteName, athleteEmail, date],
   );
 
-  const fallbackUrl = useMemo(() => buildCalendlyFallbackUrl(bookingUrl), [bookingUrl]);
+  const fallbackUrl = useMemo(() => buildCalendlyFallbackUrl(bookingUrl, date), [bookingUrl, date]);
 
   useEffect(() => {
     function handleMessage(event: MessageEvent) {
