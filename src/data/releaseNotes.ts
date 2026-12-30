@@ -38,6 +38,23 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-30-blessures-sante-telephone",
+    date: "2026-12-30",
+    kind: "fix",
+    title: "Les blessures s'affichent dans Santé sur téléphone",
+    summary: "La notification « a signalé quelque chose d'important » ouvrait Santé, où la blessure n'apparaissait pas. Elle y est maintenant.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "Dans Suivi, puis Santé, une blessure en cours s'affiche tout en haut : zone, douleur, impact sur l'entraînement et étape de résolution.",
+          "Dessous, tu lis les dernières douleurs notées en fin de séance, avec le mot de ton athlète.",
+          "Le même détail s'affiche dans le bilan de la semaine.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-30-rendez-vous-coach-semaine",
     date: "2026-12-30",
     kind: "feature",

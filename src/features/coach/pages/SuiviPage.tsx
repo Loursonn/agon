@@ -5,7 +5,7 @@
  * Le retour hebdo du coach s'écrit à un seul endroit : Retours, sous la semaine.
  */
 import { lazy, Suspense, type ReactNode } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useIsPhone } from "@/hooks/useIsPhone";
 import { suiviView } from "@/lib/coachAthleteTabs";
 
@@ -16,9 +16,11 @@ const CoachAthleteReviewPage = lazy(() => import("./CoachAthleteReviewPage"));
 const CoachPhoneRetours = lazy(() => import("../phone/CoachPhoneRetours"));
 const CoachPhoneWellness = lazy(() => import("../phone/CoachPhoneWellness"));
 const CoachPhoneSante = lazy(() => import("../phone/CoachPhoneSante"));
+const PhoneSanteInjuries = lazy(() => import("../phone/PhoneInjuries").then((m) => ({ default: m.PhoneSanteInjuries })));
 
 export default function SuiviPage() {
   const [params] = useSearchParams();
+  const { athleteId = "" } = useParams<{ athleteId: string }>();
   const view = suiviView(params.get("view"));
   const isPhone = useIsPhone();
 
@@ -40,7 +42,14 @@ export default function SuiviPage() {
   } else switch (view) {
     case "sante":
       // Wellness et Santé fusionnés : le matin en haut, les tendances en dessous.
-      body = isPhone ? <><CoachPhoneWellness /><CoachPhoneSante /></> : <RetoursPage section="sante" />;
+      body = isPhone ? (
+        <>
+          <PhoneSanteInjuries athleteId={athleteId} slot="top" />
+          <CoachPhoneWellness />
+          <CoachPhoneSante />
+          <PhoneSanteInjuries athleteId={athleteId} slot="bottom" />
+        </>
+      ) : <RetoursPage section="sante" />;
       break;
     case "performance":
       // Volume muscu et course, performances à valider (sortis du calendrier, 16/12).
