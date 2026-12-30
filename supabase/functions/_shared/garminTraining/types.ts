@@ -193,6 +193,8 @@ export interface ResolvedStrengthExercise {
   methodName?: string | null;
   cluster?: { reps: number[]; restS: number } | null;
   supersetWithNext: boolean;
+  /** Dose donnée « par côté » : un maintien chronométré se joue à gauche puis à droite. */
+  perSide?: boolean;
   sets: ResolvedSet[];
 }
 

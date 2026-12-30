@@ -186,12 +186,14 @@ export async function collectDesired(
           }
         }
       }
+      const unilateralIds = new Set<string>();
       const garminById = new Map<string, { category: string; name: string }>();
       if (exerciseIds.size) {
         const { data, error } = await db
-          .from("exercises").select("id, garmin_category, garmin_exercise").in("id", [...exerciseIds]);
+          .from("exercises").select("id, garmin_category, garmin_exercise, is_unilateral").in("id", [...exerciseIds]);
         fail("exercices", error);
-        for (const r of (data ?? []) as Array<{ id: string; garmin_category: string | null; garmin_exercise: string | null }>) {
+        for (const r of (data ?? []) as Array<{ id: string; garmin_category: string | null; garmin_exercise: string | null; is_unilateral: boolean | null }>) {
+          if (r.is_unilateral) unilateralIds.add(r.id);
           if (r.garmin_category && r.garmin_exercise) garminById.set(r.id, { category: r.garmin_category, name: r.garmin_exercise });
         }
       }
@@ -211,6 +213,7 @@ export async function collectDesired(
             return ref ? best[ref] ?? null : null;
           },
           garmin: (id) => garminById.get(id) ?? null,
+          unilateral: (id) => unilateralIds.has(id),
           methodName: (id) => methodById.get(id) ?? null,
         });
         const result = translateStrengthSession(resolved);

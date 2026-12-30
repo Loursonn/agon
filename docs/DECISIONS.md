@@ -3072,3 +3072,14 @@ Maquette et choix validés par Hugo le 29/12. Migration `20261229111500_bilan_sh
 - **Droits** : athlète, référent, co-coach. Rien pour le staff (douleur et wellness dedans).
 - **PDF** : fenêtre d'impression du navigateur, encre sur blanc, sans bibliothèque. Même contenu que la version de l'athlète.
 - **Pas fait** : notification au partage, retouche des phrases « À retenir » avant l'envoi.
+
+## 2026-12-30 — Montre Garmin : un chrono par côté
+
+Demande d'Hugo : un maintien « par côté » n'envoyait qu'un chrono, l'athlète ne faisait qu'un côté.
+
+- **Règle** : maintien (iso) d'un exercice par côté → deux étapes chronométrées, gauche puis droite, avant le repos. En répétitions : rien ne change.
+- **Détection** (`isPerSide`) : consigne « par côté / jambe / bras… » ou case « unilatéral » de la banque. La case seule ne suffit pas : elle est rarement cochée.
+- **Pas de doublon** : un exercice dont le nom dit « gauche » ou « droite » reste à un chrono.
+- **100 étapes** : si le dédoublement dépasse la limite Garmin, la séance part comme avant.
+- **Pas couvert** : les exercices chronométrés dans une séance d'énergie. Leurs tours sont rapprochés du prévu au nombre près.
+- **Mise en prod** : déployer `provider-garmin-push-workout` et `provider-garmin-workouts` avant le client (la note « Nouveautés » l'annonce).

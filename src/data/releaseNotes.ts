@@ -55,6 +55,24 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: "2026-12-30-montre-chrono-par-cote",
+    date: "2026-12-30",
+    kind: "fix",
+    title: "Garmin : un chrono par côté pour les exercices unilatéraux",
+    summary: "Pour un maintien « par côté », la montre ne lançait qu'un seul chrono : ton athlète n'avait le temps de faire qu'un côté. Elle en lance maintenant deux.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "30 s par côté : la montre lance 30 s à gauche, puis 30 s à droite, puis le repos.",
+          "Agon le reconnaît si tu écris « Par côté » ou « Par jambe » dans la consigne, ou si l'exercice est coché « Unilatéral » dans ta banque.",
+          "Les exercices en répétitions ne changent pas : ton athlète fait ses deux côtés à son rythme.",
+          "Si tu programmes déjà un exercice par côté, écris « gauche » ou « droite » dans son nom : il n'est pas doublé.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-30-rendez-vous-coach-semaine",
     date: "2026-12-30",
     kind: "feature",
