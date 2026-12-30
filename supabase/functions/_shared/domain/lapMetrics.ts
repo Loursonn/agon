@@ -155,12 +155,27 @@ function indexRange(t: readonly number[], startS: number, endS: number): [number
   return a <= b ? [a, b] : null;
 }
 
-/** Tour de la montre de mêmes bornes (à 1 s près), sinon `null`. */
+/**
+ * Tour de la montre qui correspond à ces bornes (à WATCH_MATCH_S près), le plus
+ * proche des deux côtés : avec des tours très courts, le voisin tombe aussi
+ * dans la tolérance.
+ */
+export function closestWatchLap(range: LapRange, watchLaps: readonly WatchLap[]): WatchLap | null {
+  let best: WatchLap | null = null;
+  let bestGap = Infinity;
+  for (const l of watchLaps) {
+    const ds = Math.abs(l.startS - range.startS);
+    const de = Math.abs(l.endS - range.endS);
+    if (ds <= WATCH_MATCH_S && de <= WATCH_MATCH_S && ds + de < bestGap) {
+      best = l;
+      bestGap = ds + de;
+    }
+  }
+  return best;
+}
+
 export function matchingWatchLap(range: LapRange, watchLaps: readonly WatchLap[]): WatchLapValues | null {
-  const w = watchLaps.find(
-    (l) => Math.abs(l.startS - range.startS) <= WATCH_MATCH_S && Math.abs(l.endS - range.endS) <= WATCH_MATCH_S,
-  );
-  return w?.watch ?? null;
+  return closestWatchLap(range, watchLaps)?.watch ?? null;
 }
 
 export interface MetricsContext {
@@ -269,8 +284,14 @@ export function lapMetrics(stream: ActivityStream, range: LapRange, ctx: Metrics
     source: "computed",
   };
 
-  const watch = range.distanceOverrideM == null && ctx.watchLaps ? matchingWatchLap(range, ctx.watchLaps) : null;
+  // Le tour de la montre garde ses valeurs même quand la distance est prévue ou
+  // tapée : seule la distance (et donc la vitesse moyenne) la remplace.
+  const watch = ctx.watchLaps ? matchingWatchLap(range, ctx.watchLaps) : null;
   const m: LapMetrics = watch ? withWatchValues(computed, watch) : computed;
+  if (watch && range.distanceOverrideM != null) {
+    m.distanceM = range.distanceOverrideM;
+    m.avgSpeed = m.durationS > 0 ? round(range.distanceOverrideM / m.durationS, 3) : null;
+  }
 
   if (range.isStation) {
     m.distanceM = range.distanceOverrideM ?? null;
