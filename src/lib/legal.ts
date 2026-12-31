@@ -22,7 +22,7 @@
  * Les corrections purement rédactionnelles (typo, reformulation) ne doivent PAS
  * l'incrémenter, sinon on harcèle les utilisateurs pour rien.
  */
-export const LEGAL_VERSION = "2026-12-28";
+export const LEGAL_VERSION = "2026-12-31";
 
 /**
  * Plus ancienne version sous laquelle l'accord socle (`health_data`) reste
@@ -57,6 +57,9 @@ export const CORE_CONSENT_SINCE = "2026-11-28";
 // accord n'est redemandé.
 // 28 décembre 2026 : notes tapées sur les blocs d'une séance d'énergie lues par
 // l'assistant du coach. Seul l'accord IA est concerné.
+// 31 décembre 2026 : rendez-vous écrits dans l'agenda Google du coach, s'il le
+// connecte (prénom, titre, heure, état). Aucune donnée de santé : l'accord socle
+// reste valable.
 
 /**
  * Plus ancienne version sous laquelle un « oui » à l'accord IA
@@ -105,7 +108,7 @@ export const AI_CONSENT_SINCE = "2026-12-28";
 export const AI_REFUSAL_SINCE = "2026-11-15";
 
 /** Date d'entrée en vigueur affichée en tête des documents. */
-export const LEGAL_EFFECTIVE_DATE = "28 décembre 2026";
+export const LEGAL_EFFECTIVE_DATE = "31 décembre 2026";
 
 /**
  * Marqueur des champs que seul Hugo peut renseigner (données d'état civil et

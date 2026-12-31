@@ -4,11 +4,12 @@ import { toast } from "sonner";
 import { DEFAULT_BOOKING_SETTINGS, appointmentErrorMessage, type Appointment, type VideoMode } from "@/api/appointments";
 import { useAuth } from "@/hooks/useAuth";
 import { useAppointmentAction, useBookingSettings, useConflicts } from "@/features/shared/hooks/useAppointments";
+import { useCalendarStatus } from "@/features/shared/hooks/useCalendar";
 import { appointmentHour, appointmentWhen, durationOptions, minutesOf, normalizeVideoUrl, timeInput, toInstant } from "@/lib/appointments";
 import { localISO } from "@/lib/date";
 import { Button } from "@/ui/Button";
 import { Input } from "@/ui/Input";
-import { Choice, Field } from "./fields";
+import { Choice, Field, videoModes } from "./fields";
 
 /**
  * Proposer un rendez-vous à un athlète, ou corriger un rendez-vous existant.
@@ -23,6 +24,7 @@ export function AppointmentForm({ athleteId, day, existing, onDone }: {
 }) {
   const { user } = useAuth();
   const settings = useBookingSettings(user?.id).data ?? DEFAULT_BOOKING_SETTINGS;
+  const { data: calendar } = useCalendarStatus(user?.id);
   const action = useAppointmentAction();
 
   const [title, setTitle] = useState(existing?.title ?? "Point hebdo");
@@ -38,7 +40,10 @@ export function AppointmentForm({ athleteId, day, existing, onDone }: {
   const dow = (new Date(`${date}T12:00:00`).getDay() + 6) % 7;
   const time = typedTime ?? settings.hours.filter((h) => h.dow === dow).map((h) => h.start).sort()[0] ?? "18:00";
   const minutes = typedMinutes ?? settings.duration_min;
-  const mode: VideoMode = (typedMode ?? settings.video_mode) === "telephone" ? "telephone" : "lien";
+  // Un lien Meet ne se crée qu'avec un agenda Google relié ; un rendez-vous qui en a un le garde.
+  const canMeet = !!calendar?.calendar_id || existing?.video_mode === "meet";
+  const wanted = typedMode ?? settings.video_mode;
+  const mode: VideoMode = wanted === "meet" && !canMeet ? "lien" : wanted;
   const url = typedUrl ?? settings.video_url ?? "";
 
   const startsAt = toInstant(date, time);
@@ -50,13 +55,13 @@ export function AppointmentForm({ athleteId, day, existing, onDone }: {
   const ready = startsAt !== null && (!past || (!!existing && !moved)) && !badUrl && title.trim() !== "" && !action.isPending;
 
   const submit = async () => {
-    if (!ready || !startsAt) return;
+    if (!ready || !startsAt || !user) return;
     const draft = {
       startsAt, minutes, title: title.trim(), videoMode: mode,
-      videoUrl: mode === "lien" ? videoUrl : null, note: note.trim() || null,
+      videoUrl: mode === "lien" ? videoUrl : mode === "meet" && existing?.video_mode === "meet" ? existing.video_url : null, note: note.trim() || null,
     };
     try {
-      await action.mutateAsync(existing ? { do: "update", id: existing.id, draft } : { do: "propose", athleteId, draft, weekly });
+      await action.mutateAsync(existing ? { do: "update", id: existing.id, draft } : { do: "propose", coachId: user.id, athleteId, draft, weekly });
       toast.success(existing ? (moved ? "Déplacé : ton athlète doit confirmer" : "Rendez-vous mis à jour") : "Rendez-vous proposé");
       onDone();
     } catch (e) {
@@ -79,8 +84,8 @@ export function AppointmentForm({ athleteId, day, existing, onDone }: {
         <p role="status" className="m-0 flex items-start gap-2 rounded-[8px] border border-agon-alerte/40 bg-agon-alerte-doux px-3 py-2 text-[13px] leading-normal text-agon-tx">
           <AlertTriangle size={15} aria-hidden className="mt-0.5 flex-none text-agon-alerte" />
           <span>
-            Tu as déjà {conflicts.map((c) => `${c.who ?? "un rendez-vous"} à ${appointmentHour(c.starts_at)}${c.status === "propose" ? " (en attente)" : ""}`).join(", ")}.
-            {" "}Le premier qui répond garde la place.
+            Tu as déjà {conflicts.map((c) => `${c.who ?? (c.status === "agenda" ? "quelque chose dans ton agenda" : "un rendez-vous")} à ${appointmentHour(c.starts_at)}${c.status === "propose" ? " (en attente)" : ""}`).join(", ")}.
+            {conflicts.some((c) => c.status !== "agenda") && " Le premier qui répond garde la place."}
           </span>
         </p>
       )}
@@ -88,7 +93,8 @@ export function AppointmentForm({ athleteId, day, existing, onDone }: {
       <Field label="Durée"><Choice<number> label="Durée" options={durationOptions(minutes)} value={minutes} onChange={setMinutes} /></Field>
 
       <Field label="Appel">
-        <Choice<VideoMode> label="Appel" value={mode} onChange={setMode} options={[{ value: "lien", label: "Visio" }, { value: "telephone", label: "Téléphone" }]} />
+        <Choice<VideoMode> label="Appel" value={mode} onChange={setMode} options={videoModes(canMeet)} />
+        {mode === "meet" && !existing?.video_url && <span className="text-[12px] text-agon-tx3">Google crée le lien, il s'ajoute tout seul au rendez-vous.</span>}
       </Field>
       {mode === "lien" && (
         <Field label="Lien de la visio">

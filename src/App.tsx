@@ -115,6 +115,7 @@ const AthletesListPage   = lazy(CHUNKS.AthletesListPage);
 const LibraryPage        = lazy(() => import("./features/coach/pages/LibraryPage.tsx"));
 const CoachTestsBankPage = lazy(() => import("./features/coach/pages/CoachTestsBankPage.tsx"));
 const CoachesListPage    = lazy(() => import("./features/coach/pages/CoachesListPage.tsx"));
+const GoogleCalendarReturn = lazy(() => import("./features/coach/pages/GoogleCalendarReturn.tsx"));
 const SettingsPage       = lazy(() => import("./features/coach/pages/SettingsPage.tsx"));
 const AthleteFeedbackPage = lazy(() => import("./features/coach/pages/AthleteFeedbackPage.tsx"));
 
@@ -266,6 +267,9 @@ function AppRoutes() {
           <Route path="/coach-invite/:token" element={<Page><Login /></Page>} />
           <Route path="/staff-invite/:token" element={<Page><StaffInviteAccept /></Page>} />
           <Route path="/claim/:token" element={<Page><ClaimAthlete /></Page>} />
+
+          {/* Retour de Google après « Connecter Google Agenda » (coach connecté) */}
+          <Route path="/oauth/google-agenda" element={<ProtectedRoute><Page><GoogleCalendarReturn /></Page></ProtectedRoute>} />
 
           {/* Documents légaux — publics par obligation */}
           <Route path="/confidentialite"  element={<Page><PrivacyPolicy /></Page>} />

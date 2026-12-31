@@ -34,6 +34,7 @@ import { WeekStepper } from "@/features/coach/components/retours/WeekStepper";
 import { useWeekValidations } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { reviewedWeek, weekValidationRows } from "@/lib/weekValidation";
 import { useNextAppointments } from "@/features/coach/hooks/useNextAppointments";
+import { CalendarLateNotice } from "@/features/coach/components/appointments/CalendarLateNotice";
 import { TodayAthletes } from "@/features/coach/components/home/TodayAthletes";
 import { Avatar, ELLIPSIS, KICK, PANEL, Pill, ROW_BTN, ROW_LINE } from "@/features/coach/components/home/homeUi";
 import { groupTodayAthletes } from "@/lib/todayGroups";
@@ -233,6 +234,7 @@ export default function CoachHomePage() {
 
       <div className="flex flex-col gap-8 px-5 pb-12 pt-7 md:px-10">
         <CoachUpdatesCard />
+        <CalendarLateNotice />
 
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
 

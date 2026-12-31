@@ -434,6 +434,26 @@ export default function PrivacyPolicy() {
           ])}
         />
 
+        <P>
+          <strong>Google Agenda du coach.</strong> Un coach peut connecter son propre agenda Google ;
+          c'est facultatif. Ses rendez-vous avec vous y sont alors écrits : votre prénom, le titre, la
+          date, l'heure, l'état (en attente, confirmé, à recaler) et le lien de la visio. Rien
+          d'autre de votre suivi n'y figure. Google traite cet agenda pour le compte du coach, selon sa
+          propre politique de confidentialité. Dans l'autre sens, Agon lit les événements de l'agenda
+          choisi par le coach pour savoir quand il est pris : seules les heures sont enregistrées, sans
+          titre, et vous n'en voyez que les créneaux restés libres. Les titres sont montrés au coach
+          seul, quand il relie ses rendez-vous existants, et ne sont pas conservés.
+        </P>
+        <P>
+          L'utilisation par Agon des informations reçues des API Google respecte les{" "}
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" style={{ color: ACCENT }}>
+            règles de Google sur les données utilisateur
+          </a>
+          , y compris leurs exigences d'usage limité. Ces informations ne servent ni à la publicité ni
+          à une intelligence artificielle, et ne sont transmises à personne. Quand le coach déconnecte son
+          agenda ou supprime son compte, l'accès est retiré chez Google et les heures lues sont effacées.
+        </P>
+
         <h3 style={{ fontSize: 14, fontWeight: 700, color: C.tx, margin: "16px 0 8px" }}>
           4.5 Autorités
         </h3>

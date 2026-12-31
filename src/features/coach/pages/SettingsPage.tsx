@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { bookingUrlError, normalizeBookingUrl } from "@/lib/booking";
 import { NotificationsSetting } from "@/features/shared/components/notifications/NotificationsSetting";
 import { BookingSettingsCard } from "@/features/coach/components/appointments/BookingSettingsCard";
+import { GoogleCalendarCard } from "@/features/coach/components/appointments/GoogleCalendarCard";
 import { PrivacySection } from "@/features/shared/components/PrivacySection";
 import { CoachApiKeysSection } from "@/features/coach/components/CoachApiKeysSection";
 
@@ -18,7 +19,7 @@ const SECTIONS: { key: Section; label: string; sub: string }[] = [
   { key: "compte",   label: "Mon compte",   sub: "Profil, mode coach-athlète" },
   { key: "notifications", label: "Notifications", sub: "Ce que tu reçois, cet appareil" },
   { key: "athletes", label: "Mes athlètes", sub: "Code coach" },
-  { key: "rendezvous", label: "Rendez-vous", sub: "Disponibilités, visio, Calendly" },
+  { key: "rendezvous", label: "Rendez-vous", sub: "Disponibilités, Google Agenda, Calendly" },
   { key: "ia",       label: "Assistant IA", sub: "Clés pour ton assistant" },
   { key: "donnees",  label: "Données",      sub: "Confidentialité, export, suppression" },
 ];
@@ -26,7 +27,7 @@ const SECTIONS: { key: Section; label: string; sub: string }[] = [
 export default function SettingsPage() {
   const { user, profile, logout, setCoachAthleteMode } = useAuth();
   const isDesktop = useIsDesktop();
-  const [section, setSection] = useState<Section>("compte");
+  const [section, setSection] = useState<Section>(() => SECTIONS.find((s) => s.key === new URLSearchParams(window.location.search).get("section"))?.key ?? "compte");
   const [switching, setSwitching] = useState(false);
   const saveBooking = useSaveBookingUrl();
   const [showLogout, setShowLogout] = useState(false);
@@ -204,6 +205,13 @@ export default function SettingsPage() {
                 <div style={card}>
                   <span style={kick}>Rendez-vous · disponibilités</span>
                   <BookingSettingsCard coachId={user.id} />
+                </div>
+              )}
+
+              {user && (
+                <div style={card}>
+                  <span style={kick}>Google Agenda</span>
+                  <GoogleCalendarCard coachId={user.id} />
                 </div>
               )}
 
