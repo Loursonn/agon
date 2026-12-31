@@ -72,11 +72,16 @@ const OPTIONAL_TABLES = new Set([
   "bilan_shares",
   // Semaine type et matériel (20261229120000), absents tant que la migration n'est pas en prod.
   "athlete_week_days", "athlete_equipment",
+  // Rendez-vous (20261231120000), absents tant que la migration n'est pas en prod.
+  "appointments", "appointment_series", "coach_booking_settings",
 ]);
 
 export const EXPORT_JOBS: readonly ExportJob[] = [
   // ── Athlète : tout ce qui le concerne (`athlete_id`) ─────────────────────
   job("app_data", "athlete_id"),
+  // Rendez-vous avec le coach, avec leur historique (qui, quand).
+  job("appointments", "athlete_id", "*, appointment_history(*)"),
+  job("appointment_series", "athlete_id"),
   // Santé (copie relationnelle d'app_data, migration 20261110100000) : lue
   // seulement si la table existe déjà en prod.
   job("wellness_entries", "athlete_id"),
@@ -178,6 +183,11 @@ export const EXPORT_JOBS: readonly ExportJob[] = [
   job("athlete_staff", "staff_id"),
   job("staff_invitations", "invited_by", STAFF_INVITATION_COLUMNS),
   job("staff_invitations", "used_by", STAFF_INVITATION_COLUMNS),
+
+  // ── Coach : rendez-vous et disponibilités ───────────
+  job("appointments", "coach_id", "*, appointment_history(*)"),
+  job("appointment_series", "coach_id"),
+  job("coach_booking_settings", "coach_id"),
 
   // ── Coach : assistant IA, fiches et bibliothèques ───────────
   // Jamais la clé ni son empreinte : nom et dates seulement.

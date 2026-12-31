@@ -12,7 +12,8 @@ import { sendWebPush, type VapidKeys } from "../_shared/webPush.ts";
  *     15 min de 7 h à 21 h, heure de Paris) : `notification_claim_due` réserve
  *     ce qui est dû — plafond 3 par jour, créneaux 8 h / 11 h / 19 h, retour du
  *     coach au plus 1 par heure — et `notification_claim_due_team` ce qui est dû
- *     aux coachs ; la fonction envoie le tout ;
+ *     aux coachs, `notification_claim_due_appointments` les rendez-vous (hors
+ *     plafond) ; la fonction envoie le tout ;
  *   - l'utilisateur lui-même (son JWT) avec `{"test": true}` (et `"coach": true`
  *     depuis l'espace coach) : une notification d'essai sur ses appareils, 1 par
  *     minute, 10 par jour ;
@@ -79,8 +80,10 @@ serve(async (req) => {
       // Une panne côté coachs n'empêche pas l'envoi de ce qui est réservé pour les athlètes.
       const coaches = await admin.rpc("notification_claim_due_team", { p_now });
       if (coaches.error) console.error("notifications-dispatch", `réservation coachs : ${coaches.error.message}`);
+      const appointments = await admin.rpc("notification_claim_due_appointments", { p_now });
+      if (appointments.error) console.error("notifications-dispatch", `réservation rendez-vous : ${appointments.error.message}`);
       const report = await dispatchAll(
-        [...(athletes.data ?? []), ...(coaches.data ?? [])] as ClaimedNotification[], deps);
+        [...(appointments.data ?? []), ...(athletes.data ?? []), ...(coaches.data ?? [])] as ClaimedNotification[], deps);
       console.log("notifications-dispatch", JSON.stringify(report));
       return json(report);
     }

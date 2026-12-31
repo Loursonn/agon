@@ -30,6 +30,8 @@ export interface NotificationSettings {
   missed_workout: boolean;
   watch: boolean;
   upcoming: boolean;
+  /** Rendez-vous, côté athlète et côté coach (migration 20261231120000). */
+  appointments: boolean;
   // Coach (migration 20261224160000)
   athlete_activated: boolean;
   athlete_alert: boolean;
@@ -41,7 +43,7 @@ export interface NotificationSettings {
 export type NotificationType = keyof NotificationSettings;
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
-  wellness: true, coach_feedback: true, program: true, missed_workout: true, watch: true, upcoming: true,
+  wellness: true, coach_feedback: true, program: true, missed_workout: true, watch: true, upcoming: true, appointments: true,
   athlete_activated: true, athlete_alert: true, athlete_comment: true, athlete_review: true, athlete_missed: true,
 };
 
@@ -49,7 +51,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
 export async function getNotificationSettings(userId: string): Promise<NotificationSettings> {
   const row = unwrap(
     await db().from("notification_settings")
-      .select("wellness, coach_feedback, program, missed_workout, watch, upcoming, athlete_activated, athlete_alert, athlete_comment, athlete_review, athlete_missed")
+      .select("wellness, coach_feedback, program, missed_workout, watch, upcoming, appointments, athlete_activated, athlete_alert, athlete_comment, athlete_review, athlete_missed")
       .eq("user_id", userId).maybeSingle(),
     "Lecture des réglages de notifications impossible",
   );

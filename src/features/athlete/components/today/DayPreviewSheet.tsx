@@ -1,3 +1,6 @@
+import type { Appointment } from "@/api/appointments";
+import { AppointmentCard } from "@/features/shared/components/appointments/appointmentUi";
+import { openAppointment } from "@/lib/appointmentWindow";
 import { ShareSessionButton, type ShareTarget } from "@/features/athlete/components/share/ShareSessionButton";
 import { cn } from "@/lib/utils";
 import { Check, Dumbbell } from "lucide-react";
@@ -56,6 +59,8 @@ export interface DayPreviewSheetProps {
   onAddEvent?: (date: string) => void;
   /** Rendez-vous avec le coach ; null = rien à réserver (voir useBookCoach). Jamais un jour passé. */
   onBookCoach?: ((date: string) => void) | null;
+  /** Appels avec le coach ce jour-là. */
+  appointments?: Appointment[];
   onEditActivity: (session: FreeSession) => void;
   /** Événements de vie (kiné, voyage…) de l'athlète ; ceux du jour s'affichent, supprimables. */
   lifeEvents?: LifeEvent[];
@@ -68,7 +73,7 @@ export interface DayPreviewSheetProps {
   watchByPlanned?: Map<string, RunMatch>;
 }
 
-export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, energyByDate, onEnergyPreview, onShare, onAddActivity, onAddEvent, onBookCoach, onEditActivity, lifeEvents = [], onDeleteEvent, onTestPress, competitionsByDate, viewOnly, dayTheme, watchByPlanned }: DayPreviewSheetProps) {
+export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, energyByDate, onEnergyPreview, onShare, onAddActivity, onAddEvent, onBookCoach, appointments = [], onEditActivity, lifeEvents = [], onDeleteEvent, onTestPress, competitionsByDate, viewOnly, dayTheme, watchByPlanned }: DayPreviewSheetProps) {
   if (!day) return null;
   const dayEvents = lifeEvents.filter((e) => e.date_start <= day.date && day.date <= e.date_end);
   const date = new Date(day.date + "T12:00:00");
@@ -79,7 +84,7 @@ export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, en
   const isFuture = day.date > todayISO;
   const dayEnergySessions = energyByDate.get(day.date) ?? [];
   const dayComps = competitionsByDate.get(day.date) ?? [];
-  const empty   = day.sessions.length === 0 && day.tests.length === 0 && dayEnergySessions.length === 0 && dayComps.length === 0;
+  const empty   = day.sessions.length === 0 && day.tests.length === 0 && dayEnergySessions.length === 0 && dayComps.length === 0 && appointments.length === 0;
   const dayFreeActivities = freeSessions.filter((f) => f.date === day.date && f.sport);
 
   return (
@@ -100,6 +105,10 @@ export function DayPreviewSheet({ day, onClose, onStartSession, freeSessions, en
           {/* Hors du test `empty` : un jour sans séance peut très bien porter un
               thème (« Repos complet »), et c'est justement là qu'il informe. */}
           <DayThemeBanner theme={dayTheme} />
+
+          {appointments.map((a) => (
+            <AppointmentCard key={a.id} a={a} onOpen={viewOnly ? undefined : () => { onClose(); openAppointment(a.id); haptic(); }} />
+          ))}
 
           {empty ? (
             <div className="py-6 text-center text-[13px] text-agon-tx3">

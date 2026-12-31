@@ -38,6 +38,45 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-31-rendez-vous-agon",
+    date: "2026-12-31",
+    kind: "feature",
+    title: "Tes rendez-vous avec tes athlètes, dans Agon",
+    summary: "Propose un appel depuis le planning : ton athlète répond en un geste, ou choisit un autre créneau libre. Tu vois le prochain rendez-vous à côté de son prénom.",
+    sections: [
+      {
+        title: "Proposer un rendez-vous",
+        points: [
+          "Dans le planning, touche « + » sur un jour, puis « Rendez-vous » : date, heure, durée, lien de visio ou téléphone. Tu peux le répéter chaque semaine.",
+          "Agon te prévient si tu as déjà quelqu'un à cette heure-là.",
+          "Le rendez-vous s'affiche dans la semaine de ton athlète et dans la tienne : En attente, Confirmé ou À recaler.",
+        ],
+      },
+      {
+        title: "Chez ton athlète",
+        points: [
+          "À l'ouverture d'Agon, ta proposition s'affiche. La réponse tient en un geste : « Je serai là » ou « Je ne peux pas ».",
+          "Pas disponible ? Ton athlète choisit une autre heure parmi tes créneaux libres : c'est confirmé tout de suite. Sinon, tu reçois un mot et tu proposes une autre date.",
+          "Vous recevez tous les deux une notification à chaque réponse ou changement, et ton athlète un rappel dans l'heure qui précède l'appel.",
+        ],
+      },
+      {
+        title: "Tes disponibilités",
+        points: [
+          "Dans Paramètres › Rendez-vous, indique tes heures libres, ta durée habituelle et ton lien de visio, puis ouvre tes créneaux.",
+          "Tes athlètes peuvent alors réserver seuls, avec le « + » d'un jour de leur semaine. Tant que tes créneaux sont fermés, ton lien Calendly continue de marcher.",
+          "Agon ne lit pas encore ton agenda : n'ouvre que des heures vraiment libres.",
+        ],
+      },
+      {
+        title: "Sur ton accueil",
+        points: [
+          "Sous le prénom de chaque athlète : le prochain rendez-vous, son état, « Copier le lien » et « Rejoindre ». S'il n'y en a pas, « Proposer » ouvre la fenêtre.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-30-montre-chrono-par-cote",
     date: "2026-12-30",
     kind: "fix",
