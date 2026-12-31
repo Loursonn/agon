@@ -1,11 +1,13 @@
-import { CalendarClock, CalendarPlus, Copy, Video } from "lucide-react";
+import { CalendarClock, CalendarPlus, Copy, Repeat, Video } from "lucide-react";
 import type { Appointment } from "@/api/appointments";
 import { useAuth } from "@/hooks/useAuth";
-import { openAppointment, openProposal } from "@/lib/appointmentWindow";
+import { openAppointment, openProposal, openWeekly } from "@/lib/appointmentWindow";
 import { appointmentWhenShort, joinUrl, nextAppointment } from "@/lib/appointments";
-import { useAthleteAppointments } from "@/features/shared/hooks/useAppointments";
+import { useAthleteAppointments, useWeeklySeries } from "@/features/shared/hooks/useAppointments";
 import { AppointmentStatusTag } from "@/features/shared/components/appointments/appointmentUi";
 import { copyLink } from "@/features/shared/components/appointments/copyLink";
+import { pauseState, rhythmText } from "@/lib/weeklySeries";
+import { localISO } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
 const SMALL = "inline-flex min-h-8 flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-agon-brd-l bg-transparent px-2.5 font-[inherit] text-[12px] text-agon-tx2 no-underline hover:text-agon-tx";
@@ -55,11 +57,14 @@ export function AthleteNextAppointment({ athleteId, athleteName, className }: { 
   const { user } = useAuth();
   const self = !athleteId || athleteId === user?.id;
   const { data, isSuccess } = useAthleteAppointments(self ? null : athleteId);
+  const weekly = useWeeklySeries(self ? null : user?.id).data?.find((s) => s.athlete_id === athleteId);
   if (self || !isSuccess) return null;
   return (
-    <NextAppointmentLine
-      next={nextAppointment(data.filter((a) => a.coach_id === user?.id))}
-      athleteId={athleteId} athleteName={athleteName} className={className}
-    />
+    <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1", className)}>
+      <NextAppointmentLine next={nextAppointment(data.filter((a) => a.coach_id === user?.id))} athleteId={athleteId} athleteName={athleteName} />
+      <button type="button" onClick={() => openWeekly(athleteId, athleteName)} className={SMALL}>
+        <Repeat size={13} aria-hidden /> {weekly ? `${rhythmText(weekly)}${pauseState(weekly, localISO()) ? " · en pause" : ""}` : "Point hebdo"}
+      </button>
+    </div>
   );
 }

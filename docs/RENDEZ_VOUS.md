@@ -101,3 +101,18 @@ Limite : une série décalée en entier vers un autre JOUR est vue comme termin�
 1. Migration `20261231180000_google_agenda.sql`.
 2. Secrets ci-dessus, puis fonctions `google-calendar`, `delete-account` et `account-retention`.
 3. Client.
+
+## Lot 3 : point hebdo automatique
+
+« Point hebdo » en haut de la fiche athlète, ou Paramètres › Rendez-vous › Points hebdo (tous les athlètes). Un point hebdo est une ligne d'`appointment_series` : jour, heure, durée, fréquence (1 à 8 semaines), envoi 1 à 28 jours avant (7 par défaut), pause.
+
+- La proposition part seule (`appointments-tick`, chaque heure). Sans réponse, elle reste en attente, puis passe à « Passé ». Jamais acceptée d'office.
+- Une date déplacée ne décale pas les suivantes : elles partent du rythme (`first_day` + n × fréquence), pas de l'heure de la dernière.
+- Régler le rythme ne touche pas les dates déjà proposées. La suite repart de la prochaine date choisie.
+- **Pause** (`paused_until`) : jusqu'à une date, ou `infinity` jusqu'à nouvel ordre. Les dates sans accord d'ici là sont annulées, les confirmées restent. Reprendre plus tôt ne ranime pas une date annulée : la reproposer à la main.
+- **Heure habituelle réservée** : même pas encore proposée, elle n'est pas offerte à un autre athlète (`_coach_busy`, état `habituel`). En pause, elle se libère.
+- **Série reprise de Google** : jour, heure, durée et fréquence se changent dans l'agenda (`RDV06`) ; délai, visio, titre et pause dans Agon. En pause, l'événement de la semaine reste dans l'agenda et bloque l'heure tant que le coach ne le retire pas.
+
+Base : `20261231200000_point_hebdo.sql` (`appointment_series_save`, `_pause`, `_resume`). Code : `src/lib/weeklySeries.ts`, `WeeklyDialog`, `WeeklyForm`, `WeeklyListCard`. Tests : `supabase/tests/point_hebdo.sql`, `weeklySeries.test.ts`, `WeeklyDialog.test.tsx`.
+
+Mise en production, après le lot 2 : la migration, puis le client.
