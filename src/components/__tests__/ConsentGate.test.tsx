@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AI_CONSENT_SINCE, AI_REFUSAL_SINCE, CORE_CONSENT_SINCE, LEGAL_VERSION } from "@/lib/legal";
 import { CANCEL_REASON_LABEL, CANCEL_REASONS } from "@shared/domain/sessionState.ts";
-import { AI_ASSISTANT_SINCE, AI_BLOCK_NOTES_SINCE } from "@shared/coachApiOps.ts";
+import { AI_APPOINTMENTS_SINCE, AI_ASSISTANT_SINCE } from "@shared/coachApiOps.ts";
 import { CONSENT_COPY, hasAnsweredAi, hasDecidedSince, type ConsentState } from "@/features/shared/hooks/useConsent";
 
 // Pas de réseau : l'auth et la lecture des accords sont remplacées par des
@@ -72,11 +72,11 @@ describe("ConsentGate · accord IA", () => {
     }
   });
 
-  it("accord donné sous le texte précédent : la question est reposée, avec les notes de bloc", () => {
+  it("accord donné sous le texte précédent : la question est reposée, avec les rendez-vous", () => {
     consents = [core, staff, decision("ai_programming", true, "2026-12-24")];
     renderGate();
     expect(screen.getByText("TEXTE MIS À JOUR")).toBeInTheDocument();
-    expect(screen.getByText(/peut maintenant lire la note que tu tapes sur un bloc/)).toBeInTheDocument();
+    expect(screen.getByText(/peut maintenant lire tes prochains rendez-vous avec lui/)).toBeInTheDocument();
     expect(screen.getByText(/aucune IA ne lit tes données/)).toBeInTheDocument();
   });
 
@@ -173,9 +173,9 @@ describe("ConsentGate · accord IA", () => {
 
 describe("version minimale de l'accord IA", () => {
   it("est la même côté app et côté API coach, et le texte en vigueur l'atteint", () => {
-    // L'app repose la question depuis le texte qui nomme les notes de bloc ;
-    // l'API sert la réponse d'avant aux accords plus anciens, sans ces notes.
-    expect(AI_CONSENT_SINCE).toBe(AI_BLOCK_NOTES_SINCE);
+    // L'app repose la question depuis le texte qui nomme les rendez-vous ;
+    // l'API sert la réponse d'avant aux accords plus anciens, sans eux.
+    expect(AI_CONSENT_SINCE).toBe(AI_APPOINTMENTS_SINCE);
     expect(AI_ASSISTANT_SINCE <= AI_CONSENT_SINCE).toBe(true);
     // Sinon une réponse enregistrée aujourd'hui serait déjà trop ancienne et
     // l'écran reviendrait à chaque connexion.
@@ -186,13 +186,14 @@ describe("version minimale de l'accord IA", () => {
     const list = [decision("ai_programming", true, "2026-10-27")];
     expect(hasDecidedSince(list, "ai_programming", AI_CONSENT_SINCE)).toBe(false);
     expect(hasDecidedSince([decision("ai_programming", false, "2026-10-30")], "ai_programming", AI_CONSENT_SINCE)).toBe(false);
-    expect(hasDecidedSince([decision("ai_programming", false, "2026-12-28")], "ai_programming", AI_CONSENT_SINCE)).toBe(true);
+    expect(hasDecidedSince([decision("ai_programming", false, "2026-12-31")], "ai_programming", AI_CONSENT_SINCE)).toBe(true);
     expect(hasDecidedSince(undefined, "ai_programming", AI_CONSENT_SINCE)).toBe(false);
     expect(hasAnsweredAi(undefined)).toBe(false);
   });
 
   it("l'accord nomme les notes de bloc que l'API peut transmettre", () => {
     expect(CONSENT_COPY.ai_programming.detail).toContain("la note que tu tapes sur un bloc");
+    expect(CONSENT_COPY.ai_programming.detail).toContain("tes prochains rendez-vous avec ton coach");
   });
 
   it("l'accord nomme chaque raison que l'API peut transmettre", () => {

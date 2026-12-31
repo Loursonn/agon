@@ -58,8 +58,9 @@ export const CORE_CONSENT_SINCE = "2026-11-28";
 // 28 décembre 2026 : notes tapées sur les blocs d'une séance d'énergie lues par
 // l'assistant du coach. Seul l'accord IA est concerné.
 // 31 décembre 2026 : rendez-vous écrits dans l'agenda Google du coach, s'il le
-// connecte (prénom, titre, heure, état). Aucune donnée de santé : l'accord socle
-// reste valable.
+// connecte (prénom, titre, heure, état), et prochains rendez-vous lus par
+// l'assistant du coach (accord IA seul concerné). Aucune donnée de santé :
+// l'accord socle reste valable.
 
 /**
  * Plus ancienne version sous laquelle un « oui » à l'accord IA
@@ -91,16 +92,20 @@ export const CORE_CONSENT_SINCE = "2026-11-28";
  *
  * 28 décembre 2026 : l'assistant du coach peut aussi lire les notes tapées sur
  * les blocs d'une séance d'énergie (chronos, allures). Même palier : un accord
- * plus ancien reste valable, sans les notes. Même valeur que
- * `AI_BLOCK_NOTES_SINCE` (`supabase/functions/_shared/coachApiOps.ts`),
- * vérifiée par un test.
+ * plus ancien reste valable, sans les notes (`AI_BLOCK_NOTES_SINCE`).
+ *
+ * 31 décembre 2026 : l'assistant du coach peut aussi lire les prochains
+ * rendez-vous avec lui (date, titre, état, lien de l'appel), jamais le mot de
+ * l'athlète. Même palier : un accord plus ancien reste valable, sans les
+ * rendez-vous. Même valeur que `AI_APPOINTMENTS_SINCE`
+ * (`supabase/functions/_shared/coachApiOps.ts`), vérifiée par un test.
  */
-export const AI_CONSENT_SINCE = "2026-12-28";
+export const AI_CONSENT_SINCE = "2026-12-31";
 
 /**
  * Plus ancienne version sous laquelle un refus de l'accord IA reste un refus.
  *
- * Les textes des 23 et 28 décembre 2026 ne font qu'élargir ce que lit
+ * Les textes des 23, 28 et 31 décembre 2026 ne font qu'élargir ce que lit
  * l'assistant : qui a refusé moins n'a pas à redire non (choix d'Hugo du
  * 23/12/2026). L'athlète peut
  * changer d'avis dans son profil.

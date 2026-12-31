@@ -358,8 +358,9 @@ function AiProgrammingStep({ isUpdate }: { isUpdate: boolean }) {
         isUpdate ? (
           <>
             Le texte de l'accord sur l'intelligence artificielle a changé : l'assistant Claude de
-            ton coach peut maintenant lire la note que tu tapes sur un bloc d'une séance d'énergie
-            (chrono, allure), telle que tu l'écris. Les données Garmin et COROS, jamais. Ta réponse
+            ton coach peut maintenant lire tes prochains rendez-vous avec lui (date, titre, état,
+            lien de l'appel) et la note que tu tapes sur un bloc d'une séance d'énergie (chrono,
+            allure), telle que tu l'écris. Le mot que tu laisses sur un rendez-vous, jamais. Les données Garmin et COROS, jamais. Ta réponse
             précédente portait sur l'ancien texte, la question t'est donc reposée. Le texte complet
             est juste en dessous.
           </>

@@ -3016,6 +3016,60 @@ COMMENT ON FUNCTION "public"."close_unfinished_workouts"() IS 'Passe en complete
 
 
 
+CREATE OR REPLACE FUNCTION "public"."coach_api_appointment_cancel"("p_coach" "uuid", "p_id" "uuid") RETURNS "public"."appointments"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  a        public.appointments;
+  v_claims text := current_setting('request.jwt.claims', true);
+  v_sub    text := current_setting('request.jwt.claim.sub', true);
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.appointments WHERE id = p_id AND coach_id = p_coach) THEN
+    RAISE EXCEPTION 'Rendez-vous introuvable' USING ERRCODE = '42501';
+  END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', p_coach, 'role', 'authenticated')::text, true),
+          set_config('request.jwt.claim.sub', p_coach::text, true);
+  a := public.appointment_cancel(p_id);
+  PERFORM set_config('request.jwt.claims', coalesce(v_claims, ''), true),
+          set_config('request.jwt.claim.sub', coalesce(v_sub, ''), true);
+  RETURN a;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."coach_api_appointment_cancel"("p_coach" "uuid", "p_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."coach_api_appointment_propose"("p_coach" "uuid", "p_athlete" "uuid", "p_day" "date", "p_time" time without time zone, "p_timezone" "text", "p_minutes" integer, "p_title" "text", "p_video_mode" "text", "p_video_url" "text" DEFAULT NULL::"text", "p_note" "text" DEFAULT NULL::"text") RETURNS "public"."appointments"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  a        public.appointments;
+  v_claims text := current_setting('request.jwt.claims', true);
+  v_sub    text := current_setting('request.jwt.claim.sub', true);
+  v_start  timestamptz := (p_day + p_time) AT TIME ZONE public._valid_timezone(p_timezone);
+BEGIN
+  PERFORM public._appointment_lock(p_coach);
+  IF EXISTS (SELECT 1 FROM public.appointments x
+              WHERE x.coach_id = p_coach AND x.status = 'confirme'
+                AND x.starts_at < v_start + make_interval(mins => p_minutes) AND x.ends_at > v_start) THEN
+    RAISE EXCEPTION 'Ce créneau n''est plus libre' USING ERRCODE = 'RDV01';
+  END IF;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', p_coach, 'role', 'authenticated')::text, true),
+          set_config('request.jwt.claim.sub', p_coach::text, true);
+  a := public.appointment_propose(p_athlete, v_start, p_minutes, p_title, p_timezone, p_video_mode, p_video_url, p_note, false);
+  PERFORM set_config('request.jwt.claims', coalesce(v_claims, ''), true),
+          set_config('request.jwt.claim.sub', coalesce(v_sub, ''), true);
+  RETURN a;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."coach_api_appointment_propose"("p_coach" "uuid", "p_athlete" "uuid", "p_day" "date", "p_time" time without time zone, "p_timezone" "text", "p_minutes" integer, "p_title" "text", "p_video_mode" "text", "p_video_url" "text", "p_note" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."coach_api_hit"("p_key" "uuid") RETURNS integer
     LANGUAGE "plpgsql"
     SET "search_path" TO 'public'
@@ -11928,7 +11982,7 @@ CREATE TABLE IF NOT EXISTS "public"."coach_api_drafts" (
     CONSTRAINT "coach_api_drafts_applied_via_check" CHECK (("applied_via" = ANY (ARRAY['app'::"text", 'api'::"text"]))),
     CONSTRAINT "coach_api_drafts_base_hash_check" CHECK ((("base_hash" IS NULL) OR ("base_hash" ~ '^[0-9a-f]{64}$'::"text"))),
     CONSTRAINT "coach_api_drafts_body_check" CHECK (("char_length"("body") <= 4000)),
-    CONSTRAINT "coach_api_drafts_kind_check" CHECK (("kind" = ANY (ARRAY['axe'::"text", 'programme'::"text", 'planning'::"text", 'objectifs'::"text", 'semaine'::"text", 'plan'::"text"]))),
+    CONSTRAINT "coach_api_drafts_kind_check" CHECK (("kind" = ANY (ARRAY['axe'::"text", 'programme'::"text", 'planning'::"text", 'objectifs'::"text", 'semaine'::"text", 'plan'::"text", 'rendez_vous'::"text"]))),
     CONSTRAINT "coach_api_drafts_ops_check" CHECK (("jsonb_typeof"("ops") = 'array'::"text")),
     CONSTRAINT "coach_api_drafts_status_check" CHECK (("status" = ANY (ARRAY['pending'::"text", 'applied'::"text", 'rejected'::"text", 'undone'::"text"]))),
     CONSTRAINT "coach_api_drafts_title_check" CHECK ((("char_length"("title") >= 1) AND ("char_length"("title") <= 120))),
@@ -22394,6 +22448,16 @@ GRANT ALL ON FUNCTION "public"."cmp_ok"("anyelement", "text", "anyelement", "tex
 GRANT ALL ON FUNCTION "public"."cmp_ok"("anyelement", "text", "anyelement", "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."cmp_ok"("anyelement", "text", "anyelement", "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."cmp_ok"("anyelement", "text", "anyelement", "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."coach_api_appointment_cancel"("p_coach" "uuid", "p_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."coach_api_appointment_cancel"("p_coach" "uuid", "p_id" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."coach_api_appointment_propose"("p_coach" "uuid", "p_athlete" "uuid", "p_day" "date", "p_time" time without time zone, "p_timezone" "text", "p_minutes" integer, "p_title" "text", "p_video_mode" "text", "p_video_url" "text", "p_note" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."coach_api_appointment_propose"("p_coach" "uuid", "p_athlete" "uuid", "p_day" "date", "p_time" time without time zone, "p_timezone" "text", "p_minutes" integer, "p_title" "text", "p_video_mode" "text", "p_video_url" "text", "p_note" "text") TO "service_role";
 
 
 
