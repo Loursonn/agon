@@ -3108,3 +3108,9 @@ Détail : `docs/RENDEZ_VOUS.md`. Migration `20261231180000_google_agenda.sql`, a
 - **Reprise des séries sans les modifier** : l'athlète est choisi par le coach, jamais par le prénom seul.
 - **Titres jamais enregistrés**, ni montrés aux athlètes, ni envoyés à une IA.
 - **Tables à part** de celles des montres (`provider_*`), qui sont rangées par athlète.
+
+## 2026-12-31 : point hebdo automatique (rendez-vous, lot 3)
+
+- Le rythme est la référence : une semaine déplacée ne décale jamais la suivante.
+- L'heure habituelle est réservée même avant l'envoi de la proposition. Sinon un autre athlète pouvait la prendre dès l'ouverture des créneaux, plus tôt que les 7 jours.
+- La pause annule les dates sans accord et garde les confirmées : un accord donné ne se retire pas en silence.

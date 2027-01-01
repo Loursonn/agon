@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { DEFAULT_BOOKING_SETTINGS, appointmentErrorMessage, type Appointment, type VideoMode } from "@/api/appointments";
+import { DEFAULT_BOOKING_SETTINGS, appointmentErrorMessage, type Appointment } from "@/api/appointments";
 import { useAuth } from "@/hooks/useAuth";
 import { useAppointmentAction, useBookingSettings, useConflicts } from "@/features/shared/hooks/useAppointments";
-import { useCalendarStatus } from "@/features/shared/hooks/useCalendar";
-import { appointmentHour, appointmentWhen, durationOptions, minutesOf, normalizeVideoUrl, timeInput, toInstant } from "@/lib/appointments";
+import { appointmentHour, appointmentWhen, durationOptions, minutesOf, timeInput, toInstant } from "@/lib/appointments";
 import { localISO } from "@/lib/date";
 import { Button } from "@/ui/Button";
 import { Input } from "@/ui/Input";
-import { Choice, Field, videoModes } from "./fields";
+import { Choice, Field } from "./fields";
+import { useVideoChoice } from "./useVideoChoice";
+import { VideoFields } from "./VideoFields";
 
 /**
  * Proposer un rendez-vous à un athlète, ou corriger un rendez-vous existant.
@@ -24,15 +25,14 @@ export function AppointmentForm({ athleteId, day, existing, onDone }: {
 }) {
   const { user } = useAuth();
   const settings = useBookingSettings(user?.id).data ?? DEFAULT_BOOKING_SETTINGS;
-  const { data: calendar } = useCalendarStatus(user?.id);
+  const video = useVideoChoice(existing, settings);
+  const { mode, videoUrl } = video;
   const action = useAppointmentAction();
 
   const [title, setTitle] = useState(existing?.title ?? "Point hebdo");
   const [date, setDate] = useState(existing ? localISO(new Date(existing.starts_at)) : day);
   const [typedTime, setTime] = useState<string | null>(existing ? timeInput(existing.starts_at) : null);
   const [typedMinutes, setMinutes] = useState<number | null>(existing ? minutesOf(existing) : null);
-  const [typedMode, setMode] = useState<VideoMode | null>(existing?.video_mode ?? null);
-  const [typedUrl, setUrl] = useState<string | null>(existing ? existing.video_url ?? "" : null);
   const [note, setNote] = useState(existing?.note ?? "");
   const [weekly, setWeekly] = useState(false);
 
@@ -40,19 +40,12 @@ export function AppointmentForm({ athleteId, day, existing, onDone }: {
   const dow = (new Date(`${date}T12:00:00`).getDay() + 6) % 7;
   const time = typedTime ?? settings.hours.filter((h) => h.dow === dow).map((h) => h.start).sort()[0] ?? "18:00";
   const minutes = typedMinutes ?? settings.duration_min;
-  // Un lien Meet ne se crée qu'avec un agenda Google relié ; un rendez-vous qui en a un le garde.
-  const canMeet = !!calendar?.calendar_id || existing?.video_mode === "meet";
-  const wanted = typedMode ?? settings.video_mode;
-  const mode: VideoMode = wanted === "meet" && !canMeet ? "lien" : wanted;
-  const url = typedUrl ?? settings.video_url ?? "";
 
   const startsAt = toInstant(date, time);
   const past = startsAt !== null && Date.parse(startsAt) <= Date.now();
-  const videoUrl = normalizeVideoUrl(url);
-  const badUrl = mode === "lien" && url.trim() !== "" && !videoUrl;
   const moved = !!existing && startsAt !== null && (Date.parse(startsAt) !== Date.parse(existing.starts_at) || minutes !== minutesOf(existing));
   const { data: conflicts = [] } = useConflicts(past ? null : startsAt, minutes, existing?.id ?? null);
-  const ready = startsAt !== null && (!past || (!!existing && !moved)) && !badUrl && title.trim() !== "" && !action.isPending;
+  const ready = startsAt !== null && (!past || (!!existing && !moved)) && !video.badUrl && title.trim() !== "" && !action.isPending;
 
   const submit = async () => {
     if (!ready || !startsAt || !user) return;
@@ -92,17 +85,7 @@ export function AppointmentForm({ athleteId, day, existing, onDone }: {
 
       <Field label="Durée"><Choice<number> label="Durée" options={durationOptions(minutes)} value={minutes} onChange={setMinutes} /></Field>
 
-      <Field label="Appel">
-        <Choice<VideoMode> label="Appel" value={mode} onChange={setMode} options={videoModes(canMeet)} />
-        {mode === "meet" && !existing?.video_url && <span className="text-[12px] text-agon-tx3">Google crée le lien, il s'ajoute tout seul au rendez-vous.</span>}
-      </Field>
-      {mode === "lien" && (
-        <Field label="Lien de la visio">
-          <Input aria-label="Lien de la visio" inputMode="url" value={url} invalid={badUrl} placeholder="https://meet.google.com/…" onChange={(e) => setUrl(e.target.value)} />
-          {badUrl ? <span className="text-[12px] text-agon-erreur">Ce lien n'est pas valide. Il doit commencer par https://</span>
-            : url.trim() === "" && <span className="text-[12px] text-agon-tx3">Vide pour l'instant : tu pourras l'ajouter plus tard.</span>}
-        </Field>
-      )}
+      <VideoFields v={video} pending={!existing?.video_url} />
 
       <Field label="Un mot (facultatif)">
         <textarea

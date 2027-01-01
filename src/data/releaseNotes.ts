@@ -38,6 +38,28 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-31-point-hebdo",
+    date: "2026-12-31",
+    kind: "feature",
+    title: "Le point hebdo se propose tout seul",
+    summary: "Règle une fois le jour et l'heure de chaque athlète : Agon envoie la proposition chaque semaine, ton athlète répond.",
+    sections: [
+      {
+        title: "Chaque athlète à son rythme",
+        points: [
+          "« Point hebdo », en haut de la fiche d'un athlète : jour, heure, durée, chaque semaine ou plus espacé, et combien de jours avant la proposition part.",
+          "Tous tes points hebdo se retrouvent dans Paramètres › Rendez-vous.",
+          "Sans réponse, le rendez-vous reste en attente : jamais accepté à la place de ton athlète.",
+          "S'il déplace une semaine, la suivante revient à l'heure habituelle. Cette heure n'est jamais proposée à un autre.",
+        ],
+      },
+      {
+        title: "Mettre en pause",
+        points: ["Vacances, blessure : mets le point en pause, avec ou sans date de reprise. Un rendez-vous déjà confirmé reste."],
+      },
+    ],
+  },
+  {
     id: "2026-12-31-google-agenda",
     date: "2026-12-31",
     kind: "feature",

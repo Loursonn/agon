@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { bookingUrlError, normalizeBookingUrl } from "@/lib/booking";
 import { NotificationsSetting } from "@/features/shared/components/notifications/NotificationsSetting";
 import { BookingSettingsCard } from "@/features/coach/components/appointments/BookingSettingsCard";
+import { WeeklyListCard } from "@/features/coach/components/appointments/WeeklyListCard";
 import { GoogleCalendarCard } from "@/features/coach/components/appointments/GoogleCalendarCard";
 import { PrivacySection } from "@/features/shared/components/PrivacySection";
 import { CoachApiKeysSection } from "@/features/coach/components/CoachApiKeysSection";
@@ -212,6 +213,13 @@ export default function SettingsPage() {
                 <div style={card}>
                   <span style={kick}>Google Agenda</span>
                   <GoogleCalendarCard coachId={user.id} />
+                </div>
+              )}
+
+              {user && (
+                <div style={card}>
+                  <span style={kick}>Points hebdo</span>
+                  <WeeklyListCard coachId={user.id} />
                 </div>
               )}
 

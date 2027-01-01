@@ -13,10 +13,12 @@ export interface AppointmentWindow {
   openId: string | null;
   /** Coach : proposer un rendez-vous à cet athlète. */
   propose: { athleteId: string; athleteName: string } | null;
+  /** Coach : régler le point hebdo de cet athlète. */
+  weekly: { athleteId: string; athleteName: string } | null;
   later: ReadonlySet<string>;
 }
 
-let state: AppointmentWindow = { openId: null, propose: null, later: new Set() };
+let state: AppointmentWindow = { openId: null, propose: null, weekly: null, later: new Set() };
 let hiddenSince: number | null = null;
 const listeners = new Set<() => void>();
 const set = (next: Partial<AppointmentWindow>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
@@ -27,9 +29,10 @@ export function subscribeAppointmentWindow(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
-export const openAppointment = (id: Appointment["id"]): void => set({ openId: id, propose: null });
-export const openProposal = (athleteId: string, athleteName: string): void => set({ openId: null, propose: { athleteId, athleteName } });
-export const closeAppointmentWindow = (): void => set({ openId: null, propose: null });
+export const openAppointment = (id: Appointment["id"]): void => set({ openId: id, propose: null, weekly: null });
+export const openProposal = (athleteId: string, athleteName: string): void => set({ openId: null, propose: { athleteId, athleteName }, weekly: null });
+export const openWeekly = (athleteId: string, athleteName: string): void => set({ openId: null, propose: null, weekly: { athleteId, athleteName } });
+export const closeAppointmentWindow = (): void => set({ openId: null, propose: null, weekly: null });
 export const postponeAppointment = (id: string): void => set({ openId: null, later: new Set([...state.later, id]) });
 
 /** À appeler quand l'app passe en arrière-plan ou revient. */

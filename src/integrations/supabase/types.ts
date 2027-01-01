@@ -805,6 +805,7 @@ export type Database = {
           lead_days: number
           local_time: string
           note: string | null
+          paused_until: string | null
           timezone: string
           title: string
           video_mode: string
@@ -824,6 +825,7 @@ export type Database = {
           lead_days?: number
           local_time: string
           note?: string | null
+          paused_until?: string | null
           timezone: string
           title: string
           video_mode: string
@@ -842,6 +844,7 @@ export type Database = {
           lead_days?: number
           local_time?: string
           note?: string | null
+          paused_until?: string | null
           timezone?: string
           title?: string
           video_mode?: string
@@ -7778,6 +7781,38 @@ export type Database = {
       _query: { Args: { "": string }; Returns: string }
       _refine_vol: { Args: { "": string }; Returns: string }
       _retval: { Args: { "": string }; Returns: string }
+      _series_for: {
+        Args: { p_series: string }
+        Returns: {
+          active: boolean
+          athlete_id: string
+          calendar_event_id: string | null
+          coach_id: string
+          created_at: string
+          duration_min: number
+          first_day: string
+          id: string
+          interval_weeks: number
+          lead_days: number
+          local_time: string
+          note: string | null
+          paused_until: string | null
+          timezone: string
+          title: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointment_series"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _series_next_day: {
+        Args: { p_after: string; p_first: string; p_weeks: number }
+        Returns: string
+      }
       _session_pain_clean: {
         Args: { p_levels: Json; p_note: string }
         Returns: Record<string, unknown>
@@ -8127,6 +8162,31 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      appointment_series_pause: {
+        Args: { p_resume?: string; p_series: string }
+        Returns: number
+      }
+      appointment_series_resume: {
+        Args: { p_series: string }
+        Returns: undefined
+      }
+      appointment_series_save: {
+        Args: {
+          p_athlete: string
+          p_first_day: string
+          p_lead_days: number
+          p_minutes: number
+          p_note?: string
+          p_series: string
+          p_time: string
+          p_timezone: string
+          p_title: string
+          p_video_mode: string
+          p_video_url?: string
+          p_weeks: number
+        }
+        Returns: string
       }
       appointment_series_stop: {
         Args: { p_series: string }

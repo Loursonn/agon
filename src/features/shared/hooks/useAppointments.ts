@@ -3,9 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
   acceptAppointment, appointmentKeys, bookAppointment, cancelAppointment, declineAppointment, getAppointmentHistory,
-  getAthleteAppointments, getBookingSettings, getCoachUpcoming, getConflicts, getFreeSlots, invalidateAppointments,
-  isBookingOpen, pickSlot, proposeAppointment, saveBookingSettings, stopSeries, updateAppointment,
-  type AppointmentDraft, type BookingSettings,
+  getAthleteAppointments, getBookingSettings, getCoachUpcoming, getConflicts, getFreeSlots, getWeeklySeries, invalidateAppointments,
+  isBookingOpen, pauseWeeklySeries, pickSlot, proposeAppointment, resumeWeeklySeries, saveBookingSettings, saveWeeklySeries, stopSeries,
+  updateAppointment, type AppointmentDraft, type BookingSettings, type WeeklyDraft,
 } from "@/api/appointments";
 import { invalidateCalendar, syncCalendar, type SyncTarget } from "@/api/calendar";
 import { appointmentVisibility, appointmentWindow, openAppointment, subscribeAppointmentWindow } from "@/lib/appointmentWindow";
@@ -79,6 +79,14 @@ export function useBookingSettings(coachId: string | null | undefined) {
   });
 }
 
+export function useWeeklySeries(coachId: string | null | undefined) {
+  return useQuery({
+    queryKey: appointmentKeys.series(coachId ?? "none"),
+    enabled: !!coachId,
+    queryFn: () => getWeeklySeries(coachId!),
+  });
+}
+
 function useWrite<V>(mutationFn: (v: V) => Promise<void>) {
   const qc = useQueryClient();
   return useMutation({
@@ -98,9 +106,12 @@ export type AppointmentAction =
   | { do: "cancel"; id: string }
   | { do: "propose"; coachId: string; athleteId: string; draft: AppointmentDraft; weekly: boolean }
   | { do: "update"; id: string; draft: AppointmentDraft }
-  | { do: "stop"; seriesId: string };
+  | { do: "stop"; seriesId: string }
+  | { do: "weekly"; coachId: string; athleteId: string; seriesId: string | null; draft: WeeklyDraft }
+  | { do: "pause"; coachId: string; seriesId: string; resume: string | null }
+  | { do: "resume"; coachId: string; seriesId: string };
 
-function runAction(a: AppointmentAction): Promise<void> {
+function runAction(a: AppointmentAction): Promise<unknown> {
   switch (a.do) {
     case "accept": return acceptAppointment(a.id);
     case "decline": return declineAppointment(a.id, a.note);
@@ -110,6 +121,9 @@ function runAction(a: AppointmentAction): Promise<void> {
     case "propose": return proposeAppointment(a.athleteId, a.draft, deviceTimezone(), a.weekly);
     case "update": return updateAppointment(a.id, a.draft);
     case "stop": return stopSeries(a.seriesId);
+    case "weekly": return saveWeeklySeries(a.athleteId, a.seriesId, a.draft);
+    case "pause": return pauseWeeklySeries(a.seriesId, a.resume);
+    case "resume": return resumeWeeklySeries(a.seriesId);
   }
 }
 

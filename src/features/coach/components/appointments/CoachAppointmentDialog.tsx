@@ -6,6 +6,7 @@ import { appointmentWhen, appointmentWhenShort, joinUrl, liveStatus } from "@/li
 import { useAppointmentAction, useAppointmentHistory, type AppointmentAction } from "@/features/shared/hooks/useAppointments";
 import { AppointmentMode, AppointmentStatusTag, JoinButton } from "@/features/shared/components/appointments/appointmentUi";
 import { copyLink } from "@/features/shared/components/appointments/copyLink";
+import { openWeekly } from "@/lib/appointmentWindow";
 import { useAuth } from "@/hooks/useAuth";
 import { localISO } from "@/lib/date";
 import { Button } from "@/ui/Button";
@@ -99,7 +100,7 @@ export function CoachAppointmentDialog({ a, athleteName, onClose }: { a: Appoint
             </div>
             <AppointmentMode a={a} />
             <span className="text-[13px] text-agon-tx2">
-              {a.title}{a.coach_id !== user?.id && a.coach_name ? ` · avec ${a.coach_name}` : ""}{a.series_active ? " · chaque semaine" : ""}
+              {a.title}{a.coach_id !== user?.id && a.coach_name ? ` · avec ${a.coach_name}` : ""}{a.series_active ? " · se répète" : ""}
             </span>
             {a.note && <p className="m-0 whitespace-pre-wrap border-t border-agon-brd pt-2 text-[14px] leading-normal text-agon-tx">{a.note}</p>}
           </div>
@@ -120,6 +121,9 @@ export function CoachAppointmentDialog({ a, athleteName, onClose }: { a: Appoint
               <Button variant={status === "refuse" ? "primary" : "secondary"} onClick={() => setStep("edit")}>{status === "refuse" ? "Autre date" : "Modifier"}</Button>
               <Button variant="danger" onClick={() => setStep("cancel")}>Annuler</Button>
             </div>
+          )}
+          {a.series_active && a.coach_id === user?.id && (
+            <Button variant="ghost" block onClick={() => openWeekly(a.athlete_id, athleteName)}>Régler le point hebdo</Button>
           )}
           {a.series_active && a.series_id && (
             <Button variant="ghost" block disabled={action.isPending} onClick={() => void run({ do: "stop", seriesId: a.series_id! }, "Répétition arrêtée : les dates déjà proposées restent")}>

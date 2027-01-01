@@ -42,6 +42,7 @@ export const appointmentKeys = {
   history: (athleteId: string, id: string) => ["appointments", athleteId, "history", id] as const,
   coachUpcoming: (coachId: string) => ["appointments", "coach", coachId] as const,
   slots: (target: string) => ["appointments", "slots", target] as const,
+  series: (coachId: string) => ["appointments", "series", coachId] as const,
   open: (coachId: string) => ["appointments", "open", coachId] as const,
   settings: (coachId: string) => ["appointments", "settings", coachId] as const,
   conflicts: (startsAt: string, minutes: number, exclude: string | null) => ["appointments", "conflicts", startsAt, minutes, exclude] as const,
@@ -207,6 +208,70 @@ export async function updateAppointment(id: string, d: AppointmentDraft): Promis
   );
 }
 
+// ── Point hebdo : une répétition et ses réglages ─────────────────────────────
+
+export interface WeeklySeries {
+  id: string;
+  athlete_id: string;
+  title: string;
+  /** Départ du rythme « YYYY-MM-DD », heure « HH:MM », dans `timezone`. */
+  first_day: string;
+  local_time: string;
+  timezone: string;
+  duration_min: number;
+  interval_weeks: number;
+  /** La proposition part ce nombre de jours avant. */
+  lead_days: number;
+  video_mode: VideoMode;
+  video_url: string | null;
+  note: string | null;
+  /** Reprise « YYYY-MM-DD », « infinity » = jusqu'à nouvel ordre, `null` = pas de pause. */
+  paused_until: string | null;
+  /** Dernière date déjà proposée : la suite vient après. */
+  last_day: string | null;
+  /** Reprise de l'agenda du coach : jour et heure se changent là-bas. */
+  from_calendar: boolean;
+}
+
+/** Points hebdo actifs que ce coach a posés, tous athlètes confondus. */
+export async function getWeeklySeries(coachId: string): Promise<WeeklySeries[]> {
+  const rows = unwrapRows(
+    await db().from("appointment_series")
+      .select("id, athlete_id, title, first_day, local_time, timezone, duration_min, interval_weeks, lead_days, video_mode, video_url, note, paused_until, calendar_event_id, dates:appointments(series_day)")
+      .eq("coach_id", coachId).eq("active", true).order("created_at", { ascending: true })
+      .order("series_day", { ascending: false, referencedTable: "dates" }).limit(1, { referencedTable: "dates" }),
+    "Lecture des points hebdo impossible",
+  );
+  return rows.map(({ calendar_event_id, local_time, dates, ...s }) => ({
+    ...s, last_day: dates?.[0]?.series_day ?? null, video_mode: s.video_mode as VideoMode, local_time: local_time.slice(0, 5), from_calendar: calendar_event_id !== null,
+  }));
+}
+
+export type WeeklyDraft = Pick<WeeklySeries,
+  "title" | "first_day" | "local_time" | "timezone" | "duration_min" | "interval_weeks" | "lead_days" | "video_mode" | "video_url" | "note">;
+
+/** `id` nul : nouveau point hebdo. Les dates déjà proposées ne bougent jamais. */
+export async function saveWeeklySeries(athleteId: string, id: string | null, d: WeeklyDraft): Promise<void> {
+  check(
+    await db().rpc("appointment_series_save", {
+      // Le type généré ne sait pas qu'un argument SQL accepte NULL.
+      p_series: id as string, p_athlete: athleteId, p_first_day: d.first_day, p_time: d.local_time, p_minutes: d.duration_min,
+      p_weeks: d.interval_weeks, p_lead_days: d.lead_days, p_title: d.title, p_timezone: d.timezone,
+      p_video_mode: d.video_mode, p_video_url: d.video_url ?? undefined, p_note: d.note ?? undefined,
+    }),
+    "Enregistrement du point hebdo impossible",
+  );
+}
+
+/** Rend le nombre de dates sans accord qui viennent d'être annulées. */
+export async function pauseWeeklySeries(id: string, resume: string | null): Promise<number> {
+  return unwrap(await db().rpc("appointment_series_pause", { p_series: id, p_resume: resume ?? undefined }), "Mise en pause impossible") ?? 0;
+}
+
+export async function resumeWeeklySeries(id: string): Promise<void> {
+  check(await db().rpc("appointment_series_resume", { p_series: id }), "Reprise impossible");
+}
+
 export async function stopSeries(seriesId: string): Promise<void> {
   check(await db().rpc("appointment_series_stop", { p_series: seriesId }), "Arrêt de la répétition impossible");
 }
@@ -241,6 +306,7 @@ export function appointmentErrorMessage(e: unknown): string {
     case "RDV02": return "Ce rendez-vous a changé entre-temps. Regarde sa nouvelle version.";
     case "RDV03": return "Tu as déjà cinq rendez-vous à venir.";
     case "RDV04": return "Cette heure est déjà passée.";
+    case "RDV06": return "Ce point vient de ton agenda : change le jour et l'heure dans Google Agenda.";
     default: return "Ça n'a pas marché. Vérifie ta connexion et réessaie.";
   }
 }
