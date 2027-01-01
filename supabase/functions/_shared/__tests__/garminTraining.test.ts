@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { convertTarget, zoneBpmRange } from "../garminTraining/targets";
 import { MAX_STEPS, countSteps, energySport, translateEnergySession, translateStrengthSession } from "../garminTraining/translate";
-import { resolveStrengthSession, type ProgSessionLite } from "../garminTraining/strength";
+import { isPerSide, resolveStrengthSession, type ProgSessionLite } from "../garminTraining/strength";
 import { MAX_FAST_ATTEMPTS, planPushActions, type PushedRow } from "../garminTraining/plan";
 import type {
   AgonEnergySession,
@@ -467,5 +467,59 @@ describe("rapprochement Agon ↔ Garmin", () => {
     expect(planPushActions({ ...base, desired: [item("e")], pushed: [failing] })).toEqual([]);
     const later = { ...base, now: Date.parse("2026-11-13T16:00:00Z") };
     expect(planPushActions({ ...later, desired: [item("e")], pushed: [failing] })[0].type).toBe("create");
+  });
+});
+
+describe("maintien par côté : un chrono à gauche, un à droite", () => {
+  const hold = (name: string, comment: string, over: Record<string, unknown> = {}, sets = 2): ProgSessionLite => ({
+    id: "s", name: "Renfo",
+    blocs: [{
+      name: "Gainage", timing_mode: "repos", timing_repos_sec: 30, sort_order: 0,
+      exercices: [{
+        id: "e", exercise_id: "x", exercise_name: name, mode: "classique", sort_order: 0, comment,
+        params: {
+          nb_series: sets, reps: { mode: "global", value: 30 }, reps_mode: { mode: "global", value: "iso" },
+          charge_unit: "PDC", charge: { mode: "global", value: null }, rir: { mode: "global", value: null },
+          tempo: { mode: "global", value: "" }, ...over,
+        },
+      }],
+    }],
+  });
+  const steps = (s: ProgSessionLite, unilateral = false) => {
+    const r = translateStrengthSession(resolveStrengthSession(s, 1, { oneRm: () => null, garmin: () => null, unilateral: () => unilateral }));
+    if (!r.ok) throw new Error(r.reason);
+    return r.workout.segments[0].steps;
+  };
+
+  it("« Par côté » : 2 × (30 s gauche, 30 s droite, repos)", () => {
+    const [rep] = steps(hold("Copenhagen plank", "Par côté."));
+    expect(rs(rep).repeatValue).toBe(2);
+    expect(rs(rep).steps.map((s) => [ws(s).intensity, ws(s).durationType, ws(s).durationValue])).toEqual([
+      ["ACTIVE", "TIME", 30], ["ACTIVE", "TIME", 30], ["REST", "TIME", 30],
+    ]);
+    expect(ws(rs(rep).steps[0]).description).toContain("Gauche : Copenhagen plank");
+    expect(ws(rs(rep).steps[1]).description).toContain("Droite : Copenhagen plank");
+  });
+
+  it("case « unilatéral » de la banque : même effet sans consigne", () => {
+    expect(rs(steps(hold("Copenhagen plank", ""), true)[0]).steps).toHaveLength(3);
+  });
+
+  it("maintien à deux jambes, ou en répétitions : une seule étape", () => {
+    expect(rs(steps(hold("Pont ischios", "2 jambes, bassin stable."))[0]).steps).toHaveLength(2);
+    expect(rs(steps(hold("Split squat", "Par jambe.", { reps_mode: { mode: "global", value: "EC" } }))[0]).steps).toHaveLength(2);
+  });
+
+  it("côté déjà programmé par le coach : jamais dédoublé une seconde fois", () => {
+    expect(isPerSide("Copenhagen plank (gauche)", "Par côté.", true)).toBe(false);
+    expect(isPerSide("Copenhagen plank", "Côté droit. Tibia sur le canapé.", true)).toBe(false);
+    expect(isPerSide("Planche latérale", "30 s /côté, dos droit", false)).toBe(true);
+    expect(isPerSide("Planche latérale", "Gauche puis droite, par côté", false)).toBe(true);
+  });
+
+  it("si le dédoublement dépasse 100 étapes, la séance part comme avant", () => {
+    const values = Array.from({ length: 40 }, (_, i) => 20 + i);
+    const out = steps(hold("Planche latérale", "Par côté.", { reps: { mode: "par_serie", values } }, 40));
+    expect(countSteps(out)).toBe(80);
   });
 });

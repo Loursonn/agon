@@ -15,8 +15,10 @@ import {
   useUndoCoachApiDraft,
 } from "@/features/coach/hooks/useCoachApiDrafts";
 import { describeOp, namesFrom } from "@/lib/coachApiDraftText";
+import type { AppointmentOp } from "@shared/coachApiAppointments.ts";
 import type { ProgSessionShape } from "@shared/coachApiOps.ts";
 import { WeekDraftPreview } from "./WeekDraftPreview";
+import { AppointmentDraftPreview } from "./AppointmentDraftPreview";
 import { PlanDraftPreview } from "./PlanDraftPreview";
 import { isLifeEventOpName } from "@shared/coachApiPlan.ts";
 
@@ -27,6 +29,7 @@ const KIND_LABEL: Record<CoachApiDraft["kind"], string> = {
   objectifs: "Objectifs",
   semaine: "Semaine",
   plan: "Planification",
+  rendez_vous: "Rendez-vous",
 };
 
 const fmt = (iso: string) =>
@@ -38,7 +41,7 @@ function DraftCard({ draft, athleteId }: { draft: CoachApiDraft; athleteId: stri
   const target = draft.kind === "objectifs" ? "asp:goals" : "asp:prog";
   // Une semaine ou une planification touche des lignes, pas une clé du
   // programme : pas d'empreinte de départ à comparer.
-  const tracked = draft.kind !== "axe" && draft.kind !== "semaine" && draft.kind !== "plan";
+  const tracked = draft.kind !== "axe" && draft.kind !== "semaine" && draft.kind !== "plan" && draft.kind !== "rendez_vous";
   const { data: targetHash } = useDraftTargetHash(tracked ? athleteId : undefined, target);
   const apply = useApplyCoachApiDraft(athleteId);
   const reject = useRejectCoachApiDraft(athleteId);
@@ -90,7 +93,9 @@ function DraftCard({ draft, athleteId }: { draft: CoachApiDraft; athleteId: stri
         <div style={{ fontSize: 12, color: C.tx2, lineHeight: 1.5, whiteSpace: "pre-wrap", marginBottom: 10 }}>{draft.body}</div>
       )}
 
-      {draft.kind === "semaine" && !draft.ops.some((o) => isLifeEventOpName(o.op)) ? (
+      {draft.kind === "rendez_vous" ? (
+        <AppointmentDraftPreview ops={draft.ops as AppointmentOp[]} />
+      ) : draft.kind === "semaine" && !draft.ops.some((o) => isLifeEventOpName(o.op)) ? (
         <WeekDraftPreview athleteId={athleteId} ops={draft.ops} prog={progShape} />
       ) : draft.kind === "plan" || draft.kind === "semaine" ? (
         <PlanDraftPreview athleteId={athleteId} ops={draft.ops} prog={progShape} names={names} />
@@ -140,9 +145,10 @@ function DraftCard({ draft, athleteId }: { draft: CoachApiDraft; athleteId: stri
 function HistoryCard({ draft, athleteId }: { draft: CoachApiDraft; athleteId: string }) {
   const undo = useUndoCoachApiDraft(athleteId);
   const undone = draft.status === "undone";
+  const meeting = draft.kind === "rendez_vous";
 
   async function handleUndo() {
-    if (!window.confirm(`Annuler « ${draft.title} » ? Tout ce qu'elle a inscrit revient comme avant.`)) return;
+    if (!window.confirm(`Annuler « ${draft.title} » ? ${meeting ? "Le rendez-vous est retiré et ton athlète est prévenu." : "Tout ce qu'elle a inscrit revient comme avant."}`)) return;
     try {
       const res = await undo.mutateAsync({ id: draft.id });
       toast.success(res.message);
@@ -150,7 +156,9 @@ function HistoryCard({ draft, athleteId }: { draft: CoachApiDraft; athleteId: st
       if (e instanceof CoachApiError && e.code === "modifie_depuis") {
         // Annuler maintenant effacerait aussi ce qui a été changé depuis.
         const ok = window.confirm(
-          "Le programme ou les objectifs ont été modifiés depuis. Annuler effacera aussi ces modifications. Continuer ?",
+          meeting
+            ? "Ce rendez-vous a été accepté ou déplacé depuis. L'annuler quand même ?"
+            : "Le programme ou les objectifs ont été modifiés depuis. Annuler effacera aussi ces modifications. Continuer ?",
         );
         if (!ok) return;
         try {

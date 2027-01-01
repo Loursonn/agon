@@ -176,7 +176,9 @@ export type UndoStep =
    * Séance énergétique modifiée : colonnes d'avant, empreinte d'après. Remise
    * seulement si personne ne l'a changée ni faite depuis.
    */
-  | { t: "energy_session_fields"; id: string; before: Row; after_hash: string };
+  | { t: "energy_session_fields"; id: string; before: Row; after_hash: string }
+  /** Rendez-vous proposé à l'athlète : à annuler. `starts_at` : l'heure proposée. */
+  | { t: "appointment"; id: string; starts_at: string };
 
 export function pick(table: RowTable, r: Row): Row {
   const out: Row = {};

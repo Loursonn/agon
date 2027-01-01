@@ -1,3 +1,5 @@
+import type { Appointment } from "@/api/appointments";
+import { DayAppointments } from "@/features/coach/components/appointments/DayAppointments";
 import { useState, useEffect } from "react";
 import { CompetitionResultLine } from "@/features/shared/components/CompetitionResultLine";
 import { CompetitionWatchPanel } from "@/features/shared/components/competition/CompetitionWatchPanel";
@@ -46,6 +48,8 @@ interface DayDetailsDrawerProps {
   athleteId: string;
   coachId: string;
   onQuickAdd: (day: Date) => void;
+  /** Rendez-vous coach / athlète de ce jour. */
+  appointments?: Appointment[];
   exos?: Record<string, unknown[]>;
   sets?: Record<string, unknown[]>;
   initialSelectedEvent?: CalEvent | null;
@@ -61,6 +65,7 @@ export function DayDetailsDrawer({
   athleteId,
   coachId,
   onQuickAdd,
+  appointments = [],
   exos,
   sets,
   initialSelectedEvent,
@@ -175,6 +180,10 @@ export function DayDetailsDrawer({
                   <div className="mb-1 text-[13px] font-semibold text-agon-erreur">Douleur signalée</div>
                   <div className="text-[13.5px] leading-normal text-agon-tx">{painNote}</div>
                 </div>
+              )}
+
+              {appointments.length > 0 && (
+                <div className="flex flex-col gap-2" onClick={handleClose}><DayAppointments list={appointments} /></div>
               )}
 
               {/* Jour de compétition — en tête du jour, cliquable pour modifier */}
@@ -337,7 +346,7 @@ export function DayDetailsDrawer({
               className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border-none bg-agon-accent px-4 py-2.5 text-[13.5px] font-semibold text-agon-ink"
             >
               <Plus size={15} />
-              Ajouter séance / test
+              Ajouter séance / test / rendez-vous
             </button>
             {competitions.length === 0 && (
               <button

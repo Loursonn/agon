@@ -53,6 +53,8 @@ l'athlète sur ses séances, ses tests, ses compétitions ou ses blessures.
 Deux exceptions, nommées dans le texte de consentement : le titre de ses
 événements de calendrier, et les notes qu'il tape sur les blocs d'une séance
 d'énergie (`notes_blocs`, accord du 28/12/2026).
+Tes prochains rendez-vous avec lui, sous l'accord du 31/12/2026 (voir
+« Rendez-vous »). Ton agenda Google ne part jamais.
 Les données Garmin ne sont jamais transmises à une IA (COROS non plus, par
 précaution). `/summary` le dit à l'assistant : `montre.sources_exclues`
 (`["coros", "garmin"]`) et `montre.sources_exclues_note`, pour qu'une liste
@@ -111,6 +113,7 @@ Chaque lecture est journalisée.
 | GET | `/athletes/:id/periodisation` | Macrocycles, mésocycles, cycles et semaines, compétitions et tests, avec leurs ids |
 | GET | `/athletes/:id/fiches` | Fiches de ta banque et fiches perso de l'athlète, celles qu'il a déjà (et vues ou non), celles rattachées à ses séances |
 | GET | `/athletes/:id/habitudes` | Suivi activé ou non, habitudes et assiduité (jours cochés sur 7 et 28 jours) |
+| GET | `/rendez-vous?athlete_id=…` | Tes prochains rendez-vous : date, titre, état, lien (sans `athlete_id` : tous tes athlètes) |
 | POST | `/fiches` | Déposer dans ta banque une fiche fabriquée par l'assistant (PDF ou image) |
 | DELETE | `/fiches/:id` | Retirer une fiche déposée par l'assistant, tant que personne ne l'a reçue |
 | POST | `/athletes/:id/drafts` | Déposer une proposition |
@@ -677,6 +680,44 @@ reste : un macrocycle où tu as ajouté un mésocycle, un test passé entre-temp
 une compétition commentée par l'athlète, une séance retirée qu'il a faite
 quand même. Une habitude créée puis cochée par l'athlète reste, et le suivi
 avec elle.
+
+### Rendez-vous
+
+**Lire** : `GET /rendez-vous` renvoie `{ rendez_vous, accord_manquant }`.
+
+| Champ | Contenu |
+|---|---|
+| `date`, `heure`, `fuseau`, `duree_min` | Dans le fuseau du rendez-vous |
+| `etat` | `en_attente` (l'athlète n'a pas répondu), `confirme`, `a_recaler` (il a dit non sans choisir d'autre heure) |
+| `appel`, `lien` | `visio` ou `telephone` ; `lien` vaut `null` tant qu'il n'existe pas |
+| `point_hebdo` | Vient d'un point hebdo automatique |
+
+Seulement tes propres rendez-vous à venir. `accord_manquant` liste les athlètes
+dont l'accord IA date d'avant le 31/12/2026 : l'assistant ne sait rien de leurs
+rendez-vous, ce n'est pas « aucun rendez-vous ». Jamais transmis : le mot de
+l'athlète, le tien, et ton agenda Google (ni titre, ni heure prise).
+
+**Proposer** : `kind: "rendez_vous"`, 10 rendez-vous au plus.
+
+```json
+{ "kind": "rendez_vous", "title": "Point du 12 janvier", "body": "Faire le point avant la compétition",
+  "ops": [{ "op": "propose_appointment", "date": "2027-01-12", "time": "18:00" }] }
+```
+
+`minutes?` (10 à 240), `title?` (80 caractères, « Point hebdo » par défaut),
+`video?` (`lien`, `telephone`, `meet` si ton agenda Google est relié),
+`video_url?`, `note?` (500 caractères, lue par l'athlète). Ce qui manque vient de
+Paramètres › Rendez-vous. 90 jours à l'avance au plus.
+
+- L'aperçu dans Agon te montre les conflits avec ton agenda. L'assistant, lui, ne
+  les voit pas : avec `"appliquer": true`, vérifie ton agenda toi-même.
+- Une fois appliquée, la proposition part à l'athlète, qui accepte ou choisit une
+  autre heure. Une heure déjà prise par un rendez-vous confirmé dans Agon est
+  refusée (409 `ne_s_applique_plus`).
+- **Annuler** retire le rendez-vous et prévient l'athlète. S'il l'a accepté ou
+  déplacé entre-temps : 409 `modifie_depuis`, `forcer` après ton accord. Un
+  rendez-vous passé reste.
+- Le point hebdo automatique se règle dans Agon seulement.
 
 ### Planning
 

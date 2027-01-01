@@ -658,6 +658,311 @@ export type Database = {
           },
         ]
       }
+      appointment_calendar: {
+        Row: {
+          adopted: boolean
+          appointment_id: string | null
+          attempts: number
+          calendar_id: string
+          coach_id: string
+          done_rev: number
+          event_id: string | null
+          id: string
+          last_error: string | null
+          next_try_at: string
+          rev: number
+          synced_from: string | null
+          synced_to: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          adopted?: boolean
+          appointment_id?: string | null
+          attempts?: number
+          calendar_id: string
+          coach_id: string
+          done_rev?: number
+          event_id?: string | null
+          id?: string
+          last_error?: string | null
+          next_try_at?: string
+          rev?: number
+          synced_from?: string | null
+          synced_to?: string | null
+        }
+        Update: {
+          adopted?: boolean
+          appointment_id?: string | null
+          attempts?: number
+          calendar_id?: string
+          coach_id?: string
+          done_rev?: number
+          event_id?: string | null
+          id?: string
+          last_error?: string | null
+          next_try_at?: string
+          rev?: number
+          synced_from?: string | null
+          synced_to?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_calendar_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: true
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_calendar_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      appointment_history: {
+        Row: {
+          action: string
+          actor_id: string | null
+          appointment_id: string
+          athlete_id: string
+          created_at: string
+          id: string
+          notified_at: string | null
+          notify_id: string | null
+          old_starts_at: string | null
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          appointment_id: string
+          athlete_id: string
+          created_at?: string
+          id?: string
+          notified_at?: string | null
+          notify_id?: string | null
+          old_starts_at?: string | null
+          starts_at: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          appointment_id?: string
+          athlete_id?: string
+          created_at?: string
+          id?: string
+          notified_at?: string | null
+          notify_id?: string | null
+          old_starts_at?: string | null
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_history_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_history_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_history_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_history_notify_id_fkey"
+            columns: ["notify_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      appointment_series: {
+        Row: {
+          active: boolean
+          athlete_id: string
+          calendar_event_id: string | null
+          coach_id: string
+          created_at: string
+          duration_min: number
+          first_day: string
+          id: string
+          interval_weeks: number
+          lead_days: number
+          local_time: string
+          note: string | null
+          paused_until: string | null
+          timezone: string
+          title: string
+          video_mode: string
+          video_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          athlete_id: string
+          calendar_event_id?: string | null
+          coach_id: string
+          created_at?: string
+          duration_min: number
+          first_day: string
+          id?: string
+          interval_weeks?: number
+          lead_days?: number
+          local_time: string
+          note?: string | null
+          paused_until?: string | null
+          timezone: string
+          title: string
+          video_mode: string
+          video_url?: string | null
+        }
+        Update: {
+          active?: boolean
+          athlete_id?: string
+          calendar_event_id?: string | null
+          coach_id?: string
+          created_at?: string
+          duration_min?: number
+          first_day?: string
+          id?: string
+          interval_weeks?: number
+          lead_days?: number
+          local_time?: string
+          note?: string | null
+          paused_until?: string | null
+          timezone?: string
+          title?: string
+          video_mode?: string
+          video_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_series_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_series_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      appointments: {
+        Row: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+          _calendar_mark: undefined | null
+        }
+        ComputedFields: "_calendar_mark"
+        Insert: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at?: string | null
+          created_at?: string
+          ends_at: string
+          id?: string
+          note?: string | null
+          nudged_at?: string | null
+          proposed_at?: string
+          reminded_at?: string | null
+          reply_note?: string | null
+          responded_at?: string | null
+          series_day?: string | null
+          series_id?: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at?: string
+          video_mode: string
+          video_url?: string | null
+        }
+        Update: {
+          athlete_id?: string
+          coach_id?: string
+          coach_warned_at?: string | null
+          created_at?: string
+          ends_at?: string
+          id?: string
+          note?: string | null
+          nudged_at?: string | null
+          proposed_at?: string
+          reminded_at?: string | null
+          reply_note?: string | null
+          responded_at?: string | null
+          series_day?: string | null
+          series_id?: string | null
+          starts_at?: string
+          status?: string
+          timezone?: string
+          title?: string
+          updated_at?: string
+          video_mode?: string
+          video_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointments_athlete_id_fkey"
+            columns: ["athlete_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "appointment_series"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       athlete_claims: {
         Row: {
           athlete_id: string
@@ -1228,6 +1533,153 @@ export type Database = {
           },
         ]
       }
+      calendar_busy: {
+        Row: {
+          coach_id: string
+          ends_at: string
+          event_id: string
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          coach_id: string
+          ends_at: string
+          event_id: string
+          starts_at: string
+        }
+        Update: {
+          coach_id?: string
+          ends_at?: string
+          event_id?: string
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_busy_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_connections"
+            referencedColumns: ["coach_id"]
+          },
+        ]
+      }
+      calendar_connections: {
+        Row: {
+          calendar_id: string | null
+          calendar_name: string | null
+          coach_id: string
+          connected_at: string
+          last_attempt_at: string | null
+          last_error: string | null
+          last_pull_at: string | null
+          lock_token: string | null
+          locked_until: string | null
+          provider: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          calendar_id?: string | null
+          calendar_name?: string | null
+          coach_id: string
+          connected_at?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          last_pull_at?: string | null
+          lock_token?: string | null
+          locked_until?: string | null
+          provider?: string
+          status?: string
+        }
+        Update: {
+          calendar_id?: string | null
+          calendar_name?: string | null
+          coach_id?: string
+          connected_at?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          last_pull_at?: string | null
+          lock_token?: string | null
+          locked_until?: string | null
+          provider?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_connections_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_oauth_states: {
+        Row: {
+          coach_id: string
+          code_verifier: string
+          created_at: string
+          redirect_uri: string
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          coach_id: string
+          code_verifier: string
+          created_at?: string
+          redirect_uri: string
+          state: string
+        }
+        Update: {
+          coach_id?: string
+          code_verifier?: string
+          created_at?: string
+          redirect_uri?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_oauth_states_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_tokens: {
+        Row: {
+          access_expires_at: string | null
+          access_secret_id: string
+          coach_id: string
+          refresh_secret_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_expires_at?: string | null
+          access_secret_id: string
+          coach_id: string
+          refresh_secret_id: string
+          updated_at?: string
+        }
+        Update: {
+          access_expires_at?: string | null
+          access_secret_id?: string
+          coach_id?: string
+          refresh_secret_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_tokens_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: true
+            referencedRelation: "calendar_connections"
+            referencedColumns: ["coach_id"]
+          },
+        ]
+      }
       citation_likes: {
         Row: {
           created_at: string
@@ -1419,6 +1871,57 @@ export type Database = {
             columns: ["key_id"]
             isOneToOne: false
             referencedRelation: "coach_api_keys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coach_booking_settings: {
+        Row: {
+          buffer_min: number
+          coach_id: string
+          duration_min: number
+          horizon_days: number
+          hours: NonNullable<Json>
+          min_notice_min: number
+          open: boolean
+          timezone: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          buffer_min?: number
+          coach_id: string
+          duration_min?: number
+          horizon_days?: number
+          hours?: NonNullable<Json>
+          min_notice_min?: number
+          open?: boolean
+          timezone?: string
+          updated_at?: string
+          video_mode?: string
+          video_url?: string | null
+        }
+        Update: {
+          buffer_min?: number
+          coach_id?: string
+          duration_min?: number
+          horizon_days?: number
+          hours?: NonNullable<Json>
+          min_notice_min?: number
+          open?: boolean
+          timezone?: string
+          updated_at?: string
+          video_mode?: string
+          video_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coach_booking_settings_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -4310,6 +4813,7 @@ export type Database = {
       }
       notification_settings: {
         Row: {
+          appointments: boolean
           athlete_activated: boolean
           athlete_alert: boolean
           athlete_comment: boolean
@@ -4326,6 +4830,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          appointments?: boolean
           athlete_activated?: boolean
           athlete_alert?: boolean
           athlete_comment?: boolean
@@ -4341,6 +4846,7 @@ export type Database = {
           wellness?: boolean
         }
         Update: {
+          appointments?: boolean
           athlete_activated?: boolean
           athlete_alert?: boolean
           athlete_comment?: boolean
@@ -7103,7 +7609,88 @@ export type Database = {
       }
     }
     Functions: {
+      _appointment_for: {
+        Args: { p_as: string; p_id: string }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _appointment_lock: { Args: { p_coach: string }; Returns: undefined }
+      _appointment_log: {
+        Args: {
+          a: Omit<
+            Database["public"]["Tables"]["appointments"]["Row"],
+            Database["public"]["Tables"]["appointments"]["ComputedFields"]
+          >
+          p_action: string
+          p_notify: string
+          p_old: string
+        }
+        Returns: undefined
+      }
+      _appointment_series_fill: {
+        Args: { p_now: string; p_series?: string }
+        Returns: number
+      }
+      _calendar_blind: {
+        Args: { p_coach: string; p_now: string }
+        Returns: boolean
+      }
+      _calendar_event_id: { Args: { p_appointment: string }; Returns: string }
+      _calendar_mark: {
+        Args: {
+          a: Omit<
+            Database["public"]["Tables"]["appointments"]["Row"],
+            Database["public"]["Tables"]["appointments"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
       _cleanup: { Args: Record<PropertyKey, never>; Returns: boolean }
+      _coach_busy: {
+        Args: {
+          p_coach: string
+          p_exclude?: string
+          p_from: string
+          p_to: string
+        }
+        Returns: {
+          athlete_id: string
+          busy_from: string
+          busy_to: string
+          status: string
+        }[]
+      }
+      _coach_follows: {
+        Args: { p_athlete: string; p_coach: string }
+        Returns: boolean
+      }
       _coaches_of: { Args: { p_athlete: string }; Returns: string[] }
       _contract_on: { Args: { "": string }; Returns: unknown }
       _cs_efforts: {
@@ -7157,6 +7744,18 @@ export type Database = {
       }
       _energy_prescribed: { Args: { p_session: string }; Returns: Json }
       _extensions: { Args: Record<PropertyKey, never>; Returns: unknown[] }
+      _free_slots: {
+        Args: {
+          p_coach: string
+          p_exclude: string
+          p_minutes: number
+          p_now: string
+        }
+        Returns: {
+          ends_at: string
+          starts_at: string
+        }[]
+      }
       _get: { Args: { "": string }; Returns: number }
       _get_latest: { Args: { "": string }; Returns: number[] }
       _get_note: { Args: { "": string }; Returns: string }
@@ -7182,6 +7781,38 @@ export type Database = {
       _query: { Args: { "": string }; Returns: string }
       _refine_vol: { Args: { "": string }; Returns: string }
       _retval: { Args: { "": string }; Returns: string }
+      _series_for: {
+        Args: { p_series: string }
+        Returns: {
+          active: boolean
+          athlete_id: string
+          calendar_event_id: string | null
+          coach_id: string
+          created_at: string
+          duration_min: number
+          first_day: string
+          id: string
+          interval_weeks: number
+          lead_days: number
+          local_time: string
+          note: string | null
+          paused_until: string | null
+          timezone: string
+          title: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointment_series"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _series_next_day: {
+        Args: { p_after: string; p_first: string; p_weeks: number }
+        Returns: string
+      }
       _session_pain_clean: {
         Args: { p_levels: Json; p_note: string }
         Returns: Record<string, unknown>
@@ -7195,6 +7826,8 @@ export type Database = {
       _table_privs: { Args: Record<PropertyKey, never>; Returns: unknown[] }
       _temptypes: { Args: { "": string }; Returns: string }
       _todo: { Args: Record<PropertyKey, never>; Returns: string }
+      _valid_booking_hours: { Args: { p: Json }; Returns: boolean }
+      _valid_timezone: { Args: { p: string }; Returns: string }
       _workout_has_comment: { Args: { p_mods: Json }; Returns: boolean }
       _workout_log_for_write: {
         Args: { p_coach_only?: boolean; p_log: string }
@@ -7318,9 +7951,422 @@ export type Database = {
         Returns: undefined
       }
       apply_hr_zone_model_to_past: { Args: { p_id: string }; Returns: number }
+      appointment_accept: {
+        Args: { p_id: string }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      appointment_book: {
+        Args: { p_coach: string; p_starts_at: string }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      appointment_booking_open: { Args: { p_coach: string }; Returns: boolean }
+      appointment_cancel: {
+        Args: { p_id: string }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      appointment_conflicts: {
+        Args: { p_exclude?: string; p_minutes: number; p_starts_at: string }
+        Returns: {
+          ends_at: string
+          starts_at: string
+          status: string
+          who: string
+        }[]
+      }
+      appointment_decline: {
+        Args: { p_id: string; p_note?: string }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      appointment_pick: {
+        Args: { p_id: string; p_starts_at: string }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      appointment_propose: {
+        Args: {
+          p_athlete: string
+          p_minutes: number
+          p_note?: string
+          p_starts_at: string
+          p_timezone: string
+          p_title: string
+          p_video_mode: string
+          p_video_url?: string
+          p_weekly?: boolean
+        }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      appointment_series_pause: {
+        Args: { p_resume?: string; p_series: string }
+        Returns: number
+      }
+      appointment_series_resume: {
+        Args: { p_series: string }
+        Returns: undefined
+      }
+      appointment_series_save: {
+        Args: {
+          p_athlete: string
+          p_first_day: string
+          p_lead_days: number
+          p_minutes: number
+          p_note?: string
+          p_series: string
+          p_time: string
+          p_timezone: string
+          p_title: string
+          p_video_mode: string
+          p_video_url?: string
+          p_weeks: number
+        }
+        Returns: string
+      }
+      appointment_series_stop: {
+        Args: { p_series: string }
+        Returns: undefined
+      }
+      appointment_slots: {
+        Args: { p_appointment?: string; p_coach?: string }
+        Returns: {
+          ends_at: string
+          starts_at: string
+        }[]
+      }
+      appointment_update: {
+        Args: {
+          p_id: string
+          p_minutes: number
+          p_note?: string
+          p_starts_at: string
+          p_title: string
+          p_video_mode: string
+          p_video_url?: string
+        }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      appointments_tick: { Args: { p_now?: string }; Returns: undefined }
       auto_link_day: {
         Args: { p_athlete: string; p_day: string }
         Returns: number
+      }
+      calendar_adopt: {
+        Args: {
+          p_athlete: string
+          p_coach: string
+          p_confirmed: boolean
+          p_event_id: string
+          p_from: string
+          p_interval?: number
+          p_master?: string
+          p_to: string
+          p_video_url?: string
+        }
+        Returns: string
+      }
+      calendar_choose: {
+        Args: { p_calendar_id: string; p_coach: string; p_name: string }
+        Returns: undefined
+      }
+      calendar_claim: {
+        Args: { p_coach?: string; p_limit?: number }
+        Returns: {
+          calendar_id: string
+          coach_id: string
+          lock_token: string
+        }[]
+      }
+      calendar_disconnect: { Args: { p_coach: string }; Returns: undefined }
+      calendar_event_deleted: { Args: { p_link: string }; Returns: undefined }
+      calendar_event_moved: {
+        Args: { p_from: string; p_link: string; p_to: string }
+        Returns: boolean
+      }
+      calendar_links: {
+        Args: { p_coach: string }
+        Returns: {
+          adopted: boolean
+          appointment_id: string
+          due: boolean
+          ends_at: string
+          event_id: string
+          first_name: string
+          id: string
+          rev: number
+          series_day: string
+          series_event_id: string
+          series_id: string
+          starts_at: string
+          status: string
+          synced_from: string
+          synced_to: string
+          timezone: string
+          title: string
+          video_mode: string
+          video_url: string
+        }[]
+      }
+      calendar_pulled: {
+        Args: { p_busy: Json; p_coach: string; p_token: string }
+        Returns: undefined
+      }
+      calendar_push_failed: {
+        Args: { p_error: string; p_link: string }
+        Returns: undefined
+      }
+      calendar_pushed: {
+        Args: {
+          p_event_id: string
+          p_from: string
+          p_link: string
+          p_rev: number
+          p_to: string
+          p_video_url?: string
+        }
+        Returns: undefined
+      }
+      calendar_release: {
+        Args: {
+          p_coach: string
+          p_error?: string
+          p_reconnect?: boolean
+          p_token: string
+        }
+        Returns: undefined
+      }
+      calendar_series_ended: { Args: { p_series: string }; Returns: undefined }
+      calendar_state_consume: {
+        Args: { p_coach: string; p_state: string }
+        Returns: {
+          code_verifier: string
+          redirect_uri: string
+        }[]
+      }
+      calendar_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          calendar_id: string
+          calendar_name: string
+          last_pull_at: string
+          late: boolean
+          pending: number
+          status: string
+        }[]
+      }
+      calendar_sync_target: {
+        Args: { p_appointment?: string; p_coach?: string }
+        Returns: string
+      }
+      calendar_token_read: {
+        Args: { p_coach: string }
+        Returns: {
+          access_token: string
+          expires_at: string
+          refresh_token: string
+        }[]
+      }
+      calendar_token_write: {
+        Args: {
+          p_access: string
+          p_coach: string
+          p_expires_at: string
+          p_refresh: string
+        }
+        Returns: undefined
       }
       can_coach_athlete: { Args: { athlete_uuid: string }; Returns: boolean }
       can_read_doc: { Args: { doc_uuid: string }; Returns: boolean }
@@ -7370,6 +8416,81 @@ export type Database = {
       close_unfinished_workouts: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      coach_api_appointment_cancel: {
+        Args: { p_coach: string; p_id: string }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      coach_api_appointment_propose: {
+        Args: {
+          p_athlete: string
+          p_coach: string
+          p_day: string
+          p_minutes: number
+          p_note?: string
+          p_time: string
+          p_timezone: string
+          p_title: string
+          p_video_mode: string
+          p_video_url?: string
+        }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       coach_api_hit: { Args: { p_key: string }; Returns: number }
       coach_code_exists: { Args: { p_code: string }; Returns: boolean }
@@ -7896,6 +9017,16 @@ export type Database = {
       no_plan: { Args: Record<PropertyKey, never>; Returns: boolean[] }
       normalize_metric_name: { Args: { p_name: string }; Returns: string }
       notification_claim_due: {
+        Args: { p_now?: string }
+        Returns: {
+          kind: string
+          log_id: string
+          parts: Json
+          slot: string
+          user_id: string
+        }[]
+      }
+      notification_claim_due_appointments: {
         Args: { p_now?: string }
         Returns: {
           kind: string
@@ -8746,6 +9877,10 @@ export type Database = {
         Returns: undefined
       }
       trigger_garmin_workouts: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      trigger_google_calendar: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }

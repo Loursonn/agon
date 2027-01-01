@@ -8,6 +8,9 @@ import { useNavigate } from "react-router-dom";
 import { C, alpha } from "@/lib/theme";
 import { TYPE_COLOR, ROUGE } from "@/lib/peps";
 import { useAuth } from "@/hooks/useAuth";
+import { CalendarLateNotice } from "@/features/coach/components/appointments/CalendarLateNotice";
+import { NextAppointmentLine } from "@/features/coach/components/appointments/NextAppointment";
+import { useNextAppointments } from "@/features/coach/hooks/useNextAppointments";
 import { useCoachDashboard } from "@/features/shared/hooks/useCoachDashboard";
 import { useWellnessAlerts } from "@/features/shared/hooks/useWellnessAlerts";
 import { useUnfinishedWorkouts } from "@/features/shared/hooks/useUnfinishedWorkouts";
@@ -104,6 +107,7 @@ const isDoneLog = (l: WorkoutLog) => isDoneStatus(sessionDisplayStatus({ ...l, k
 export default function CoachPhoneHome() {
   const navigate = useNavigate();
   const { profile, athletes, user } = useAuth();
+  const nextOf = useNextAppointments();
   const today = localIsoDay();
   const yesterday = yesterdayIso();
   const { todayAthletes, missedSessions, upcomingTests, isLoadingToday } = useCoachDashboard();
@@ -219,6 +223,7 @@ export default function CoachPhoneHome() {
           </button>
         )}
       </div>
+      <CalendarLateNotice />
       <div style={{ display: "flex", gap: 8 }}>
         <Counter value={todoCount} label="À traiter" color={ROUGE} />
         <Counter value={missedSessions.length} label="Non faite hier" color={C.o} />
@@ -294,10 +299,12 @@ export default function CoachPhoneHome() {
             <Rows>
             {g.rows.map(({ athlete: t }, i) => {
               const s = t.sessions[0] ?? null;
+              const next = nextOf(t.athleteId);
               return (
-                <button key={t.athleteId} type="button" onClick={() => open(`/coach/athletes/${t.athleteId}/planning`)} style={{
+                <div key={t.athleteId} style={{ boxShadow: rowLine(i) }}>
+                <button type="button" onClick={() => open(`/coach/athletes/${t.athleteId}/planning`)} style={{
                   display: "flex", alignItems: "center", gap: 10, padding: "10px 0", width: "100%", textAlign: "left",
-                  background: "none", border: "none", boxShadow: rowLine(i), color: C.tx, fontFamily: "inherit", cursor: "pointer",
+                  background: "none", border: "none", color: C.tx, fontFamily: "inherit", cursor: "pointer",
                 }}>
                   <Avatar name={t.athleteName} size={32} />
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -311,6 +318,10 @@ export default function CoachPhoneHome() {
                     {dash(t.wellnessScore)}
                   </span>
                 </button>
+                {next !== undefined && (
+                  <NextAppointmentLine next={next} athleteId={t.athleteId} athleteName={t.athleteName.split(" ")[0]} className="pb-2.5 pl-[42px]" />
+                )}
+                </div>
               );
             })}
             </Rows>

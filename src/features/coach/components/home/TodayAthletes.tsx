@@ -16,6 +16,8 @@ import { SessionStatusBadge } from "@/features/shared/components/SessionStatusBa
 import { LIGHT_LABEL } from "@/features/shared/components/WellnessLightBadge";
 import type { SessionStatus, TodayAthlete } from "@/features/shared/hooks/useCoachDashboard";
 import { WellnessNudgeButton } from "@/features/coach/components/notifications/WellnessNudgeButton";
+import { NextAppointmentLine } from "@/features/coach/components/appointments/NextAppointment";
+import type { Appointment } from "@/api/appointments";
 import { Avatar, ELLIPSIS, KICK, PANEL, Pill, ROW_BTN, ROW_LINE } from "./homeUi";
 
 const GROUP_COLOR: Record<TodayGroupKey, string> = {
@@ -68,7 +70,11 @@ function reasonView(r: TodayReason): { tag: string; color: string; text: string;
   }
 }
 
-function AthleteRow({ a, reasons, onOpen }: { a: TodayAthlete; reasons: TodayReason[]; onOpen: (path: string) => void }) {
+function AthleteRow({ a, reasons, onOpen, next }: {
+  a: TodayAthlete; reasons: TodayReason[]; onOpen: (path: string) => void;
+  /** Prochain rendez-vous ; `null` = aucun, absent = pas encore lu ou sans objet (le coach lui-même). */
+  next?: Appointment | null;
+}) {
   const base = `/coach/athletes/${a.athleteId}`;
   return (
     <div className={ROW_LINE} data-testid="today-athlete">
@@ -107,6 +113,9 @@ function AthleteRow({ a, reasons, onOpen }: { a: TodayAthlete; reasons: TodayRea
         </div>
         <ChevronRight size={16} strokeWidth={1.5} className="flex-none text-agon-tx3" aria-hidden />
       </button>
+      {next !== undefined && (
+        <NextAppointmentLine next={next} athleteId={a.athleteId} athleteName={a.athleteName.split(" ")[0]} className="px-[18px] pb-2.5 sm:pl-[72px]" />
+      )}
       {reasons.length > 0 && (
         <div className="flex flex-col gap-1.5 px-[18px] pb-3 sm:pl-[72px]">
           {reasons.map((r, i) => {
@@ -131,7 +140,10 @@ function AthleteRow({ a, reasons, onOpen }: { a: TodayAthlete; reasons: TodayRea
   );
 }
 
-export function TodayAthletes({ groups, onOpen }: { groups: TodayGroup<TodayAthlete>[]; onOpen: (path: string) => void }) {
+export function TodayAthletes({ groups, onOpen, nextOf }: {
+  groups: TodayGroup<TodayAthlete>[]; onOpen: (path: string) => void;
+  nextOf?: (athleteId: string) => Appointment | null | undefined;
+}) {
   return (
     <div className="flex flex-col gap-5">
       {groups.map((g) => (
@@ -142,7 +154,7 @@ export function TodayAthletes({ groups, onOpen }: { groups: TodayGroup<TodayAthl
             <span className="text-agon-tx3">{g.rows.length}</span>
           </h3>
           <div className={PANEL} style={{ borderLeft: `3px solid ${GROUP_COLOR[g.key]}` }}>
-            {g.rows.map((r) => <AthleteRow key={r.athlete.athleteId} a={r.athlete} reasons={r.reasons} onOpen={onOpen} />)}
+            {g.rows.map((r) => <AthleteRow key={r.athlete.athleteId} a={r.athlete} reasons={r.reasons} onOpen={onOpen} next={nextOf?.(r.athlete.athleteId)} />)}
           </div>
         </div>
       ))}

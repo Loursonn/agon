@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   viewOnly: false,
   athleteId: "lea",
   bookingUrl: "https://calendly.com/agon-demo/point" as string | null,
+  slotsOpen: false,
 }));
 const asked = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ success: vi.fn() }));
@@ -26,6 +27,13 @@ vi.mock("@/features/shared/hooks/useCoachBooking", () => ({
   },
 }));
 
+vi.mock("@/features/shared/hooks/useAppointments", () => ({
+  useBookingOpen: (id: string | null) => ({ data: id ? state.slotsOpen : undefined, isPending: !id }),
+}));
+vi.mock("@/features/athlete/components/appointments/BookSlotDialog", () => ({
+  BookSlotDialog: ({ coachId, date }: { coachId: string; date?: string }) => <p>créneaux Agon {coachId} {date}</p>,
+}));
+
 function Page() {
   const { book, panel } = useBookCoach();
   return <>{book ? <button onClick={() => book("2027-01-06")}>réserver</button> : <p>rien</p>}{panel}</>;
@@ -33,7 +41,7 @@ function Page() {
 
 describe("useBookCoach", () => {
   beforeEach(() => {
-    Object.assign(state, { coachId: "coach", viewOnly: false, athleteId: "lea", bookingUrl: "https://calendly.com/agon-demo/point" });
+    Object.assign(state, { coachId: "coach", viewOnly: false, athleteId: "lea", bookingUrl: "https://calendly.com/agon-demo/point", slotsOpen: false });
     asked.mockClear();
     toast.success.mockClear();
   });
@@ -49,6 +57,14 @@ describe("useBookCoach", () => {
     fireEvent(window, new MessageEvent("message", { origin: "https://calendly.com", data: { event: "calendly.event_scheduled" } }));
     expect(screen.queryByTitle("Réserver le point hebdo")).toBeNull();
     expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+
+  it("créneaux ouverts dans Agon : ils passent avant Calendly", () => {
+    state.slotsOpen = true;
+    render(<Page />);
+    fireEvent.click(screen.getByText("réserver"));
+    expect(screen.getByText("créneaux Agon coach 2027-01-06")).toBeTruthy();
+    expect(screen.queryByTitle("Réserver le point hebdo")).toBeNull();
   });
 
   it.each([

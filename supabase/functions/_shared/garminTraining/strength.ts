@@ -61,6 +61,8 @@ export interface StrengthLookups {
   oneRm(ex: ProgExercice): number | null;
   /** Équivalent Garmin de l'exercice de la banque ; null = aucun. */
   garmin(exerciseId: string): { category: string; name: string } | null;
+  /** Exercice coché « unilatéral » dans la banque. */
+  unilateral?(exerciseId: string): boolean;
   /** Nom d'une méthode (drop set…) ; null = inconnue. */
   methodName?(id: string): string | null;
 }
@@ -109,6 +111,26 @@ function garminFromName(name: string): { category: string; name: string } | null
   return s ? { category: s.category, name: s.name } : null;
 }
 
+const plain = (s: string | null | undefined) => (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+const PER_SIDE = /(\bpar|\bchaque|\/)\s*(cote|jambe|bras|pied|cuisse|mollet|hanche|epaule)\b/;
+const LEFT = /\bgauche\b/;
+const RIGHT = /\bdroite?\b/;
+const ONE_SIDE_COMMENT = /^\s*(cote|jambe|bras|pied)\s+(gauche|droite?)\b/;
+
+/**
+ * Dose donnée par côté : écrite dans la consigne (« Par jambe », « 30 s /côté »)
+ * ou exercice coché « unilatéral » dans la banque. Faux si le coach a déjà
+ * programmé un côté à la fois (« Copenhagen (gauche) »).
+ */
+export function isPerSide(name: string, comment: string | null | undefined, unilateral: boolean): boolean {
+  const n = plain(name);
+  if (LEFT.test(n) !== RIGHT.test(n)) return false;
+  const c = plain(comment);
+  if (PER_SIDE.test(c) || PER_SIDE.test(n)) return true;
+  return unilateral && !ONE_SIDE_COMMENT.test(c);
+}
+
 function resolveExercise(ex: ProgExercice, occurrence: number, look: StrengthLookups): ResolvedStrengthExercise {
   const base = {
     name: ex.exercise_name,
@@ -118,6 +140,7 @@ function resolveExercise(ex: ProgExercice, occurrence: number, look: StrengthLoo
     comment: ex.comment ?? null,
     methodName: ex.methode_id ? look.methodName?.(ex.methode_id) ?? null : null,
     supersetWithNext: ex.superset_with_next === true,
+    perSide: isPerSide(ex.exercise_name, ex.comment, ex.exercise_id ? look.unilateral?.(ex.exercise_id) ?? false : false),
   };
   const p = ex.mode === "libre" ? null : resolveWeekParams<ProgExerciceParams>(ex.params, occurrence);
   if (!p) return { ...base, cluster: null, sets: [] };
