@@ -38,6 +38,42 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-31-appliquer-claude",
+    date: "2026-12-31",
+    kind: "fix",
+    title: "« Appliquer » une proposition de Claude fonctionne de nouveau",
+    summary: "Le bouton du panneau Claude, dans la fiche de l'athlète, répondait par une erreur. « Annuler » aussi.",
+    sections: [{ title: "Rien à refaire", points: ["Tes propositions en attente sont toujours là : tu peux les appliquer."] }],
+  },
+  {
+    id: "2026-12-31-assistant-rendez-vous",
+    date: "2026-12-31",
+    kind: "feature",
+    title: "Claude peut préparer tes rendez-vous",
+    summary: "Ton assistant lit tes prochains rendez-vous et en propose un. Rien ne part sans ton accord, et tout s'annule.",
+    sections: [
+      {
+        title: "Ce que tu peux lui demander",
+        points: [
+          "« Quels sont mes prochains rendez-vous ? » : date, réponse de l'athlète et lien de l'appel.",
+          "« Propose un point à Léa mardi à 18 h » : la proposition t'attend dans la fiche de l'athlète, badge « Claude ». Agon te prévient si l'heure est déjà prise.",
+          "Une fois appliquée, ton athlète la reçoit et répond comme d'habitude.",
+        ],
+      },
+      {
+        title: "Ce qu'il ne voit pas",
+        points: [
+          "Ton agenda Google et le mot laissé par ton athlète ne lui sont jamais transmis.",
+          "Il ne lit les rendez-vous d'un athlète qu'après son accord sur le nouveau texte.",
+        ],
+      },
+      {
+        title: "Pour en profiter",
+        points: ["Redonne à Claude le mode d'emploi à jour, à télécharger dans les Nouveautés."],
+      },
+    ],
+  },
+  {
     id: "2026-12-31-point-hebdo",
     date: "2026-12-31",
     kind: "feature",

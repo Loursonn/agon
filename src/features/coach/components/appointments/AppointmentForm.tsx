@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { DEFAULT_BOOKING_SETTINGS, appointmentErrorMessage, type Appointment } from "@/api/appointments";
 import { useAuth } from "@/hooks/useAuth";
 import { useAppointmentAction, useBookingSettings, useConflicts } from "@/features/shared/hooks/useAppointments";
-import { appointmentHour, appointmentWhen, durationOptions, minutesOf, timeInput, toInstant } from "@/lib/appointments";
+import { appointmentWhen, durationOptions, minutesOf, timeInput, toInstant } from "@/lib/appointments";
 import { localISO } from "@/lib/date";
 import { Button } from "@/ui/Button";
 import { Input } from "@/ui/Input";
+import { ConflictNotice } from "./ConflictNotice";
 import { Choice, Field } from "./fields";
 import { useVideoChoice } from "./useVideoChoice";
 import { VideoFields } from "./VideoFields";
@@ -73,15 +73,7 @@ export function AppointmentForm({ athleteId, day, existing, onDone }: {
         <Field label="Heure"><Input aria-label="Heure" type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} className="min-w-0 [color-scheme:dark]" /></Field>
       </div>
       {past && (!existing || moved) && <p role="alert" className="m-0 text-[13px] text-agon-erreur">Cette heure est déjà passée.</p>}
-      {conflicts.length > 0 && (
-        <p role="status" className="m-0 flex items-start gap-2 rounded-[8px] border border-agon-alerte/40 bg-agon-alerte-doux px-3 py-2 text-[13px] leading-normal text-agon-tx">
-          <AlertTriangle size={15} aria-hidden className="mt-0.5 flex-none text-agon-alerte" />
-          <span>
-            Tu as déjà {conflicts.map((c) => `${c.who ?? (c.status === "agenda" ? "quelque chose dans ton agenda" : "un rendez-vous")} à ${appointmentHour(c.starts_at)}${c.status === "propose" ? " (en attente)" : ""}`).join(", ")}.
-            {conflicts.some((c) => c.status !== "agenda") && " Le premier qui répond garde la place."}
-          </span>
-        </p>
-      )}
+      <ConflictNotice conflicts={conflicts} />
 
       <Field label="Durée"><Choice<number> label="Durée" options={durationOptions(minutes)} value={minutes} onChange={setMinutes} /></Field>
 

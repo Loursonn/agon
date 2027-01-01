@@ -116,3 +116,18 @@ Limite : une série décalée en entier vers un autre JOUR est vue comme termin�
 Base : `20261231200000_point_hebdo.sql` (`appointment_series_save`, `_pause`, `_resume`). Code : `src/lib/weeklySeries.ts`, `WeeklyDialog`, `WeeklyForm`, `WeeklyListCard`. Tests : `supabase/tests/point_hebdo.sql`, `weeklySeries.test.ts`, `WeeklyDialog.test.tsx`.
 
 Mise en production, après le lot 2 : la migration, puis le client.
+
+## Lot 4 : assistant du coach
+
+`GET /rendez-vous` et `kind: "rendez_vous"` dans l'API coach : `docs/API_COACH.md`. Code : `supabase/functions/_shared/coachApiAppointments.ts`, `AppointmentDraftPreview`. Base : `20261231220000_coach_api_rendez_vous.sql` (service_role seulement). Tests : `supabase/tests/coach_api_rendez_vous.sql`, `coachApiAppointments.test.ts`.
+
+## Mise en production des quatre lots
+
+Une seule mise en ligne, après l'accord d'Hugo.
+
+1. Migrations, dans l'ordre, chacune contrôlée puis inscrite : `20261231120000`, `20261231180000`, `20261231200000`, `20261231220000`.
+2. Secrets Google saisis par Hugo dans Supabase (lot 2). Sans eux, tout marche sauf la connexion de l'agenda.
+3. Fonctions : `google-calendar`, `notifications-dispatch`, `delete-account`, `account-retention`, `coach-api`.
+4. Client : fusion des PR dans l'ordre des lots, puis `dev` vers `main`.
+
+Les étapes 1 et 3 sont sans effet sur le client en ligne : il n'appelle rien de nouveau.

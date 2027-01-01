@@ -37,6 +37,7 @@ import { type EnergyEditOp, type EnergyEditTarget, parseEnergyEdit } from "./coa
 
 export type { CareOp, EnergyEditOp, EnergyEditTarget, PlanOp, PlanState, ReviewOp };
 
+import { type AppointmentOp, type BookingDefaults, parseAppointmentOps } from "./coachApiAppointments.ts";
 export { cleanText };
 
 /**
@@ -73,10 +74,19 @@ export const AI_CANCEL_REASONS_SINCE = "2026-12-23";
  * l'athlète tape sur les blocs d'une séance d'énergie (chronos, allures).
  *
  * Même palier que ci-dessus : sous un accord plus ancien, l'API sert la réponse
- * d'avant, sans note. Égal à `AI_CONSENT_SINCE` (`src/lib/legal.ts`), qui fait
- * reposer la question : un test le vérifie.
+ * d'avant, sans note.
  */
 export const AI_BLOCK_NOTES_SINCE = "2026-12-28";
+
+/**
+ * Version du texte IA qui nomme aussi, pour l'assistant du coach, les prochains
+ * rendez-vous avec le coach (date, titre, état, lien de l'appel).
+ *
+ * Même palier que ci-dessus : sous un accord plus ancien, `/rendez-vous` ne
+ * montre rien de l'athlète. Égal à `AI_CONSENT_SINCE` (`src/lib/legal.ts`), qui
+ * fait reposer la question : un test le vérifie.
+ */
+export const AI_APPOINTMENTS_SINCE = "2026-12-31";
 
 /** Ce que couvre un accord IA donné sous cette version du texte (`AAAA-MM-JJ`). */
 export function aiConsentScope(docVersion: string) {
@@ -84,10 +94,11 @@ export function aiConsentScope(docVersion: string) {
     health_details: docVersion >= AI_HEALTH_DETAILS_SINCE,
     cancel_reasons: docVersion >= AI_CANCEL_REASONS_SINCE,
     block_notes: docVersion >= AI_BLOCK_NOTES_SINCE,
+    appointments: docVersion >= AI_APPOINTMENTS_SINCE,
   };
 }
 
-export const DRAFT_KINDS = ["axe", "programme", "planning", "objectifs", "semaine", "plan"] as const;
+export const DRAFT_KINDS = ["axe", "programme", "planning", "objectifs", "semaine", "plan", "rendez_vous"] as const;
 export type DraftKind = typeof DRAFT_KINDS[number];
 
 export const LIMITS = {
@@ -273,7 +284,7 @@ export type WeekOp =
   }
   | NewExerciseOp;
 
-export type DraftOp = ProgOp | PlanningOp | GoalsOp | WeekOp | PlanOp | CareOp | ReviewOp | EnergyEditOp;
+export type DraftOp = ProgOp | PlanningOp | GoalsOp | WeekOp | PlanOp | CareOp | ReviewOp | EnergyEditOp | AppointmentOp;
 
 // Listes du thème du jour, recopiées de `src/lib/dayTheme.ts` (un test
 // vérifie qu'elles restent égales).
@@ -466,6 +477,8 @@ export interface ValidateCtx {
   athleteId?: string;
   /** Séances énergétiques citées par `update_energy_session`, lues en base. */
   energyEdit?: Map<string, EnergyEditTarget>;
+  /** Réglages de rendez-vous du coach. Absent : pas de rendez-vous possible (coach qui se suit lui-même). */
+  booking?: BookingDefaults;
   /**
    * Exercices créés plus haut dans la proposition (`create_exercise`), par
    * `ref`. Tenu par `validateDraft`, pas par l'appelant.
@@ -1046,6 +1059,9 @@ export function validateDraft(raw: unknown, ctx: ValidateCtx): Result<ValidDraft
     if (kind === "plan") {
       const ops = parsePlanOps(raw.ops as Obj[], ctx);
       return { ok: true, value: { kind: "plan", title, body, ops } };
+    }
+    if (kind === "rendez_vous") {
+      return { ok: true, value: { kind: "rendez_vous", title, body, ops: parseAppointmentOps(raw.ops as Obj[], ctx.booking) } };
     }
 
     const ops: DraftOp[] = (raw.ops as Obj[]).map((o, i) => {

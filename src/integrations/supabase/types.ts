@@ -8417,6 +8417,81 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      coach_api_appointment_cancel: {
+        Args: { p_coach: string; p_id: string }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      coach_api_appointment_propose: {
+        Args: {
+          p_athlete: string
+          p_coach: string
+          p_day: string
+          p_minutes: number
+          p_note?: string
+          p_time: string
+          p_timezone: string
+          p_title: string
+          p_video_mode: string
+          p_video_url?: string
+        }
+        Returns: {
+          athlete_id: string
+          coach_id: string
+          coach_warned_at: string | null
+          created_at: string
+          ends_at: string
+          id: string
+          note: string | null
+          nudged_at: string | null
+          proposed_at: string
+          reminded_at: string | null
+          reply_note: string | null
+          responded_at: string | null
+          series_day: string | null
+          series_id: string | null
+          starts_at: string
+          status: string
+          timezone: string
+          title: string
+          updated_at: string
+          video_mode: string
+          video_url: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "appointments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       coach_api_hit: { Args: { p_key: string }; Returns: number }
       coach_code_exists: { Args: { p_code: string }; Returns: boolean }
       coach_preview_by_code: { Args: { p_code: string }; Returns: string }

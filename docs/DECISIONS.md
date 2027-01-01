@@ -3114,3 +3114,12 @@ Détail : `docs/RENDEZ_VOUS.md`. Migration `20261231180000_google_agenda.sql`, a
 - Le rythme est la référence : une semaine déplacée ne décale jamais la suivante.
 - L'heure habituelle est réservée même avant l'envoi de la proposition. Sinon un autre athlète pouvait la prendre dès l'ouverture des créneaux, plus tôt que les 7 jours.
 - La pause annule les dates sans accord et garde les confirmées : un accord donné ne se retire pas en silence.
+
+## 2026-12-31 : rendez-vous et assistant du coach (lot 4, accord IA du 31/12)
+
+- L'assistant lit les prochains rendez-vous et en dépose un comme toute autre proposition (`kind: "rendez_vous"`). Détail : `docs/API_COACH.md`.
+- **Nouvelle donnée lue, donc nouveau texte** : palier `AI_APPOINTMENTS_SINCE`, sur le modèle des notes de bloc. La question IA est reposée une fois à ceux qui avaient dit oui ; un ancien accord reste valable, sans les rendez-vous ; un refus reste un refus. **Textes à relire par Hugo avant la mise en ligne.**
+- **L'agenda Google ne part jamais à l'IA**, même pas « occupé » : l'API ne signale que les rendez-vous Agon. Le conflit s'affiche au coach dans l'aperçu.
+- Annuler un rendez-vous accepté demande un second oui : l'athlète compte dessus.
+- Les fonctions SQL agissent au nom du coach de la clé et réutilisent les RPC de l'app : une seule règle pour les deux chemins.
+- **Défaut trouvé pendant l'essai, corrigé ici** : la fonction `coach-api` n'autorisait pas les en-têtes de supabase-js (`x-client-info`, `apikey`). Le navigateur bloquait « Appliquer » et « Annuler » depuis l'app, pour toutes les propositions. Corrigé dès que la fonction est déployée, sans attendre le client.
