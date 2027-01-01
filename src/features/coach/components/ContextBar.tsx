@@ -3,6 +3,7 @@ import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { useSelectedAthlete } from "@/features/coach/context/SelectedAthleteContext";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
+import { AthleteNextAppointment } from "@/features/coach/components/appointments/NextAppointment";
 import { AthleteChangesBadge } from "@/features/coach/components/AthleteChangesBadge";
 import { useCoachApiDrafts, useCoachApiHistory } from "@/features/coach/hooks/useCoachApiDrafts";
 import { ClaudeDraftsSheet } from "@/features/coach/components/ClaudeDraftsSheet";
@@ -212,6 +213,8 @@ export default function ContextBar() {
           </PopoverContent>
         </Popover>
       </div>
+
+      <AthleteNextAppointment athleteId={athleteId} athleteName={fullName.split(" ")[0]} className="px-4 pb-1 md:pl-[74px] md:pr-6" />
 
       {/* Main tabs */}
       <div className="flex items-end gap-0 overflow-x-auto px-2.5">

@@ -10,8 +10,10 @@
  * d'important » : le détail se lit dans l'app.
  */
 
+import { composeAppointment } from "./appointmentText.ts";
+
 export type NotificationKind = "morning" | "wellness2" | "evening" | "coach" | "watch" | "test" | "nudge"
-  | "team" | "team_morning";
+  | "team" | "team_morning" | "rdv";
 
 export interface NotificationMessage {
   title: string;
@@ -221,6 +223,8 @@ export function composeNotification(kind: NotificationKind, parts: Parts = {}): 
         tag: "agon-team-morning",
       };
     }
+    case "rdv":
+      return composeAppointment(parts);
     case "test":
       return {
         title: "Notifications activées",

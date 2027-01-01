@@ -138,6 +138,21 @@ export async function deleteAccount(
     }
   }
 
+  // Agenda Google d'un coach : accès révoqué chez Google, jetons effacés du Vault.
+  const { data: calendar, error: calError } = await admin
+    .from("calendar_connections").select("coach_id").eq("coach_id", userId).maybeSingle();
+  if (calError && calError.code !== "42P01" && calError.code !== "PGRST205") {
+    revocationErrors.push(`lecture de l'agenda: ${calError.message}`);
+  }
+  if (calendar) {
+    try {
+      const { error } = await admin.functions.invoke("google-calendar", { body: { action: "forget", coach_id: userId } });
+      if (error) revocationErrors.push(`agenda: ${error.message}`);
+    } catch (e) {
+      revocationErrors.push(`agenda: ${errMessage(e)}`);
+    }
+  }
+
   // ---- 4. Compte auth ----------------------------------------------------
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
   if (deleteError) throw new Error(`Suppression impossible : ${deleteError.message}`);

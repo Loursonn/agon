@@ -13,6 +13,7 @@ import type {
 } from "@shared/coachApiOps.ts";
 import type { EnergyDurationShape, EnergyIntervalShape, EnergyStepShape } from "@shared/coachApiEnergy.ts";
 import type { EnergyTarget } from "@/types/energy";
+import { appointmentOpWhen } from "@shared/coachApiAppointments.ts";
 import { formatS, formatTarget } from "@/lib/energy/formatTarget";
 import { DAY_THEME_DOMINANTE_LABEL, DAY_THEME_INTENSITY_LABEL } from "@/lib/dayTheme";
 import { ENERGY_SPORTS } from "@/lib/energy/sports";
@@ -172,6 +173,9 @@ export function describeOp(op: DraftOp, names: Names): string {
       const rec = op.recurrence === "once" ? ", une seule fois" : op.recurrence === "weekly" ? ", chaque semaine" : "";
       return `Placer ${names.session(op.session_id)} ${day}${rec}`;
     }
+    case "propose_appointment":
+      return `Proposer un rendez-vous ${appointmentOpWhen(op)}, ${op.minutes} min : « ${op.title} », ${
+        op.video === "telephone" ? "par téléphone" : op.video === "meet" ? "en visio (lien Google Meet)" : op.video_url ? "en visio" : "en visio (lien à ajouter)"}`;
     case "set_goals": {
       const hm = (v: { h: number; m: number }) => `${v.h}h${String(v.m).padStart(2, "0")}`;
       const parts: string[] = [];

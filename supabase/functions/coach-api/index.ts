@@ -33,6 +33,7 @@ import type { CareState } from "../_shared/coachApiCare.ts";
 import { emptyPlanState, type LifeEventState } from "../_shared/coachApiPlan.ts";
 import { cleanText, Invalid, isObj, oneOf, onlyKeys, reqText } from "../_shared/coachApiCheck.ts";
 import { collectDocIds } from "../_shared/fiches.ts";
+import { type AppointmentRow, type BookingDefaults, buildAppointments } from "../_shared/coachApiAppointments.ts";
 import { API_FICHE_CATEGORIES, ficheDeleteRefusal } from "../_shared/coachApiFiches.ts";
 import { INJURY_EXPORT_COLUMNS } from "../_shared/domain/injuries.ts";
 import { assignmentTouched, type EnergyEditTarget } from "../_shared/coachApiEnergyEdit.ts";
@@ -45,7 +46,9 @@ const MAX_FICHE_BODY = 14_500_000;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, content-type",
+  // `x-client-info` et `apikey` : ajoutés par supabase-js. Sans eux, le navigateur
+  // bloque « Appliquer » et « Annuler » depuis l'app.
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
 };
 
@@ -89,6 +92,8 @@ interface AllowedAthlete {
   cancel_reasons: boolean;
   /** Accord IA donné sous le texte qui nomme les notes de bloc (`AI_BLOCK_NOTES_SINCE`). */
   block_notes: boolean;
+  /** Accord IA donné sous le texte qui nomme les rendez-vous (`AI_APPOINTMENTS_SINCE`). */
+  appointments: boolean;
 }
 
 /**
@@ -878,6 +883,57 @@ async function deleteFiche(admin: SupabaseClient, caller: Caller, docId: string)
   return json({ status: "supprimee", message: "Fiche retirée de la banque." });
 }
 
+/** Réglages de rendez-vous du coach, avec les valeurs par défaut d'Agon s'il n'a rien réglé. */
+async function bookingDefaults(admin: SupabaseClient, coachId: string): Promise<BookingDefaults> {
+  const [settings, calendar] = await Promise.all([
+    admin.from("coach_booking_settings").select("timezone, duration_min, video_mode, video_url").eq("coach_id", coachId).maybeSingle(),
+    admin.from("calendar_connections").select("calendar_id").eq("coach_id", coachId).maybeSingle(),
+  ]);
+  if (settings.error) throw new Error("coach_booking_settings: " + settings.error.message);
+  if (calendar.error) throw new Error("calendar_connections: " + calendar.error.message);
+  const s = settings.data;
+  return {
+    timezone: s?.timezone ?? "Europe/Paris",
+    minutes: s?.duration_min ?? 45,
+    video: s?.video_mode ?? "lien",
+    video_url: s?.video_url ?? null,
+    canMeet: !!calendar.data?.calendar_id,
+    now: new Date(),
+  };
+}
+
+/**
+ * Prochains rendez-vous du coach de la clé, avec leur état et leur lien. Rien de
+ * son agenda Google, ni le mot laissé par l'athlète. Un athlète dont l'accord ne
+ * nomme pas les rendez-vous est signalé, sans rien dire des siens.
+ */
+async function getRendezVous(admin: SupabaseClient, caller: Caller, url: URL) {
+  const allowed = await allowedAthletes(admin, caller.coachId);
+  const only = url.searchParams.get("athlete_id");
+  if (only && !allowed.has(only)) return fail(404, "athlete_introuvable", "Athlète inconnu ou non disponible.");
+  const asked = only ? [allowed.get(only)!] : [...allowed.values()];
+  const named = asked.filter((a) => a.appointments);
+
+  let rows: AppointmentRow[] = [];
+  if (named.length > 0) {
+    const { data, error } = await admin.from("appointments")
+      .select("id, athlete_id, title, starts_at, ends_at, timezone, status, video_mode, video_url, series_id")
+      .eq("coach_id", caller.coachId).in("athlete_id", named.map((a) => a.id))
+      .in("status", ["propose", "confirme", "refuse"]).gt("ends_at", new Date().toISOString())
+      .order("starts_at", { ascending: true }).limit(200);
+    if (error) throw new Error("appointments: " + error.message);
+    rows = (data ?? []) as AppointmentRow[];
+  }
+  // Une ligne par athlète transmis : on doit pouvoir dire à chacun ce qui est parti.
+  const sent = [...new Set(rows.map((r) => r.athlete_id))];
+  for (const id of sent.length > 0 ? sent : [only]) await logAccess(admin, caller, "GET /rendez-vous", id);
+
+  return json({
+    rendez_vous: buildAppointments(rows, new Map(named.map((a) => [a.id, firstName(a)]))),
+    accord_manquant: asked.filter((a) => !a.appointments).map((a) => ({ athlete_id: a.id, prenom: firstName(a) })),
+  });
+}
+
 async function postDraft(admin: SupabaseClient, caller: Caller, athleteId: string, req: Request) {
   const text = await req.text();
   if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
@@ -921,6 +977,7 @@ async function postDraft(admin: SupabaseClient, caller: Caller, athleteId: strin
     videos: kind === "programme" && hasVideoOp(raw) ? await videoBank(admin, caller.coachId) : undefined,
     athleteId,
     energyEdit: kind === "plan" ? await energyEditState(admin, athleteId, energyEditIds(raw)) : undefined,
+    booking: kind === "rendez_vous" && athleteId !== caller.coachId ? await bookingDefaults(admin, caller.coachId) : undefined,
   });
   if (!result.ok) return fail(400, "proposition_invalide", result.error);
 
@@ -1099,6 +1156,9 @@ async function postUndo(admin: SupabaseClient, caller: Caller, draftId: string, 
   } catch (e) {
     await admin.from("coach_api_drafts").update({ status: "applied", undone_at: null }).eq("id", draftId);
     if (e instanceof UndoConflict) {
+      if (e.keys.includes("rendez_vous")) {
+        return fail(409, "modifie_depuis", `Le rendez-vous a été accepté ou déplacé depuis. L'annuler préviendra l'athlète : renvoie avec { "forcer": true } si le coach le confirme.`);
+      }
       const what = e.keys.map((k) => (k === "asp:goals" ? "les objectifs" : "le programme")).join(" et ");
       return fail(409, "modifie_depuis", `${what} ont été modifiés depuis. Annuler effacerait ces modifications : renvoie avec { "forcer": true } si le coach le confirme.`);
     }
@@ -1222,6 +1282,7 @@ serve(async (req) => {
 
     if (route === "GET /athletes") return await getAthletes(admin, caller);
     if (route === "GET /exercices") return await getExercices(admin, caller, url);
+    if (route === "GET /rendez-vous") return await getRendezVous(admin, caller, url);
     if (route === "GET /drafts") return await getDrafts(admin, caller, url);
     if (route === "GET /drafts/:id") {
       if (!UUID.test(seg[1])) return fail(404, "proposition_introuvable", "Proposition inconnue.");
@@ -1252,7 +1313,7 @@ serve(async (req) => {
       if (route === "POST /athletes/:id/drafts") return await postDraft(admin, caller, athleteId, req);
     }
 
-    return fail(404, "route_inconnue", "Routes : GET /athletes, GET /athletes/:id/summary, GET /athletes/:id/bilan, GET /athletes/:id/program, GET /athletes/:id/periodisation, GET /athletes/:id/fiches, GET /athletes/:id/habitudes, POST /athletes/:id/drafts, POST /fiches, DELETE /fiches/:id, GET /drafts, GET /drafts/:id, POST /drafts/:id/appliquer, POST /drafts/:id/annuler, GET /exercices?q=, GET /seances-energie?q=, GET /tests?q=");
+    return fail(404, "route_inconnue", "Routes : GET /athletes, GET /athletes/:id/summary, GET /athletes/:id/bilan, GET /athletes/:id/program, GET /athletes/:id/periodisation, GET /athletes/:id/fiches, GET /athletes/:id/habitudes, POST /athletes/:id/drafts, GET /rendez-vous, POST /fiches, DELETE /fiches/:id, GET /drafts, GET /drafts/:id, POST /drafts/:id/appliquer, POST /drafts/:id/annuler, GET /exercices?q=, GET /seances-energie?q=, GET /tests?q=");
   } catch (e) {
     console.error("coach-api:", e instanceof Error ? e.message : e);
     return fail(500, "erreur_serveur", "Erreur interne. Réessaie plus tard.");

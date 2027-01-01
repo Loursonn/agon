@@ -39,6 +39,10 @@ import { watchCardsOfDay } from "@/lib/planningCard";
 import { useOpenLinkedActivity } from "@/features/coach/hooks/useOpenLinkedActivity";
 import { EventFormPage } from "@/features/athlete/components/EventFormPage";
 import type { Competition } from "@/types/planning";
+import { useAthleteAppointments } from "@/features/shared/hooks/useAppointments";
+import { appointmentsOn } from "@/lib/appointments";
+import { DayAppointments } from "@/features/coach/components/appointments/DayAppointments";
+import { AppointmentForm } from "@/features/coach/components/appointments/AppointmentForm";
 
 const DOW = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 const SHOWN: UnifiedCalendarEvent["type"][] = ["workout", "energy", "test", "competition", "free_activity"];
@@ -77,6 +81,7 @@ export default function CoachPhonePlanning() {
 
   const cal = useUnifiedCalendar(athleteId, { start: monday, end: sunday });
   const { data: weekTemplate } = useWeekDays(athleteId);
+  const { data: appointments = [] } = useAthleteAppointments(athleteId);
   const themes = useDayThemesRange(athleteId, monday, sunday);
   const themeByDay = useMemo(() => indexDayThemesByDate(themes.data), [themes.data]);
   const load = useLoadWeeks(athleteId, monday, 2);
@@ -172,6 +177,7 @@ export default function CoachPhonePlanning() {
             </div>
             <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
               <WeekDayBadge day={templateDayOn(weekTemplate, d, today)} />
+              <DayAppointments list={appointmentsOn(appointments, d)} />
               {list.length === 0 ? (
                 d >= today ? (
                   <button type="button" onClick={() => setAddDay(d)} style={{
@@ -313,20 +319,22 @@ function AddSessionSheet({ notice, athleteId, coachId, date, onAdd, onAddTest, o
   // Séances archivées : plus proposées
   const prog = useMemo(() => allProg.filter((s) => !s.archived_at), [allProg]);
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"seance" | "test">("seance");
+  // Pas de rendez-vous avec soi-même (coach qui s'entraîne aussi).
+  const canMeet = useAuth().user?.id !== athleteId;
+  const [mode, setMode] = useState<"seance" | "test" | "rdv">("seance");
   return (
     <Drawer open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DrawerContent style={{ background: C.s1, borderColor: C.brdL, color: C.tx }}>
-        <div style={{ padding: "6px 16px calc(18px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 10, maxHeight: "70vh", overflowY: "auto" }}>
+        <div style={{ padding: "6px 16px calc(18px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 10, maxHeight: mode === "rdv" ? "88dvh" : "70vh", overflowY: "auto" }}>
           <DrawerTitle style={{ fontSize: 15, fontWeight: 500, margin: 0 }}>
             Ajouter le {new Date(date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
           </DrawerTitle>
           <DrawerDescription style={{ fontSize: 12, color: C.tx3, margin: 0 }}>
-            {mode === "seance" ? "Une séance de musculation de son programme." : "Un test de ta banque, rangé par dominante."}
+            {mode === "seance" ? "Une séance de musculation de son programme." : mode === "rdv" ? "Ton athlète répond depuis son téléphone." : "Un test de ta banque, rangé par dominante."}
           </DrawerDescription>
           {notice && <div role="note" style={{ fontSize: 12.5, color: C.o }}>{notice}</div>}
           <div role="tablist" aria-label="Type" style={{ display: "flex", gap: 6 }}>
-            {([["seance", "Séance"], ["test", "Test"]] as const).map(([k, l]) => (
+            {([["seance", "Séance"], ["test", "Test"], ...(canMeet ? [["rdv", "Rendez-vous"] as const] : [])] as const).map(([k, l]) => (
               <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} style={{
                 flex: 1, height: 36, borderRadius: 10, fontFamily: "inherit", fontSize: 13, cursor: "pointer",
                 border: `1px solid ${mode === k ? C.ac : C.brdL}`, background: mode === k ? alpha(C.ac, 0.12) : "transparent",
@@ -334,7 +342,9 @@ function AddSessionSheet({ notice, athleteId, coachId, date, onAdd, onAddTest, o
               }}>{l}</button>
             ))}
           </div>
-          {mode === "test" ? (
+          {mode === "rdv" ? (
+            <AppointmentForm athleteId={athleteId} day={date} onDone={onClose} />
+          ) : mode === "test" ? (
             <PhoneTestPicker coachId={coachId} athleteId={athleteId} date={date} pending={pending} onPick={onAddTest} />
           ) : isLoading ? null : prog.length === 0 ? (
             <div style={{ fontSize: 13, color: C.tx2 }}>Aucune séance dans son programme.</div>

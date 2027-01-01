@@ -12,7 +12,7 @@ Athlètes : livré le 2026-12-21. Coachs et fenêtre d'activation : 2026-12-24 (
 | aussitôt | retour du coach (commentaire d'exercice, de fiche, retour hebdo), au plus 1 par heure, jamais 21 h - 7 h | `coach_feedback` |
 | aussitôt | montre déconnectée, une fois | `watch` |
 
-Plafond : 3 notifications par jour (hors essai), 0 si rien à dire. Un envoi qui n'atteint aucun appareil ne compte pas.
+Plafond : 3 notifications par jour (hors essai et hors rendez-vous), 0 si rien à dire. Un envoi qui n'atteint aucun appareil ne compte pas.
 Textes : `supabase/functions/_shared/notificationText.ts`, jamais de valeur de santé.
 
 ## Ce qui part vers le coach (référent et co-coachs)
@@ -76,6 +76,10 @@ Migration : `supabase/migrations/20261221100000_athlete_notifications.sql` ; tes
 - Cron : appelle la fonction avec la clé `service_role` du Vault (comme les autres crons).
 - **Une paire de clés par base** (agon-test et prod différentes). Changer la paire invalide tous les abonnements : les athlètes devront réactiver.
 - État au 2026-12-21 : agon-test complet ; prod = migration appliquée et inscrite, fonction déployée, secrets VAPID posés, `VITE_VAPID_PUBLIC_KEY` sur Vercel (Production + Preview). Le front arrive en prod avec la PR dev → main.
+
+## Rendez-vous (31/12/2026)
+
+Type `rdv`, pour l'athlète et pour le coach, réglage `notification_settings.appointments`. **Hors du plafond de 3 par jour** : une proposition ou une annulation doit arriver. Rien entre 21 h et 7 h : l'envoi attend 7 h. Lignes prises par `notification_claim_due_appointments` (une seule fois chacune), textes dans `_shared/appointmentText.ts`, clic : `?rdv=<id>`. Voir `docs/RENDEZ_VOUS.md`.
 
 ## Limites connues
 

@@ -3083,3 +3083,43 @@ Demande d'Hugo : un maintien « par côté » n'envoyait qu'un chrono, l'athlèt
 - **100 étapes** : si le dédoublement dépasse la limite Garmin, la séance part comme avant.
 - **Pas couvert** : les exercices chronométrés dans une séance d'énergie. Leurs tours sont rapprochés du prévu au nombre près.
 - **Mise en prod** : déployer `provider-garmin-push-workout` et `provider-garmin-workouts` avant le client (la note « Nouveautés » l'annonce).
+
+## 2026-12-31 — Rendez-vous coach / athlète dans Agon (lot 1)
+
+Décisions d'Hugo le 31/12 : Google Agenda pour lui mais facultatif (les autres coachs : Agon seul ou Calendly), WhatsApp abandonné. Détail : `docs/RENDEZ_VOUS.md`. Migration `20261231120000_appointments.sql`, à appliquer en prod AVANT le client.
+
+- **Écritures par RPC seulement** : l'athlète ne peut jamais écrire une heure hors des créneaux libres ; la base refuse deux rendez-vous confirmés du coach qui se chevauchent (contrainte d'exclusion).
+- **Une proposition ne bloque pas le créneau** : le premier qui répond garde la place, l'autre voit « Ce créneau vient d'être pris ». Le coach est prévenu du conflit avant d'envoyer, sans blocage.
+- **L'athlète choisit un créneau = confirmé tout de suite.** Le coach qui change l'heure = à reconfirmer.
+- **Créneaux Agon ouverts : ils passent avant Calendly.** Fermés, ou serveur pas à jour : Calendly comme avant.
+- **Notifications de rendez-vous hors du plafond de 3 par jour**, entre 7 h et 21 h, avec leur propre réglage.
+- **Rien pour le staff** : les rendez-vous se lisent entre l'athlète, son référent et ses co-coachs.
+- **Meet pas proposé dans le lot 1** : le lien se colle à la main ; il sera créé tout seul avec Google (lot 2).
+
+## 2026-12-31 — Google Agenda du coach (lot 2)
+
+Détail : `docs/RENDEZ_VOUS.md`. Migration `20261231180000_google_agenda.sql`, après celle du lot 1.
+
+- **Droits demandés à Google** : `calendar.events.owned` et `calendar.calendarlist.readonly`. Les heures prises se calculent depuis la liste des événements ; `freebusy` demanderait un droit de plus. Conséquence : seuls les agendas dont le coach est propriétaire.
+- **Relecture complète toutes les 5 minutes** (et à chaque réponse ou ouverture des créneaux), sans jeton de synchro ni notifications Google : une à deux requêtes par coach, rien à renouveler, aucun état à réparer.
+- **Agon est la référence** : si les deux ont bougé, Agon réécrit.
+- **Agenda pas relu depuis 12 h : créneaux fermés** aux athlètes.
+- **Identifiant d'événement choisi par Agon** : une création rejouée ne fait pas de doublon.
+- **Reprise des séries sans les modifier** : l'athlète est choisi par le coach, jamais par le prénom seul.
+- **Titres jamais enregistrés**, ni montrés aux athlètes, ni envoyés à une IA.
+- **Tables à part** de celles des montres (`provider_*`), qui sont rangées par athlète.
+
+## 2026-12-31 : point hebdo automatique (rendez-vous, lot 3)
+
+- Le rythme est la référence : une semaine déplacée ne décale jamais la suivante.
+- L'heure habituelle est réservée même avant l'envoi de la proposition. Sinon un autre athlète pouvait la prendre dès l'ouverture des créneaux, plus tôt que les 7 jours.
+- La pause annule les dates sans accord et garde les confirmées : un accord donné ne se retire pas en silence.
+
+## 2026-12-31 : rendez-vous et assistant du coach (lot 4, accord IA du 31/12)
+
+- L'assistant lit les prochains rendez-vous et en dépose un comme toute autre proposition (`kind: "rendez_vous"`). Détail : `docs/API_COACH.md`.
+- **Nouvelle donnée lue, donc nouveau texte** : palier `AI_APPOINTMENTS_SINCE`, sur le modèle des notes de bloc. La question IA est reposée une fois à ceux qui avaient dit oui ; un ancien accord reste valable, sans les rendez-vous ; un refus reste un refus. **Textes à relire par Hugo avant la mise en ligne.**
+- **L'agenda Google ne part jamais à l'IA**, même pas « occupé » : l'API ne signale que les rendez-vous Agon. Le conflit s'affiche au coach dans l'aperçu.
+- Annuler un rendez-vous accepté demande un second oui : l'athlète compte dessus.
+- Les fonctions SQL agissent au nom du coach de la clé et réutilisent les RPC de l'app : une seule règle pour les deux chemins.
+- **Défaut trouvé pendant l'essai, corrigé ici** : la fonction `coach-api` n'autorisait pas les en-têtes de supabase-js (`x-client-info`, `apikey`). Le navigateur bloquait « Appliquer » et « Annuler » depuis l'app, pour toutes les propositions. Corrigé dès que la fonction est déployée, sans attendre le client.

@@ -55,6 +55,8 @@ import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
+import { useAthleteAppointments } from "@/features/shared/hooks/useAppointments";
+import { appointmentsOn } from "@/lib/appointments";
 import { useBookCoach } from "@/features/athlete/hooks/useBookCoach";
 import { useRescheduleWorkout } from "@/features/shared/hooks/useRescheduleWorkout";
 
@@ -75,6 +77,7 @@ export function ProgramSessionsView() {
   const { data: athleteCoaches } = useAthleteCoaches(athleteId);
   const myCoachId = athleteProfile?.coach_id ?? null;
   const { book: bookCoach, panel: bookingPanel } = useBookCoach();
+  const { data: appointments = [] } = useAthleteAppointments(athleteId);
   const [weekOffset, setWeekOffset] = useState(0);
   const { data, isLoading, isError, isFetching, fetchStatus, isPlaceholderData, refetch } = useActivePlan(athleteId ?? "", weekOffset);
 
@@ -370,6 +373,7 @@ export function ProgramSessionsView() {
                     onAddCompetition={myCoachId ? setCompDate : null}
                     onAddEvent={setEventDate}
                     onBookCoach={bookCoach}
+                    appointments={appointmentsOn(appointments, day.date)}
                     viewOnly={viewOnly}
                     dayTheme={dayThemesByDate[day.date] ?? null}
                     dayFiches={fichesByDate.get(day.date)}

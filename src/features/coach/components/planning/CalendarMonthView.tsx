@@ -38,6 +38,9 @@ import { PlanningSessionPreview } from "./PlanningSessionPreview";
 import { opensInPreview } from "@/lib/sessionEditScope";
 import { groupScheduleByDate, useDocSchedule } from "@/features/shared/hooks/fiches/useDocSchedule";
 import { FicheViewerHost } from "@/features/shared/components/fiches/FicheViewerHost";
+import { useAthleteAppointments } from "@/features/shared/hooks/useAppointments";
+import { appointmentsOn } from "@/lib/appointments";
+import { DayAppointments } from "@/features/coach/components/appointments/DayAppointments";
 import { QuickAddDialog } from "./QuickAddDialog";
 import { BiometryLevelsDialog } from "./day-details/BiometryLevelsDialog";
 import { buildProjectionCoverage, isProjectionCovered } from "@/lib/planningProjection";
@@ -131,6 +134,7 @@ export function CalendarMonthView({
   const [drawerInitialEvent, setDrawerInitialEvent] = useState<CalEvent | null>(null);
   const [previewEvent, setPreviewEvent] = useState<CalEvent | null>(null);
   const [quickAddDay, setQuickAddDay]   = useState<Date | null>(null);
+  const { data: appointments = [] } = useAthleteAppointments(athleteId);
   const [vcPlan, setVcPlan]             = useState<VcPlanMode | null>(null);
   const [pendingBioDate, setPendingBioDate] = useState<string | null>(null);
   const [activeDragId, setActiveDragId]     = useState<string | null>(null);
@@ -647,6 +651,7 @@ export function CalendarMonthView({
                       events={dayBannerEvents(eventsByDate[d])}
                       onOpen={(ev) => handleEventClick(parseISO(d), ev)}
                     />
+                    <DayAppointments list={appointmentsOn(appointments, d)} variant="column" />
                   </>
                 )}
                 wrapDay={(d, node) => <RetoursDropDay key={d} date={d}>{node}</RetoursDropDay>}
@@ -753,6 +758,7 @@ export function CalendarMonthView({
                       watchCards={watchByDate.get(dateStr)}
                       chains={chainsByDay.get(dateStr)}
                       weekTemplate={templateOn(dateStr)}
+                      appointments={appointmentsOn(appointments, dateStr)}
                     />
                   );
                 })}
@@ -855,6 +861,7 @@ export function CalendarMonthView({
         athleteId={athleteId}
         coachId={coachId}
         onQuickAdd={(day) => setQuickAddDay(day)}
+        appointments={drawerDay ? appointmentsOn(appointments, format(drawerDay, "yyyy-MM-dd")) : []}
         exos={exos}
         sets={sets}
         initialSelectedEvent={drawerInitialEvent}

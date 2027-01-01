@@ -55,6 +55,10 @@ import { localISO } from "@/lib/date";
 import { useAthleteCoaches } from "@/features/shared/hooks/useCoCoach";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useAthleteRetours, useReactWeeklyRetour } from "@/features/shared/hooks/useWeeklyCoachRetour";
+import { useAthleteAppointments } from "@/features/shared/hooks/useAppointments";
+import { appointmentWhenShort, appointmentsOn, nextAppointment } from "@/lib/appointments";
+import { openAppointment } from "@/lib/appointmentWindow";
+import { AppointmentStatusTag } from "@/features/shared/components/appointments/appointmentUi";
 import { useBookCoach } from "@/features/athlete/hooks/useBookCoach";
 import { useAuth } from "@/hooks/useAuth";
 import { useCompetitions } from "@/hooks/useCompetitions";
@@ -132,6 +136,8 @@ export default function TodayPage() {
   const { mutate: deleteLifeEvent } = useDeleteLifeEvent();
   const myCoachId = profile?.coach_id;
   const { book: bookCoach, panel: bookingPanel } = useBookCoach();
+  const { data: appointments = [] } = useAthleteAppointments(athleteId);
+  const nextRdv = nextAppointment(appointments);
   // Sections de l'accueil masquées par le coach
   const { isVisible: show, isEnabled } = useHomeHiddenSections(athleteId);
   // Fiches jamais ouvertes : une ligne dans « Messages du coach ».
@@ -576,12 +582,18 @@ export default function TodayPage() {
 
   // ── Cette semaine : jours, événements, prochaine compétition ─────────────
   const openEventForm = () => setEventForm({ type: myCoachId ? "competition" : "voyage" });
-  const weekBlock = show("week") || show("events") || show("next_comp") ? (
+  const weekBlock = show("week") || show("events") || show("next_comp") || nextRdv ? (
     <TodaySection
       title="Cette semaine"
       right={show("week") && weekCount.planned > 0 ? <span className="agon-mono text-[12px] text-agon-tx2">{weekCount.done} / {weekCount.planned} faites</span> : undefined}
     >
       {show("week") && <TodayWeekStrip days={weekStripDays} today={today} onSelect={(d) => { setSelectedDay(d); haptic(); }} />}
+      {nextRdv && (
+        <TodayRow onClick={viewOnly ? undefined : () => { openAppointment(nextRdv.id); haptic(); }} value={<AppointmentStatusTag a={nextRdv} />}>
+          <span className="block truncate">Appel avec {nextRdv.coach_name ?? "ton coach"}</span>
+          <span className="block truncate text-[12px] text-agon-tx3">{appointmentWhenShort(nextRdv.starts_at)}</span>
+        </TodayRow>
+      )}
       {show("next_comp") && nextComp && (
         <TodayRow onClick={() => setShowAllComps(true)} value={<span className="text-agon-rouge">{nextComp.daysUntil === 0 ? "Jour J" : `J-${nextComp.daysUntil}`}</span>}>
           <span className="block truncate">{nextComp.name}</span>
@@ -721,6 +733,7 @@ export default function TodayPage() {
         onAddActivity={(date) => setActivityDate(date)}
         onAddEvent={viewOnly ? undefined : (date) => setEventForm({ type: "soin", date })}
         onBookCoach={bookCoach}
+        appointments={selectedDay ? appointmentsOn(appointments, selectedDay.date) : []}
         onEditActivity={(f) => setEditActivity(f)}
         lifeEvents={lifeEvents}
         onDeleteEvent={removeEvent}
