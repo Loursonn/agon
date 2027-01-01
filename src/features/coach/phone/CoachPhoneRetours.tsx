@@ -6,18 +6,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { C, alpha } from "@/lib/theme";
-import { ROUGE, TYPE_COLOR } from "@/lib/peps";
+import { TYPE_COLOR } from "@/lib/peps";
 import { useAuth } from "@/hooks/useAuth";
 import { useAthleteContext } from "@/features/shared/context/AthleteContext";
 import { useWeeklyRetours } from "@/features/shared/hooks/useWeeklyRetours";
 import { useAthleteModifications } from "@/features/shared/hooks/useAthleteModifications";
 import { useWeeklyCoachRetour, useUpsertWeeklyRetour, RETOUR_REACTIONS } from "@/features/shared/hooks/useWeeklyCoachRetour";
-import { useMedicalEntries } from "@/features/shared/hooks/useMedicalEntries";
 import { useRunningVolume } from "@/features/shared/hooks/useRunningVolume";
-import { activeInjuries, fmtInjuryDate, injurySummary } from "@/lib/injuryDetails";
-import { stageOf } from "@/lib/injuryStage";
-import { RECOVERY_STAGE_SHORT } from "@/features/shared/types/medical";
-import { InjuryStageTrack } from "@/features/shared/components/medical/InjuryStageTrack";
 import { mondayOf } from "@/lib/trainingLoadWeek";
 import { addDays, isIsoDay, localIsoDay } from "@shared/domain/dates";
 import { useWeeklyReview } from "@/features/shared/hooks/useWeeklyReview";
@@ -29,6 +24,7 @@ import { WeekValidationCard } from "@/features/coach/components/retours/WeekVali
 import { usePlannedVsDone } from "@/features/shared/hooks/usePlannedVsDone";
 import { planLinkIndex, retoursWatchRun } from "@/lib/manualPlanLink";
 import type { LinkablePlanned } from "@/features/coach/components/retours/LinkActivityDialog";
+import { PhoneInjuries } from "./PhoneInjuries";
 import { PhoneLinkActivitySheet, PhoneLinkButton } from "./PhoneLinkActivity";
 import { CARD, Chevron, KICKER, MONO, PhoneButton, PhonePage, Section, Tag, fmtDec, rowLine } from "./phoneUi";
 
@@ -63,9 +59,6 @@ export default function CoachPhoneRetours() {
   const { data: retour } = useWeeklyCoachRetour(athleteId, monday);
   const { data: weekReview } = useWeeklyReview(athleteId, monday);
   const upsert = useUpsertWeeklyRetour();
-  const { data: medical = [] } = useMedicalEntries(athleteId);
-  const injuries = medical.filter((e) => e.kind === "blessure");
-  const active = activeInjuries(injuries);
   const { summaryBetween, matchByPlanned } = useRunningVolume(athleteId, freeSessions, monday);
   const { km } = summaryBetween(monday, sunday);
   const planned = usePlannedRunKm(athleteId, monday, sunday);
@@ -274,31 +267,7 @@ export default function CoachPhoneRetours() {
             )}
           </Section>
 
-          <Section n={linkable.length > 0 ? 4 : 3} title="Blessures" count={active.length || undefined}>
-            {injuries.length === 0 ? (
-              <div style={{ ...CARD, padding: "12px 14px", display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: C.tx2 }}>
-                <span aria-hidden style={{ width: 8, height: 8, borderRadius: "50%", background: C.g }} />Aucune blessure
-              </div>
-            ) : (
-              <div style={{ ...CARD, padding: "2px 14px" }}>
-                {injuries.slice(0, 6).map((inj, i) => {
-                  const ongoing = inj.status === "en_cours";
-                  return (
-                    <div key={inj.id} style={{ padding: "11px 0", boxShadow: rowLine(i), display: "flex", flexDirection: "column", gap: 8 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 500 }}>{inj.title || inj.zone || "Blessure"}</div>
-                          <div style={{ fontSize: 12, color: C.tx2 }}>{[injurySummary(inj), fmtInjuryDate(inj.date)].filter(Boolean).join(" · ")}</div>
-                        </div>
-                        <Tag color={ongoing ? ROUGE : C.g} filled={ongoing}>{RECOVERY_STAGE_SHORT[stageOf(inj)]}</Tag>
-                      </div>
-                      {ongoing && <InjuryStageTrack entry={inj} athleteId={athleteId} canEdit compact />}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Section>
+          <PhoneInjuries athleteId={athleteId} n={linkable.length > 0 ? 4 : 3} />
           {/* Bilan de la semaine validé (côté coach) : tout en bas */}
           {!isWeekReviewable(monday, today) && (
             <UnfinishedWeekBanner weekStart={monday} onGoToPastWeek={() => setOffset(weekOffsetFromToday(reviewedWeek(today), today))} />
