@@ -49,6 +49,7 @@ import { useExerciseVideos } from "@/features/shared/hooks/useExerciseVideos";
 import { resolveExerciseVideo } from "@shared/domain/youtube";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { CoachExerciseComments } from "@/features/athlete/components/CoachExerciseComments";
 import { WorkoutBlocsPreview } from "@/features/athlete/components/workout-detail/WorkoutBlocsPreview";
 import { WorkoutReviewView } from "@/features/athlete/components/workout-detail/WorkoutReviewView";
 import { WorkoutMoreMenu } from "@/features/athlete/components/workout-detail/WorkoutMoreMenu";
@@ -1153,6 +1154,8 @@ export default function WorkoutDetailPage() {
             Un bloc à la fois
           </button>
         )}
+
+        <CoachExerciseComments athleteId={athleteId} workoutLogId={workout.workoutLogId} />
 
         {/* Fiches de la séance (variante de la semaine) */}
         <FicheLinks

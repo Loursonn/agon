@@ -16,7 +16,8 @@ import { useProgrammation } from "@/features/coach/components/programmation/hook
 import { indexDayThemesByDate } from "@/lib/dayTheme";
 import { mondayOf } from "@/lib/trainingLoadWeek";
 import { ratioZone, LOAD_PARAMS } from "@shared/domain/trainingLoad";
-import { addDays, localIsoDay } from "@shared/domain/dates";
+import { addDays, isIsoDay, localIsoDay } from "@shared/domain/dates";
+import { weekOffsetFromToday } from "@/lib/weekValidation";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { CARD, Chevron, MONO, PhonePage, fmtDec, rowLine } from "./phoneUi";
 import { CoachPhoneSessionSheet } from "./CoachPhoneSessionSheet";
@@ -68,7 +69,12 @@ function StatTile({ label, value, unit, sub, color = C.tx }: { label: string; va
 export default function CoachPhonePlanning() {
   const { athleteId = "" } = useParams<{ athleteId: string }>();
   const today = localIsoDay();
-  const [offset, setOffset] = useState(0);
+  // `?week=AAAA-MM-JJ` (clic sur une notification) : ouvre la semaine de ce jour-là.
+  const loc = useLocation();
+  const [offset, setOffset] = useState(() => {
+    const w = new URLSearchParams(loc.search).get("week");
+    return w && isIsoDay(w) ? weekOffsetFromToday(w, today) : 0;
+  });
   const monday = addDays(mondayOf(today), offset * 7);
   const sunday = addDays(monday, 6);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(monday, i)), [monday]);
@@ -121,7 +127,6 @@ export default function CoachPhonePlanning() {
   const nSessions = weekSessions.length;
   const openLinked = useOpenLinkedActivity(athleteId, "Planning");
   const navigateTo = useNavigate();
-  const loc = useLocation();
   // Muscu faite avec une montre : la feuille montre d'abord le résultat de la montre.
   const watchOf = (e: UnifiedCalendarEvent) => {
     if (e.type !== "workout") return null;

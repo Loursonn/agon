@@ -28,6 +28,22 @@ Rien entre 21 h et 7 h. Pas de plafond par jour ; ces envois ne comptent pas dan
 Migration : `supabase/migrations/20261224160000_coach_notifications.sql` (`_notify_coaches`, `notification_claim_due_team`) ; tests : `supabase/tests/coach_notifications.sql`.
 **Ordre de mise en prod : migration, puis `notifications-dispatch`, puis le client.**
 
+## Où mène le clic
+
+`_notification_target(ref)` (migration `20261230200000_notification_targets.sql`) traduit la référence de l'annonce en cible `{ type, id, day }`, que `notificationText.ts` transforme en adresse. Sans cible (élément supprimé, plusieurs sujets), le message ouvre la page générale.
+
+| Annonce | Adresse |
+|---|---|
+| douleur ou blessure | `suivi?view=sante&blessure=<id>` : blessure mise en évidence |
+| mot sur une séance | `planning?week=<jour>&mot=workout:<id>` (ou `energy:`) : `AthleteWordDialog` |
+| weekly review | `suivi?view=bilan&week=<lundi>` |
+| séance d'hier (coach) | `planning?week=<jour>` |
+| commentaire d'exercice (athlète) | `/athlete/program/workout/<id>` : `CoachExerciseComments` |
+| commentaire de fiche | `/athlete/program?vue=fiches&fiche=<id>` |
+| retour de la semaine | `/athlete` |
+
+**Ordre de mise en prod : migration, client, puis `notifications-dispatch`** (l'ancien client ignore les nouveaux paramètres).
+
 ## Fenêtre d'activation
 
 - `NotificationsGate` (`src/features/shared/components/notifications/`), montée dans `AthleteLayout` et `CoachShell`. Logique pure : `src/lib/notificationsGate.ts`.

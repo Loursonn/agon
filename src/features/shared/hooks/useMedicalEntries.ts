@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { activeInjuries } from '@/lib/injuryDetails';
-import { deleteEntry, invalidateMedical, listEntries, listStageHistory, medicalKeys, saveEntry, setInjuryStage } from '@/api/injuries';
+import { deleteEntry, invalidateMedical, listEntries, listInjuryFollowups, listStageHistory, medicalKeys, saveEntry, setInjuryStage } from '@/api/injuries';
 import { RECOVERY_STAGE_LABEL, type InjuryStageEvent, type MedicalEntry, type MedicalEntryInput, type RecoveryStage } from '@/features/shared/types/medical';
 
 /** Blessures d'un athlète (en cours d'abord, puis la plus récente) */
@@ -13,6 +13,16 @@ export function useMedicalEntries(athleteId: string | undefined) {
     enabled: !!athleteId,
     staleTime: STALE_MS,
     queryFn: () => listEntries(athleteId!),
+  });
+}
+
+/** Douleurs notées en fin de séance sur les blessures d'un athlète, de la plus ancienne à la plus récente. */
+export function useInjuryFollowups(athleteId: string | undefined) {
+  return useQuery({
+    queryKey: medicalKeys.followups(athleteId ?? '', 'all'),
+    enabled: !!athleteId,
+    staleTime: STALE_MS,
+    queryFn: () => listInjuryFollowups(athleteId!),
   });
 }
 

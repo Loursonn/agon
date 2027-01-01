@@ -74,6 +74,8 @@ UPDATE workout_logs SET status = 'completed', athlete_modifications = '{"session
 INSERT INTO r(k,v) SELECT 'B2 un mot, une annonce ; mot vide, rien (1)', count(*)::text FROM notification_events WHERE kind = 'athlete_comment';
 INSERT INTO due SELECT 'mot', * FROM public.notification_claim_due_team(((SELECT d FROM ids) + time '12:00') AT TIME ZONE 'Europe/Paris');
 INSERT INTO r(k,v) SELECT 'B3 envoyé (athlete_comment)', parts->'items'->0->>'kind' FROM due WHERE at = 'mot';
+INSERT INTO r(k,v) SELECT 'B3b cible : la séance et son jour (true)',
+  (parts->'items'->0->'target' = jsonb_build_object('type', 'workout', 'id', (SELECT w_done FROM ids), 'day', (SELECT d FROM ids)))::text FROM due WHERE at = 'mot';
 INSERT INTO weekly_reviews(athlete_id, week_start, status) SELECT athlete, DATE '2099-01-05', 'draft' FROM ids;
 INSERT INTO r(k,v) SELECT 'B4 brouillon de review (0)', count(*)::text FROM notification_events WHERE kind = 'athlete_review';
 UPDATE weekly_reviews SET status = 'submitted', submitted_at = now(), light = 'green' WHERE athlete_id = (SELECT athlete FROM ids) AND week_start = DATE '2099-01-05';
@@ -89,6 +91,10 @@ INSERT INTO r(k,v) SELECT 'C2 21 h 30 : silence (0)', count(*)::text FROM due WH
 INSERT INTO due SELECT 'alerte', * FROM public.notification_claim_due_team(((SELECT d FROM ids) + time '12:45') AT TIME ZONE 'Europe/Paris');
 INSERT INTO r(k,v) SELECT 'C3 12 h 45 : alerte et review ensemble (athlete_alert,athlete_review)',
   (SELECT string_agg(i->>'kind', ',' ORDER BY i->>'kind') FROM jsonb_array_elements(parts->'items') i) FROM due WHERE at = 'alerte';
+INSERT INTO r(k,v) SELECT 'C3b cibles : la blessure, la semaine de la review (injury,review:2099-01-05)',
+  (SELECT string_agg((i->'target'->>'type') || coalesce(':' || (i->'target'->>'day'), ''), ',' ORDER BY i->>'kind') FROM jsonb_array_elements(parts->'items') i) FROM due WHERE at = 'alerte';
+INSERT INTO r(k,v) SELECT 'C3c référence inconnue ou élément supprimé : pas de cible (0)',
+  count(t)::text FROM (SELECT public._notification_target(x) AS t FROM unnest(ARRAY['x', 'alert:pas-un-uuid:2026-01-01', 'workout:' || gen_random_uuid(), 'autre:' || gen_random_uuid()]) x) q;
 INSERT INTO due SELECT 'encore', * FROM public.notification_claim_due_team(((SELECT d FROM ids) + time '14:00') AT TIME ZONE 'Europe/Paris');
 INSERT INTO r(k,v) SELECT 'C4 plus rien ensuite (0)', count(*)::text FROM due WHERE at = 'encore';
 
@@ -113,6 +119,7 @@ INSERT INTO due SELECT 'h0800', * FROM public.notification_claim_due_team(((SELE
 INSERT INTO due SELECT 'h0815', * FROM public.notification_claim_due_team(((SELECT d FROM ids) + time '08:15') AT TIME ZONE 'Europe/Paris');
 INSERT INTO r(k,v) SELECT 'D1 un seul message, à 8 h (h0800:team_morning)', string_agg(at || ':' || kind, ',') FROM due WHERE at LIKE 'h08%' OR at LIKE 'h07%';
 INSERT INTO r(k,v) SELECT 'D2 Léa citée (Léa)', parts->'items'->0->>'name' FROM due WHERE at = 'h0800';
+INSERT INTO r(k,v) SELECT 'D2b cible : la journée d''hier (true)', ((parts->'items'->0->'target'->>'day')::date = (SELECT d - 1 FROM ids))::text FROM due WHERE at = 'h0800';
 DELETE FROM notification_log WHERE kind = 'team_morning';
 UPDATE workout_logs SET status = 'completed' WHERE id = (SELECT w_miss FROM ids);
 INSERT INTO due SELECT 'fait', * FROM public.notification_claim_due_team(((SELECT d FROM ids) + time '08:30') AT TIME ZONE 'Europe/Paris');

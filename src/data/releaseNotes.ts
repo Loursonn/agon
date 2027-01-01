@@ -171,6 +171,48 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     ],
   },
   {
+    id: "2026-12-30-notifications-clic-precis",
+    date: "2026-12-30",
+    kind: "feature",
+    title: "Une notification ouvre directement ce dont elle parle",
+    summary: "Tu touches la notification, tu arrives sur la blessure, le mot ou le bilan concerné. Plus besoin de chercher.",
+    sections: [
+      {
+        title: "Pour toi",
+        points: [
+          "« A signalé quelque chose d'important » ouvre la blessure concernée, mise en évidence dans Santé.",
+          "« A commenté sa séance » ouvre le mot de ton athlète, sur la séance et sur chaque exercice. Il se lit aussi sur téléphone.",
+          "« A envoyé sa weekly review » ouvre son bilan, à la bonne semaine.",
+          "Si la notification parle de plusieurs choses à la fois, elle ouvre ton accueil.",
+        ],
+      },
+      {
+        title: "Pour tes athlètes",
+        points: [
+          "Ton commentaire sur un exercice s'affiche maintenant en haut de leur séance, et la notification l'ouvre directement.",
+          "Un commentaire sur une fiche ouvre la fiche. Ton retour de la semaine s'ouvre sur leur accueil.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-30-blessures-sante-telephone",
+    date: "2026-12-30",
+    kind: "fix",
+    title: "Les blessures s'affichent dans Santé sur téléphone",
+    summary: "La notification « a signalé quelque chose d'important » ouvrait Santé, où la blessure n'apparaissait pas. Elle y est maintenant.",
+    sections: [
+      {
+        title: "Ce que ça change",
+        points: [
+          "Dans Suivi, puis Santé, une blessure en cours s'affiche tout en haut : zone, douleur, impact sur l'entraînement et étape de résolution.",
+          "Dessous, tu lis les dernières douleurs notées en fin de séance, avec le mot de ton athlète.",
+          "Le même détail s'affiche dans le bilan de la semaine.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-30-montre-chrono-par-cote",
     date: "2026-12-30",
     kind: "fix",
