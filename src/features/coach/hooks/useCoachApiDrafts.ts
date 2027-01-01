@@ -7,6 +7,7 @@ import {
   syncDocAssignmentsFromEnergy,
   syncDocAssignmentsFromProg,
 } from "@/features/shared/hooks/fiches/syncDocAssignments";
+import { invalidateAppointments } from "@/api/appointments";
 import { invalidateDocs } from "@/api/docs";
 import { invalidateProgram } from "@/api/program";
 import { invalidateEnergy } from "@/api/energy";
@@ -65,6 +66,7 @@ function invalidateAfterWrite(qc: QueryClient, athleteId: string) {
   void invalidateProgram(qc, athleteId);
   void invalidateEnergy(qc, null);
   void invalidateTests(qc, athleteId);
+  void invalidateAppointments(qc);
   // Retour et validation du bilan de la semaine (set_week_review, validate_week_review).
   void invalidateCoachRetours(qc, athleteId);
   qc.invalidateQueries({ queryKey: QK.dayThemes(athleteId) });

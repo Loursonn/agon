@@ -10,6 +10,7 @@ function fakeAdmin(opts: {
   connError?: { message: string; code?: string };
   disconnectError?: string;
   deleteError?: string;
+  calendar?: boolean;
   objects?: Array<{ bucket_id: string; object_name: string }>;
 } = {}) {
   const calls: Call[] = [];
@@ -41,6 +42,7 @@ function fakeAdmin(opts: {
           if (table === "profiles") return filter(table, "select", { role: opts.role ?? "athlete" });
           if (table === "current_consents") return filter(table, "select", { granted: true, doc_version: "2026-11-13" });
           if (table === "provider_connections") return filter(table, "select", opts.connections ?? [], opts.connError ?? null);
+          if (table === "calendar_connections") return filter(table, "select", opts.calendar ? { coach_id: "u1" } : null);
           return filter(table, "select", null);
         },
         insert: (row: Record<string, unknown>) => {
@@ -97,6 +99,7 @@ describe("deleteAccount", () => {
       "select provider_connections",
       "invoke provider-disconnect",
       "delete provider_webhook_inbox",
+      "select calendar_connections",
       "deleteUser",
     ]);
   });
@@ -113,6 +116,12 @@ describe("deleteAccount", () => {
     const { admin, calls } = fakeAdmin();
     await deleteAccount(admin, "u1", "user");
     expect(calls.find((c) => c[0] === "select provider_connections")).toEqual(["select provider_connections", ["athlete_id", "u1"]]);
+  });
+
+  it("agenda Google du coach : accès révoqué avant la suppression, même si Google échoue", async () => {
+    const { admin, calls } = fakeAdmin({ role: "coach", calendar: true, disconnectError: "timeout" });
+    expect(await deleteAccount(admin, "u1", "user")).toEqual({ warnings: ["agenda: timeout"] });
+    expect(calls.slice(-2)).toEqual([["invoke google-calendar", { action: "forget", coach_id: "u1" }], ["deleteUser", "u1"]]);
   });
 
   it("un fournisseur injoignable n'empêche pas la suppression : avertissement", async () => {

@@ -38,6 +38,139 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-31-appliquer-claude",
+    date: "2026-12-31",
+    kind: "fix",
+    title: "« Appliquer » une proposition de Claude fonctionne de nouveau",
+    summary: "Le bouton du panneau Claude, dans la fiche de l'athlète, répondait par une erreur. « Annuler » aussi.",
+    sections: [{ title: "Rien à refaire", points: ["Tes propositions en attente sont toujours là : tu peux les appliquer."] }],
+  },
+  {
+    id: "2026-12-31-assistant-rendez-vous",
+    date: "2026-12-31",
+    kind: "feature",
+    title: "Claude peut préparer tes rendez-vous",
+    summary: "Ton assistant lit tes prochains rendez-vous et en propose un. Rien ne part sans ton accord, et tout s'annule.",
+    sections: [
+      {
+        title: "Ce que tu peux lui demander",
+        points: [
+          "« Quels sont mes prochains rendez-vous ? » : date, réponse de l'athlète et lien de l'appel.",
+          "« Propose un point à Léa mardi à 18 h » : la proposition t'attend dans la fiche de l'athlète, badge « Claude ». Agon te prévient si l'heure est déjà prise.",
+          "Une fois appliquée, ton athlète la reçoit et répond comme d'habitude.",
+        ],
+      },
+      {
+        title: "Ce qu'il ne voit pas",
+        points: [
+          "Ton agenda Google et le mot laissé par ton athlète ne lui sont jamais transmis.",
+          "Il ne lit les rendez-vous d'un athlète qu'après son accord sur le nouveau texte.",
+        ],
+      },
+      {
+        title: "Pour en profiter",
+        points: ["Redonne à Claude le mode d'emploi à jour, à télécharger dans les Nouveautés."],
+      },
+    ],
+  },
+  {
+    id: "2026-12-31-point-hebdo",
+    date: "2026-12-31",
+    kind: "feature",
+    title: "Le point hebdo se propose tout seul",
+    summary: "Règle une fois le jour et l'heure de chaque athlète : Agon envoie la proposition chaque semaine, ton athlète répond.",
+    sections: [
+      {
+        title: "Chaque athlète à son rythme",
+        points: [
+          "« Point hebdo », en haut de la fiche d'un athlète : jour, heure, durée, chaque semaine ou plus espacé, et combien de jours avant la proposition part.",
+          "Tous tes points hebdo se retrouvent dans Paramètres › Rendez-vous.",
+          "Sans réponse, le rendez-vous reste en attente : jamais accepté à la place de ton athlète.",
+          "S'il déplace une semaine, la suivante revient à l'heure habituelle. Cette heure n'est jamais proposée à un autre.",
+        ],
+      },
+      {
+        title: "Mettre en pause",
+        points: ["Vacances, blessure : mets le point en pause, avec ou sans date de reprise. Un rendez-vous déjà confirmé reste."],
+      },
+    ],
+  },
+  {
+    id: "2026-12-31-google-agenda",
+    date: "2026-12-31",
+    kind: "feature",
+    title: "Relie ton Google Agenda à Agon",
+    summary: "Tes rendez-vous s'écrivent dans ton agenda, et ce que tu y as déjà bloque l'heure pour tes athlètes. Facultatif : sans Google, rien ne change.",
+    sections: [
+      {
+        title: "Connecter ton agenda",
+        points: [
+          "Dans Paramètres › Rendez-vous, touche « Connecter Google Agenda », puis choisis l'agenda à utiliser. Tu peux le déconnecter quand tu veux.",
+          "Tes athlètes ne voient que tes heures libres, jamais ce qu'il y a dans ton agenda.",
+        ],
+      },
+      {
+        title: "Dans les deux sens",
+        points: [
+          "Un rendez-vous proposé apparaît en attente dans ton agenda, passe en vert quand ton athlète confirme, et bouge s'il choisit une autre heure.",
+          "Tu déplaces ou supprimes l'événement dans Google ? Agon suit et prévient ton athlète.",
+          "Choisis « Google Meet » comme type d'appel : le lien se crée tout seul.",
+        ],
+      },
+      {
+        title: "Tes rendez-vous déjà notés",
+        points: [
+          "« Relier mes rendez-vous existants » affiche ce que tu avais dans ton agenda : dis à quel athlète appartient chacun, sans doublon.",
+        ],
+      },
+      {
+        title: "Si Google ne répond pas",
+        points: [
+          "Les réponses sont quand même enregistrées. Ton accueil affiche « Agenda pas à jour » et Agon réessaie tout seul.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "2026-12-31-rendez-vous-agon",
+    date: "2026-12-31",
+    kind: "feature",
+    title: "Tes rendez-vous avec tes athlètes, dans Agon",
+    summary: "Propose un appel depuis le planning : ton athlète répond en un geste, ou choisit un autre créneau libre. Tu vois le prochain rendez-vous à côté de son prénom.",
+    sections: [
+      {
+        title: "Proposer un rendez-vous",
+        points: [
+          "Dans le planning, touche « + » sur un jour, puis « Rendez-vous » : date, heure, durée, lien de visio ou téléphone. Tu peux le répéter chaque semaine.",
+          "Agon te prévient si tu as déjà quelqu'un à cette heure-là.",
+          "Le rendez-vous s'affiche dans la semaine de ton athlète et dans la tienne : En attente, Confirmé ou À recaler.",
+        ],
+      },
+      {
+        title: "Chez ton athlète",
+        points: [
+          "À l'ouverture d'Agon, ta proposition s'affiche. La réponse tient en un geste : « Je serai là » ou « Je ne peux pas ».",
+          "Pas disponible ? Ton athlète choisit une autre heure parmi tes créneaux libres : c'est confirmé tout de suite. Sinon, tu reçois un mot et tu proposes une autre date.",
+          "Vous recevez tous les deux une notification à chaque réponse ou changement, et ton athlète un rappel dans l'heure qui précède l'appel.",
+        ],
+      },
+      {
+        title: "Tes disponibilités",
+        points: [
+          "Dans Paramètres › Rendez-vous, indique tes heures libres, ta durée habituelle et ton lien de visio, puis ouvre tes créneaux.",
+          "Tes athlètes peuvent alors réserver seuls, avec le « + » d'un jour de leur semaine. Tant que tes créneaux sont fermés, ton lien Calendly continue de marcher.",
+          "Sans agenda relié, Agon ne connaît que les rendez-vous pris ici : n'ouvre que des heures vraiment libres.",
+        ],
+      },
+      {
+        title: "Sur ton accueil",
+        points: [
+          "Sous le prénom de chaque athlète : le prochain rendez-vous, son état, « Copier le lien » et « Rejoindre ». S'il n'y en a pas, « Proposer » ouvre la fenêtre.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-30-blessures-sante-telephone",
     date: "2026-12-30",
     kind: "fix",

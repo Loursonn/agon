@@ -15,6 +15,8 @@ import { standsAlone, type PlanningCardModel } from "@/lib/planningCard";
 import { LIFE_EVENT_COLOR, CARD_MONO } from "./calendarConstants";
 import { WeekDayBadge } from "@/features/shared/components/availability/WeekDayBadge";
 import { weekDaySummary, type WeekTemplateDay } from "@/lib/weekTemplate";
+import type { Appointment } from "@/api/appointments";
+import { DayAppointments } from "@/features/coach/components/appointments/DayAppointments";
 import { WatchFreeChip } from "./WatchFreeChip";
 import { DayThemeMenu } from "./DayThemeMenu";
 import { DraggableEventChip } from "./DraggableEventChip";
@@ -39,7 +41,10 @@ export function DroppableDay({
   chains = [],
   painNote = null,
   weekTemplate = null,
+  appointments = [],
 }: {
+  /** Rendez-vous coach / athlète de ce jour. */
+  appointments?: Appointment[];
   /** Semaine type de l'athlète pour ce jour. */
   weekTemplate?: WeekTemplateDay | null;
   /** « Blessé / malade » du wellness ce jour-là : pastille Douleur (note en infobulle). */
@@ -207,6 +212,8 @@ export function DroppableDay({
         );
       })}
 
+      <DayAppointments list={appointments} variant={tall ? "column" : "month"} />
+
       {/* Life events — subtle informational bands */}
       {events.filter((e) => e.type === "life_event").map((le) => (
         <div
@@ -241,7 +248,7 @@ export function DroppableDay({
         const lifeCount = events.length - regularEvents.length;
         // Les fiches du jour prennent une ligne (la case fait 110 px, overflow caché).
         const ficheLines = dayFiches.length > 0 ? 1 : 0;
-        const maxAfterLife = Math.max(1, maxVisible - lifeCount - ficheLines);
+        const maxAfterLife = Math.max(1, maxVisible - lifeCount - ficheLines - appointments.length);
         const overflow = Math.max(0, regularEvents.length + watchFree.length - maxAfterLife);
         const freeShown = watchFree.slice(0, Math.max(0, maxAfterLife - regularEvents.length));
         return (

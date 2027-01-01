@@ -10,6 +10,7 @@ import { localIsoDay } from "@shared/domain/dates";
 import { subViewsOf, visibleAthleteTabs } from "@/lib/coachAthleteTabs";
 import { useSelectedAthlete } from "@/features/coach/context/SelectedAthleteContext";
 import type { CycleLite, CycleWeek } from "@/api/program";
+import { AthleteNextAppointment } from "@/features/coach/components/appointments/NextAppointment";
 import { Avatar, Chevron, DISPLAY, Dot, MONO, Tag, lightColor, shortDate } from "./phoneUi";
 
 
@@ -150,6 +151,7 @@ export default function CoachPhoneAthleteHeader() {
           <Dot color={feu} size={12} />
         </span>
       </div>
+      <AthleteNextAppointment athleteId={athleteId} athleteName={name.split(" ")[0]} />
       {tabs}
       {subNav}
     </header>

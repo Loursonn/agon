@@ -47,8 +47,9 @@ const job = (table: string, column: string, select?: string): ExportJob => ({ ta
  *
  * Volontairement absentes :
  *  - secrets et état technique : `athlete_claims` (jeton du lien de première
- *    connexion), `provider_oauth_states` (vérificateur PKCE), `provider_tokens`
- *    (jetons, dans le Vault), `coach_api_rate` (compteur), `provider_fit_quota` ;
+ *    connexion), `provider_oauth_states` et `calendar_oauth_states` (vérificateur
+ *    PKCE), `provider_tokens` et `calendar_tokens` (jetons, dans le Vault),
+ *    `appointment_calendar` (file d'écriture vers l'agenda), `coach_api_rate` (compteur), `provider_fit_quota` ;
  *  - bibliothèques sans auteur et contenus de l'application (exercices
  *    officiels, grilles Hyrox, nouveautés, roadmap).
  * La nutrition et le wellness vivent dans `app_data` (clés `asp:*`), exporté
@@ -72,11 +73,18 @@ const OPTIONAL_TABLES = new Set([
   "bilan_shares",
   // Semaine type et matériel (20261229120000), absents tant que la migration n'est pas en prod.
   "athlete_week_days", "athlete_equipment",
+  // Rendez-vous (20261231120000), absents tant que la migration n'est pas en prod.
+  "appointments", "appointment_series", "coach_booking_settings",
+  // Agenda du coach (20261231180000), absent tant que la migration n'est pas en prod.
+  "calendar_connections", "calendar_busy",
 ]);
 
 export const EXPORT_JOBS: readonly ExportJob[] = [
   // ── Athlète : tout ce qui le concerne (`athlete_id`) ─────────────────────
   job("app_data", "athlete_id"),
+  // Rendez-vous avec le coach, avec leur historique (qui, quand).
+  job("appointments", "athlete_id", "*, appointment_history(*)"),
+  job("appointment_series", "athlete_id"),
   // Santé (copie relationnelle d'app_data, migration 20261110100000) : lue
   // seulement si la table existe déjà en prod.
   job("wellness_entries", "athlete_id"),
@@ -178,6 +186,14 @@ export const EXPORT_JOBS: readonly ExportJob[] = [
   job("athlete_staff", "staff_id"),
   job("staff_invitations", "invited_by", STAFF_INVITATION_COLUMNS),
   job("staff_invitations", "used_by", STAFF_INVITATION_COLUMNS),
+
+  // ── Coach : rendez-vous et disponibilités ───────────
+  job("appointments", "coach_id", "*, appointment_history(*)"),
+  job("appointment_series", "coach_id"),
+  job("coach_booking_settings", "coach_id"),
+  // Agenda Google : connexion et heures prises. Ni jetons (Vault), ni verrous de synchro.
+  job("calendar_connections", "coach_id", "coach_id, provider, status, calendar_id, calendar_name, connected_at, last_pull_at"),
+  job("calendar_busy", "coach_id"),
 
   // ── Coach : assistant IA, fiches et bibliothèques ───────────
   // Jamais la clé ni son empreinte : nom et dates seulement.

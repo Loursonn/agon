@@ -57,6 +57,8 @@ import { applyCareOp, syncFicheAssignments, undoCareInserted, undoCareStep } fro
 import { applyReviewOp, isReviewOpName, parseWeekRetourStep, type ReviewOp, undoWeekRetour } from "./coachApiReview.ts";
 import { applyEnergyEdit, parseEnergyFieldsStep, undoEnergyEdit } from "./coachApiEnergyEdit.ts";
 
+import { appointmentChanged, type AppointmentOp, applyAppointmentOps, undoAppointment } from "./coachApiAppointments.ts";
+
 export { ApplyConflict, type Db, hashJson, INSERTED_TABLES, type InsertedTable, RESTORE_TABLES, type RestoreTable, type UndoStep };
 
 /** Valeur par défaut des objectifs, comme `useAthletePersistedState`. */
@@ -92,7 +94,7 @@ export async function applyDraft(input: ApplyInput): Promise<ApplyResult> {
     if (report.failed.length > 0) console.error("coach-api rollback incomplet:", report.failed.join(" ; "));
     throw e;
   }
-  if (input.kind !== "objectifs") await syncFiches(input.db, input.athleteId, input.coachId);
+  if (input.kind !== "objectifs" && input.kind !== "rendez_vous") await syncFiches(input.db, input.athleteId, input.coachId);
   return { undo: journal, ...(goals ? { goals } : {}) };
 }
 
@@ -145,6 +147,11 @@ async function run(input: ApplyInput, journal: UndoStep[]): Promise<GoalsShape |
     const after_hash = await writeKey(db, athleteId, "asp:goals", next);
     journal.push({ t: "app_data", key: "asp:goals", before, after_hash });
     return next;
+  }
+
+  if (kind === "rendez_vous") {
+    await applyAppointmentOps(db, athleteId, coachId, ops as AppointmentOp[], journal);
+    return undefined;
   }
 
   if (kind === "semaine") {
@@ -477,6 +484,8 @@ export function parseUndo(raw: unknown): UndoStep[] {
     } else if (o.t === "energy_session_fields") {
       const step = parseEnergyFieldsStep(o);
       if (step) out.push(step);
+    } else if (o.t === "appointment" && typeof o.id === "string" && typeof o.starts_at === "string") {
+      out.push({ t: "appointment", id: o.id, starts_at: o.starts_at });
     } else if (o.t === "habit_tracker" && Array.isArray(o.habit_ids)) {
       out.push({ t: "habit_tracker", habit_ids: o.habit_ids.filter((x): x is string => typeof x === "string") });
     }
@@ -517,6 +526,7 @@ export async function undoSteps(
   if (!force) {
     const changed: string[] = [];
     for (const s of steps) {
+      if (s.t === "appointment" && await appointmentChanged(db, athleteId, coachId, s)) changed.push("rendez_vous");
       if (s.t !== "app_data") continue;
       if ((await hashJson(await readKey(db, athleteId, s.key))) !== s.after_hash) changed.push(s.key);
     }
@@ -605,6 +615,7 @@ async function undoOne(db: Db, athleteId: string, coachId: string, s: UndoStep):
     await undoProgSessionFields(db, athleteId, s);
     return 0;
   }
+  if (s.t === "appointment") return undoAppointment(db, athleteId, coachId, s);
   if (s.t === "week_retour") return undoWeekRetour(db, athleteId, s);
   if (s.t === "energy_session_fields") return undoEnergyEdit(db, athleteId, s);
   if (s.t === "fiche_link" || s.t === "fiche_unlink" || s.t === "fiche_perso" || s.t === "habit_tracker") {
