@@ -61,6 +61,7 @@ SELECT cron.schedule('appointments-tick', '12 * * * *', 'SELECT public.appointme
 SELECT cron.schedule('coros-sync', '40 3 * * *', 'SELECT public.trigger_coros_sync();');
 SELECT cron.schedule('garmin-maintenance', '7 * * * *', 'SELECT public.trigger_garmin_maintenance();');
 SELECT cron.schedule('garmin-workouts', '*/30 * * * *', 'SELECT public.trigger_garmin_workouts()');
+SELECT cron.schedule('google-calendar', '*/5 * * * *', 'SELECT public.trigger_google_calendar()');
 SELECT cron.schedule('notifications-dispatch', '*/15 * * * *', 'SELECT public.trigger_notifications_dispatch();');
 SELECT cron.schedule('mark-missed-workouts', '0 3 * * *', 'SELECT public.run_workout_status_maintenance();');
 SELECT cron.schedule('purge-oauth-states', '10 3 * * *', 'SELECT public.purge_expired_oauth_states();');

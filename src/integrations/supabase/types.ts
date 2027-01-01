@@ -658,6 +658,70 @@ export type Database = {
           },
         ]
       }
+      appointment_calendar: {
+        Row: {
+          adopted: boolean
+          appointment_id: string | null
+          attempts: number
+          calendar_id: string
+          coach_id: string
+          done_rev: number
+          event_id: string | null
+          id: string
+          last_error: string | null
+          next_try_at: string
+          rev: number
+          synced_from: string | null
+          synced_to: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          adopted?: boolean
+          appointment_id?: string | null
+          attempts?: number
+          calendar_id: string
+          coach_id: string
+          done_rev?: number
+          event_id?: string | null
+          id?: string
+          last_error?: string | null
+          next_try_at?: string
+          rev?: number
+          synced_from?: string | null
+          synced_to?: string | null
+        }
+        Update: {
+          adopted?: boolean
+          appointment_id?: string | null
+          attempts?: number
+          calendar_id?: string
+          coach_id?: string
+          done_rev?: number
+          event_id?: string | null
+          id?: string
+          last_error?: string | null
+          next_try_at?: string
+          rev?: number
+          synced_from?: string | null
+          synced_to?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_calendar_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: true
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointment_calendar_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointment_history: {
         Row: {
           action: string
@@ -731,6 +795,7 @@ export type Database = {
         Row: {
           active: boolean
           athlete_id: string
+          calendar_event_id: string | null
           coach_id: string
           created_at: string
           duration_min: number
@@ -749,6 +814,7 @@ export type Database = {
         Insert: {
           active?: boolean
           athlete_id: string
+          calendar_event_id?: string | null
           coach_id: string
           created_at?: string
           duration_min: number
@@ -766,6 +832,7 @@ export type Database = {
         Update: {
           active?: boolean
           athlete_id?: string
+          calendar_event_id?: string | null
           coach_id?: string
           created_at?: string
           duration_min?: number
@@ -820,8 +887,9 @@ export type Database = {
           updated_at: string
           video_mode: string
           video_url: string | null
+          _calendar_mark: undefined | null
         }
-        ComputedFields: never
+        ComputedFields: "_calendar_mark"
         Insert: {
           athlete_id: string
           coach_id: string
@@ -1459,6 +1527,153 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_busy: {
+        Row: {
+          coach_id: string
+          ends_at: string
+          event_id: string
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          coach_id: string
+          ends_at: string
+          event_id: string
+          starts_at: string
+        }
+        Update: {
+          coach_id?: string
+          ends_at?: string
+          event_id?: string
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_busy_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_connections"
+            referencedColumns: ["coach_id"]
+          },
+        ]
+      }
+      calendar_connections: {
+        Row: {
+          calendar_id: string | null
+          calendar_name: string | null
+          coach_id: string
+          connected_at: string
+          last_attempt_at: string | null
+          last_error: string | null
+          last_pull_at: string | null
+          lock_token: string | null
+          locked_until: string | null
+          provider: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          calendar_id?: string | null
+          calendar_name?: string | null
+          coach_id: string
+          connected_at?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          last_pull_at?: string | null
+          lock_token?: string | null
+          locked_until?: string | null
+          provider?: string
+          status?: string
+        }
+        Update: {
+          calendar_id?: string | null
+          calendar_name?: string | null
+          coach_id?: string
+          connected_at?: string
+          last_attempt_at?: string | null
+          last_error?: string | null
+          last_pull_at?: string | null
+          lock_token?: string | null
+          locked_until?: string | null
+          provider?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_connections_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_oauth_states: {
+        Row: {
+          coach_id: string
+          code_verifier: string
+          created_at: string
+          redirect_uri: string
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          coach_id: string
+          code_verifier: string
+          created_at?: string
+          redirect_uri: string
+          state: string
+        }
+        Update: {
+          coach_id?: string
+          code_verifier?: string
+          created_at?: string
+          redirect_uri?: string
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_oauth_states_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_tokens: {
+        Row: {
+          access_expires_at: string | null
+          access_secret_id: string
+          coach_id: string
+          refresh_secret_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_expires_at?: string | null
+          access_secret_id: string
+          coach_id: string
+          refresh_secret_id: string
+          updated_at?: string
+        }
+        Update: {
+          access_expires_at?: string | null
+          access_secret_id?: string
+          coach_id?: string
+          refresh_secret_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_tokens_coach_id_fkey"
+            columns: ["coach_id"]
+            isOneToOne: true
+            referencedRelation: "calendar_connections"
+            referencedColumns: ["coach_id"]
           },
         ]
       }
@@ -7440,6 +7655,20 @@ export type Database = {
         Args: { p_now: string; p_series?: string }
         Returns: number
       }
+      _calendar_blind: {
+        Args: { p_coach: string; p_now: string }
+        Returns: boolean
+      }
+      _calendar_event_id: { Args: { p_appointment: string }; Returns: string }
+      _calendar_mark: {
+        Args: {
+          a: Omit<
+            Database["public"]["Tables"]["appointments"]["Row"],
+            Database["public"]["Tables"]["appointments"]["ComputedFields"]
+          >
+        }
+        Returns: undefined
+      }
       _cleanup: { Args: Record<PropertyKey, never>; Returns: boolean }
       _coach_busy: {
         Args: {
@@ -7954,6 +8183,130 @@ export type Database = {
       auto_link_day: {
         Args: { p_athlete: string; p_day: string }
         Returns: number
+      }
+      calendar_adopt: {
+        Args: {
+          p_athlete: string
+          p_coach: string
+          p_confirmed: boolean
+          p_event_id: string
+          p_from: string
+          p_interval?: number
+          p_master?: string
+          p_to: string
+          p_video_url?: string
+        }
+        Returns: string
+      }
+      calendar_choose: {
+        Args: { p_calendar_id: string; p_coach: string; p_name: string }
+        Returns: undefined
+      }
+      calendar_claim: {
+        Args: { p_coach?: string; p_limit?: number }
+        Returns: {
+          calendar_id: string
+          coach_id: string
+          lock_token: string
+        }[]
+      }
+      calendar_disconnect: { Args: { p_coach: string }; Returns: undefined }
+      calendar_event_deleted: { Args: { p_link: string }; Returns: undefined }
+      calendar_event_moved: {
+        Args: { p_from: string; p_link: string; p_to: string }
+        Returns: boolean
+      }
+      calendar_links: {
+        Args: { p_coach: string }
+        Returns: {
+          adopted: boolean
+          appointment_id: string
+          due: boolean
+          ends_at: string
+          event_id: string
+          first_name: string
+          id: string
+          rev: number
+          series_day: string
+          series_event_id: string
+          series_id: string
+          starts_at: string
+          status: string
+          synced_from: string
+          synced_to: string
+          timezone: string
+          title: string
+          video_mode: string
+          video_url: string
+        }[]
+      }
+      calendar_pulled: {
+        Args: { p_busy: Json; p_coach: string; p_token: string }
+        Returns: undefined
+      }
+      calendar_push_failed: {
+        Args: { p_error: string; p_link: string }
+        Returns: undefined
+      }
+      calendar_pushed: {
+        Args: {
+          p_event_id: string
+          p_from: string
+          p_link: string
+          p_rev: number
+          p_to: string
+          p_video_url?: string
+        }
+        Returns: undefined
+      }
+      calendar_release: {
+        Args: {
+          p_coach: string
+          p_error?: string
+          p_reconnect?: boolean
+          p_token: string
+        }
+        Returns: undefined
+      }
+      calendar_series_ended: { Args: { p_series: string }; Returns: undefined }
+      calendar_state_consume: {
+        Args: { p_coach: string; p_state: string }
+        Returns: {
+          code_verifier: string
+          redirect_uri: string
+        }[]
+      }
+      calendar_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          calendar_id: string
+          calendar_name: string
+          last_pull_at: string
+          late: boolean
+          pending: number
+          status: string
+        }[]
+      }
+      calendar_sync_target: {
+        Args: { p_appointment?: string; p_coach?: string }
+        Returns: string
+      }
+      calendar_token_read: {
+        Args: { p_coach: string }
+        Returns: {
+          access_token: string
+          expires_at: string
+          refresh_token: string
+        }[]
+      }
+      calendar_token_write: {
+        Args: {
+          p_access: string
+          p_coach: string
+          p_expires_at: string
+          p_refresh: string
+        }
+        Returns: undefined
       }
       can_coach_athlete: { Args: { athlete_uuid: string }; Returns: boolean }
       can_read_doc: { Args: { doc_uuid: string }; Returns: boolean }
@@ -9389,6 +9742,10 @@ export type Database = {
         Returns: undefined
       }
       trigger_garmin_workouts: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      trigger_google_calendar: {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }

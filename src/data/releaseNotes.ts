@@ -38,6 +38,42 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: "2026-12-31-google-agenda",
+    date: "2026-12-31",
+    kind: "feature",
+    title: "Relie ton Google Agenda à Agon",
+    summary: "Tes rendez-vous s'écrivent dans ton agenda, et ce que tu y as déjà bloque l'heure pour tes athlètes. Facultatif : sans Google, rien ne change.",
+    sections: [
+      {
+        title: "Connecter ton agenda",
+        points: [
+          "Dans Paramètres › Rendez-vous, touche « Connecter Google Agenda », puis choisis l'agenda à utiliser. Tu peux le déconnecter quand tu veux.",
+          "Tes athlètes ne voient que tes heures libres, jamais ce qu'il y a dans ton agenda.",
+        ],
+      },
+      {
+        title: "Dans les deux sens",
+        points: [
+          "Un rendez-vous proposé apparaît en attente dans ton agenda, passe en vert quand ton athlète confirme, et bouge s'il choisit une autre heure.",
+          "Tu déplaces ou supprimes l'événement dans Google ? Agon suit et prévient ton athlète.",
+          "Choisis « Google Meet » comme type d'appel : le lien se crée tout seul.",
+        ],
+      },
+      {
+        title: "Tes rendez-vous déjà notés",
+        points: [
+          "« Relier mes rendez-vous existants » affiche ce que tu avais dans ton agenda : dis à quel athlète appartient chacun, sans doublon.",
+        ],
+      },
+      {
+        title: "Si Google ne répond pas",
+        points: [
+          "Les réponses sont quand même enregistrées. Ton accueil affiche « Agenda pas à jour » et Agon réessaie tout seul.",
+        ],
+      },
+    ],
+  },
+  {
     id: "2026-12-31-rendez-vous-agon",
     date: "2026-12-31",
     kind: "feature",
@@ -65,7 +101,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         points: [
           "Dans Paramètres › Rendez-vous, indique tes heures libres, ta durée habituelle et ton lien de visio, puis ouvre tes créneaux.",
           "Tes athlètes peuvent alors réserver seuls, avec le « + » d'un jour de leur semaine. Tant que tes créneaux sont fermés, ton lien Calendly continue de marcher.",
-          "Agon ne lit pas encore ton agenda : n'ouvre que des heures vraiment libres.",
+          "Sans agenda relié, Agon ne connaît que les rendez-vous pris ici : n'ouvre que des heures vraiment libres.",
         ],
       },
       {

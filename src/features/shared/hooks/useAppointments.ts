@@ -7,6 +7,7 @@ import {
   isBookingOpen, pickSlot, proposeAppointment, saveBookingSettings, stopSeries, updateAppointment,
   type AppointmentDraft, type BookingSettings,
 } from "@/api/appointments";
+import { invalidateCalendar, syncCalendar, type SyncTarget } from "@/api/calendar";
 import { appointmentVisibility, appointmentWindow, openAppointment, subscribeAppointmentWindow } from "@/lib/appointmentWindow";
 import { deviceTimezone } from "@/lib/appointments";
 
@@ -48,12 +49,16 @@ export function useBookingOpen(coachId: string | null) {
   });
 }
 
+/** Agenda du coach relu d'abord, quatre secondes au plus : au-delà, la dernière lecture suffit. */
+const calendarFirst = (target: SyncTarget) =>
+  Promise.race([syncCalendar(target), new Promise<void>((done) => setTimeout(done, 4000))]);
+
 /** Toujours relus : une heure affichée a pu être prise entre-temps. */
 export function useFreeSlots(target: { appointmentId: string } | { coachId: string }) {
   return useQuery({
     queryKey: appointmentKeys.slots("appointmentId" in target ? target.appointmentId : target.coachId),
     staleTime: 0, gcTime: 0, refetchOnWindowFocus: true,
-    queryFn: () => getFreeSlots(target),
+    queryFn: async () => { await calendarFirst(target); return getFreeSlots(target); },
   });
 }
 
@@ -91,23 +96,35 @@ export type AppointmentAction =
   | { do: "pick"; id: string; startsAt: string }
   | { do: "book"; coachId: string; startsAt: string }
   | { do: "cancel"; id: string }
-  | { do: "propose"; athleteId: string; draft: AppointmentDraft; weekly: boolean }
+  | { do: "propose"; coachId: string; athleteId: string; draft: AppointmentDraft; weekly: boolean }
   | { do: "update"; id: string; draft: AppointmentDraft }
   | { do: "stop"; seriesId: string };
 
+function runAction(a: AppointmentAction): Promise<void> {
+  switch (a.do) {
+    case "accept": return acceptAppointment(a.id);
+    case "decline": return declineAppointment(a.id, a.note);
+    case "pick": return pickSlot(a.id, a.startsAt);
+    case "book": return bookAppointment(a.coachId, a.startsAt);
+    case "cancel": return cancelAppointment(a.id);
+    case "propose": return proposeAppointment(a.athleteId, a.draft, deviceTimezone(), a.weekly);
+    case "update": return updateAppointment(a.id, a.draft);
+    case "stop": return stopSeries(a.seriesId);
+  }
+}
+
 /** Toutes les écritures d'un rendez-vous : un seul envoi à la fois par écran. */
 export function useAppointmentAction() {
-  return useWrite((a: AppointmentAction) => {
-    switch (a.do) {
-      case "accept": return acceptAppointment(a.id);
-      case "decline": return declineAppointment(a.id, a.note);
-      case "pick": return pickSlot(a.id, a.startsAt);
-      case "book": return bookAppointment(a.coachId, a.startsAt);
-      case "cancel": return cancelAppointment(a.id);
-      case "propose": return proposeAppointment(a.athleteId, a.draft, deviceTimezone(), a.weekly);
-      case "update": return updateAppointment(a.id, a.draft);
-      case "stop": return stopSeries(a.seriesId);
-    }
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: runAction,
+    onSuccess: (_, a) => {
+      // Sans attendre : la réponse est enregistrée, l'agenda du coach suit.
+      const target: SyncTarget | null = "id" in a ? { appointmentId: a.id } : "coachId" in a ? { coachId: a.coachId } : null;
+      if (target) void syncCalendar(target).then(() => invalidateCalendar(qc));
+    },
+    // Même après un refus : l'écran montre un état dépassé.
+    onSettled: () => { void invalidateAppointments(qc); },
   });
 }
 

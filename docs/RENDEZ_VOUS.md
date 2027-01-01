@@ -24,7 +24,7 @@ Règles :
 - Une proposition ne réserve pas le créneau : le premier qui répond l'a, l'autre reçoit `RDV01`.
 - Codes : `RDV01` créneau pris, `RDV02` rendez-vous changé entre-temps, `RDV03` trop de rendez-vous à venir, `RDV04` heure passée, `42501` droits.
 - Suivi arrêté : les rendez-vous à venir sont annulés (déclencheurs `tg_appointments_unfollow`).
-- `_coach_busy(coach, de, à)` est le seul endroit qui dit quand le coach est pris. Google s'y branche au lot 2.
+- `_coach_busy(coach, de, à)` est le seul endroit qui dit quand le coach est pris. Les heures prises dans l'agenda Google y sont ajoutées (lot 2).
 - Cron `appointments-tick` (minute 12 de chaque heure) : date suivante des répétitions, passage à « Passé ».
 
 ## Notifications
@@ -42,3 +42,62 @@ Règles :
 1. Migration `20261231120000_appointments.sql`.
 2. Fonction `notifications-dispatch`.
 3. Client (PR dev → main).
+
+## Lot 2 : Google Agenda (facultatif)
+
+Paramètres › Rendez-vous › Google Agenda. Sans agenda relié, tout marche comme au lot 1.
+
+### Ce qui se passe
+
+| Dans Agon | Dans l'agenda |
+|---|---|
+| Proposé | « Prénom : PH (ATTENTE) », jaune |
+| Confirmé | « Prénom : PH ✅ », vert |
+| Autre créneau | le même événement bouge |
+| Pas disponible, sans créneau | « Prénom : PH (À RECALER) », gris, plage libre |
+| Annulé | événement d'Agon supprimé ; événement créé par le coach : « (ANNULÉ) », plage libre |
+
+« PH » remplace le titre « Point hebdo » ; tout autre titre est écrit en entier.
+
+| Le coach, dans l'agenda | Dans Agon |
+|---|---|
+| Déplace l'événement | nouvelle heure, de nouveau en attente, athlète prévenu |
+| Change seulement la durée | durée suivie, la réponse reste |
+| Supprime l'événement | rendez-vous annulé, athlète prévenu |
+| Arrête la série | Agon cesse de proposer ses dates |
+
+- **Heures prises** : tout événement qui bloque l'heure (pas « disponible », pas refusé), en attente compris. Agon garde les heures, jamais les titres.
+- **Agenda pas relu depuis 12 h** : plus aucun créneau n'est ouvert aux athlètes. Mieux vaut aucun créneau qu'une heure déjà prise.
+- **Pas de boucle** : `synced_from/to` est la dernière heure commune. Celui qui s'en écarte a bougé. Les deux à la fois : Agon gagne.
+- **Panne** : la réponse est enregistrée dans Agon, l'écriture réessayée (2, 4, 8… 60 min), « Agenda pas à jour » sur l'accueil et dans les réglages.
+- **Meet** : créé par Google à la première écriture, relu et rangé dans `appointments.video_url`.
+
+### Rendez-vous déjà dans l'agenda
+
+« Relier mes rendez-vous existants » : une ligne par série ou événement isolé, le coach choisit l'athlète. Un prénom reconnu est affiché comme piste, jamais choisi à sa place. L'événement du coach est gardé ; une série n'est jamais modifiée, chaque réponse s'écrit sur sa date. Seules les répétitions d'un jour par semaine sont suivies ; les autres se relient date par date. Une série déjà posée dans Agon à la même heure est reliée, pas doublée.
+
+Limite : une série décalée en entier vers un autre JOUR est vue comme terminée ; la relier de nouveau.
+
+### Base (`20261231180000_google_agenda.sql`)
+
+`calendar_connections` (état), `calendar_tokens` (références Vault, service_role seul), `calendar_oauth_states` (10 min, une fois), `calendar_busy` (heures prises), `appointment_calendar` (lien et file d'écriture : `rev > done_rev` = à écrire), `appointment_series.calendar_event_id`. Le déclencheur `tg_appointment_calendar` marque chaque changement ; une panne n'y bloque jamais une réponse. Cron `google-calendar`, toutes les 5 minutes, sans appel si personne n'a d'agenda.
+
+### Code
+
+- `_shared/calendar/port.ts` : ce qu'est un agenda pour Agon. `google.ts` : tout ce qui est propre à Google. `sync.ts` : la synchro. `handler.ts` : les actions de la fonction `google-calendar`.
+- `src/api/calendar.ts`, `GoogleCalendarCard`, `ExistingEventsDialog`, `CalendarLateNotice`, `GoogleCalendarReturn` (`/oauth/google-agenda`).
+- Tests : `supabase/tests/google_agenda.sql` ; `_shared/__tests__/googleCalendar.test.ts` avec un faux Google (`fakeGoogle.ts`). **Jamais essayé avec le vrai Google** : à faire à la première connexion, surtout la création du lien Meet, dont la doc ne dit pas noir sur blanc quel droit elle demande.
+
+### Réglages chez Google (Hugo)
+
+1. Google Cloud : projet, API « Google Calendar » activée.
+2. Écran de consentement : externe, domaine `agon-training.com`, liens confidentialité et CGU. Droits : `calendar.events.owned` et `calendar.calendarlist.readonly`, rien d'autre.
+3. Identifiant OAuth « application Web », retour : `https://agon-training.com/oauth/google-agenda`.
+4. Supabase › Edge Functions › Secrets : `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`. `APP_URL` doit valoir `https://agon-training.com`.
+5. En mode « test », Google coupe l'accès au bout de 7 jours : passer en « production ». Tant que Google n'a pas vérifié l'app, un écran d'avertissement s'affiche.
+
+### Mise en production (accord d'Hugo), après le lot 1
+
+1. Migration `20261231180000_google_agenda.sql`.
+2. Secrets ci-dessus, puis fonctions `google-calendar`, `delete-account` et `account-retention`.
+3. Client.

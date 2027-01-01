@@ -3095,3 +3095,16 @@ Décisions d'Hugo le 31/12 : Google Agenda pour lui mais facultatif (les autres 
 - **Notifications de rendez-vous hors du plafond de 3 par jour**, entre 7 h et 21 h, avec leur propre réglage.
 - **Rien pour le staff** : les rendez-vous se lisent entre l'athlète, son référent et ses co-coachs.
 - **Meet pas proposé dans le lot 1** : le lien se colle à la main ; il sera créé tout seul avec Google (lot 2).
+
+## 2026-12-31 — Google Agenda du coach (lot 2)
+
+Détail : `docs/RENDEZ_VOUS.md`. Migration `20261231180000_google_agenda.sql`, après celle du lot 1.
+
+- **Droits demandés à Google** : `calendar.events.owned` et `calendar.calendarlist.readonly`. Les heures prises se calculent depuis la liste des événements ; `freebusy` demanderait un droit de plus. Conséquence : seuls les agendas dont le coach est propriétaire.
+- **Relecture complète toutes les 5 minutes** (et à chaque réponse ou ouverture des créneaux), sans jeton de synchro ni notifications Google : une à deux requêtes par coach, rien à renouveler, aucun état à réparer.
+- **Agon est la référence** : si les deux ont bougé, Agon réécrit.
+- **Agenda pas relu depuis 12 h : créneaux fermés** aux athlètes.
+- **Identifiant d'événement choisi par Agon** : une création rejouée ne fait pas de doublon.
+- **Reprise des séries sans les modifier** : l'athlète est choisi par le coach, jamais par le prénom seul.
+- **Titres jamais enregistrés**, ni montrés aux athlètes, ni envoyés à une IA.
+- **Tables à part** de celles des montres (`provider_*`), qui sont rangées par athlète.

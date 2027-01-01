@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
+import type { VideoMode } from "@/api/appointments";
 import { cn } from "@/lib/utils";
+
+export const videoModes = (canMeet: boolean): { value: VideoMode; label: string }[] => [
+  ...(canMeet ? [{ value: "meet" as const, label: "Google Meet" }] : []),
+  { value: "lien", label: canMeet ? "Mon lien" : "Visio" },
+  { value: "telephone", label: "Téléphone" },
+];
 
 /** Une réponse parmi quelques-unes, en pastilles. */
 export function Choice<T extends string | number>({ label, options, value, onChange }: {

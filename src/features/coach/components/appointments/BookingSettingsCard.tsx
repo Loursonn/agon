@@ -8,7 +8,8 @@ import { Button } from "@/ui/Button";
 import { Input } from "@/ui/Input";
 import { Select } from "@/ui/Select";
 import { cn } from "@/lib/utils";
-import { Choice, Field } from "./fields";
+import { useCalendarStatus } from "@/features/shared/hooks/useCalendar";
+import { Choice, Field, videoModes } from "./fields";
 
 type Opt = [number, string];
 const BUFFERS: Opt[] = [[0, "Aucune"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"]];
@@ -35,15 +36,17 @@ export function BookingSettingsCard({ coachId }: { coachId: string }) {
 
 function Editor({ coachId, saved, isNew }: { coachId: string; saved: BookingSettings; isNew: boolean }) {
   const save = useSaveBookingSettings(coachId);
+  const linked = !!useCalendarStatus(coachId).data?.calendar_id;
   const [s, setS] = useState<BookingSettings>(saved);
   const [url, setUrl] = useState(saved.video_url ?? "");
   const patch = (p: Partial<BookingSettings>) => setS((prev) => ({ ...prev, ...p }));
   const setHour = (i: number, p: Partial<BookingHours>) => patch({ hours: s.hours.map((h, j) => (j === i ? { ...h, ...p } : h)) });
 
   const videoUrl = normalizeVideoUrl(url);
-  const badUrl = s.video_mode !== "telephone" && url.trim() !== "" && !videoUrl;
+  const mode: VideoMode = s.video_mode === "meet" && !linked ? "lien" : s.video_mode;
+  const badUrl = mode === "lien" && url.trim() !== "" && !videoUrl;
   const error = bookingSettingsError(s) ?? (badUrl ? "Le lien de la visio doit commencer par https://" : null);
-  const next: BookingSettings = { ...s, hours: sortHours(s.hours), video_url: videoUrl };
+  const next: BookingSettings = { ...s, hours: sortHours(s.hours), video_mode: mode, video_url: videoUrl };
   const dirty = JSON.stringify(next) !== JSON.stringify({ ...saved, hours: sortHours(saved.hours) });
 
   const submit = async () => {
@@ -66,7 +69,7 @@ function Editor({ coachId, saved, isNew }: { coachId: string; saved: BookingSett
         <span className="text-[14px] text-agon-tx">
           Mes athlètes choisissent un créneau dans Agon
           <span className="mt-0.5 block text-[12.5px] leading-normal text-agon-tx2">
-            Ils ne voient que tes heures libres. Agon ne connaît que les rendez-vous pris ici : n'ouvre que des heures vraiment libres. Fermé, tu peux quand même leur proposer un rendez-vous.
+            Ils ne voient que tes heures libres. {linked ? "Ce qui est dans ton agenda bloque l'heure, ils n'en voient jamais le titre." : "Agon ne connaît que les rendez-vous pris ici : n'ouvre que des heures vraiment libres."} Fermé, tu peux quand même leur proposer un rendez-vous.
           </span>
         </span>
       </label>
@@ -110,9 +113,9 @@ function Editor({ coachId, saved, isNew }: { coachId: string; saved: BookingSett
       </div>
 
       <Field label="Appel par défaut">
-        <Choice<VideoMode> label="Appel par défaut" value={s.video_mode === "telephone" ? "telephone" : "lien"} onChange={(video_mode) => patch({ video_mode })} options={[{ value: "lien", label: "Visio" }, { value: "telephone", label: "Téléphone" }]} />
+        <Choice<VideoMode> label="Appel par défaut" value={mode} onChange={(video_mode) => patch({ video_mode })} options={videoModes(linked)} />
       </Field>
-      {s.video_mode !== "telephone" && (
+      {mode === "lien" && (
         <Field label="Ton lien de visio habituel">
           <Input aria-label="Ton lien de visio habituel" inputMode="url" value={url} invalid={badUrl} placeholder="https://meet.google.com/…" onChange={(e) => setUrl(e.target.value)} />
         </Field>

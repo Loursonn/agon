@@ -70,7 +70,7 @@ describe("AppointmentGate", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^\d+\sh/ }));
     fireEvent.click(screen.getByText(/^Réserver/));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ce créneau vient d'être pris, choisis-en un autre."));
-    expect(api.slots.mock.calls.length).toBeGreaterThan(1);
+    await waitFor(() => expect(api.slots.mock.calls.length).toBeGreaterThan(1));
     expect(screen.getByText("Choisis un autre créneau")).toBeTruthy();
   });
 

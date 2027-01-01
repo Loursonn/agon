@@ -239,6 +239,47 @@ $$;
 ALTER FUNCTION "public"."_appointment_series_fill"("p_now" timestamp with time zone, "p_series" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."_calendar_blind"("p_coach" "uuid", "p_now" timestamp with time zone) RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT EXISTS (SELECT 1 FROM public.calendar_connections c
+                  WHERE c.coach_id = p_coach AND c.calendar_id IS NOT NULL
+                    AND coalesce(c.last_pull_at, '-infinity') < p_now - interval '12 hours');
+$$;
+
+
+ALTER FUNCTION "public"."_calendar_blind"("p_coach" "uuid", "p_now" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."_calendar_event_id"("p_appointment" "uuid") RETURNS "text"
+    LANGUAGE "sql" IMMUTABLE
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT 'agon' || replace(p_appointment::text, '-', '');
+$$;
+
+
+ALTER FUNCTION "public"."_calendar_event_id"("p_appointment" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."_calendar_mark"("a" "public"."appointments") RETURNS "void"
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  INSERT INTO public.appointment_calendar AS l (coach_id, appointment_id, calendar_id, event_id, adopted)
+  SELECT a.coach_id, a.id, c.calendar_id,
+         CASE WHEN s.calendar_event_id IS NULL THEN public._calendar_event_id(a.id) END, s.calendar_event_id IS NOT NULL
+    FROM public.calendar_connections c
+    LEFT JOIN public.appointment_series s ON s.id = a.series_id
+   WHERE c.coach_id = a.coach_id AND c.calendar_id IS NOT NULL
+  ON CONFLICT (appointment_id) DO UPDATE SET rev = l.rev + 1, attempts = 0, next_try_at = now();
+$$;
+
+
+ALTER FUNCTION "public"."_calendar_mark"("a" "public"."appointments") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."_coach_busy"("p_coach" "uuid", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_exclude" "uuid" DEFAULT NULL::"uuid") RETURNS TABLE("busy_from" timestamp with time zone, "busy_to" timestamp with time zone, "status" "text", "athlete_id" "uuid")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -247,7 +288,13 @@ CREATE OR REPLACE FUNCTION "public"."_coach_busy"("p_coach" "uuid", "p_from" tim
     FROM public.appointments a
    WHERE a.coach_id = p_coach AND a.status IN ('propose', 'confirme')
      AND a.starts_at < p_to AND a.ends_at > p_from
-     AND a.id IS DISTINCT FROM p_exclude;
+     AND a.id IS DISTINCT FROM p_exclude
+  UNION ALL
+  -- Un événement relié à un rendez-vous est déjà compté ci-dessus (ou ne compte plus).
+  SELECT b.starts_at, b.ends_at, 'agenda', NULL::uuid
+    FROM public.calendar_busy b
+   WHERE b.coach_id = p_coach AND b.starts_at < p_to AND b.ends_at > p_from
+     AND NOT EXISTS (SELECT 1 FROM public.appointment_calendar l WHERE l.coach_id = b.coach_id AND l.event_id = b.event_id);
 $$;
 
 
@@ -443,6 +490,8 @@ DECLARE
 BEGIN
   SELECT * INTO s FROM public.coach_booking_settings WHERE coach_id = p_coach AND open;
   IF NOT FOUND THEN RETURN; END IF;
+  -- Mieux vaut aucun créneau qu'une heure déjà prise.
+  IF public._calendar_blind(p_coach, p_now) THEN RETURN; END IF;
   v_len := make_interval(mins => coalesce(p_minutes, s.duration_min));
   v_gap := make_interval(mins => s.buffer_min);
   FOR i IN 0..s.horizon_days LOOP
@@ -2131,6 +2180,433 @@ END $$;
 
 
 ALTER FUNCTION "public"."bilan_shares_forget_watch"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_adopt"("p_coach" "uuid", "p_athlete" "uuid", "p_event_id" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_confirmed" boolean, "p_video_url" "text" DEFAULT NULL::"text", "p_master" "text" DEFAULT NULL::"text", "p_interval" integer DEFAULT 1) RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_set  public.coach_booking_settings;
+  v_tz   text;
+  v_cal  text;
+  v_mode text;
+  v_url  text;
+  a      public.appointments;
+  s      public.appointment_series;
+  v_new  boolean := false;
+BEGIN
+  IF NOT coalesce(public._coach_follows(p_coach, p_athlete), false) THEN
+    RAISE EXCEPTION 'Ce n''est pas ton athlète' USING ERRCODE = '42501';
+  END IF;
+  IF p_from <= now() THEN RAISE EXCEPTION 'Cette heure est déjà passée' USING ERRCODE = 'RDV04'; END IF;
+  PERFORM public._appointment_lock(p_coach);
+  SELECT calendar_id INTO v_cal FROM public.calendar_connections WHERE coach_id = p_coach;
+  IF v_cal IS NULL THEN RAISE EXCEPTION 'Agenda non connecté' USING ERRCODE = '42501'; END IF;
+  IF EXISTS (SELECT 1 FROM public.appointment_calendar WHERE coach_id = p_coach AND event_id = p_event_id)
+     OR (p_master IS NOT NULL AND EXISTS (SELECT 1 FROM public.appointment_series WHERE coach_id = p_coach AND calendar_event_id = p_master AND active)) THEN
+    RAISE EXCEPTION 'Déjà relié' USING ERRCODE = 'RDV05';
+  END IF;
+  SELECT * INTO v_set FROM public.coach_booking_settings WHERE coach_id = p_coach;
+  v_tz   := coalesce(v_set.timezone, 'Europe/Paris');
+  v_mode := CASE WHEN p_video_url IS NOT NULL THEN 'meet' ELSE coalesce(v_set.video_mode, 'lien') END;
+  v_url  := coalesce(p_video_url, CASE WHEN v_mode = 'lien' THEN v_set.video_url END);
+
+  IF p_master IS NOT NULL THEN
+    -- Même répétition déjà posée dans Agon : on la relie au lieu d'en ajouter une.
+    UPDATE public.appointment_series SET calendar_event_id = p_master
+     WHERE id = (SELECT id FROM public.appointment_series x
+                  WHERE x.coach_id = p_coach AND x.athlete_id = p_athlete AND x.active AND x.calendar_event_id IS NULL
+                    AND x.local_time = (p_from AT TIME ZONE v_tz)::time AND extract(isodow FROM x.first_day) = extract(isodow FROM p_from AT TIME ZONE v_tz)
+                  LIMIT 1)
+     RETURNING * INTO s;
+    IF s.id IS NULL THEN
+      INSERT INTO public.appointment_series (coach_id, athlete_id, title, first_day, local_time, timezone, duration_min, video_mode, video_url, interval_weeks, calendar_event_id)
+      VALUES (p_coach, p_athlete, 'Point hebdo', (p_from AT TIME ZONE v_tz)::date, (p_from AT TIME ZONE v_tz)::time, v_tz,
+              (extract(epoch FROM p_to - p_from) / 60)::int, v_mode, v_url, p_interval, p_master)
+      RETURNING * INTO s;
+      PERFORM public._appointment_series_fill(now(), s.id);
+    ELSE
+      -- Dates déjà écrites par Agon : son événement s'efface, celui de la série prend la place.
+      INSERT INTO public.appointment_calendar (coach_id, calendar_id, event_id)
+      SELECT l.coach_id, l.calendar_id, l.event_id || 'x' FROM public.appointment_calendar l JOIN public.appointments x ON x.id = l.appointment_id
+       WHERE x.series_id = s.id AND x.starts_at > now() AND NOT l.adopted AND l.synced_from IS NOT NULL;
+      UPDATE public.appointment_calendar l SET event_id = NULL, adopted = true, synced_from = NULL, synced_to = NULL, rev = l.rev + 1, attempts = 0, next_try_at = now()
+        FROM public.appointments x WHERE x.id = l.appointment_id AND x.series_id = s.id AND x.starts_at > now() AND NOT l.adopted;
+      UPDATE public.appointment_calendar SET event_id = left(event_id, -1)
+       WHERE coach_id = p_coach AND appointment_id IS NULL AND event_id LIKE 'agon%x';
+    END IF;
+    RETURN s.id;
+  END IF;
+
+  SELECT * INTO a FROM public.appointments
+   WHERE coach_id = p_coach AND athlete_id = p_athlete AND starts_at = p_from AND status IN ('propose', 'confirme', 'refuse') LIMIT 1;
+  IF a.id IS NULL THEN
+    v_new := true;
+    INSERT INTO public.appointments (coach_id, athlete_id, title, starts_at, ends_at, timezone, status, video_mode, video_url, responded_at)
+    VALUES (p_coach, p_athlete, 'Point hebdo', p_from, p_to, v_tz, CASE WHEN p_confirmed THEN 'confirme' ELSE 'propose' END, v_mode, v_url, CASE WHEN p_confirmed THEN now() END)
+    RETURNING * INTO a;
+    INSERT INTO public.appointment_history (appointment_id, athlete_id, actor_id, action, starts_at, notify_id)
+    VALUES (a.id, a.athlete_id, p_coach, 'propose', a.starts_at, CASE WHEN NOT p_confirmed THEN a.athlete_id END);
+  END IF;
+  -- L'événement qu'Agon avait déjà écrit pour ce rendez-vous s'efface.
+  IF NOT v_new THEN
+    UPDATE public.appointment_calendar SET appointment_id = NULL, rev = rev + 1, attempts = 0, next_try_at = now()
+     WHERE appointment_id = a.id AND synced_from IS NOT NULL;
+  END IF;
+  DELETE FROM public.appointment_calendar WHERE appointment_id = a.id;
+  INSERT INTO public.appointment_calendar (coach_id, appointment_id, calendar_id, event_id, adopted, synced_from, synced_to)
+  VALUES (p_coach, a.id, v_cal, p_event_id, true, a.starts_at, a.ends_at);
+  RETURN a.id;
+EXCEPTION
+  WHEN exclusion_violation THEN RAISE EXCEPTION 'Ce créneau n''est plus libre' USING ERRCODE = 'RDV01';
+  WHEN unique_violation THEN RAISE EXCEPTION 'Déjà relié' USING ERRCODE = 'RDV05';
+END;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_adopt"("p_coach" "uuid", "p_athlete" "uuid", "p_event_id" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_confirmed" boolean, "p_video_url" "text", "p_master" "text", "p_interval" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_choose"("p_coach" "uuid", "p_calendar_id" "text", "p_name" "text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  a     public.appointments;
+  v_old text;
+BEGIN
+  SELECT calendar_id INTO v_old FROM public.calendar_connections WHERE coach_id = p_coach FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Agenda non connecté' USING ERRCODE = '42501'; END IF;
+  IF v_old IS DISTINCT FROM p_calendar_id THEN
+    -- Le verrou tombe : un passage en cours sur l'ancien agenda n'écrira plus ses heures prises.
+    UPDATE public.calendar_connections SET last_pull_at = NULL, last_attempt_at = NULL, locked_until = NULL, lock_token = NULL WHERE coach_id = p_coach;
+    DELETE FROM public.calendar_busy WHERE coach_id = p_coach;
+  END IF;
+  UPDATE public.calendar_connections SET calendar_id = p_calendar_id, calendar_name = left(p_name, 200) WHERE coach_id = p_coach;
+  IF v_old <> p_calendar_id OR EXISTS (SELECT 1 FROM public.appointment_calendar WHERE coach_id = p_coach AND calendar_id <> p_calendar_id) THEN
+    DELETE FROM public.appointment_calendar WHERE coach_id = p_coach AND calendar_id <> p_calendar_id;
+    UPDATE public.appointment_series SET calendar_event_id = NULL WHERE coach_id = p_coach AND calendar_event_id IS NOT NULL;
+  END IF;
+  -- Annulé pendant une déconnexion : son événement est encore là, à effacer.
+  FOR a IN SELECT * FROM public.appointments x
+            WHERE x.coach_id = p_coach AND x.starts_at > now()
+              AND (x.status IN ('propose', 'confirme', 'refuse')
+                   OR (x.status = 'annule' AND EXISTS (SELECT 1 FROM public.appointment_calendar l WHERE l.appointment_id = x.id))) LOOP
+    PERFORM public._calendar_mark(a);
+  END LOOP;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_choose"("p_coach" "uuid", "p_calendar_id" "text", "p_name" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_claim"("p_coach" "uuid" DEFAULT NULL::"uuid", "p_limit" integer DEFAULT 10) RETURNS TABLE("coach_id" "uuid", "calendar_id" "text", "lock_token" "uuid")
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  WITH due AS (
+    SELECT c.coach_id FROM public.calendar_connections c
+     WHERE c.status = 'active' AND c.calendar_id IS NOT NULL
+       AND (c.locked_until IS NULL OR c.locked_until < now())
+       AND CASE WHEN p_coach IS NOT NULL THEN c.coach_id = p_coach
+           ELSE coalesce(c.last_attempt_at, '-infinity') < now() - interval '4 minutes'
+             OR EXISTS (SELECT 1 FROM public.appointment_calendar l WHERE l.coach_id = c.coach_id AND l.rev > l.done_rev AND l.next_try_at <= now()) END
+     ORDER BY c.last_attempt_at NULLS FIRST LIMIT greatest(least(p_limit, 50), 1)
+     FOR UPDATE SKIP LOCKED)
+  UPDATE public.calendar_connections c
+     SET locked_until = now() + interval '2 minutes', lock_token = gen_random_uuid(), last_attempt_at = now()
+    FROM due WHERE c.coach_id = due.coach_id
+  RETURNING c.coach_id, c.calendar_id, c.lock_token;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_claim"("p_coach" "uuid", "p_limit" integer) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_disconnect"("p_coach" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  DELETE FROM public.calendar_connections WHERE coach_id = p_coach;
+  DELETE FROM public.appointment_calendar WHERE coach_id = p_coach AND (synced_from IS NULL OR appointment_id IS NULL);
+  UPDATE public.coach_booking_settings SET video_mode = 'lien' WHERE coach_id = p_coach AND video_mode = 'meet';
+END;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_disconnect"("p_coach" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_event_deleted"("p_link" "uuid") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  l       public.appointment_calendar;
+  a       public.appointments;
+  v_quiet boolean;
+BEGIN
+  SELECT * INTO l FROM public.appointment_calendar WHERE id = p_link;
+  IF l.id IS NULL THEN RETURN; END IF;
+  PERFORM public._appointment_lock(l.coach_id);
+  SELECT * INTO a FROM public.appointments WHERE id = l.appointment_id FOR UPDATE;
+  IF a.status IN ('propose', 'confirme', 'refuse') THEN
+    -- Proposition pas encore annoncée : ni proposition, ni annulation.
+    UPDATE public.appointment_history SET notified_at = now()
+     WHERE appointment_id = a.id AND action = 'propose' AND notify_id = a.athlete_id AND notified_at IS NULL;
+    v_quiet := FOUND OR a.status = 'refuse';
+    UPDATE public.appointments SET status = 'annule', updated_at = now() WHERE id = a.id;
+    INSERT INTO public.appointment_history (appointment_id, athlete_id, actor_id, action, starts_at, notify_id)
+    VALUES (a.id, a.athlete_id, a.coach_id, 'annule', a.starts_at, CASE WHEN NOT v_quiet THEN a.athlete_id END);
+  END IF;
+  UPDATE public.appointment_calendar SET done_rev = rev, attempts = 0, last_error = NULL WHERE id = l.id;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_event_deleted"("p_link" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_event_moved"("p_link" "uuid", "p_from" timestamp with time zone, "p_to" timestamp with time zone) RETURNS boolean
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  l     public.appointment_calendar;
+  a     public.appointments;
+  v_old timestamptz;
+BEGIN
+  SELECT * INTO l FROM public.appointment_calendar WHERE id = p_link;
+  IF l.appointment_id IS NULL THEN RETURN false; END IF;
+  PERFORM public._appointment_lock(l.coach_id);
+  SELECT * INTO l FROM public.appointment_calendar WHERE id = p_link FOR UPDATE;
+  SELECT * INTO a FROM public.appointments WHERE id = l.appointment_id FOR UPDATE;
+  IF a.id IS NULL OR a.status NOT IN ('propose', 'confirme', 'refuse')
+     OR a.starts_at IS DISTINCT FROM coalesce(l.synced_from, a.starts_at) OR a.ends_at IS DISTINCT FROM coalesce(l.synced_to, a.ends_at)
+     OR (a.starts_at = p_from AND a.ends_at = p_to)
+     OR p_from <= now() OR p_to - p_from NOT BETWEEN interval '10 minutes' AND interval '4 hours' THEN
+    RETURN false;
+  END IF;
+  v_old := a.starts_at;
+  -- D'abord l'heure commune : le déclencheur qui suit ne doit pas la voir comme un écart.
+  UPDATE public.appointment_calendar SET synced_from = p_from, synced_to = p_to WHERE id = l.id;
+  IF p_from = a.starts_at THEN
+    UPDATE public.appointments SET ends_at = p_to, updated_at = now() WHERE id = a.id;
+    RETURN true;
+  END IF;
+  UPDATE public.appointments
+     SET starts_at = p_from, ends_at = p_to, status = 'propose', proposed_at = now(), responded_at = NULL, reply_note = NULL,
+         nudged_at = NULL, coach_warned_at = NULL, reminded_at = NULL, updated_at = now()
+   WHERE id = a.id RETURNING * INTO a;
+  INSERT INTO public.appointment_history (appointment_id, athlete_id, actor_id, action, old_starts_at, starts_at, notify_id)
+  VALUES (a.id, a.athlete_id, a.coach_id, 'deplace', v_old, a.starts_at, a.athlete_id);
+  RETURN true;
+EXCEPTION WHEN exclusion_violation THEN
+  RETURN false;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_event_moved"("p_link" "uuid", "p_from" timestamp with time zone, "p_to" timestamp with time zone) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_links"("p_coach" "uuid") RETURNS TABLE("id" "uuid", "appointment_id" "uuid", "event_id" "text", "adopted" boolean, "rev" bigint, "due" boolean, "synced_from" timestamp with time zone, "synced_to" timestamp with time zone, "status" "text", "starts_at" timestamp with time zone, "ends_at" timestamp with time zone, "timezone" "text", "title" "text", "first_name" "text", "video_mode" "text", "video_url" "text", "series_id" "uuid", "series_event_id" "text", "series_day" "date")
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT l.id, l.appointment_id, l.event_id, l.adopted, l.rev, l.rev > l.done_rev AND l.next_try_at <= now(),
+         l.synced_from, l.synced_to,
+         coalesce(a.status, 'annule'), a.starts_at, a.ends_at, a.timezone, a.title,
+         (SELECT coalesce(nullif(btrim(p.first_name), ''), nullif(split_part(btrim(p.full_name), ' ', 1), ''), 'Athlète') FROM public.profiles p WHERE p.id = a.athlete_id),
+         a.video_mode, a.video_url, s.id, s.calendar_event_id, a.series_day
+    FROM public.appointment_calendar l
+    LEFT JOIN public.appointments a ON a.id = l.appointment_id
+    LEFT JOIN public.appointment_series s ON s.id = a.series_id
+   WHERE l.coach_id = p_coach
+     AND (l.rev > l.done_rev OR (a.status IN ('propose', 'confirme', 'refuse') AND a.ends_at > now()))
+   ORDER BY a.starts_at NULLS FIRST LIMIT 500;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_links"("p_coach" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_pulled"("p_coach" "uuid", "p_token" "uuid", "p_busy" "jsonb") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE v_tz text;
+BEGIN
+  PERFORM 1 FROM public.calendar_connections WHERE coach_id = p_coach AND lock_token = p_token FOR UPDATE;
+  IF NOT FOUND THEN RETURN; END IF;
+  SELECT coalesce((SELECT timezone FROM public.coach_booking_settings WHERE coach_id = p_coach), 'Europe/Paris') INTO v_tz;
+  DELETE FROM public.calendar_busy WHERE coach_id = p_coach;
+  INSERT INTO public.calendar_busy (coach_id, event_id, starts_at, ends_at)
+  SELECT p_coach, x.id, x.f, x.t FROM (
+    SELECT b ->> 'id' AS id,
+           CASE WHEN length(b ->> 'from') = 10 THEN (b ->> 'from')::date::timestamp AT TIME ZONE v_tz ELSE (b ->> 'from')::timestamptz END AS f,
+           CASE WHEN length(b ->> 'to')   = 10 THEN (b ->> 'to')::date::timestamp   AT TIME ZONE v_tz ELSE (b ->> 'to')::timestamptz END AS t
+      FROM jsonb_array_elements(p_busy) b) x
+   WHERE x.t > x.f
+  ON CONFLICT DO NOTHING;
+  UPDATE public.calendar_connections SET last_pull_at = now() WHERE coach_id = p_coach;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_pulled"("p_coach" "uuid", "p_token" "uuid", "p_busy" "jsonb") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_push_failed"("p_link" "uuid", "p_error" "text") RETURNS "void"
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  UPDATE public.appointment_calendar
+     SET attempts = least(attempts + 1, 100), last_error = left(p_error, 300),
+         next_try_at = now() + make_interval(mins => least(power(2, least(attempts + 1, 6))::int, 60))
+   WHERE id = p_link;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_push_failed"("p_link" "uuid", "p_error" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_pushed"("p_link" "uuid", "p_rev" bigint, "p_event_id" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_video_url" "text" DEFAULT NULL::"text") RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $_$
+DECLARE v_appt uuid;
+BEGIN
+  UPDATE public.appointment_calendar
+     SET done_rev = greatest(done_rev, p_rev), event_id = coalesce(p_event_id, event_id),
+         synced_from = p_from, synced_to = p_to, attempts = 0, last_error = NULL
+   WHERE id = p_link RETURNING appointment_id INTO v_appt;
+  UPDATE public.appointments SET video_url = p_video_url
+   WHERE id = v_appt AND video_mode = 'meet' AND video_url IS DISTINCT FROM p_video_url
+     AND p_video_url ~ '^https://[^[:space:]]+$' AND length(p_video_url) <= 500;
+END;
+$_$;
+
+
+ALTER FUNCTION "public"."calendar_pushed"("p_link" "uuid", "p_rev" bigint, "p_event_id" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_video_url" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_release"("p_coach" "uuid", "p_token" "uuid", "p_error" "text" DEFAULT NULL::"text", "p_reconnect" boolean DEFAULT false) RETURNS "void"
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  UPDATE public.calendar_connections
+     SET locked_until = NULL, lock_token = NULL, last_error = left(p_error, 300),
+         status = CASE WHEN p_reconnect THEN 'reconnect' ELSE status END
+   WHERE coach_id = p_coach AND lock_token = p_token;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_release"("p_coach" "uuid", "p_token" "uuid", "p_error" "text", "p_reconnect" boolean) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_series_ended"("p_series" "uuid") RETURNS "void"
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  UPDATE public.appointment_series SET active = false WHERE id = p_series AND calendar_event_id IS NOT NULL;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_series_ended"("p_series" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_state_consume"("p_state" "text", "p_coach" "uuid") RETURNS TABLE("code_verifier" "text", "redirect_uri" "text")
+    LANGUAGE "sql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  DELETE FROM public.calendar_oauth_states s
+   WHERE s.state = p_state AND s.coach_id = p_coach AND s.created_at > now() - interval '10 minutes'
+  RETURNING s.code_verifier, s.redirect_uri;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_state_consume"("p_state" "text", "p_coach" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_status"() RETURNS TABLE("status" "text", "calendar_id" "text", "calendar_name" "text", "last_pull_at" timestamp with time zone, "pending" integer, "late" boolean)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  SELECT c.status, c.calendar_id, c.calendar_name, c.last_pull_at, p.n,
+         c.status = 'reconnect' OR p.failed > 0 OR (c.last_error IS NOT NULL AND p.n > 0)
+           OR (c.calendar_id IS NOT NULL AND coalesce(c.last_pull_at, c.connected_at) < now() - interval '30 minutes')
+    FROM public.calendar_connections c
+    CROSS JOIN LATERAL (SELECT count(*)::int AS n, count(*) FILTER (WHERE l.attempts > 0) AS failed
+                          FROM public.appointment_calendar l WHERE l.coach_id = c.coach_id AND l.rev > l.done_rev) p
+   WHERE c.coach_id = auth.uid();
+$$;
+
+
+ALTER FUNCTION "public"."calendar_status"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_sync_target"("p_coach" "uuid" DEFAULT NULL::"uuid", "p_appointment" "uuid" DEFAULT NULL::"uuid") RETURNS "uuid"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  WITH who AS (
+    SELECT CASE WHEN p_appointment IS NOT NULL THEN
+             (SELECT a.coach_id FROM public.appointments a WHERE a.id = p_appointment AND (a.athlete_id = auth.uid() OR public.is_coach_of(a.athlete_id)))
+           ELSE (SELECT p_coach WHERE p_coach = auth.uid() OR public._coach_follows(p_coach, auth.uid())) END AS id)
+  SELECT c.coach_id FROM who JOIN public.calendar_connections c ON c.coach_id = who.id
+   WHERE c.status = 'active' AND c.calendar_id IS NOT NULL
+     AND (coalesce(c.last_attempt_at, '-infinity') < now() - interval '20 seconds'
+          OR EXISTS (SELECT 1 FROM public.appointment_calendar l WHERE l.coach_id = c.coach_id AND l.rev > l.done_rev AND l.next_try_at <= now()));
+$$;
+
+
+ALTER FUNCTION "public"."calendar_sync_target"("p_coach" "uuid", "p_appointment" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_token_read"("p_coach" "uuid") RETURNS TABLE("access_token" "text", "refresh_token" "text", "expires_at" timestamp with time zone)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public', 'vault'
+    AS $$
+  SELECT (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE id = t.access_secret_id),
+         (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE id = t.refresh_secret_id),
+         t.access_expires_at
+    FROM public.calendar_tokens t WHERE t.coach_id = p_coach;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_token_read"("p_coach" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."calendar_token_write"("p_coach" "uuid", "p_access" "text", "p_refresh" "text", "p_expires_at" timestamp with time zone) RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public', 'vault'
+    AS $$
+DECLARE t public.calendar_tokens;
+BEGIN
+  INSERT INTO public.calendar_connections (coach_id) VALUES (p_coach)
+  ON CONFLICT (coach_id) DO UPDATE SET status = 'active', last_error = NULL;
+  SELECT * INTO t FROM public.calendar_tokens WHERE coach_id = p_coach FOR UPDATE;
+  IF t.coach_id IS NULL THEN
+    IF p_refresh IS NULL THEN RAISE EXCEPTION 'Jeton de rafraîchissement absent'; END IF;
+    INSERT INTO public.calendar_tokens (coach_id, access_secret_id, refresh_secret_id, access_expires_at)
+    VALUES (p_coach,
+      vault.create_secret(p_access, 'calendar_access_' || p_coach, 'Agenda du coach, jeton d''accès'),
+      vault.create_secret(p_refresh, 'calendar_refresh_' || p_coach, 'Agenda du coach, jeton de rafraîchissement'),
+      p_expires_at);
+  ELSE
+    PERFORM vault.update_secret(t.access_secret_id, p_access);
+    IF p_refresh IS NOT NULL THEN PERFORM vault.update_secret(t.refresh_secret_id, p_refresh); END IF;
+    UPDATE public.calendar_tokens SET access_expires_at = p_expires_at, updated_at = now() WHERE coach_id = p_coach;
+  END IF;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."calendar_token_write"("p_coach" "uuid", "p_access" "text", "p_refresh" "text", "p_expires_at" timestamp with time zone) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."can_coach_athlete"("athlete_uuid" "uuid") RETURNS boolean
@@ -8863,6 +9339,29 @@ $$;
 ALTER FUNCTION "public"."tg_activity_streams_zones"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."tg_appointment_calendar"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    UPDATE public.appointment_calendar SET appointment_id = NULL, rev = rev + 1, attempts = 0, next_try_at = now()
+     WHERE appointment_id = OLD.id;
+    RETURN OLD;
+  END IF;
+  IF NEW.status <> 'passe' AND NEW.ends_at > now() THEN PERFORM public._calendar_mark(NEW); END IF;
+  RETURN NULL;
+EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING 'tg_appointment_calendar : %', SQLERRM;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NULL;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."tg_appointment_calendar"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."tg_appointments_unfollow"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -9865,6 +10364,38 @@ $$;
 ALTER FUNCTION "public"."trigger_garmin_workouts"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."trigger_google_calendar"() RETURNS "void"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public', 'net', 'vault', 'extensions'
+    AS $$
+DECLARE
+  v_url text;
+  v_key text;
+BEGIN
+  DELETE FROM public.calendar_oauth_states WHERE created_at < now() - interval '1 hour';
+  -- Aucun agenda connecté : pas un appel.
+  IF NOT EXISTS (SELECT 1 FROM public.calendar_connections WHERE status = 'active' AND calendar_id IS NOT NULL) THEN RETURN; END IF;
+  SELECT decrypted_secret INTO v_url FROM vault.decrypted_secrets WHERE name = 'project_url';
+  SELECT decrypted_secret INTO v_key FROM vault.decrypted_secrets WHERE name = 'service_role_key';
+  IF v_url IS NULL OR v_key IS NULL THEN
+    RAISE WARNING 'trigger_google_calendar : secrets absents du Vault, rien envoyé.';
+    RETURN;
+  END IF;
+  PERFORM net.http_post(
+    url := v_url || '/functions/v1/google-calendar',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_key),
+    body := '{"action": "run"}'::jsonb,
+    timeout_milliseconds := 60000);
+EXCEPTION
+  WHEN undefined_function OR undefined_table OR invalid_schema_name THEN
+    RAISE WARNING 'trigger_google_calendar : pg_net ou Vault indisponible.';
+END;
+$$;
+
+
+ALTER FUNCTION "public"."trigger_google_calendar"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."trigger_notifications_dispatch"() RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public', 'net', 'vault', 'extensions'
@@ -10699,6 +11230,30 @@ CREATE TABLE IF NOT EXISTS "public"."app_update_reads" (
 ALTER TABLE "public"."app_update_reads" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."appointment_calendar" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "coach_id" "uuid" NOT NULL,
+    "appointment_id" "uuid",
+    "calendar_id" "text" NOT NULL,
+    "event_id" "text",
+    "adopted" boolean DEFAULT false NOT NULL,
+    "rev" bigint DEFAULT 1 NOT NULL,
+    "done_rev" bigint DEFAULT 0 NOT NULL,
+    "synced_from" timestamp with time zone,
+    "synced_to" timestamp with time zone,
+    "attempts" smallint DEFAULT 0 NOT NULL,
+    "next_try_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "last_error" "text"
+);
+
+
+ALTER TABLE "public"."appointment_calendar" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."appointment_calendar" IS 'Rendez-vous <-> événement d''agenda. rev > done_rev : à écrire. appointment_id nul : événement à effacer. adopted : événement créé par le coach, repris par Agon.';
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."appointment_history" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "appointment_id" "uuid" NOT NULL,
@@ -10737,6 +11292,7 @@ CREATE TABLE IF NOT EXISTS "public"."appointment_series" (
     "lead_days" smallint DEFAULT 7 NOT NULL,
     "active" boolean DEFAULT true NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "calendar_event_id" "text",
     CONSTRAINT "appointment_series_interval_check" CHECK ((("interval_weeks" >= 1) AND ("interval_weeks" <= 8))),
     CONSTRAINT "appointment_series_lead_check" CHECK ((("lead_days" >= 1) AND ("lead_days" <= 28))),
     CONSTRAINT "appointment_series_people_check" CHECK (("coach_id" <> "athlete_id"))
@@ -10747,6 +11303,10 @@ ALTER TABLE "public"."appointment_series" OWNER TO "postgres";
 
 
 COMMENT ON TABLE "public"."appointment_series" IS 'Rendez-vous répété. Chaque date est une ligne d''appointments, proposée lead_days avant : répondre à une semaine ne touche pas les autres.';
+
+
+
+COMMENT ON COLUMN "public"."appointment_series"."calendar_event_id" IS 'Série existante de l''agenda du coach, reprise sans la modifier : chaque semaine s''écrit sur sa propre date.';
 
 
 
@@ -11071,6 +11631,74 @@ ALTER TABLE "public"."body_weight_milestones" OWNER TO "postgres";
 
 
 COMMENT ON TABLE "public"."body_weight_milestones" IS 'Paliers de poids franchis. Étape 1 : projection d''app_data asp:wmile. docs/SANTE_TABLES.md';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."calendar_busy" (
+    "coach_id" "uuid" NOT NULL,
+    "event_id" "text" NOT NULL,
+    "starts_at" timestamp with time zone NOT NULL,
+    "ends_at" timestamp with time zone NOT NULL,
+    CONSTRAINT "calendar_busy_range_check" CHECK (("ends_at" > "starts_at"))
+);
+
+
+ALTER TABLE "public"."calendar_busy" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."calendar_busy" IS 'Heures prises dans l''agenda extérieur (sans titre). Lu par _coach_busy seulement.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."calendar_connections" (
+    "coach_id" "uuid" NOT NULL,
+    "provider" "text" DEFAULT 'google'::"text" NOT NULL,
+    "status" "text" DEFAULT 'active'::"text" NOT NULL,
+    "calendar_id" "text",
+    "calendar_name" "text",
+    "connected_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "last_pull_at" timestamp with time zone,
+    "last_attempt_at" timestamp with time zone,
+    "last_error" "text",
+    "locked_until" timestamp with time zone,
+    "lock_token" "uuid",
+    CONSTRAINT "calendar_connections_provider_check" CHECK (("provider" = 'google'::"text")),
+    CONSTRAINT "calendar_connections_status_check" CHECK (("status" = ANY (ARRAY['active'::"text", 'reconnect'::"text"])))
+);
+
+
+ALTER TABLE "public"."calendar_connections" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."calendar_connections" IS 'Agenda extérieur d''un coach. Aucun jeton ici : voir calendar_tokens. status reconnect = accès retiré ou expiré.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."calendar_oauth_states" (
+    "state" "text" NOT NULL,
+    "coach_id" "uuid" NOT NULL,
+    "code_verifier" "text" NOT NULL,
+    "redirect_uri" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."calendar_oauth_states" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."calendar_tokens" (
+    "coach_id" "uuid" NOT NULL,
+    "access_secret_id" "uuid" NOT NULL,
+    "refresh_secret_id" "uuid" NOT NULL,
+    "access_expires_at" timestamp with time zone,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."calendar_tokens" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."calendar_tokens" IS 'Références Vault. RLS sans aucune politique : service_role seulement.';
 
 
 
@@ -13250,6 +13878,21 @@ ALTER TABLE ONLY "public"."app_update_reads"
 
 
 
+ALTER TABLE ONLY "public"."appointment_calendar"
+    ADD CONSTRAINT "appointment_calendar_appointment_id_key" UNIQUE ("appointment_id");
+
+
+
+ALTER TABLE ONLY "public"."appointment_calendar"
+    ADD CONSTRAINT "appointment_calendar_event_key" UNIQUE ("coach_id", "event_id");
+
+
+
+ALTER TABLE ONLY "public"."appointment_calendar"
+    ADD CONSTRAINT "appointment_calendar_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."appointment_history"
     ADD CONSTRAINT "appointment_history_pkey" PRIMARY KEY ("id");
 
@@ -13362,6 +14005,26 @@ ALTER TABLE ONLY "public"."body_weight_logs"
 
 ALTER TABLE ONLY "public"."body_weight_milestones"
     ADD CONSTRAINT "body_weight_milestones_pkey" PRIMARY KEY ("athlete_id", "day", "kg");
+
+
+
+ALTER TABLE ONLY "public"."calendar_busy"
+    ADD CONSTRAINT "calendar_busy_pkey" PRIMARY KEY ("coach_id", "event_id");
+
+
+
+ALTER TABLE ONLY "public"."calendar_connections"
+    ADD CONSTRAINT "calendar_connections_pkey" PRIMARY KEY ("coach_id");
+
+
+
+ALTER TABLE ONLY "public"."calendar_oauth_states"
+    ADD CONSTRAINT "calendar_oauth_states_pkey" PRIMARY KEY ("state");
+
+
+
+ALTER TABLE ONLY "public"."calendar_tokens"
+    ADD CONSTRAINT "calendar_tokens_pkey" PRIMARY KEY ("coach_id");
 
 
 
@@ -14048,6 +14711,10 @@ CREATE INDEX "app_feedback_author_id_fk_idx" ON "public"."app_feedback" USING "b
 
 
 
+CREATE INDEX "appointment_calendar_pending_idx" ON "public"."appointment_calendar" USING "btree" ("coach_id", "next_try_at") WHERE ("rev" > "done_rev");
+
+
+
 CREATE INDEX "appointment_history_actor_idx" ON "public"."appointment_history" USING "btree" ("actor_id");
 
 
@@ -14065,6 +14732,10 @@ CREATE INDEX "appointment_history_pending_idx" ON "public"."appointment_history"
 
 
 CREATE INDEX "appointment_series_athlete_idx" ON "public"."appointment_series" USING "btree" ("athlete_id");
+
+
+
+CREATE UNIQUE INDEX "appointment_series_calendar_key" ON "public"."appointment_series" USING "btree" ("coach_id", "calendar_event_id") WHERE ("active" AND ("calendar_event_id" IS NOT NULL));
 
 
 
@@ -14105,6 +14776,14 @@ CREATE INDEX "athlete_staff_staff_idx" ON "public"."athlete_staff" USING "btree"
 
 
 CREATE INDEX "bilan_shares_shared_by_idx" ON "public"."bilan_shares" USING "btree" ("shared_by");
+
+
+
+CREATE INDEX "calendar_busy_range_idx" ON "public"."calendar_busy" USING "btree" ("coach_id", "starts_at");
+
+
+
+CREATE INDEX "calendar_oauth_states_coach_idx" ON "public"."calendar_oauth_states" USING "btree" ("coach_id");
 
 
 
@@ -14952,6 +15631,18 @@ CREATE OR REPLACE TRIGGER "activity_zone_summaries_ai_policy" BEFORE INSERT OR U
 
 
 
+CREATE OR REPLACE TRIGGER "appointment_calendar_change" AFTER UPDATE ON "public"."appointments" FOR EACH ROW WHEN ((("old"."status" IS DISTINCT FROM "new"."status") OR ("old"."starts_at" <> "new"."starts_at") OR ("old"."ends_at" <> "new"."ends_at") OR ("old"."title" <> "new"."title") OR ("old"."video_mode" <> "new"."video_mode") OR (("old"."video_url" IS DISTINCT FROM "new"."video_url") AND (("new"."video_mode" <> 'meet'::"text") OR ("new"."video_url" IS NULL))))) EXECUTE FUNCTION "public"."tg_appointment_calendar"();
+
+
+
+CREATE OR REPLACE TRIGGER "appointment_calendar_gone" BEFORE DELETE ON "public"."appointments" FOR EACH ROW EXECUTE FUNCTION "public"."tg_appointment_calendar"();
+
+
+
+CREATE OR REPLACE TRIGGER "appointment_calendar_new" AFTER INSERT ON "public"."appointments" FOR EACH ROW EXECUTE FUNCTION "public"."tg_appointment_calendar"();
+
+
+
 CREATE OR REPLACE TRIGGER "appointments_unfollow" AFTER DELETE ON "public"."athlete_co_coaches" FOR EACH ROW EXECUTE FUNCTION "public"."tg_appointments_unfollow"();
 
 
@@ -14985,6 +15676,10 @@ CREATE OR REPLACE TRIGGER "athlete_week_days_updated_at" BEFORE UPDATE ON "publi
 
 
 CREATE OR REPLACE TRIGGER "bilan_shares_forget_watch" AFTER DELETE ON "public"."provider_activities" REFERENCING OLD TABLE AS "gone" FOR EACH STATEMENT EXECUTE FUNCTION "public"."bilan_shares_forget_watch"();
+
+
+
+CREATE OR REPLACE TRIGGER "calendar_tokens_drop_secrets" AFTER DELETE ON "public"."calendar_tokens" FOR EACH ROW EXECUTE FUNCTION "public"."provider_tokens_drop_secrets"();
 
 
 
@@ -15426,6 +16121,16 @@ ALTER TABLE ONLY "public"."app_update_reads"
 
 
 
+ALTER TABLE ONLY "public"."appointment_calendar"
+    ADD CONSTRAINT "appointment_calendar_appointment_id_fkey" FOREIGN KEY ("appointment_id") REFERENCES "public"."appointments"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."appointment_calendar"
+    ADD CONSTRAINT "appointment_calendar_coach_id_fkey" FOREIGN KEY ("coach_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."appointment_history"
     ADD CONSTRAINT "appointment_history_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "public"."profiles"("id") ON DELETE SET NULL;
 
@@ -15573,6 +16278,26 @@ ALTER TABLE ONLY "public"."body_weight_logs"
 
 ALTER TABLE ONLY "public"."body_weight_milestones"
     ADD CONSTRAINT "body_weight_milestones_athlete_id_fkey" FOREIGN KEY ("athlete_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."calendar_busy"
+    ADD CONSTRAINT "calendar_busy_coach_id_fkey" FOREIGN KEY ("coach_id") REFERENCES "public"."calendar_connections"("coach_id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."calendar_connections"
+    ADD CONSTRAINT "calendar_connections_coach_id_fkey" FOREIGN KEY ("coach_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."calendar_oauth_states"
+    ADD CONSTRAINT "calendar_oauth_states_coach_id_fkey" FOREIGN KEY ("coach_id") REFERENCES "public"."profiles"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."calendar_tokens"
+    ADD CONSTRAINT "calendar_tokens_coach_id_fkey" FOREIGN KEY ("coach_id") REFERENCES "public"."calendar_connections"("coach_id") ON DELETE CASCADE;
 
 
 
@@ -16605,6 +17330,9 @@ CREATE POLICY "app_update_reads_own_select" ON "public"."app_update_reads" FOR S
 
 
 
+ALTER TABLE "public"."appointment_calendar" ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE "public"."appointment_history" ENABLE ROW LEVEL SECURITY;
 
 
@@ -16803,6 +17531,26 @@ CREATE POLICY "body_weight_milestones_self" ON "public"."body_weight_milestones"
 
 CREATE POLICY "body_weight_milestones_staff" ON "public"."body_weight_milestones" FOR SELECT TO "authenticated" USING ((( SELECT "public"."i_am_staff"() AS "i_am_staff") AND "public"."staff_can"("athlete_id", 'nutrition'::"text", 'read'::"text")));
 
+
+
+ALTER TABLE "public"."calendar_busy" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "calendar_busy_own" ON "public"."calendar_busy" FOR SELECT TO "authenticated" USING (("coach_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+ALTER TABLE "public"."calendar_connections" ENABLE ROW LEVEL SECURITY;
+
+
+CREATE POLICY "calendar_connections_own" ON "public"."calendar_connections" FOR SELECT TO "authenticated" USING (("coach_id" = ( SELECT "auth"."uid"() AS "uid")));
+
+
+
+ALTER TABLE "public"."calendar_oauth_states" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."calendar_tokens" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."citation_likes" ENABLE ROW LEVEL SECURITY;
@@ -19399,6 +20147,21 @@ GRANT ALL ON FUNCTION "public"."_assets_are"("text", "text"[], "text"[], "text")
 
 
 
+REVOKE ALL ON FUNCTION "public"."_calendar_blind"("p_coach" "uuid", "p_now" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."_calendar_blind"("p_coach" "uuid", "p_now" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."_calendar_event_id"("p_appointment" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."_calendar_event_id"("p_appointment" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."_calendar_mark"("a" "public"."appointments") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."_calendar_mark"("a" "public"."appointments") TO "service_role";
+
+
+
 GRANT ALL ON FUNCTION "public"."_cast_exists"("name", "name") TO "postgres";
 GRANT ALL ON FUNCTION "public"."_cast_exists"("name", "name") TO "anon";
 GRANT ALL ON FUNCTION "public"."_cast_exists"("name", "name") TO "authenticated";
@@ -21207,6 +21970,93 @@ GRANT ALL ON FUNCTION "public"."bag_ne"("text", "text", "text") TO "service_role
 
 REVOKE ALL ON FUNCTION "public"."bilan_shares_forget_watch"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."bilan_shares_forget_watch"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_adopt"("p_coach" "uuid", "p_athlete" "uuid", "p_event_id" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_confirmed" boolean, "p_video_url" "text", "p_master" "text", "p_interval" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_adopt"("p_coach" "uuid", "p_athlete" "uuid", "p_event_id" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_confirmed" boolean, "p_video_url" "text", "p_master" "text", "p_interval" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_choose"("p_coach" "uuid", "p_calendar_id" "text", "p_name" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_choose"("p_coach" "uuid", "p_calendar_id" "text", "p_name" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_claim"("p_coach" "uuid", "p_limit" integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_claim"("p_coach" "uuid", "p_limit" integer) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_disconnect"("p_coach" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_disconnect"("p_coach" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_event_deleted"("p_link" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_event_deleted"("p_link" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_event_moved"("p_link" "uuid", "p_from" timestamp with time zone, "p_to" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_event_moved"("p_link" "uuid", "p_from" timestamp with time zone, "p_to" timestamp with time zone) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_links"("p_coach" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_links"("p_coach" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_pulled"("p_coach" "uuid", "p_token" "uuid", "p_busy" "jsonb") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_pulled"("p_coach" "uuid", "p_token" "uuid", "p_busy" "jsonb") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_push_failed"("p_link" "uuid", "p_error" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_push_failed"("p_link" "uuid", "p_error" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_pushed"("p_link" "uuid", "p_rev" bigint, "p_event_id" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_video_url" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_pushed"("p_link" "uuid", "p_rev" bigint, "p_event_id" "text", "p_from" timestamp with time zone, "p_to" timestamp with time zone, "p_video_url" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_release"("p_coach" "uuid", "p_token" "uuid", "p_error" "text", "p_reconnect" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_release"("p_coach" "uuid", "p_token" "uuid", "p_error" "text", "p_reconnect" boolean) TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_series_ended"("p_series" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_series_ended"("p_series" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_state_consume"("p_state" "text", "p_coach" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_state_consume"("p_state" "text", "p_coach" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_status"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_status"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."calendar_status"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_sync_target"("p_coach" "uuid", "p_appointment" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_sync_target"("p_coach" "uuid", "p_appointment" "uuid") TO "authenticated";
+GRANT ALL ON FUNCTION "public"."calendar_sync_target"("p_coach" "uuid", "p_appointment" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_token_read"("p_coach" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_token_read"("p_coach" "uuid") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."calendar_token_write"("p_coach" "uuid", "p_access" "text", "p_refresh" "text", "p_expires_at" timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."calendar_token_write"("p_coach" "uuid", "p_access" "text", "p_refresh" "text", "p_expires_at" timestamp with time zone) TO "service_role";
 
 
 
@@ -28034,6 +28884,11 @@ GRANT ALL ON FUNCTION "public"."tg_activity_streams_zones"() TO "service_role";
 
 
 
+REVOKE ALL ON FUNCTION "public"."tg_appointment_calendar"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."tg_appointment_calendar"() TO "service_role";
+
+
+
 REVOKE ALL ON FUNCTION "public"."tg_appointments_unfollow"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."tg_appointments_unfollow"() TO "service_role";
 
@@ -28361,6 +29216,11 @@ GRANT ALL ON FUNCTION "public"."trigger_garmin_maintenance"() TO "service_role";
 
 REVOKE ALL ON FUNCTION "public"."trigger_garmin_workouts"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."trigger_garmin_workouts"() TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."trigger_google_calendar"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."trigger_google_calendar"() TO "service_role";
 
 
 
@@ -28796,6 +29656,10 @@ GRANT ALL ON TABLE "public"."app_update_reads" TO "service_role";
 
 
 
+GRANT ALL ON TABLE "public"."appointment_calendar" TO "service_role";
+
+
+
 GRANT ALL ON TABLE "public"."appointment_history" TO "service_role";
 GRANT SELECT ON TABLE "public"."appointment_history" TO "authenticated";
 
@@ -28887,6 +29751,51 @@ GRANT SELECT ON TABLE "public"."body_weight_logs" TO "authenticated";
 
 GRANT ALL ON TABLE "public"."body_weight_milestones" TO "service_role";
 GRANT SELECT ON TABLE "public"."body_weight_milestones" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."calendar_busy" TO "service_role";
+GRANT SELECT ON TABLE "public"."calendar_busy" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."calendar_connections" TO "service_role";
+
+
+
+GRANT SELECT("coach_id") ON TABLE "public"."calendar_connections" TO "authenticated";
+
+
+
+GRANT SELECT("provider") ON TABLE "public"."calendar_connections" TO "authenticated";
+
+
+
+GRANT SELECT("status") ON TABLE "public"."calendar_connections" TO "authenticated";
+
+
+
+GRANT SELECT("calendar_id") ON TABLE "public"."calendar_connections" TO "authenticated";
+
+
+
+GRANT SELECT("calendar_name") ON TABLE "public"."calendar_connections" TO "authenticated";
+
+
+
+GRANT SELECT("connected_at") ON TABLE "public"."calendar_connections" TO "authenticated";
+
+
+
+GRANT SELECT("last_pull_at") ON TABLE "public"."calendar_connections" TO "authenticated";
+
+
+
+GRANT ALL ON TABLE "public"."calendar_oauth_states" TO "service_role";
+
+
+
+GRANT ALL ON TABLE "public"."calendar_tokens" TO "service_role";
 
 
 

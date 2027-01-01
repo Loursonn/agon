@@ -75,6 +75,7 @@ Légende : **Obl.** = obligatoire pour utiliser l'app ; **Fac.** = facultatif.
 | Habitudes | `habits`, `habit_logs` | Fac. | Suivi | Non | Oui (fiches/habitudes écrites) |
 | Événements de vie (examens, voyages) | `athlete_life_events` | Fac. | Planification | Non | Titres et dates |
 | Rendez-vous avec le coach (date, durée, lien de visio, mots échangés, historique) | `appointments`, `appointment_series`, `appointment_history` | Fac. | Suivi par le coach | Non | Non |
+| Agenda Google du coach : heures prises, sans titre (coach seulement, s'il le connecte) | `calendar_busy`, `calendar_connections` | Fac. | Créneaux libres | Non | Non |
 | Semaine type (jours disponibles, moment, durée, note) et matériel accessible | `athlete_week_days`, `athlete_equipment` | Fac. | Planification | Non | Non |
 
 \* Facultatif au sens strict (l'app s'ouvre sans), mais c'est l'objet même de l'app.
@@ -193,7 +194,7 @@ compte ; **Personnalisation** pour les analyses IA.
 | Activité dans les applis | Autres contenus générés par l'utilisateur | Oui | Non | Fac. | Fonctionnalités |
 | Infos et performances de l'appli | Autres données de performances | Oui | Non | Fac. | Fonctionnalités (retours, erreurs de synchro) |
 
-Non cochés : Infos financières, Contacts, Agenda (les événements de vie et les rendez-vous sont saisis dans Agon, pas
+Non cochés : Infos financières, Contacts, Agenda (l'agenda Google du coach est lu par le serveur, pas sur le téléphone ; les événements de vie et les rendez-vous sont saisis dans Agon, pas
 lus dans l'agenda du téléphone), Navigation Web, Fichiers audio, E-mails, SMS, Position
 approximative, Identifiants de l'appareil, Journaux de plantage, Diagnostics.
 

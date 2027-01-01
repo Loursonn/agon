@@ -8,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { C, alpha } from "@/lib/theme";
 import { TYPE_COLOR, ROUGE } from "@/lib/peps";
 import { useAuth } from "@/hooks/useAuth";
+import { CalendarLateNotice } from "@/features/coach/components/appointments/CalendarLateNotice";
 import { NextAppointmentLine } from "@/features/coach/components/appointments/NextAppointment";
 import { useNextAppointments } from "@/features/coach/hooks/useNextAppointments";
 import { useCoachDashboard } from "@/features/shared/hooks/useCoachDashboard";
@@ -222,6 +223,7 @@ export default function CoachPhoneHome() {
           </button>
         )}
       </div>
+      <CalendarLateNotice />
       <div style={{ display: "flex", gap: 8 }}>
         <Counter value={todoCount} label="À traiter" color={ROUGE} />
         <Counter value={missedSessions.length} label="Non faite hier" color={C.o} />
