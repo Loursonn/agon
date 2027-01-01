@@ -57,6 +57,7 @@ CREATE POLICY test_files_upload ON storage.objects AS PERMISSIVE FOR INSERT TO p
 
 -- Tâches planifiées (cron.job), mêmes noms et horaires qu'en prod.
 SELECT cron.schedule('account-retention', '30 4 * * 1', 'SELECT public.trigger_account_retention();');
+SELECT cron.schedule('appointments-tick', '12 * * * *', 'SELECT public.appointments_tick()');
 SELECT cron.schedule('coros-sync', '40 3 * * *', 'SELECT public.trigger_coros_sync();');
 SELECT cron.schedule('garmin-maintenance', '7 * * * *', 'SELECT public.trigger_garmin_maintenance();');
 SELECT cron.schedule('garmin-workouts', '*/30 * * * *', 'SELECT public.trigger_garmin_workouts()');

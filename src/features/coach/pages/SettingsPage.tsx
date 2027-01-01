@@ -9,14 +9,16 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { toast } from "sonner";
 import { bookingUrlError, normalizeBookingUrl } from "@/lib/booking";
 import { NotificationsSetting } from "@/features/shared/components/notifications/NotificationsSetting";
+import { BookingSettingsCard } from "@/features/coach/components/appointments/BookingSettingsCard";
 import { PrivacySection } from "@/features/shared/components/PrivacySection";
 import { CoachApiKeysSection } from "@/features/coach/components/CoachApiKeysSection";
 
-type Section = "compte" | "notifications" | "athletes" | "ia" | "donnees";
+type Section = "compte" | "notifications" | "athletes" | "rendezvous" | "ia" | "donnees";
 const SECTIONS: { key: Section; label: string; sub: string }[] = [
   { key: "compte",   label: "Mon compte",   sub: "Profil, mode coach-athlète" },
   { key: "notifications", label: "Notifications", sub: "Ce que tu reçois, cet appareil" },
-  { key: "athletes", label: "Mes athlètes", sub: "Code coach, point hebdo" },
+  { key: "athletes", label: "Mes athlètes", sub: "Code coach" },
+  { key: "rendezvous", label: "Rendez-vous", sub: "Disponibilités, visio, Calendly" },
   { key: "ia",       label: "Assistant IA", sub: "Clés pour ton assistant" },
   { key: "donnees",  label: "Données",      sub: "Confidentialité, export, suppression" },
 ];
@@ -193,9 +195,21 @@ export default function SettingsPage() {
                 </div>
               </div>
 
+            </>
+          )}
+
+          {show("rendezvous") && (
+            <>
+              {user && (
+                <div style={card}>
+                  <span style={kick}>Rendez-vous · disponibilités</span>
+                  <BookingSettingsCard coachId={user.id} />
+                </div>
+              )}
+
               {/* Point hebdo — lien Calendly, visible par les athlètes (profil et « + » d'un jour) */}
               <div style={card}>
-                <span style={kick}>Point hebdo · lien de réservation</span>
+                <span style={kick}>Calendly · lien de réservation</span>
                 <input
                   type="url"
                   inputMode="url"
@@ -208,7 +222,7 @@ export default function SettingsPage() {
                 {bookingError ? (
                   <div style={{ fontSize: 12, color: C.r }}>{bookingError}</div>
                 ) : (
-                  <div style={{ fontSize: 12, color: C.tx3, lineHeight: 1.5 }}>Tes athlètes réservent depuis leur profil (« Réserver mon point hebdo ») ou le « + » d’un jour de leur semaine. Laisse vide pour le retirer.</div>
+                  <div style={{ fontSize: 12, color: C.tx3, lineHeight: 1.5 }}>Si tu préfères Calendly : tes athlètes réservent depuis leur profil ou le « + » d’un jour. Tes créneaux Agon, une fois ouverts, passent avant ce lien. Laisse vide pour le retirer.</div>
                 )}
                 <button type="button" onClick={handleSaveBooking} disabled={!!bookingError || !bookingDirty || savingBooking} style={goldBtn(!bookingError && bookingDirty && !savingBooking)}>
                   {savingBooking ? "Enregistrement…" : "Enregistrer"}

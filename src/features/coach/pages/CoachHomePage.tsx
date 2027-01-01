@@ -33,6 +33,7 @@ import { CoachUpdatesCard } from "@/features/coach/components/updates/CoachUpdat
 import { WeekStepper } from "@/features/coach/components/retours/WeekStepper";
 import { useWeekValidations } from "@/features/shared/hooks/useWeeklyCoachRetour";
 import { reviewedWeek, weekValidationRows } from "@/lib/weekValidation";
+import { useNextAppointments } from "@/features/coach/hooks/useNextAppointments";
 import { TodayAthletes } from "@/features/coach/components/home/TodayAthletes";
 import { Avatar, ELLIPSIS, KICK, PANEL, Pill, ROW_BTN, ROW_LINE } from "@/features/coach/components/home/homeUi";
 import { groupTodayAthletes } from "@/lib/todayGroups";
@@ -113,6 +114,7 @@ export default function CoachHomePage() {
   const navigate  = useNavigate();
   const { profile, athletes, user, canCoachSelf } = useAuth();
   const isCoachAthlete = profile?.role === "coach_athlete";
+  const nextOf = useNextAppointments();
 
   const { todayAthletes, missedSessions, upcomingTests, isLoadingToday, isErrorToday, isLoadingMissed, isLoadingTests } = useCoachDashboard();
   const { cycles: endingSoon, isLoading: loadMargin }   = usePlanningMargin(14);
@@ -243,7 +245,7 @@ export default function CoachHomePage() {
               ) : todayGroups.length === 0 ? (
                 <Empty>Aucun athlète suivi</Empty>
               ) : (
-                <TodayAthletes groups={todayGroups} onOpen={navigate} />
+                <TodayAthletes groups={todayGroups} onOpen={navigate} nextOf={nextOf} />
               )}
             </Section>
 

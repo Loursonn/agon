@@ -13,6 +13,9 @@ import type { ScheduledDoc } from "@/features/shared/hooks/fiches/useDocSchedule
 import { SessionChip } from "@/features/athlete/components/program/SessionChip";
 import { TYPE_COLOR } from "@/lib/peps";
 import { TestChip } from "@/features/athlete/components/program/TestChip";
+import { AppointmentCard } from "@/features/shared/components/appointments/appointmentUi";
+import type { Appointment } from "@/api/appointments";
+import { openAppointment } from "@/lib/appointmentWindow";
 import { ShareSessionButton } from "@/features/athlete/components/share/ShareSessionButton";
 import { WatchCard } from "@/features/shared/components/planning/WatchCard";
 import type { WeekDay, WeekSession } from "@/features/shared/hooks/useActivePlan";
@@ -27,8 +30,10 @@ import { standsAlone, watchCardsOfDay } from "@/lib/planningCard";
 export function DayRow({
   day, today, onSessionPress, onReschedule, onStart, onTestPress,
   freeActivities, onAddActivity, onEditActivity, onAddCompetition, onAddEvent, onBookCoach, viewOnly,
-  dayTheme, dayFiches = [], watch, vertical = false, chainTags, weekTemplate,
+  dayTheme, dayFiches = [], watch, vertical = false, chainTags, weekTemplate, appointments = [],
 }: {
+  /** Appels avec le coach ce jour-là. */
+  appointments?: Appointment[];
   /** Séances enchaînées : étiquette par séance (id de la séance), « Enchaînement · 1/2 ». */
   chainTags?: Map<string, string>;
   day: WeekDay;
@@ -158,6 +163,10 @@ export function DayRow({
             <span style={{ minWidth: 0, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{weekTemplate.note ?? "Chaque semaine"}</span>
           </div>
         )}
+
+        {appointments.map((a) => (
+          <AppointmentCard key={a.id} a={a} stacked={vertical} onOpen={viewOnly ? undefined : () => { haptic(); openAppointment(a.id); }} />
+        ))}
 
         {day.sessions.map(s => {
           const c = linkedCard.get(`${s.kind}:${s.id}`);

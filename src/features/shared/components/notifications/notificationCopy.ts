@@ -9,6 +9,7 @@ export interface NotificationTypeCopy { type: NotificationType; label: string; w
 export const NOTIFICATION_TYPES: NotificationTypeCopy[] = [
   { type: "wellness", label: "Mon état du jour", when: "À 8 h, et à 11 h si toujours pas rempli" },
   { type: "missed_workout", label: "Séance d'hier pas saisie", when: "Avec le message de 8 h" },
+  { type: "appointments", label: "Rendez-vous avec mon coach", when: "Proposition, changement, et rappel une heure avant" },
   { type: "coach_feedback", label: "Retour de mon coach", when: "Tout de suite, jamais entre 21 h et 7 h" },
   { type: "program", label: "Programme modifié", when: "À 19 h" },
   { type: "upcoming", label: "Test ou compétition demain", when: "À 19 h, la veille" },
@@ -18,6 +19,7 @@ export const NOTIFICATION_TYPES: NotificationTypeCopy[] = [
 /** Celles du coach, de la plus urgente à la moins urgente. */
 export const COACH_NOTIFICATION_TYPES: NotificationTypeCopy[] = [
   { type: "athlete_alert", label: "Douleur ou blessure", when: "Dans le quart d'heure. Le détail se lit dans l'app" },
+  { type: "appointments", label: "Rendez-vous", when: "Réponse, changement, ou toujours sans réponse 48 h avant" },
   { type: "athlete_comment", label: "Mot laissé sur une séance", when: "Regroupés, un message par heure au plus" },
   { type: "athlete_review", label: "Weekly review envoyée", when: "Regroupées, un message par heure au plus" },
   { type: "athlete_missed", label: "Séances d'hier sans réponse", when: "À 8 h, un seul message pour tous tes athlètes" },
@@ -27,7 +29,7 @@ export const COACH_NOTIFICATION_TYPES: NotificationTypeCopy[] = [
 export const AUDIENCE: Record<NotificationAudience, { types: NotificationTypeCopy[]; rhythm: string; benefits: string[] }> = {
   athlete: {
     types: NOTIFICATION_TYPES,
-    rhythm: "Trois messages par jour au plus, aucun si tout est à jour.",
+    rhythm: "Trois messages par jour au plus, rendez-vous à part. Aucun si tout est à jour.",
     benefits: [
       "Ton coach t'a répondu",
       "Ton programme a changé",

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
-import { X, Dumbbell, FlaskConical, Zap, Layers } from "lucide-react";
+import { CalendarClock, X, Dumbbell, FlaskConical, Zap, Layers } from "lucide-react";
 import { C, H } from "@/lib/theme";
+import { cn } from "@/lib/utils";
+import { AppointmentForm } from "@/features/coach/components/appointments/AppointmentForm";
 import { VcTestDrawer } from "@/features/coach/components/tests/VcTestDrawer";
 import type { VcPlanMode } from "@/lib/vcTestPlan";
 import { useAssignWorkout, useCreateTestSession } from "@/features/shared/hooks/useUnifiedCalendar";
@@ -12,14 +14,14 @@ import { useTestDefinitions } from "@/features/shared/hooks/tests/useTestDefinit
 import type { TestDefinitionWithVariables } from "@/features/shared/types/tests";
 import { TEST_CATEGORY_LABEL, TEST_CATEGORY_COLOR, TEST_CATEGORY_ORDER, isPickableTest } from "@/features/shared/types/tests";
 
-type Tab = "workout" | "energy" | "test" | "specific";
+type Tab = "workout" | "energy" | "test" | "specific" | "appointment";
 
 const TAB_KEY = "quickadd_tab";
 
 function getSavedTab(): Tab {
   try {
     const v = localStorage.getItem(TAB_KEY) as Tab | null;
-    if (v === "workout" || v === "energy" || v === "test") return v;
+    if (v === "workout" || v === "energy" || v === "test" || v === "appointment") return v;
   } catch {
     /* localStorage indisponible (navigation privée) : on retombe sur le défaut. */
   }
@@ -85,7 +87,10 @@ const emptyTxt: React.CSSProperties = {
 export function QuickAddDialog({
   open, onClose, date, athleteId, coachId, sessions, notice,
 }: QuickAddDialogProps) {
-  const [tab, setTab]                           = useState<Tab>(getSavedTab);
+  const [savedTab, setTab]                      = useState<Tab>(getSavedTab);
+  // Pas de rendez-vous avec soi-même (coach qui s'entraîne aussi).
+  const canMeet = athleteId !== coachId;
+  const tab: Tab = savedTab === "appointment" && !canMeet ? "workout" : savedTab;
   const [selectedSession, setSelectedSession]   = useState("");
   const [sessionSearch, setSessionSearch]       = useState("");
   const [selectedEnergy, setSelectedEnergy]     = useState("");
@@ -195,16 +200,9 @@ export function QuickAddDialog({
 
       {/* Dialog */}
       <div
-        style={{
-          position: "fixed", top: "50%", left: "50%", zIndex: 60,
-          transform: "translate(-50%, -50%)",
-          width: 520, maxWidth: "95vw",
-          background: C.s1, borderRadius: 6,
-          border: "1px solid " + C.brdL,
-          display: "flex", flexDirection: "column",
-          maxHeight: "84vh", overflow: "hidden",
-          animation: "qdIn 180ms ease-out",
-        }}
+        role="dialog"
+        aria-label="Ajouter au planning"
+        className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-agon-s1 md:inset-auto md:left-1/2 md:top-1/2 md:h-[min(600px,84vh)] md:w-[820px] md:max-w-[95vw] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[6px] md:border md:border-agon-brd-l md:[animation:qdIn_180ms_ease-out]"
       >
         <style>{`
           @keyframes qdIn {
@@ -224,7 +222,7 @@ export function QuickAddDialog({
             <div style={{ fontSize: 11, color: C.tx3 }}>{dateLabel}</div>
             {notice && <div role="note" style={{ fontSize: 12, color: C.o, marginTop: 3 }}>{notice}</div>}
           </div>
-          <button onClick={handleClose} style={{
+          <button onClick={handleClose} aria-label="Fermer" style={{
             width: 28, height: 28, borderRadius: 4,
             border: "1px solid " + C.brdL, background: "transparent",
             color: C.tx3, cursor: "pointer", fontFamily: "inherit",
@@ -235,18 +233,10 @@ export function QuickAddDialog({
         </div>
 
         {/* ── Body: sidebar + content ── */}
-        <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
 
-          {/* Left sidebar — 2×2 category buttons */}
-          <div style={{
-            width: 164, flexShrink: 0,
-            borderRight: "1px solid " + C.brd,
-            padding: "12px 10px",
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: 8,
-            alignContent: "start",
-          }}>
+          {/* Types : 2×2 puis « Rendez-vous » à part ; en ligne sur téléphone */}
+          <div className="grid shrink-0 grid-cols-4 content-start gap-2 border-b border-agon-brd px-2.5 py-3 md:w-[220px] md:grid-cols-2 md:border-b-0 md:border-r">
             {SIDEBAR_CATS.map(({ key, label, Icon, color, disabled }) => {
               const active = tab === key && !disabled;
               return (
@@ -275,6 +265,21 @@ export function QuickAddDialog({
                 </button>
               );
             })}
+            {canMeet && (
+              <div className="col-span-full border-t border-agon-brd pt-2">
+                <button
+                  type="button"
+                  aria-pressed={tab === "appointment"}
+                  onClick={() => switchTab("appointment")}
+                  className={cn(
+                    "flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[6px] border font-[inherit] text-[12px] md:h-[52px]",
+                    tab === "appointment" ? "border-agon-coach/40 bg-agon-coach-doux font-bold text-agon-coach" : "border-agon-brd bg-agon-s2 font-medium text-agon-tx3",
+                  )}
+                >
+                  <CalendarClock size={17} /> Rendez-vous
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Right content pane */}
@@ -486,6 +491,9 @@ export function QuickAddDialog({
               </>
             )}
 
+            {/* ── RENDEZ-VOUS : son propre bouton d'envoi ── */}
+            {tab === "appointment" && <AppointmentForm key={dateStr} athleteId={athleteId} day={dateStr} onDone={handleClose} />}
+
             {/* ── SPÉCIFIQUE (placeholder) ── */}
             {tab === "specific" && (
               <div style={{ ...emptyTxt, padding: "40px 0" }}>
@@ -496,7 +504,7 @@ export function QuickAddDialog({
         </div>
 
         {/* ── Submit ── */}
-        <div style={{ padding: "10px 16px", borderTop: "1px solid " + C.brd, flexShrink: 0 }}>
+        {tab !== "appointment" && <div style={{ padding: "10px 16px", borderTop: "1px solid " + C.brd, flexShrink: 0 }}>
           <button
             onClick={handleSubmit}
             disabled={!canSubmit || isPending}
@@ -512,7 +520,7 @@ export function QuickAddDialog({
           >
             {submitLabel}
           </button>
-        </div>
+        </div>}
       </div>
     </>
   );

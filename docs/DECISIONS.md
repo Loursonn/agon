@@ -3083,3 +3083,15 @@ Demande d'Hugo : un maintien « par côté » n'envoyait qu'un chrono, l'athlèt
 - **100 étapes** : si le dédoublement dépasse la limite Garmin, la séance part comme avant.
 - **Pas couvert** : les exercices chronométrés dans une séance d'énergie. Leurs tours sont rapprochés du prévu au nombre près.
 - **Mise en prod** : déployer `provider-garmin-push-workout` et `provider-garmin-workouts` avant le client (la note « Nouveautés » l'annonce).
+
+## 2026-12-31 — Rendez-vous coach / athlète dans Agon (lot 1)
+
+Décisions d'Hugo le 31/12 : Google Agenda pour lui mais facultatif (les autres coachs : Agon seul ou Calendly), WhatsApp abandonné. Détail : `docs/RENDEZ_VOUS.md`. Migration `20261231120000_appointments.sql`, à appliquer en prod AVANT le client.
+
+- **Écritures par RPC seulement** : l'athlète ne peut jamais écrire une heure hors des créneaux libres ; la base refuse deux rendez-vous confirmés du coach qui se chevauchent (contrainte d'exclusion).
+- **Une proposition ne bloque pas le créneau** : le premier qui répond garde la place, l'autre voit « Ce créneau vient d'être pris ». Le coach est prévenu du conflit avant d'envoyer, sans blocage.
+- **L'athlète choisit un créneau = confirmé tout de suite.** Le coach qui change l'heure = à reconfirmer.
+- **Créneaux Agon ouverts : ils passent avant Calendly.** Fermés, ou serveur pas à jour : Calendly comme avant.
+- **Notifications de rendez-vous hors du plafond de 3 par jour**, entre 7 h et 21 h, avec leur propre réglage.
+- **Rien pour le staff** : les rendez-vous se lisent entre l'athlète, son référent et ses co-coachs.
+- **Meet pas proposé dans le lot 1** : le lien se colle à la main ; il sera créé tout seul avec Google (lot 2).

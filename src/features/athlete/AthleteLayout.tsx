@@ -25,6 +25,7 @@ import { AthleteChromeContext, type AthleteChrome } from "./context/AthleteChrom
 // Recharts (~100 kB compressés) : hors du premier écran.
 const AthleteOnboarding = lazy(() => import("./components/AthleteOnboarding").then((m) => ({ default: m.AthleteOnboarding })));
 const NotificationsGate = lazy(() => import("@/features/shared/components/notifications/NotificationsGate").then((m) => ({ default: m.NotificationsGate })));
+const AppointmentGate = lazy(() => import("./components/appointments/AppointmentGate").then((m) => ({ default: m.AppointmentGate })));
 const AppFbForm = lazy(() => import("./components/AppFbForm"));
 const WellnessFlow = lazy<typeof import("@/components/athlete/WellnessFlow")["WellnessFlow"]>(() => import("@/components/athlete/WellnessFlow").then((m) => ({ default: m.WellnessFlow })));
 const NewBlockModal = lazy<typeof import("@/components/coach/CoachComponents")["NewBlockModal"]>(() => import("@/components/coach/CoachComponents").then((m) => ({ default: m.NewBlockModal })));
@@ -307,9 +308,11 @@ export default function AthleteLayout({ onSwitchMode, userName }: AthleteLayoutP
         })}
       </nav>
 
-      {/* ── Active tes notifications : jamais par-dessus une séance, le wellness ou l'accueil des nouveaux ── */}
+      {/* ── Rendez-vous proposé, puis « Active tes notifications » : jamais par-dessus une séance, le wellness ou l'accueil des nouveaux ── */}
       {!viewOnly && !onboarding && !showWellness && !isOnWorkoutPage && !activeWorkout && !activeFreeSess && !timerActive && (
-        <Suspense fallback={null}><NotificationsGate audience="athlete" /></Suspense>
+        <Suspense fallback={null}>
+          <AppointmentGate athleteId={athleteId}><NotificationsGate audience="athlete" /></AppointmentGate>
+        </Suspense>
       )}
 
       {/* ── Minuteur (au-dessus de la barre du bas) ── */}
