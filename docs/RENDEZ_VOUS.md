@@ -92,8 +92,8 @@ Limite : une série décalée en entier vers un autre JOUR est vue comme termin�
 
 1. Google Cloud : projet, API « Google Calendar » activée.
 2. Écran de consentement : externe, domaine `agon-training.com`, liens confidentialité et CGU. Droits : `calendar.events.owned` et `calendar.calendarlist.readonly`, rien d'autre.
-3. Identifiant OAuth « application Web », retour : `https://agon-training.com/oauth/google-agenda`.
-4. Supabase › Edge Functions › Secrets : `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`. `APP_URL` doit valoir `https://agon-training.com`.
+3. Identifiant OAuth « application Web », retour : `https://www.agon-training.com/oauth/google-agenda`, **avec `www`** : le site redirige vers cette adresse, et Google refuse la moindre différence.
+4. Supabase › Edge Functions › Secrets : `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`. `APP_URL` vaut déjà `https://www.agon-training.com` : ne pas y toucher.
 5. En mode « test », Google coupe l'accès au bout de 7 jours : passer en « production ». Tant que Google n'a pas vérifié l'app, un écran d'avertissement s'affiche.
 
 ### Mise en production (accord d'Hugo), après le lot 1
